@@ -1070,6 +1070,16 @@ test('#28: Carrier recupera la gestión (CarrierStats) de un diario antiguo', ()
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('colonización: se deduce qué se construye por las mercancías que pide (Dodec)', () => {
+  const c = require('../../core/colcosts');
+  const dodec = c.costList().find((x) => x.en === 'Dodec Starport');
+  const res = dodec.cargo.map((x) => ({ key: x.key, required: Math.round(x.t * 1.07), provided: 0 })); // el juego pide algo más
+  const g = c.guessType(res, null);
+  assert.strictEqual(g.en, 'Dodec Starport');
+  assert.strictEqual(g.icon, 'dodec');
+  assert.strictEqual(c.guessType([], null), null);
+});
+
 test('ruta de neutrones: recuerda el último punto alcanzado y el siguiente', () => {
   const m = require('../../core/model');
   const s = m.createState();

@@ -212,3 +212,6 @@ button.eng-mod.click:hover { color: #fff; }
 
 /* cuadro de información de los botones desactivados */
 .tipbox { display: none; position: fixed; z-index: 1000; max-width: 380px; padding: 8px 12px; font-family: 'Exo 2', sans-serif; font-size: 14px; line-height: 1.35; color: #e3ecf6; background: #0c1b2e; border: 1px solid var(--amber); border-left: 3px solid var(--amber); border-radius: 2px; box-shadow: 0 6px 18px rgba(0,0,0,.55); pointer-events: none; }
+
+/* estación en construcción: icono de lo que se construye, en ámbar y con borde discontinuo */
+.stimg.building { filter: sepia(1) saturate(5) hue-rotate(-12deg) brightness(1.05); outline: 1px dashed var(--amber); outline-offset: 2px; border-radius: 3px; }

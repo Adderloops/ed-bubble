@@ -684,6 +684,29 @@ function depotTabs(depots, sel) {
   return shown;
 }
 
+/** Construcción de colonización tuya con ese nombre (para saber qué se construye: Dodec, asentamiento…). */
+function depotByName(name) {
+  const n = String(siteName(name) || '').toLowerCase().trim();
+  const D = ui.snap && ui.snap.view.col && ui.snap.view.col.depots;
+  return n && D ? D.find((d) => String(siteName(d.name) || '').toLowerCase().trim() === n) || null : null;
+}
+/**
+ * Icono de una estación. Las que están en construcción llevan el icono de lo que se construye (si es tuya y se
+ * puede deducir) en color ámbar con borde discontinuo, para distinguirlas de las terminadas.
+ */
+function stationImg(icon, opts, size) {
+  let building = /^Construcción|ConstructionDepot|Construction/i.test(`${opts.label || ''} ${opts.type || ''} ${opts.name || ''}`);
+  let title = opts.label || '';
+  if (building) {
+    const d = depotByName(opts.name);
+    if (d && d.build) icon = d.build.icon;
+    // terminada en el juego aunque Spansh aún la tenga como construcción
+    if (d && (d.complete || (d.progress || 0) >= 1)) { building = false; title = d.build ? d.build.name : title; } else title = d && d.build ? `En construcción: ${d.build.name}` : 'En construcción';
+  }
+  if (!icon) return '';
+  return `<img src="icons/${icon}.png" alt="" class="stimg${building ? ' building' : ''}" title="${esc(title)}" style="width:${size}px;height:${size}px;object-fit:contain">`;
+}
+
 function plotLine() {
   const p = ui.plot;
   if (!p) return '';
@@ -749,7 +772,7 @@ function systemDetail(s) {
       const sv = st.services;
       const chip = (on, t) => (on ? `<span class="svc">${t}</span>` : '');
       return `<div class="in row" style="grid-template-columns:64px minmax(0,1fr) 64px 110px 250px;height:64px">
-        <span style="display:flex;justify-content:center">${st.icon ? `<img src="icons/${st.icon}.png" alt="" style="width:48px;height:48px;object-fit:contain">` : '<span class="starc unk">?</span>'}</span>
+        <span style="display:flex;justify-content:center">${stationImg(st.icon, { label: st.label, type: st.type, name: st.name }, 48) || '<span class="starc unk">?</span>'}</span>
         <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:17px">${esc(siteName(st.name))}</span><span class="eb nowrap" style="font-size:10px">${esc(st.label)}${st.faction ? ` · ${esc(st.faction)}` : ''}</span></span>
         <span class="pad pad-${st.pad || 'x'}">${st.pad || '?'}</span>
         <span class="num" style="text-align:right">${ls(st.distance)}</span>
@@ -841,10 +864,13 @@ function screenColObras(s, v) {
     <section class="pn card" style="gap:10px">
       ${tabs}
       <div style="display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:end">
+        <div style="display:flex;gap:16px;align-items:center;min-width:0">
+        ${d.build ? `<img src="icons/${d.build.icon}.png" alt="" class="stimg${d.complete ? '' : ' building'}" title="${esc(d.build.name)}" style="width:72px;height:72px;object-fit:contain;flex:none">` : ''}
         <div style="display:flex;flex-direction:column;gap:4px;min-width:0">
-          <span class="eb">${esc(typeLabel)} · ${esc(clean(d.system) || '—')}${d.complete ? ' · <span class="cyan">Completada</span>' : d.failed ? ' · <span class="red">Fallida</span>' : ''}</span>
+          <span class="eb">${esc(typeLabel)}${d.build ? ` · ${esc(d.build.name)}` : ''} · ${esc(clean(d.system) || '—')}${d.complete ? ' · <span class="cyan">Completada</span>' : d.failed ? ' · <span class="red">Fallida</span>' : ''}</span>
           <span class="ti nowrap" style="font-size:34px">${esc(siteName(d.name) || '—')}</span>
           <span class="eb dim">Datos del juego · última visita ${d.at ? `${String(d.at).slice(0, 10)} ${hhmm(d.at)} UTC` : '—'}</span>
+        </div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
           <span class="num amber" style="font-size:64px;line-height:1">${nf((d.progress || 0) * 100, 1)}<span style="font-size:30px"> %</span></span>
@@ -1157,7 +1183,7 @@ function stationFilter(list, scope, compact) {
   const bar = `
     <div class="kf-bar${compact ? ' sm' : ''}">
       <button type="button" class="kf all${filtering ? '' : ' on'}" data-kind="" data-kscope="${scope}" title="Todas">Todas</button>
-      ${kinds.map((k) => `<button type="button" class="kf${ui[K].includes(k.label) ? ' on' : ''}" data-kind="${esc(k.label)}" data-kscope="${scope}" title="${esc(k.label)}">${k.icon ? `<img src="icons/${k.icon}.png" alt="">` : '<span class="soft">?</span>'}${tag(k)}<span class="num">${k.n}</span></button>`).join('')}
+      ${kinds.map((k) => `<button type="button" class="kf${ui[K].includes(k.label) ? ' on' : ''}" data-kind="${esc(k.label)}" data-kscope="${scope}" title="${esc(k.label)}">${k.icon ? `<img src="icons/${k.icon}.png" alt=""${/^Construcción/.test(k.label) ? ' class="stimg building"' : ''}>` : '<span class="soft">?</span>'}${tag(k)}<span class="num">${k.n}</span></button>`).join('')}
       <button type="button" class="kf${ui[Lk] ? ' on' : ''}" data-kind="L" data-kscope="${scope}" title="Solo con plataforma grande" style="margin-left:auto"><span class="pad pad-L" style="width:${compact ? 20 : 24}px;height:${compact ? 20 : 24}px;font-size:${compact ? 11 : 13}px">L</span>Solo L</button>
     </div>`;
   return { bar, shown, filtering, kinds };
@@ -1180,7 +1206,7 @@ function hereCard(s) {
   else {
     body = list.slice(ui.herePage * HERE_PAGE, (ui.herePage + 1) * HERE_PAGE).map((st) => `
       <div class="in" style="display:grid;grid-template-columns:40px minmax(0,1fr) auto 34px;gap:10px;align-items:center;padding:6px 10px;height:58px${st.bastion ? ';border-color:#5a4524' : ''}">
-        ${st.icon ? `<img src="icons/${st.icon}.png" alt="" style="width:38px;height:38px;object-fit:contain">` : '<span></span>'}
+        ${stationImg(st.icon, { label: st.label, type: st.type, name: st.name }, 38) || '<span></span>'}
         <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:16px">${esc(siteName(st.name))}</span><span class="eb nowrap ${st.bastion ? 'amber' : 'dim'}" style="font-size:10px">${esc(st.label)}${st.bastion && st.faction ? ` · ${esc(st.faction)}` : ''}</span></span>
         <span class="num soft" style="font-size:14px">${st.distance != null ? `${nf(st.distance, 0)} ls` : '—'}</span>
         <span class="pad pad-${st.pad || 'x'}">${st.pad || '?'}</span>
@@ -2979,7 +3005,7 @@ function screenEstacion(s, v) {
   const econTotal = st.economies.reduce((a, e) => a + e.proportion, 0) || 1;
   const hero = `
     <section class="pn card" style="display:grid;grid-template-columns:96px minmax(0,1fr) 420px 360px;gap:22px;align-items:center">
-      <span style="display:flex;justify-content:center">${icon ? `<img src="icons/${icon}.png" alt="" style="width:88px;height:88px;object-fit:contain">` : ''}</span>
+      <span style="display:flex;justify-content:center">${stationImg(icon, { type: st.type, name: st.name, label: STATION_TYPES[st.type] }, 88)}</span>
       <span style="display:flex;flex-direction:column;gap:4px;min-width:0">
         <span class="eb">${st.here ? '<span class="cyan">Atracado</span>' : `Último atraque · ${st.at ? `${String(st.at).slice(0, 10)} ${hhmm(st.at)} UTC` : '—'}`}</span>
         <span class="ti nowrap" style="font-size:34px">${esc(siteName(st.name))}</span>

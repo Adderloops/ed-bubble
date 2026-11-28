@@ -50,4 +50,34 @@ function costList() {
 /** Viajes con una bodega de cierta capacidad (toneladas). */
 const tripsFor = (total, capacity) => (capacity > 0 ? Math.ceil(total / capacity) : null);
 
-module.exports = { costList, tripsFor, esName };
+/** Icono de estación (app/renderer/icons) para cada tipo de construcción. */
+function iconFor(b) {
+  const c = String(b.category || '');
+  if (b.location === 'surface') return /^Port$/.test(c) ? 'surface_port' : /Settlement/.test(b.en) ? 'settlement' : 'surface_outpost';
+  return ({ Coriolis: 'coriolis', Dodec: 'dodec', Ocellus: 'ocellus', Orbis: 'orbis', 'Asteroid Base': 'asteroid' })[c] || 'outpost';
+}
+
+/**
+ * Qué se está construyendo, deducido de lo que pide la obra: el juego no lo dice en el diario, pero cada tipo
+ * pide una mezcla de mercancías distinta. Se compara la mezcla (similitud del coseno) con la de cada tipo del
+ * mismo sitio (orbital o de superficie). Devuelve { en, name, icon, score } o null.
+ */
+function guessType(resources, surface) {
+  const want = {};
+  for (const r of resources || []) if (r.required > 0) want[r.key] = r.required;
+  const keys = Object.keys(want);
+  if (!keys.length) return null;
+  const norm = (o) => Math.sqrt(Object.values(o).reduce((a, x) => a + x * x, 0)) || 1;
+  const nw = norm(want);
+  let best = null;
+  for (const b of costList()) {
+    if (surface != null && (b.location === 'surface') !== !!surface) continue;
+    const v = {}; for (const c of b.cargo) v[c.key] = c.t;
+    let dot = 0; for (const k of keys) dot += want[k] * (v[k] || 0);
+    const score = dot / (nw * norm(v));
+    if (!best || score > best.score) best = { en: b.en, name: b.name, icon: iconFor(b), score };
+  }
+  return best && best.score > 0.9 ? best : null;
+}
+
+module.exports = { costList, tripsFor, esName, guessType };
