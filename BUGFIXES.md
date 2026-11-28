@@ -37,6 +37,7 @@ Estados: **Abierto** (anotado, sin corregir) · **Corregido** (hecho en el repo,
 | 26 | «Trazar ruta» desactivado en todas las páginas: la tecla del mapa galáctico se daba por repetida porque la misma tecla sirve en la cámara libre | Adder (Colonización › Comprar) | 0.7.0-beta.5 | 0.7.0-beta.6 | Corregido |
 | 27 | Salto automático: a veces cambia a Órbita planetaria sin estar en órbita (al despegar de una estación orbital junto a un planeta) | Adder | 0.7.0-beta.5 | 0.7.0-beta.6 | Corregido |
 | 28 | Carrier: sin tritio, espacio, finanzas ni servicios si la última vez que abriste la gestión del carrier fue hace más de 25 diarios | Adder | 0.7.0-beta.5 | 0.7.0-beta.6 | Corregido |
+| 29 | Colonización › Comprar: «Copiar» copiaba el nombre de la estación en vez del sistema (en el mapa galáctico se busca por sistema) | Adder | 0.7.0-beta.5 | 0.7.0-beta.6 | Corregido |
 
 ## Detalle
 
