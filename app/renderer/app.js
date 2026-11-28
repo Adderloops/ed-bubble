@@ -707,6 +707,15 @@ function stationImg(icon, opts, size) {
   return `<img src="icons/${icon}.png" alt="" class="stimg${building ? ' building' : ''}" title="${esc(title)}" style="width:${size}px;height:${size}px;object-fit:contain">`;
 }
 
+/** Botones «Ruta» (traza la ruta a ese sistema y deja la estación como destino final) y «Copiar» (el sistema). */
+function trRowBtns(x, extra) {
+  const here = ui.snap && clean(ui.snap.state.location.system || '').toLowerCase() === String(x.system || '').toLowerCase();
+  const dis = here || (ui.plot && ui.plot.running) || !plotReady();
+  const tip = here ? 'Ya estás en ese sistema' : !plotReady() ? 'Tienes que asignar en el juego las teclas para trazar ruta: mira Teclas pendientes en Ajustes' : `Trazar ruta a ${x.system}`;
+  const d = (k, val) => (val != null && val !== '' ? ` data-${k}="${esc(String(val))}"` : '');
+  return `<span style="display:flex;gap:4px"><button type="button" class="tab small" data-trplot="1"${d('sys', x.system)}${d('st', x.station)}${d('dist', x.distance)}${d('ls', x.ls)}${d('pad', x.pad)}${d('price', extra && extra.price)}${d('supply', extra && extra.supply)}${d('comm', extra && extra.comm)}${d('action', extra && extra.action)} ${dis ? 'disabled' : ''} title="${esc(tip)}">${here ? 'Aquí' : 'Ruta'}</button><button type="button" class="tab small" data-copy="1" data-name="${esc(x.system)}" title="Copiar el sistema">Copiar</button></span>`;
+}
+
 function plotLine() {
   const p = ui.plot;
   if (!p) return '';
@@ -2464,7 +2473,7 @@ function tradeWhereCard(s, v) {
   const rows = list.slice(ui.trWherePage * 7, ui.trWherePage * 7 + 7).map((x) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 10px">
     <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.station)}</span><span class="soft nowrap" style="font-size:11px">${esc(x.system)} · ${nf(x.distance, 1)} al · ${x.ls != null ? `${nf(x.ls)} ls · ` : ''}${x.pad || '?'}${x.power ? ` · ${esc(x.powerState || '')}` : ''} · ${ageIso(x.updatedAt)}</span></span>
     <span style="display:flex;flex-direction:column;align-items:flex-end"><span class="num cyan" style="font-size:15px">${fmtCr(x.sell)}</span><span class="soft" style="font-size:11px">demanda ${nf(x.demand)}</span></span>
-    <button type="button" class="tab small" data-copy="1" data-name="${esc(x.system)}">Copiar</button>
+    ${trRowBtns(x, { comm: W.name, action: 'Vender' })}
   </div>`).join('');
   return `<section class="pn card" style="min-height:0;overflow:hidden">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="ti nowrap" style="font-size:16px">Dónde vender · ${esc(W.name)}</span><button type="button" class="tab small" data-trwhereclose="1">Volver</button></div>
@@ -2497,7 +2506,7 @@ function tradeRouteCard(s, v) {
     return `<div class="in" style="display:flex;flex-direction:column;gap:4px;padding:8px 12px;${i === at ? 'border-color:var(--amber);border-left:4px solid var(--amber)' : ''}">
       <span style="display:flex;justify-content:space-between;gap:8px"><span class="eb ${i === at ? 'amber' : 'dim'}">Tramo ${i + 1}${i === at ? ' · estás aquí' : ''}</span><span class="num cyan" style="font-size:15px">+${fmtCr(h.profit)}</span></span>
       <span class="soft nowrap" style="font-size:12px">${esc(h.from.station)} (${esc(h.from.system)})</span>
-      <span style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="va nowrap" style="font-size:14px">→ ${esc(h.to.station)} · ${esc(h.to.system)}</span><button type="button" class="tab small" data-copy="1" data-name="${esc(h.to.system)}">Copiar</button></span>
+      <span style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="va nowrap" style="font-size:14px">→ ${esc(h.to.station)} · ${esc(h.to.system)}</span>${trRowBtns({ system: h.to.system, station: h.to.station, distance: h.distance })}</span>
       <span class="soft" style="font-size:12px">${h.goods.map((g) => `${esc(g.name)} ×${nf(g.amount)} (${fmtCr(g.buy)} → ${fmtCr(g.sell)})`).join(' · ')} · ${nf(h.distance, 1)} al${h.to.ls != null ? ` · ${nf(h.to.ls)} ls` : ''}</span>
     </div>`;
   }).join('');
@@ -2563,7 +2572,7 @@ function tradeBuyCard(s, v) {
       const rows = all.slice(ui.trBuyPage * BUY_PAGE, (ui.trBuyPage + 1) * BUY_PAGE).map((x) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 10px">
         <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.station)}</span><span class="soft nowrap" style="font-size:11px">${esc(x.system)} · ${nf(x.distance, 1)} al · ${x.ls != null ? `${nf(x.ls)} ls · ` : ''}${x.pad || '?'}${x.carrier ? ' · carrier' : x.planetary ? ' · superficie' : ''} · ${ageIso(x.updatedAt)}</span></span>
         <span style="display:flex;flex-direction:column;align-items:flex-end"><span class="num cyan" style="font-size:15px">${x.price ? fmtCr(x.price) : '—'}</span><span class="soft" style="font-size:11px">stock ${nf(x.supply)}</span></span>
-        <button type="button" class="tab small" data-copy="1" data-name="${esc(x.system)}">Copiar</button>
+        ${trRowBtns(x, { price: x.price, supply: x.supply, comm: label(B.sel) })}
       </div>`).join('');
       list = rows ? `<div style="display:flex;flex-direction:column;gap:4px">${rows}</div><span style="display:flex;justify-content:flex-end">${pager2('trbuy', ui.trBuyPage, pages)}</span>` : '<div class="empty" style="font-size:14px">Ninguna estación cercana la vende con estos filtros. Prueba a quitar alguno.</div>';
     }
@@ -2573,7 +2582,8 @@ function tradeBuyCard(s, v) {
     ${trSideTabs()}
     ${input}
     ${body}
-    <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">De la más cercana a ${esc(s.location.system || 'tu sistema')}. Precios y existencias de Spansh: fíjate en la antigüedad. «Copiar» copia el sistema para pegarlo en el mapa galáctico.</span>
+    <span style="margin-top:auto">${plotLine()}</span>
+    <span class="soft" style="font-size:12px;line-height:1.35">De la más cercana a ${esc(s.location.system || 'tu sistema')}. Precios y existencias de Spansh: fíjate en la antigüedad. «Ruta» traza la ruta a ese sistema; «Copiar» copia el sistema.</span>
   </section>`;
 }
 async function tradeWhere(key, name, min, merits) {
@@ -3466,7 +3476,7 @@ function finalStrip(s) {
   if (!f) return '';
   return `<div class="in" style="padding:10px 12px;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;border-color:#5a4524">
       ${f.icon ? `<img src="icons/${f.icon}.png" alt="" style="width:40px;height:40px;object-fit:contain">` : '<span></span>'}
-      <span style="display:flex;flex-direction:column;min-width:0"><span class="eb amber" style="font-size:10px">Destino final</span><span class="va nowrap" style="font-size:16px">${esc(siteName(f.station))} <span class="soft">· ${esc(f.system)}</span></span>${f.commodity ? `<span class="eb" style="font-size:10px">Comprar ${esc(f.commodity)}</span>` : ''}</span>
+      <span style="display:flex;flex-direction:column;min-width:0"><span class="eb amber" style="font-size:10px">Destino final</span><span class="va nowrap" style="font-size:16px">${esc(siteName(f.station))} <span class="soft">· ${esc(f.system)}</span></span>${f.commodity ? `<span class="eb" style="font-size:10px">${f.action || 'Comprar'} ${esc(f.commodity)}</span>` : ''}</span>
       <button type="button" class="pg" data-finalclear="1" title="Olvidar destino" style="width:auto;padding:0 8px">✕</button>
     </div>`;
 }
@@ -3482,7 +3492,7 @@ function arrivedCard(s) {
         <span style="display:flex;flex-direction:column;min-width:0"><span class="ti nowrap" style="font-size:28px">${esc(siteName(f.station))}</span><span class="eb">${esc(f.label || '')} · ${esc(f.system)}</span></span>
       </div>
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
-        ${stat('Distancia', f.ls != null ? `${nf(f.ls, 0)} ls` : '—', 'cyan')}${stat('Plataforma', f.pad || '?', f.pad === 'L' ? 'amber' : '')}${stat('Comprar', esc(f.commodity || '—'))}
+        ${stat('Distancia', f.ls != null ? `${nf(f.ls, 0)} ls` : '—', 'cyan')}${stat('Plataforma', f.pad || '?', f.pad === 'L' ? 'amber' : '')}${stat(f.action || 'Comprar', esc(f.commodity || '—'))}
       </div>
       ${f.supply != null ? `<span class="eb soft">Stock ${nf(f.supply)} t · ${nf(f.price)} cr/t</span>` : ''}
       <span class="eb dim">Selecciónala en el panel izquierdo › Navegación</span>
@@ -4068,6 +4078,14 @@ document.addEventListener('pointerdown', (ev) => {
       ui.finalDest = { station: d.name, system: clean(d.system), label: 'Construcción' };
       window.edbubble.plot(clean(d.system), 0);
     }
+    return;
+  }
+  const tpl = ev.target.closest('button[data-trplot]');
+  if (tpl && !tpl.disabled) {
+    ev.preventDefault();
+    const d = tpl.dataset; const num = (x) => (x != null && x !== '' ? Number(x) : null);
+    ui.finalDest = { station: d.st || null, system: d.sys, ls: num(d.ls), pad: d.pad || null, commodity: d.comm || null, action: d.action || (d.comm ? 'Comprar' : null), price: num(d.price), supply: num(d.supply), label: 'Comercio' };
+    window.edbubble.plot(d.sys, num(d.dist) || 0);
     return;
   }
   const mpl = ev.target.closest('button[data-mkplot]');
