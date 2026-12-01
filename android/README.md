@@ -14,7 +14,7 @@ Requisitos: Android 7.0 o superior. La tablet y el PC en la misma red.
 
 ### Opción A · GitHub Actions (sin instalar nada)
 
-1. Mueve `android/android-apk.yml` a `.github/workflows/android-apk.yml` (en la raíz del repo) y sube el repo con la carpeta `android/`.
+1. La receta ya está en el repo: `.github/workflows/android-apk.yml`. Se lanza sola cada vez que cambia `android/`.
 2. En GitHub: **Actions › APK Android › Run workflow**.
 3. Al terminar, descarga el artefacto **ED-BUBBLE-tablet-apk** (un zip con `ED-BUBBLE-tablet.apk`).
 4. Con una etiqueta `apk-v0.1.0` la APK se publica además en Releases (prerelease).
