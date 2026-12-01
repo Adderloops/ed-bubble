@@ -30,7 +30,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      # El SDK de Android ya viene instalado en ubuntu-latest ($ANDROID_HOME); Gradle descarga
+      # solo la plataforma y las build-tools que falten.
+      - name: SDK de Android
+        run: echo "sdk.dir=$ANDROID_HOME" > android/local.properties
 
       - uses: gradle/actions/setup-gradle@v4
         with:
