@@ -342,7 +342,13 @@ function view(state) {
     cmdr: require('./cmdr').view(state),
     carrier: require('./carrier').view(state),
     fuelPlan: require('./fuel').fuelPlan(state),
-    surfaceNav: require('./geo').surfaceNav(state.status, state.surfaceTarget),
+    // brújula: el destino que tienes fijado en el juego (puerto o asentamiento de superficie) manda; si no, tus coordenadas
+    ...(() => {
+      const geo = require('./geo');
+      const g = geo.gameTarget(state);
+      const t = g || state.surfaceTarget;
+      return { surfaceNav: geo.surfaceNav(state.status, t), navTarget: t ? { kind: g ? 'game' : 'manual', name: g ? g.name : null, body: t.body || null } : null };
+    })(),
   };
 }
 

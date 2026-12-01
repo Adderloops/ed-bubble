@@ -36,11 +36,13 @@ const ui = {
   finalDest: null, // estación de destino final: { station, system, ls, pad, icon, label, commodity, supply, price }
   plot: null, // { running, target, text, ok, error }
   extOk: null, // última consulta a Spansh: true / false
-  prefs: { autoJump: true, jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true }, rigMin: 75, startSection: 'puente', lastSection: 'puente', alerts: { dock: true, fuelRoute: true }, fullscreen: false },
+  prefs: { autoJump: true, jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true }, rigMin: 75, startSection: 'puente', lastSection: 'puente', alerts: { dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true }, fullscreen: false, skin: 'aura', eddn: { enabled: true, radius: 40 }, web: { enabled: false } },
+  watchSel: null, watchPage: 0, watchLogPage: 0, livePage: 0, livePick: null, liveList: [], eddnSt: null, // datos en vivo (EDDN)
   exoBodyPage: 0, exoKnownPage: 0, exoSysPage: 0, // Exobiología
   trTab: 'cargo', trPage: 0, trWhere: null, trWherePage: 0, trRoute: null, trRoutePage: null, trSide: 'route', trBuy: { q: '', sel: null, large: null, surface: true, carriers: false, cargo: false, page: 0 }, trBuyPage: 0, // Comercio
   xTab: 'all', xBodyPage: 0, xCartoPage: 0, xBioPage: 0, xNrPage: 0, nrDest: '', nrSug: [], nr: null, // Exploración
   displays: null, info: null, // Ajustes: pantallas conectadas y datos de la app
+  web: null, // Ajustes: cliente web para tablet (dirección, PIN, tablets conectadas)
 };
 
 /** Cambia un ajuste y lo guarda (settings.json). */
@@ -50,6 +52,37 @@ function setPref(key, value) {
   if (key === 'autoJump') { ui.autoJump = value; if (value) ui.lastModeKey = null; }
   render();
   if (window.edbubble && window.edbubble.setSetting) window.edbubble.setSetting(key, value).then((p) => { if (p) { ui.prefs = p; ui.autoJump = p.autoJump; render(); } });
+}
+/* ---------- Skins (aspecto) ---------- */
+const SKINS = [
+  { id: 'aura', label: 'Start Blue', sub: 'Por defecto', sw: ['#0e2036', '#f0a443', '#49c7e8'] },
+  { id: 'bridge', label: 'Command Bridge', sub: 'Ámbar cálido', sw: ['#15120e', '#ff9a2e', '#58c9e6'] },
+  { id: 'holo', label: 'Holographic', sub: 'Holograma azul', sw: ['#0a2a4c', '#5fd0ff', '#8fdcff'] },
+  { id: 'industrial', label: 'Industrial', sub: 'Metal y naranja', sw: ['#1b1f24', '#f28c28', '#43c6d8'] },
+  { id: 'phosphor', label: 'Fósforo', sub: 'Verde de terminal', sw: ['#04100a', '#3dff8f', '#b7ffd6'] },
+  { id: 'amethyst', label: 'Amatista', sub: 'Violeta y dorado', sw: ['#1a1030', '#b48cff', '#f2c14e'] },
+  { id: 'neon', label: 'Neón', sub: 'Magenta y lima eléctricos', sw: ['#160a33', '#ff2fd0', '#b6ff3c'] },
+  { id: 'nave', label: 'Nave', sub: 'HUD de nave (en desarrollo)', sw: ['#0c3a52', '#39d5ff', '#ff4d6d'] },
+];
+/** Iconos del menú lateral (los muestra la skin Nave). */
+const NAV_ICONS = {"puente": "M12 3L19 20L12 16L5 20Z", "vuelo": "M12 3c1 0 1.5 1 1.5 2.5V10l7 4v2l-7-2v4l2 1.5V21l-3.5-1-3.5 1v-1.5l2-1.5v-4l-7 2v-2l7-4V5.5C10.5 4 11 3 12 3z", "orbita": "M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M3.5 16.5c-1-1.7 3-5 8.5-7.5s9.8-2.8 10.5-1.1-3 5-8.5 7.5-9.8 2.8-10.5 1.1z", "combate": "M4 4l10 10M20 4L10 14M3 3h3M3 3v3M21 3h-3M21 3v3M8 16l-3 3M16 16l3 3M6 14l4 4M18 14l-4 4", "equipo": "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z", "srv": "M5 4h14v5H5zM5 10h14v5H5zM5 16h14v4H5zM8 6.5h.01M8 12.5h.01M8 18h.01", "navegacion": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M16 8l-2.5 6L8 16l2.5-6z", "exploracion": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0", "estacion": "M8 7h8v10H8zM12 3v4M12 17v4M4 12h4M16 12h4M10 10h4M10 14h4", "apie": "M10 3h4v8c0 1 2 2 2 4v1H9v-6c0-1 1-2 1-3zM9 19h7v2H9z", "powerplay": "M13 2L4 14h7l-1 8 9-12h-7z", "comercio": "M5 20v-8M10 20V8M15 20v-10M20 20V4M3 21h19", "mineria": "M14.5 12.5l-8 8a1.4 1.4 0 0 1-2-2l8-8M15.7 4.3A12.5 12.5 0 0 0 5.5 3a1 1 0 0 0 .1 1.7 22 22 0 0 1 6.3 3.4M17.7 3.7a1 1 0 0 0-1.4 0l-4.6 4.6a1 1 0 0 0 0 1.4l2.6 2.6a1 1 0 0 0 1.4 0l4.6-4.6a1 1 0 0 0 0-1.4zM19.7 8.3a12.5 12.5 0 0 1 1.3 10.2 1 1 0 0 1-1.7-.1 22 22 0 0 0-3.4-6.3", "exobiologia": "M7 3c0 5 10 7 10 12 0 3-2 5-2 6M17 3c0 5-10 7-10 12 0 3 2 5 2 6M8 7h8M8 17h8", "colonizacion": "M3 19h18M5 19a7 7 0 0 1 14 0M9 14l1.5 1M14 13.5l1 1.5M12 10.5v1", "cmdr": "M12 2l8.5 5v10L12 22l-8.5-5V7zM12 8l3.5 2v4L12 16l-3.5-2v-4z", "ingenieros": "M6 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M14.5 9a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 14.5c2.8 0 5 2 5 5.5", "carrier": "M2 15h20l-3 3H5zM6 15l2-3h8l2 3M10 12v-2h4v2", "camara": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M14.3 8l5.7 9.9M9.7 8h11.4M7.4 12l5.7-9.9M9.7 16L4 6.1M14.3 16H2.9M16.6 12l-5.7 9.9", "utilidades": "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0", "controles": "M4 6h4M12 6h8M4 12h10M18 12h2M4 18h2M10 18h10M8 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0"};
+/** Renders de naves y vehículos: obra original de Carlos (CMDR Adder), © todos los derechos reservados. Tipo del Journal → archivo en renderer/ships/. */
+const SHIP_RENDERS = {"adder": "adder.png", "typex_3": "alliance-challenger.png", "typex": "alliance-chieftain.png", "typex_2": "alliance-crusader.png", "anaconda": "anaconda.png", "asp": "asp-explorer.png", "asp_scout": "asp-scout.png", "belugaliner": "beluga-liner.png", "cobramkiii": "cobra-mk-iii.png", "cobramkiv": "cobra-mk-iv.png", "diamondbackxl": "diamondback-explorer.png", "diamondback": "diamondback-scout.png", "dolphin": "dolphin.png", "eagle": "eagle-mk-ii.png", "federation_dropship_mkii": "federal-assault-ship.png", "federation_corvette": "federal-corvette.png", "federation_dropship": "federal-dropship.png", "federation_gunship": "federal-gunship.png", "ferdelance": "fer-de-lance.png", "hauler": "hauler.png", "empire_trader": "imperial-clipper.png", "empire_courier": "imperial-courier.png", "cutter": "imperial-cutter.png", "empire_eagle": "imperial-eagle.png", "independant_trader": "keelback.png", "krait_mkii": "krait-mk-ii.png", "krait_light": "krait-phantom.png", "mamba": "mamba.png", "orca": "orca.png", "python": "python.png", "testbuggy": "scarab.png", "combat_multicrew_srv_01": "scorpion.png", "sidewinder": "sidewinder-mk-i.png", "type9_military": "type-10-defender.png", "type6": "type-6-transporter.png", "type7": "type-7-transporter.png", "type9": "type-9-heavy.png", "viper": "viper-mk-iii.png", "viper_mkiv": "viper-mk-iv.png", "vulture": "vulture.png", "explorer_nx": "caspian-explorer.png", "cobramkv": "cobra-mk-v.png", "corsair": "corsair.png", "smallcombat01_nx": "kestrel-mk-ii.png", "mandalay": "mandalay.png", "panthermkii": "panther-clipper-mk-ii.png", "python_nx": "python-mk-ii.png", "lakonminer": "type-11-prospector.png", "type8": "type-8-transporter.png", "type10": "type-10-defender.png"};
+function shipRender(type) {
+  const f = SHIP_RENDERS[String(type || '').toLowerCase()];
+  return f ? `<img class="ship-img" src="ships/${f}" alt="">` : '';
+}
+/** Render por nombre ("Federal Assault Ship" → federal-assault-ship.png), para naves de las que solo llega el nombre. */
+const RENDER_BY_SLUG = Object.fromEntries(Object.values(SHIP_RENDERS).map((f) => [f.replace(/\.png$/, ''), f]));
+function shipRenderByName(name) {
+  const slug = String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const f = RENDER_BY_SLUG[slug] || SHIP_RENDERS[slug.replace(/-/g, '_')];
+  return f ? `<img class="ship-img" src="ships/${f}" alt="">` : '';
+}
+/** Pone la skin elegida en el <body> (Start Blue, id 'aura', no lleva atributo: es el estilo base). */
+function applySkin() {
+  const id = (ui.prefs && ui.prefs.skin) || 'aura';
+  if (id === 'aura') delete document.body.dataset.skin; else if (document.body.dataset.skin !== id) document.body.dataset.skin = id;
 }
 /** ¿Se salta solo a la sección de esta situación? */
 function jumpAllowed(key) {
@@ -68,6 +101,8 @@ function loadSettingsInfo() {
   if (!window.edbubble || !window.edbubble.displays) return;
   window.edbubble.displays().then((d) => { ui.displays = d; render(); });
   window.edbubble.info().then((i) => { ui.info = i; render(); });
+  if (window.edbubble.eddnStatus) window.edbubble.eddnStatus().then((st) => { ui.eddnSt = st; render(); });
+  if (window.edbubble.webInfo) window.edbubble.webInfo().then((w) => { ui.web = w; render(); });
 }
 
 /* ---------- utilidades ---------- */
@@ -99,6 +134,40 @@ const ES = { Independent: 'Independiente', Federation: 'Federación', Empire: 'I
   'Class I gas giant': 'Gigante gaseoso clase I', 'Class II gas giant': 'Gigante gaseoso clase II', 'Class III gas giant': 'Gigante gaseoso clase III', 'Class IV gas giant': 'Gigante gaseoso clase IV', 'Class V gas giant': 'Gigante gaseoso clase V' };
 const tr = (v) => (v == null ? '—' : ES[v] || v);
 
+/** Retraso negativo de animación según el reloj: las animaciones CSS no se reinician en cada render. */
+function phase(ms) { return `-${((Date.now() % ms) / 1000).toFixed(2)}s`; }
+
+/** Rueda de combustible (solo se ve en la skin Nave): 40 marcas en 270°, anillo interior girando. */
+function fuelWheel(f) {
+  const C = 84, R = 66, n = 40;
+  const ratio = f.ratio == null ? 0 : Math.max(0, Math.min(1, f.ratio));
+  const lit = Math.round(ratio * n);
+  const low = ratio < 0.25;
+  let ticks = '';
+  for (let i = 0; i < n; i++) {
+    const a = (135 + (270 * i) / (n - 1)) * Math.PI / 180;
+    const big = i % 5 === 0;
+    const r1 = R - (big ? 15 : 10);
+    const on = i < lit;
+    ticks += `<line class="${on ? (low ? 'fw-on fw-low' : 'fw-on') : 'fw-off'}${on && i === lit - 1 ? ' fw-tip' : ''}" x1="${(C + Math.cos(a) * r1).toFixed(1)}" y1="${(C + Math.sin(a) * r1).toFixed(1)}" x2="${(C + Math.cos(a) * R).toFixed(1)}" y2="${(C + Math.sin(a) * R).toFixed(1)}"/>`;
+  }
+  return `<div class="fuel-wheel"><svg width="168" height="168" viewBox="0 0 168 168">
+    <circle class="fw-spin" cx="${C}" cy="${C}" r="${R - 24}" style="animation-delay:${phase(14000)}"/>
+    <circle class="fw-ring" cx="${C}" cy="${C}" r="${R + 6}"/>
+    ${ticks}
+    <text x="${C}" y="${C - 14}" text-anchor="middle" class="fw-lb">COMBUSTIBLE</text>
+    <text x="${C}" y="${C + 12}" text-anchor="middle" class="fw-num">${nf(f.main, 2)}</text>
+    <text x="${C}" y="${C + 30}" text-anchor="middle" class="fw-cap">/ ${nf(f.cap, 0)} t</text>
+  </svg></div>`;
+}
+
+/** Retículo de objetivo alrededor del render de la nave (solo skin Nave). */
+const RETICLE = `<svg class="reticle" viewBox="0 0 220 150" aria-hidden="true">
+  <path d="M4 26V4h22M194 4h22v22M216 124v22h-22M26 146H4v-22"/>
+  <path class="rt-tick" d="M110 4v8M110 138v8M4 75h8M208 75h8"/>
+  <line class="rt-scan" x1="14" y1="4" x2="206" y2="4"/>
+</svg>`;
+
 function seg(ratio, cls = 'on') {
   const n = ratio == null ? 0 : Math.round(Math.max(0, Math.min(1, ratio)) * 10);
   return `<div class="seg">${Array.from({ length: 10 }, (_, i) => `<span class="${i < n ? cls : ''}"></span>`).join('')}</div>`;
@@ -111,13 +180,18 @@ function renderHeader(s, v) {
   $('hdr-system').textContent = or(clean(s.location.system), 'Esperando al juego…');
   const a = v.alerts.filter((x) => !x.kind || ui.prefs.alerts[x.kind] !== false);
   $('hdr-alerts').innerHTML = a.length
-    ? `<span class="eb">Alertas</span>${a.map((x) => `<span class="alert ${x.level}"${x.level === 'info' ? ' data-goto="vuelo" title="Ver el esquema de atraque en Vuelo"' : ''}>${esc(x.text)}</span>`).join('')}`
+    ? `<span class="eb">Alertas</span>${a.map((x) => {
+      const go = x.goto || (x.level === 'info' ? 'vuelo' : null);
+      const title = x.title || (x.level === 'info' && !x.goto ? 'Ver el esquema de atraque en Vuelo' : '');
+      return `<span class="alert ${x.level}"${go ? ` data-goto="${go}"` : ''}${x.tab ? ` data-gotab="${esc(x.tab)}"` : ''}${title ? ` title="${esc(title)}"` : ''}${go && x.level !== 'info' ? ' style="cursor:pointer"' : ''}>${esc(x.text)}</span>`;
+    }).join('')}`
     : '<span class="eb dim">Alertas</span><span class="va soft" style="font-size:17px">Sin alertas activas</span>';
   const recent = s.connection.lastEventAt && (Date.now() - Date.parse(s.connection.lastEventAt) < 15 * 60 * 1000);
   const lamp = (on, label, title) => `<span class="eb lamp ${on ? 'cyan' : ''}" title="${esc(title)}"><span class="dot ${on ? 'on' : ''}"></span>${label}</span>`;
   $('hdr-lamps').innerHTML = lamp(s.connection.journal, 'Journal', s.connection.journalFile || 'Sin Journal')
     + lamp(s.connection.status && recent, 'Juego en vivo', recent ? 'Eventos en los últimos 15 min' : 'Sin eventos recientes')
-    + lamp(ui.extOk === true, 'Datos externos', ui.extOk === true ? 'Spansh responde' : ui.extOk === false ? 'Spansh no responde' : 'Sin consultas a Spansh todavía');
+    + lamp(ui.extOk === true, 'Datos externos', ui.extOk === true ? 'Spansh responde' : ui.extOk === false ? 'Spansh no responde' : 'Sin consultas a Spansh todavía')
+    + (v.live && v.live.enabled ? lamp(!!(v.live.status && v.live.status.connected), 'EDDN', liveStatusText(v.live)) : '');
 }
 
 function renderRail(v) {
@@ -131,7 +205,8 @@ function renderRail(v) {
     const dot = live === x.id ? '<span class="dot on"></span>' : '';
     const ico = pin ? PIN_ICON : '';
     const tip = x.built ? ` title="${pin ? 'Fijada: mantén pulsado 2 s para soltarla' : 'Mantén pulsado 2 s para fijar esta página'}"` : '';
-    return `<button type="button" class="nv${on}${pin}${x.home ? ' home' : ''}" data-sec="${x.id}"${dis}${tip}>${x.label}${ico || dot}</button>`;
+    const nic = NAV_ICONS[x.id] ? `<span class="nv-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${NAV_ICONS[x.id]}"></path></svg></span>` : '';
+    return `<button type="button" class="nv${on}${pin}${x.home ? ' home' : ''}" data-sec="${x.id}"${dis}${tip}>${nic}<span class="nv-lb">${x.label}</span>${ico || dot}</button>`;
   }).join('') + `<span class="note foot" id="autojump">${ui.pinned ? `Página fijada: <b class="cyan">${esc((SECTIONS.find((x) => x.id === ui.pinned) || {}).label || '')}</b> · el salto automático espera` : `Salto automático a la sección: <b class="${ui.autoJump ? 'cyan' : 'dim'}">${ui.autoJump ? 'activado' : 'desactivado'}</b>`}</span>`;
   // solo se repinta si cambia: así la barra de la pulsación larga no se reinicia cada segundo
   if (html !== ui.railHtml) {
@@ -244,7 +319,7 @@ function routeCard(r, perPage) {
     return `<div class="in row" style="grid-template-columns:38px 36px minmax(0,1fr) 78px;height:40px;${mark}">
       <span class="num" style="padding-left:8px;font-size:13px;color:${l.here ? 'var(--amber)' : next ? 'var(--cyan)' : 'var(--eb)'}">${String(l.index).padStart(2, '0')}</span>
       <span class="starc ${l.scoopable === false ? 'no' : l.scoopable == null ? 'unk' : ''}" style="width:24px;height:24px;font-size:11px">${esc(or(l.starClass, '?')).slice(0, 2)}</span>
-      <span class="va nowrap" style="font-size:15px">${esc(l.system)}</span>
+      <span class="va nowrap" style="font-size:15px">${esc(l.system)}${routeLiveBadge(l.system)}</span>
       <span class="num" style="text-align:right;padding-right:10px;font-size:14px">${l.here ? 'aquí' : `${nf(l.distance, 1)} al`}</span></div>`;
   }).join('');
   const pager = pages > 1 ? `<span style="display:flex;align-items:center;gap:8px"><button type="button" class="pg" data-pager="route" data-d="-1" ${ui.routePage === 0 ? 'disabled' : ''}>‹</button><span class="num soft" style="font-size:13px">${ui.routePage + 1}/${pages}</span><button type="button" class="pg" data-pager="route" data-d="1" ${ui.routePage >= pages - 1 ? 'disabled' : ''}>›</button></span>` : '';
@@ -256,6 +331,15 @@ function routeCard(r, perPage) {
     <span class="eb nowrap" style="font-size:11px">Destino · <span class="va" style="letter-spacing:0;text-transform:none;font-size:14px;color:var(--text,#fff)">${esc(r.destination)}</span></span>
     <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${rows}</div>
   </div>`;
+}
+
+/** Lo que otros comandantes han escaneado hace poco en un sistema de la ruta (EDDN). */
+function routeLiveBadge(name) {
+  const R = ui.snap && ui.snap.view.live && ui.snap.view.live.route;
+  const x = R && R[String(name || '').toLowerCase()];
+  if (!x || (!x.notable.length && !x.bio)) return '';
+  const tags = [...x.notable, ...(x.bio ? [`Bio ×${x.bioSignals}`] : [])];
+  return ` <span class="eb cyan" style="font-size:10px;letter-spacing:.04em" title="${esc(`Escaneado por otros (EDDN) ${liveAgo(x.t)}: ${tags.join(', ')}${x.bio ? ` (${x.bio} cuerpo${x.bio === 1 ? '' : 's'} con señales biológicas)` : ''}`)}">${esc(tags.slice(0, 2).join(' · '))}${tags.length > 2 ? ' …' : ''}</span>`;
 }
 
 /* ---------- revisión de controles (Puente de mando) ---------- */
@@ -359,6 +443,25 @@ const INDICATORS = [
   ['En peligro', 'isInDanger', 1], ['Interdictado', 'isBeingInterdicted', 1], ['Saltando FSD', 'isFSDJump'], ['SRV luces lar.', 'isSRVHighBeam'], ['Alt. radio medio', 'isAltitudeFromAverageRadius'],
 ];
 const TOGGLES = [['Tren aterr.', 'isLandingGearDown', 'gear'], ['FA off', 'isFlightAssistOff', 'fa'], ['Armamento', 'areHardpointsDeployed', 'hardpoints'], ['Luces', 'areLightsOn', 'lights'], ['Recolector', 'isCargoScoopDeployed', 'scoop'], ['Visión noct.', 'isNightVision', 'nightvision']];
+const TOGGLE_ICONS = {
+  gear: 'M5 19h14M8 19l2-6h4l2 6M12 13V5',
+  fa: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M6 6l12 12',
+  hardpoints: 'M4 15l8-8 8 8M8 15v4M16 15v4M12 7v12',
+  lights: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+  scoop: 'M5 9h14v10H5zM9 9V5h6v4M12 12v4M10 14l2 2 2-2',
+  nightvision: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12zM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+  srv_brake: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M10 16V8h3a2 2 0 0 1 0 4h-3',
+  srv_assist: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12v8M12 12l7-2M12 12l-7-2',
+  srv_turret: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 2v6M12 16v6M2 12h6M16 12h6',
+  srv_lights: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+  srv_scoop: 'M5 9h14v10H5zM9 9V5h6v4M12 12v4M10 14l2 2 2-2',
+  srv_analysis: 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M16 16l5 5',
+};
+/** Icono hexagonal de los interruptores (solo se ve en la skin Nave). */
+function toggleHex(id) {
+  const d = TOGGLE_ICONS[id];
+  return `<span class="hxw"><span class="hxb"></span><span class="hxo"><span class="hxi">${d ? `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>` : ''}</span></span></span>`;
+}
 const ACTIONS = [['Disipador de calor', 'heatsink'], ['Modo silencioso', 'silent'], ['Expulsar carga', 'eject'], ['Siguiente sistema', 'nextsys'], ['Solicitar atraque', 'dock']];
 
 const ERRORS = {
@@ -412,7 +515,7 @@ function screenVuelo(s, v) {
   const docking = s.docking.active;
   const showDiagram = docking && (DIAGRAM_TYPES.has(s.docking.stationType) || /dodec/i.test(s.docking.stationType || ''));
   const inds = INDICATORS.map(([l, k, w]) => `<span class="chip ${fl[k] ? (w ? 'warnon' : 'on') : ''}"><span class="dot ${fl[k] ? (w ? 'warn' : 'on') : ''}"></span>${l}</span>`).join('');
-  const toggles = TOGGLES.map(([l, k, id]) => { const a = actAttrs(id); return `<button type="button" class="ctl ${fl[k] ? 'on' : ''}${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}"><span style="display:flex;align-items:center;gap:8px"><span class="dot ${fl[k] ? 'on' : ''}"></span>${l}</span>${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
+  const toggles = TOGGLES.map(([l, k, id]) => { const a = actAttrs(id); return `<button type="button" class="ctl ${fl[k] ? 'on' : ''}${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${toggleHex(id)}<span class="ctl-lb" style="display:flex;align-items:center;gap:8px"><span class="dot ${fl[k] ? 'on' : ''}"></span>${l}</span>${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
   const actions = ACTIONS.map(([l, id]) => { const a = actAttrs(id); return `<button type="button" class="act${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${l}${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
   const dock = s.docking;
   const dockCard = docking ? `
@@ -451,8 +554,9 @@ function screenVuelo(s, v) {
   return `
   <div style="display:grid;grid-template-columns:minmax(0,1fr) 560px;gap:12px;min-height:0">
    <main style="display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0">
-    <section class="pn hero" style="grid-template-columns:minmax(0,1fr) 340px">
+    <section class="pn hero vuelo-hero" style="grid-template-columns:minmax(0,1fr) 340px">
       <div style="display:flex;flex-direction:column;gap:8px;min-width:0"><span class="eb" style="display:flex;align-items:center;gap:8px"><span class="dot on"></span>Modo de vuelo</span><span class="ti title">${esc(v.mode.label)}</span></div>
+      <div class="ship-slot">${RETICLE}${shipRender(s.ship.type)}</div>
       <div class="in accent kv" style="padding:12px 14px">
         <span class="eb" style="font-size:10px">Nave</span><span class="va nowrap" style="font-size:15px">${esc(or(s.ship.name))} · ${esc(shipName(s.ship.type, s.ship.typeLocalised))}</span>
         <span class="eb" style="font-size:10px">Alcance máximo</span><span class="num">${nf(s.ship.maxJumpRange, 2)} al</span>
@@ -467,17 +571,18 @@ function screenVuelo(s, v) {
       </div>
       <div style="display:flex;flex-direction:column;gap:10px">
         <div style="display:flex;justify-content:space-between"><span class="ti" style="font-size:16px">Interruptores</span>${feedbackLine()}</div>
-        <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px">${toggles}</div>
+        <div class="tg-grid" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px">${toggles}</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px">
         <span class="ti" style="font-size:16px">Acciones</span>
         <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px">${actions}</div>
       </div>
     </section>
-    <section class="pn card">
-      <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="ti" style="font-size:16px">Combustible</span><span class="num" style="font-size:30px">${nf(f.main, 2)} <span class="soft" style="font-size:18px">/ ${nf(f.cap, 0)} t</span></span></div>
+    <section class="pn card fuel-pn">
+      <div class="fuel-head" style="display:flex;justify-content:space-between;align-items:baseline"><span class="ti" style="font-size:16px">Combustible</span><span class="num" style="font-size:30px">${nf(f.main, 2)} <span class="soft" style="font-size:18px">/ ${nf(f.cap, 0)} t</span></span></div>
+      ${fuelWheel(f)}
       ${seg(f.ratio, f.ratio != null && f.ratio < 0.25 ? 'warn' : 'on').replace('height: 12px', 'height:18px')}
-      <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px">
+      <div class="fuel-stats" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px">
         ${stat('Reserva', `${nf(f.reservoir, 2)} t`)}${stat('Último salto', f.lastUsed != null ? `${nf(f.lastUsed, 2)} t` : '—')}${stat('Distancia últ.', f.lastDistance != null ? `${nf(f.lastDistance, 2)} al` : '—')}
         ${stat(f.jumpsAtMax ? 'Saltos a alcance máx.' : 'Saltos con esto', f.jumpsLeft != null ? `≈ ${f.jumpsLeft}` : '—')}${stat('Recogida', f.scooping ? 'Activa' : 'Inactiva', f.scooping ? 'cyan' : 'dim')}${stat('Hasta destino', r.legs.length ? `${r.jumps} saltos` : 'Sin ruta', r.legs.length ? '' : 'dim')}
       </div>
@@ -518,12 +623,13 @@ function routeGraph(r, width, big = true) {
     <defs><filter id="rg-glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
     <line x1="${pad}" y1="${y}" x2="${xc.toFixed(1)}" y2="${y}" stroke="#4d6a52" stroke-width="4" stroke-linecap="round"/>
     <line x1="${xc.toFixed(1)}" y1="${y}" x2="${xe.toFixed(1)}" y2="${y}" stroke="#2a7fa3" stroke-width="4" stroke-linecap="round"/>
+    <line class="rg-todo" x1="${xc.toFixed(1)}" y1="${y}" x2="${xe.toFixed(1)}" y2="${y}" style="animation-delay:${phase(1400)}"/>
     ${nodes}
     <circle cx="${pad}" cy="${y}" r="5" fill="#06101c" stroke="#7d9a6a" stroke-width="2"/>
-    ${xn != null && ci + 1 < legs.length - 1 ? `<circle cx="${xn.toFixed(1)}" cy="${y}" r="${big ? 8 : 6}" fill="#06101c" stroke="${col(legs[ci + 1])}" stroke-width="2.5" filter="url(#rg-glow)"/><circle cx="${xn.toFixed(1)}" cy="${y}" r="2.5" fill="${col(legs[ci + 1])}"/>` : ''}
+    ${xn != null && ci + 1 < legs.length - 1 ? `<circle class="rg-next" cx="${xn.toFixed(1)}" cy="${y}" r="${big ? 8 : 6}" style="animation-delay:${phase(1600)}" fill="#06101c" stroke="${col(legs[ci + 1])}" stroke-width="2.5" filter="url(#rg-glow)"/><circle cx="${xn.toFixed(1)}" cy="${y}" r="2.5" fill="${col(legs[ci + 1])}"/>` : ''}
     <circle cx="${xe.toFixed(1)}" cy="${y}" r="${big ? 9 : 7}" fill="#06101c" stroke="${col(end)}" stroke-width="2"/><circle cx="${xe.toFixed(1)}" cy="${y}" r="${big ? 4 : 3}" fill="${col(end)}"/>
     <g filter="url(#rg-glow)"><circle cx="${xc.toFixed(1)}" cy="${y}" r="${big ? 7 : 5.5}" fill="#f0a443"/></g>
-    <path d="M${(xc - 5).toFixed(1)} ${y - (big ? 15 : 12)}l5 6l5 -6z" fill="#f0a443"/>
+    <path class="rg-ship" d="M${(xc - 5).toFixed(1)} ${y - (big ? 15 : 12)}l5 6l5 -6z" fill="#f0a443" style="animation-delay:${phase(1200)}"/>
     <text x="${pad - 4}" y="${H - 4}" font-family="Share Tech Mono" font-size="${fs}" fill="#7f9bb8">${big ? nm(legs[0].system, 26) : 'origen'}</text>
     <text x="${(xe + 4).toFixed(1)}" y="${H - 4}" text-anchor="end" font-family="Share Tech Mono" font-size="${fs}" fill="#cfe3f5">${big ? nm(end.system, 26) + ' · ' : ''}${nf(r.fullDistance, 1)} al</text>
   </svg>`;
@@ -605,7 +711,7 @@ function screenNavegacion(s, v) {
       return `<div class="in row" style="grid-template-columns:52px 44px minmax(0,1fr) 150px 110px 120px;height:44px;${mark}${short ? 'background:rgba(255,75,75,.08);' : ''}">
         <span class="num" style="padding-left:12px;color:${l.here ? 'var(--amber)' : next ? 'var(--cyan)' : 'var(--eb)'}">${String(l.index).padStart(2, '0')}</span>
         <span class="starc ${l.scoopable === false ? 'no' : l.scoopable == null ? 'unk' : ''}">${esc(or(l.starClass, '?')).slice(0, 3)}</span>
-        <span class="va nowrap" style="font-size:17px">${esc(l.system)}${l.here ? ' <span class="eb amber" style="font-size:10px">aquí</span>' : next ? ' <span class="eb cyan" style="font-size:10px">siguiente</span>' : ''}${fp && fp.shortAt === l.index ? ' <span class="eb red" style="font-size:10px">sin combustible</span>' : ''}${fp && !fp.ok && ui.fuelStops[l.system] ? ' <span class="eb yellow" style="font-size:10px">⛽ repostar</span>' : ''}</span>
+        <span class="va nowrap" style="font-size:17px">${esc(l.system)}${l.here ? ' <span class="eb amber" style="font-size:10px">aquí</span>' : next ? ' <span class="eb cyan" style="font-size:10px">siguiente</span>' : ''}${fp && fp.shortAt === l.index ? ' <span class="eb red" style="font-size:10px">sin combustible</span>' : ''}${fp && !fp.ok && ui.fuelStops[l.system] ? ' <span class="eb yellow" style="font-size:10px">⛽ repostar</span>' : ''}${routeLiveBadge(l.system)}</span>
         ${fuelCol(l)}
         <span class="num" style="text-align:right">${l.here ? '—' : `${nf(l.distance, 2)} al`}</span>
         <span class="num soft" style="text-align:right;padding-right:14px">${nf(cum[l.index], 1)} al</span></div>`;
@@ -703,6 +809,11 @@ function stationImg(icon, opts, size) {
     // terminada en el juego aunque Spansh aún la tenga como construcción
     if (d && (d.complete || (d.progress || 0) >= 1)) { building = false; title = d.build ? d.build.name : title; } else title = d && d.build ? `En construcción: ${d.build.name}` : 'En construcción';
   }
+  else {
+    // terminada y tuya: el icono de lo que se construyó (Spansh aún no sabe el tipo exacto)
+    const d = /^Estación (de superficie|orbital)$/.test(opts.label || '') ? depotByName(opts.name) : null;
+    if (d && d.build) { icon = d.build.icon; title = d.build.name; }
+  }
   if (!icon) return '';
   return `<img src="icons/${icon}.png" alt="" class="stimg${building ? ' building' : ''}" title="${esc(title)}" style="width:${size}px;height:${size}px;object-fit:contain">`;
 }
@@ -713,7 +824,7 @@ function trRowBtns(x, extra) {
   const dis = here || (ui.plot && ui.plot.running) || !plotReady();
   const tip = here ? 'Ya estás en ese sistema' : !plotReady() ? 'Tienes que asignar en el juego las teclas para trazar ruta: mira Teclas pendientes en Ajustes' : `Trazar ruta a ${x.system}`;
   const d = (k, val) => (val != null && val !== '' ? ` data-${k}="${esc(String(val))}"` : '');
-  return `<span style="display:flex;gap:4px"><button type="button" class="tab small" data-trplot="1"${d('sys', x.system)}${d('st', x.station)}${d('dist', x.distance)}${d('ls', x.ls)}${d('pad', x.pad)}${d('price', extra && extra.price)}${d('supply', extra && extra.supply)}${d('comm', extra && extra.comm)}${d('action', extra && extra.action)} ${dis ? 'disabled' : ''} title="${esc(tip)}">${here ? 'Aquí' : 'Ruta'}</button><button type="button" class="tab small" data-copy="1" data-name="${esc(x.system)}" title="Copiar el sistema">Copiar</button></span>`;
+  return `<span style="display:flex;gap:4px"><button type="button" class="tab small" data-trplot="1"${d('sys', x.system)}${d('st', x.station)}${d('dist', x.distance)}${d('ls', x.ls)}${d('pad', x.pad)}${d('price', extra && extra.price)}${d('supply', extra && extra.supply)}${d('comm', extra && extra.comm)}${d('action', extra && extra.action)}${d('label', extra && extra.label)} ${dis ? 'disabled' : ''} title="${esc(tip)}">${here ? 'Aquí' : 'Ruta'}</button><button type="button" class="tab small" data-copy="1" data-name="${esc(x.system)}" title="Copiar el sistema">Copiar</button></span>`;
 }
 
 function plotLine() {
@@ -945,13 +1056,138 @@ function screenColObras(s, v) {
   <div style="display:grid;grid-template-columns:minmax(0,1fr) 500px;gap:12px;min-height:0">
     <main style="display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0">${hero}${table}</main>
     <aside class="pn card" style="min-height:0;min-width:0;overflow:hidden">
-      <div style="display:flex;gap:8px">
-        ${[['buy', 'Comprar'], ['cargo', `A bordo · ${nf(c.cargoCount)} t`], ['log', 'Entregas']].map(([k, t]) => `<button type="button" class="tab small ${ui.colAside === k ? 'on' : ''}" data-colaside="${k}" style="white-space:nowrap">${t}</button>`).join('')}
-        <button type="button" class="tab small" data-colmode="plan" style="margin-left:auto;white-space:nowrap" title="Mercancías de referencia por tipo de construcción">Planificar</button>
+      <div style="display:flex;gap:5px">
+        ${[['buy', 'Comprar'], ['live', `En vivo${v.live && v.live.colUnseen ? ` · ${v.live.colUnseen}` : ''}`], ['cargo', 'A bordo'], ['log', 'Entregas']].map(([k, t]) => `<button type="button" class="tab small ${ui.colAside === k ? 'on' : ''}" data-colaside="${k}" style="white-space:nowrap;padding:0 9px"${k === 'cargo' ? ` title="${nf(c.cargoCount)} t en la bodega"` : ''}>${t}</button>`).join('')}
+        <button type="button" class="tab small" data-colmode="plan" style="margin-left:auto;white-space:nowrap;padding:0 9px" title="Mercancías de referencia por tipo de construcción">Planificar</button>
       </div>
-      ${ui.colAside === 'buy' ? buyPanel(s, d, c) : ui.colAside === 'cargo' ? cargoCard : sessionCard}
+      ${ui.colAside === 'buy' ? buyPanel(s, d, c) : ui.colAside === 'live' ? livePanel(s, d, c, v) : ui.colAside === 'cargo' ? cargoCard : sessionCard}
     </aside>
   </div>`;
+}
+
+
+/* ---------- Datos en vivo (EDDN): sistemas vigilados y ofertas de colonización ---------- */
+const SRC_ES = { eddn: 'EDDN', journal: 'tu diario', spansh: 'Spansh' };
+function liveStatusText(L) {
+  if (!L || !L.enabled) return 'EDDN desactivado (Ajustes)';
+  const st = L.status || {};
+  if (st.connected) return 'EDDN conectado';
+  return st.error ? `EDDN sin conexión · ${st.error}` : 'Conectando a EDDN…';
+}
+/** «hace 5 min», «hace 3 h»… (acepta milisegundos o fecha ISO) */
+function liveAgo(t) {
+  const at = typeof t === 'number' ? t : Date.parse(t);
+  if (!Number.isFinite(at)) return '—';
+  const m = Math.round((Date.now() - at) / 60000);
+  return m < 1 ? 'ahora' : m < 60 ? `hace ${m} min` : m < 48 * 60 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`;
+}
+
+function ppWatchBody(s, v) {
+  const L = v.live;
+  if (!L) return '<div class="empty">Cargando…</div>';
+  const addBtns = [];
+  if (L.here && !L.hereWatched) addBtns.push(`<button type="button" class="tab small" data-watchadd="${esc(L.here)}" title="Anotar los cambios de BGS y Powerplay de este sistema">+ Vigilar ${esc(L.here)}</button>`);
+  if (L.tracked && L.tracked !== L.here && !L.trackedWatched) addBtns.push(`<button type="button" class="tab small" data-watchadd="${esc(L.tracked)}">+ Vigilar ${esc(L.tracked)}</button>`);
+  const adds = addBtns.length ? `<span style="display:flex;gap:6px;flex-wrap:nowrap;overflow:hidden">${addBtns.join('')}</span>` : '';
+  if (!L.watch.length) {
+    return `<div class="empty" style="flex-direction:column;gap:10px;padding:16px 0"><span class="va" style="font-size:19px;color:var(--soft)">Sin sistemas vigilados</span>
+      <span style="font-size:14px;max-width:720px;text-align:center;line-height:1.4">Vigila tus sistemas (los de tu colonia o los de tu flota) y la app anotará cada cambio de influencia, estado de las facciones, facción que controla y Powerplay: con lo que envían otros comandantes por EDDN, con tus propios saltos y, para empezar, con los datos de Spansh.</span>${adds}</div>`;
+  }
+  const per = 4; const pages = Math.max(1, Math.ceil(L.watch.length / per));
+  ui.watchPage = Math.min(ui.watchPage || 0, pages - 1);
+  if (!ui.watchSel || !L.watch.some((w) => w.name === ui.watchSel)) ui.watchSel = L.watch[0].name;
+  const seen = (L.seen && L.seen.bgs) || 0;
+  const rows = L.watch.slice(ui.watchPage * per, (ui.watchPage + 1) * per).map((w) => {
+    const on = w.name === ui.watchSel;
+    const pp = w.power ? `${esc(w.power)} · ${esc(PP_STATE[w.ppState] || w.ppState || '—')}${w.progress != null ? ` ${nf(w.progress * 100, 1)} %` : ''}` : 'Sin potencia';
+    return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:4px">
+      <button type="button" class="pick ${on ? 'on' : ''}" data-watchsel="${esc(w.name)}" style="height:auto;padding:6px 10px;display:flex;flex-direction:column;align-items:stretch;gap:2px;text-align:left">
+        <span style="display:flex;justify-content:space-between;gap:8px"><span class="va nowrap" style="font-size:16px">${esc(w.name)}${w.unseen ? ` <span class="eb amber" style="font-size:10px">${w.unseen} nuevo${w.unseen === 1 ? '' : 's'}</span>` : ''}</span><span class="num soft nowrap" style="font-size:12px">${w.dist != null ? `${nf(w.dist, 0)} al` : ''}</span></span>
+        <span class="nowrap soft" style="font-size:13px">${w.controlling ? `${esc(w.controlling)}${w.ctrlInf != null ? ` · ${nf(w.ctrlInf * 100, 1)} %` : ''}` : 'Sin datos de facciones todavía'}</span>
+        <span style="display:flex;justify-content:space-between;gap:8px"><span class="nowrap" style="font-size:13px">${pp}</span><span class="eb dim nowrap" style="font-size:10px">${w.at ? `${liveAgo(w.at)} · ${SRC_ES[w.src] || w.src}` : 'esperando datos'}</span></span>
+      </button>
+      <button type="button" class="pg" data-watchdel="${esc(w.name)}" title="Dejar de vigilar ${esc(w.name)}" style="height:auto">×</button>
+    </div>`;
+  }).join('');
+  const W = L.watch.find((w) => w.name === ui.watchSel);
+  // cambios del sistema elegido: una línea por fecha y una por cambio
+  const lines = [];
+  for (const u of W.updates) {
+    lines.push({ head: true, text: `${String(u.at || '').slice(8, 10)}/${String(u.at || '').slice(5, 7)} ${hhmm(u.at)} UTC · ${SRC_ES[u.src] || u.src}${u.from === 'spansh' ? ' · frente a Spansh' : ''}`, fresh: u.rx > seen && u.src !== 'spansh' });
+    for (const it of u.items) lines.push({ level: it.level, text: it.text });
+  }
+  const lper = 14; const lpages = Math.max(1, Math.ceil(lines.length / lper));
+  ui.watchLogPage = Math.min(ui.watchLogPage || 0, lpages - 1);
+  const log = lines.length
+    ? lines.slice(ui.watchLogPage * lper, (ui.watchLogPage + 1) * lper).map((x) => (x.head
+      ? `<span class="eb ${x.fresh ? 'amber' : 'dim'}" style="font-size:10px;margin-top:4px">${esc(x.text)}${x.fresh ? ' · nuevo' : ''}</span>`
+      : `<span class="nowrap ${x.level === 'warn' ? 'yellow' : ''}" style="font-size:14px;padding-left:10px" title="${esc(x.text)}">${esc(x.text)}</span>`)).join('')
+    : `<span class="soft" style="font-size:14px;line-height:1.4">Sin cambios todavía. Se anotan cuando alguien salta a ${esc(W.name)} y algo ha cambiado desde el último dato.</span>
+       ${W.factions.length ? `<div style="display:flex;flex-direction:column;gap:2px;margin-top:6px">${W.factions.slice(0, 6).map((f) => `<span style="display:grid;grid-template-columns:minmax(0,1fr) 70px 120px;gap:8px;font-size:13px"><span class="nowrap ${f.name === W.controlling ? 'amber' : ''}">${esc(f.name)}</span><span class="num" style="text-align:right">${f.inf != null ? `${nf(f.inf * 100, 1)} %` : '—'}</span><span class="soft nowrap">${esc(tr(f.state))}</span></span>`).join('')}</div>` : ''}`;
+  return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;min-height:0;flex:1">
+      <div style="display:flex;flex-direction:column;gap:6px;min-height:0;min-width:0">
+        ${adds}
+        ${rows}
+        <span style="display:flex;justify-content:flex-end;margin-top:auto">${pager2('watch', ui.watchPage, pages)}</span>
+      </div>
+      <div class="in" style="display:flex;flex-direction:column;gap:2px;padding:8px 12px;min-height:0;min-width:0;overflow:hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti nowrap" style="font-size:15px">Cambios · ${esc(W.name)}</span>${pager2('watchlog', ui.watchLogPage, lpages)}</div>
+        ${log}
+      </div>
+    </div>
+    <span class="note">Influencia: cambios de medio punto o más. En amarillo, lo que también sale en la cabecera (guerras, elecciones, expansión, retirada, cambio de control, undermining fuerte). Para el progreso de control del sistema seguido, la pestaña Historial ya incluye lo que llega por EDDN.</span>`;
+}
+
+function livePanel(s, d, c, v) {
+  const L = v.live;
+  const head = (sub) => `<div style="display:flex;flex-direction:column;gap:4px"><span class="ti nowrap" style="font-size:22px">En vivo · EDDN</span><span class="eb">${sub}</span></div>`;
+  if (!L || !L.enabled) return `${head('Mercados que se actualizan ahora')}<div class="empty" style="flex-direction:column;gap:10px"><span style="font-size:14px">Los datos en vivo están desactivados.</span><button type="button" class="tab small" data-goto="ajustes">Activar en Ajustes</button></div>`;
+  const status = liveStatusText(L);
+  if (!L.hasOrigin) return `${head(esc(status))}<div class="empty" style="font-size:14px">Aún no sé dónde estás: entra en el juego.</div>`;
+  const need = new Map(d.resources.filter((r) => r.remaining > 0).map((r) => [r.key, r]));
+  const cap = c.capacity || 0;
+  const only = ui.colSel && need.has(ui.colSel) ? ui.colSel : null;
+  const list = L.offers.filter((o) => need.has(o.key) && (!ui.liveOnly || !only || o.key === only));
+  ui.liveList = list;
+  const chips = only ? `<div style="display:flex;gap:6px"><button type="button" class="tab small ${!ui.liveOnly ? 'on' : ''}" data-liveonly="0">Todo lo que falta</button><button type="button" class="tab small ${ui.liveOnly ? 'on' : ''}" data-liveonly="1">Solo ${esc(need.get(only).name)}</button></div>` : '';
+  const sub = `Radio ${nf(L.radius)} al · ${esc(status)}`;
+  if (!need.size) return `${head(sub)}<div class="empty" style="font-size:14px">A esta construcción no le falta nada.</div>`;
+  if (!list.length) {
+    return `${head(sub)}${chips}<div class="empty" style="flex-direction:column;gap:8px"><span style="font-size:14px;line-height:1.4;text-align:center">Aún no ha llegado ningún mercado cercano con lo que falta. Aparecen cuando un comandante atraca con EDMC (u otra herramienta) en una estación a menos de ${nf(L.radius)} al y la oferta tiene menos de 3 días.</span><span class="soft" style="font-size:13px">Mientras tanto, la pestaña Comprar busca en Spansh.</span></div>`;
+  }
+  const per = 6; const pages = Math.max(1, Math.ceil(list.length / per));
+  ui.livePage = Math.min(ui.livePage || 0, pages - 1);
+  const rows = list.slice(ui.livePage * per, (ui.livePage + 1) * per).map((o) => {
+    const i = list.indexOf(o); const r = need.get(o.key);
+    const full = o.stock >= Math.min(r.remaining, cap || r.remaining);
+    return `<button type="button" class="mkrow ${ui.livePick === i ? 'on' : ''}" data-livepick="${i}">
+      <span style="display:flex;justify-content:center">${o.carrier ? '<img src="icons/carrier.png" alt="" style="width:34px;height:34px;object-fit:contain" title="Portanaves">' : ''}</span>
+      <span style="display:flex;flex-direction:column;min-width:0;text-align:left">
+        <span class="va nowrap" style="font-size:16px">${esc(siteName(o.station) || '—')}${o.fresh ? ' <span class="eb amber" style="font-size:10px">nuevo</span>' : ''}</span>
+        <span class="eb nowrap" style="font-size:10px;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis">${esc(r.name)} · ${nf(o.dist, 1)} al · ${esc(o.system)}</span>
+      </span>
+      <span style="display:flex;flex-direction:column;align-items:flex-end">
+        <span class="num ${full ? 'cyan' : 'yellow'}">${nf(o.stock)} t</span>
+        <span class="eb soft" style="font-size:10px;letter-spacing:.04em">${nf(o.buy)} cr</span>
+        <span class="eb dim" style="font-size:10px;letter-spacing:.04em">${liveAgo(o.t)}</span>
+      </span>
+    </button>`;
+  }).join('');
+  const pick = ui.livePick != null ? list[ui.livePick] : null;
+  const here = pick && s.location.system && pick.system.toLowerCase() === String(s.location.system).toLowerCase();
+  const action = pick ? `
+    <div class="in" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;border-color:var(--amber)">
+      <span class="nowrap" style="font-size:15px">${esc(siteName(pick.station))} <span class="soft">· ${esc(pick.system)}</span></span>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="plot-btn" style="flex:1" data-liveplot="${ui.livePick}" ${here || (ui.plot && ui.plot.running) || !plotReady() ? 'disabled' : ''} title="${here ? 'Ya estás en ese sistema' : !plotReady() ? 'Faltan teclas para trazar ruta: mira Teclas pendientes en Ajustes' : 'Trazar ruta hasta ese sistema'}">${here ? 'En este sistema' : 'Trazar ruta'}</button>
+        <button type="button" class="nav-btn" style="width:120px" data-copy="1" data-name="${esc(pick.system)}" title="Copia el sistema para pegarlo en el mapa galáctico">Copiar sistema</button>
+      </div>
+      ${plotLine()}
+    </div>` : '<span class="eb dim">Pulsa una estación para trazar la ruta hasta ella.</span>';
+  return `${head(sub)}${chips}
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="eb dim nowrap">Lo más reciente primero · cian: llena tu bodega o cubre lo que falta</span>${pager2('live', ui.livePage, pages)}</div>
+    <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${rows}</div>
+    <div style="margin-top:auto">${action}</div>`;
 }
 
 /* ---------- Colonización: dónde comprar (Spansh) ---------- */
@@ -1113,6 +1349,7 @@ function compassSvg(nav, size) {
   return `<svg viewBox="0 0 320 320" width="${size}" height="${size}" style="display:block;flex:none;overflow:visible">
     <defs>
       <filter id="cglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <linearGradient id="cswp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#39d5ff" stop-opacity="0"/><stop offset="1" stop-color="#39d5ff" stop-opacity=".28"/></linearGradient>
       <radialGradient id="cbg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#0c2038"/><stop offset="1" stop-color="#050d18"/></radialGradient>
     </defs>
     <!-- arcos decorativos exteriores -->
@@ -1120,7 +1357,9 @@ function compassSvg(nav, size) {
     <path d="${arc(152, 52, 112)}" fill="none" stroke="#2b5379" stroke-width="3"/>
     <path d="${arc(152, 250, 268)}" fill="none" stroke="#49c7e8" stroke-width="3" opacity=".8" filter="url(#cglow)"/>
     <path d="${arc(152, 70, 88)}" fill="none" stroke="#49c7e8" stroke-width="3" opacity=".8" filter="url(#cglow)"/>
+    <circle class="nv-only cmp-spin" cx="${C}" cy="${C}" r="157" style="animation-delay:${phase(60000)}"/>
     <circle cx="${C}" cy="${C}" r="142" fill="url(#cbg)" stroke="#1f3a5a"/>
+    <g class="nv-only cmp-sweep" style="animation-delay:${phase(7000)}"><path d="M${C} ${C} L${C} ${C - 130} A130 130 0 0 1 ${(C + 130 * Math.sin(Math.PI / 6)).toFixed(1)} ${(C - 130 * Math.cos(Math.PI / 6)).toFixed(1)} Z" fill="url(#cswp)"/><line x1="${C}" y1="${C}" x2="${C}" y2="${C - 130}" stroke="#8fe8ff" stroke-width="1.2"/></g>
     <circle cx="${C}" cy="${C}" r="134" fill="none" stroke="#49c7e8" stroke-width="1.6" opacity=".55" filter="url(#cglow)"/>
     <!-- mira fija -->
     <line x1="${C - 128}" y1="${C}" x2="${C + 128}" y2="${C}" stroke="#1f4a6e" stroke-width="1"/>
@@ -1145,7 +1384,8 @@ function compassBlock(s, nav) {
   const ahead = rel != null && Math.abs(rel) <= 5;
   const turn = rel == null ? 'Sin rumbo' : ahead ? 'De frente' : Math.abs(rel) >= 165 ? 'Detrás · da la vuelta' : `Gira ${nf(Math.abs(rel), 0)}° a la ${rel > 0 ? 'derecha' : 'izquierda'}`;
   const box = (label, value, cls) => `<div class="chamf"><div style="padding:8px 10px;display:flex;flex-direction:column;gap:2px"><span class="eb" style="font-size:10px">${label}</span><span class="num ${cls || ''}" style="font-size:20px">${value}</span></div></div>`;
-  return `<div style="display:flex;flex-direction:column;align-items:center;gap:12px;min-height:0;flex:1;justify-content:center">
+  return `<div class="orb-wrap" style="display:flex;flex-direction:column;align-items:center;gap:12px;min-height:0;flex:1;justify-content:center;position:relative">
+      <div class="orb-bg" aria-hidden="true"></div>
       ${compassSvg(nav, 370)}
       <div style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px;width:100%">
         <div class="chamf amber"><div style="padding:12px 14px;display:flex;flex-direction:column;gap:6px;height:100%">
@@ -1214,7 +1454,7 @@ function hereCard(s) {
   else if (!list.length) body = `<div class="empty">${filtering ? 'Ninguna con este filtro.' : 'Spansh no tiene estaciones en este sistema.'}</div>`;
   else {
     body = list.slice(ui.herePage * HERE_PAGE, (ui.herePage + 1) * HERE_PAGE).map((st) => `
-      <div class="in" style="display:grid;grid-template-columns:40px minmax(0,1fr) auto 34px;gap:10px;align-items:center;padding:6px 10px;height:58px${st.bastion ? ';border-color:#5a4524' : ''}">
+      <div class="in st-row" style="display:grid;grid-template-columns:40px minmax(0,1fr) auto 34px;gap:10px;align-items:center;padding:6px 10px;height:58px${st.bastion ? ';border-color:#5a4524' : ''}">
         ${stationImg(st.icon, { label: st.label, type: st.type, name: st.name }, 38) || '<span></span>'}
         <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:16px">${esc(siteName(st.name))}</span><span class="eb nowrap ${st.bastion ? 'amber' : 'dim'}" style="font-size:10px">${esc(st.label)}${st.bastion && st.faction ? ` · ${esc(st.faction)}` : ''}</span></span>
         <span class="num soft" style="font-size:14px">${st.distance != null ? `${nf(st.distance, 0)} ls` : '—'}</span>
@@ -1273,10 +1513,10 @@ function screenOrbita(s, v) {
     : '';
   const left = `
     <section class="pn card" style="min-height:0;overflow:hidden">
-      <div style="display:flex;justify-content:space-between;gap:10px"><span class="ti nowrap" style="font-size:16px">Destino en superficie</span><span class="eb dim">${s.surfaceTarget ? 'Destino fijado' : 'Pega o escribe unas coordenadas'}</span></div>
-      ${coordControls(s)}
+      <div style="display:flex;justify-content:space-between;gap:10px"><span class="ti nowrap" style="font-size:16px">Destino en superficie</span><span class="eb dim">${v.navTarget && v.navTarget.kind === 'game' ? 'Destino del juego' : s.surfaceTarget ? 'Destino fijado' : 'Pega o escribe unas coordenadas'}</span></div>
+      ${v.navTarget && v.navTarget.kind === 'game' ? `<div class="in" style="padding:8px 12px;display:flex;flex-direction:column;gap:2px;border-color:var(--cyandim)"><span class="va nowrap cyan" style="font-size:17px">${esc(siteName(v.navTarget.name) || v.navTarget.name)}</span><span class="eb dim nowrap" style="font-size:10px">${esc(clean(v.navTarget.body) || '')} · lo tienes fijado en el juego${s.surfaceTarget ? ' · tus coordenadas vuelven al quitarlo' : ''}</span></div>` : coordControls(s)}
       ${approachStats}
-      ${s.surfaceTarget && v.surfaceNav ? compassBlock(s, v.surfaceNav) : near ? '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin destino fijado</span><span style="font-size:14px">Fija unas coordenadas o una especie de la lista de exobiología y aparecerá la brújula.</span></div>' : '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Lejos de un planeta</span><span style="font-size:14px">La brújula funciona al entrar en la órbita del cuerpo (vuelo orbital, planeo o en superficie).</span></div>'}
+      ${v.surfaceNav ? compassBlock(s, v.surfaceNav) : near ? '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin destino fijado</span><span style="font-size:14px">Fija unas coordenadas o una especie de la lista de exobiología y aparecerá la brújula.</span></div>' : '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Lejos de un planeta</span><span style="font-size:14px">La brújula funciona al entrar en la órbita del cuerpo (vuelo orbital, planeo o en superficie).</span></div>'}
     </section>`;
 
   if (!b) {
@@ -1288,8 +1528,28 @@ function screenOrbita(s, v) {
   const temp = jb.temperature != null ? jb.temperature : sp.temperature;
   const atmo = jb.atmosphere != null ? jb.atmosphere : sp.atmosphere;
   const landable = jb.landable != null ? jb.landable : sp.landable;
+  const planetLook = (c) => { const k = String(c || '').toLowerCase();
+    if (/sudarsky class v/.test(k)) return ['#7a2a1c', 'gas hot'];
+    if (/sudarsky class iv/.test(k)) return ['#d9783a', 'gas'];
+    if (/sudarsky class iii/.test(k)) return ['#3f78c8', 'gas'];
+    if (/sudarsky class ii/.test(k)) return ['#e8dcc8', 'gas'];
+    if (/sudarsky class i/.test(k)) return ['#c9a878', 'gas'];
+    if (/water giant/.test(k)) return ['#2f9aa8', 'gas'];
+    if (/helium/.test(k)) return ['#d9d2a8', 'gas'];
+    if (/gas giant/.test(k)) return ['#c9a878', 'gas'];
+    if (/water world/.test(k)) return ['#2a6fb8', 'water'];
+    if (/earth/.test(k)) return ['#2a6fb8', 'earth'];
+    if (/ammonia/.test(k)) return ['#a89a58', 'water'];
+    if (/rocky ice|rocky ice/.test(k)) return ['#a9b8c4', 'ice'];
+    if (/icy|ice/.test(k)) return ['#cfe8f2', 'ice'];
+    if (/high metal/.test(k)) return ['#8a6048', 'rock'];
+    if (/metal.rich/.test(k)) return ['#6a5a52', 'rock'];
+    if (/rocky/.test(k)) return ['#8c8478', 'rock'];
+    return ['#6f8ea3', 'rock']; };
+  const [pcol, pkind] = planetLook(jb.planetClass || sp.subtype);
   const bodyCard = `
-    <section class="pn card">
+    <section class="pn card has-orb">
+      <span class="planet-orb ${pkind}" style="--pc:${pcol}" aria-hidden="true"></span>
       <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><span class="ti nowrap" style="font-size:16px">Cuerpo</span><span class="eb ${landable ? 'cyan' : 'dim'}">${landable == null ? '' : landable ? 'Se puede aterrizar' : 'No se puede aterrizar'}</span></div>
       <span class="va nowrap" style="font-size:22px">${esc(b.name)}</span>
       <span class="eb dim nowrap">${esc(cls)}${atmo ? ` · ${esc(atmo)}` : ''}</span>
@@ -1462,7 +1722,7 @@ function screenApie(s, v) {
         ${stat('Temperatura', tempC)}${stat('Gravedad', fmtGravity(s))}
       </div>
       ${onFoot ? `<span class="eb dim nowrap">${esc(clean(st.bodyName) || '')}${st.latitude != null ? ` · ${nf(st.latitude, 4)}, ${nf(st.longitude, 4)}` : ''}</span>` : ''}
-      ${s.surfaceTarget && v.surfaceNav ? compassBlock(s, v.surfaceNav) : `<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:17px;color:var(--soft)">Sin destino</span><span style="font-size:14px">Fija unas coordenadas en Órbita planetaria y aquí verás la brújula.</span></div>`}
+      ${v.surfaceNav ? compassBlock(s, v.surfaceNav) : `<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:17px;color:var(--soft)">Sin destino</span><span style="font-size:14px">Fija unas coordenadas en Órbita planetaria y aquí verás la brújula.</span></div>`}
     </section>`;
 
   const of = s.onfoot || {};
@@ -1841,13 +2101,18 @@ const PP_ACT = {
 const PP_ETHOS = { combat: 'Combate', finance: 'Finanzas', covert: 'Encubierto', social: 'Social' };
 
 function ppTabsCard(s, v, p, y) {
-  const tabs = y ? [['hist', 'Historial'], ['act', 'Qué da méritos'], ['mine', 'Tus méritos']] : [['act', 'Qué da méritos'], ['mine', 'Tus méritos']];
+  const nw = v.live ? v.live.bgsUnseen : 0;
+  const watchTab = ['watch', `Vigilados${nw ? ` · ${nw}` : ''}`];
+  const tabs = y ? [['hist', 'Historial'], ['act', 'Qué da méritos'], ['mine', 'Tus méritos'], watchTab] : [['act', 'Qué da méritos'], ['mine', 'Tus méritos'], watchTab];
   if (!tabs.some(([k]) => k === ui.ppTab)) ui.ppTab = tabs[0][0];
   const tabRow = `<span style="display:flex;gap:6px">${tabs.map(([k, t]) => `<button type="button" class="tab small ${ui.ppTab === k ? 'on' : ''}" data-pptab="${k}">${t}</button>`).join('')}</span>`;
   let right = ''; let body = '';
   if (ui.ppTab === 'hist') {
     right = `<span class="eb">Corte semanal · jueves 07:00 UTC · faltan ${fmtCut(p.nextCut)}</span>`;
     body = ppHistBody(s, p, y);
+  } else if (ui.ppTab === 'watch') {
+    right = `<span class="eb ${v.live && v.live.status && v.live.status.connected ? 'cyan' : 'dim'}">${esc(liveStatusText(v.live))}</span>`;
+    body = ppWatchBody(s, v);
   } else if (ui.ppTab === 'act') {
     const here = v.trade.pp.kind;
     if (ui.ppActFor !== p.tracked) { ui.ppActFor = p.tracked; ui.ppActKind = null; }
@@ -1899,9 +2164,9 @@ function ppHistBody(s, p, y) {
         ${bar('Undermining', y.undermining, prev && { v: prev.undermining }, 'var(--red,#ff4b4b)')}
         <span class="note">${prev ? `Barra clara: ciclo actual · barra oscura: ciclo anterior (datos del ${String(prev.at).slice(0, 10)}).` : 'Sin datos del ciclo anterior: aparecerán cuando entres en el sistema en dos semanas distintas.'}${y.stale ? ' Los datos son de antes del último corte: entra en el sistema para actualizarlos.' : ''}</span>
         <div style="display:flex;flex-direction:column;gap:4px;min-height:0;overflow:hidden;margin-top:6px">
-          <div class="eb dim" style="display:grid;grid-template-columns:190px 140px minmax(0,1fr) 130px 130px;font-size:10px;padding:0 12px"><span>Visita</span><span>Estado</span><span>Progreso</span><span style="text-align:right">Refuerzo</span><span style="text-align:right">Undermining</span></div>
+          <div class="eb dim" style="display:grid;grid-template-columns:190px 140px minmax(0,1fr) 130px 130px;font-size:10px;padding:0 12px"><span>Fecha</span><span>Estado</span><span>Progreso</span><span style="text-align:right">Refuerzo</span><span style="text-align:right">Undermining</span></div>
           ${(s.powerplay.systems[y.name] || []).slice().reverse().slice(0, 7).map((x) => `<div class="in row" style="grid-template-columns:190px 140px minmax(0,1fr) 130px 130px;height:34px">
-            <span class="num soft" style="padding-left:12px">${String(x.at).slice(0, 10)} ${hhmm(x.at)}</span>
+            <span class="num soft nowrap" style="padding-left:12px">${x.src ? `${String(x.at).slice(8, 10)}/${String(x.at).slice(5, 7)}` : String(x.at).slice(0, 10)} ${hhmm(x.at)}${x.src ? ` <span class="eb dim" style="font-size:9px" title="Dato de ${esc(SRC_ES[x.src] || x.src)}, no de tu visita">${esc(SRC_ES[x.src] || x.src)}</span>` : ''}</span>
             <span>${esc(PP_STATE[x.control.state] || x.control.state)}</span>
             <span style="display:flex;align-items:center;gap:8px"><span class="bar" style="flex:1;height:6px"><span style="width:${Math.min(1, x.control.progress) * 100}%;background:var(--amber)"></span></span><span class="num" style="width:64px;text-align:right">${pct(x.control.progress)}</span></span>
             <span class="num cyan" style="text-align:right">+${nf(x.control.reinforcement)}</span>
@@ -1911,7 +2176,7 @@ function ppHistBody(s, p, y) {
 }
 
 /* ---------- Combate ---------- */
-const CB_PER = { kills: 6, cobrar: 3, masacre: 3, conflictos: 2 };
+const CB_PER = { kills: 6, cobrar: 3, masacre: 3, conflictos: 2, cerca: 5 };
 function cbPager(key, page, pages) {
   return pages > 1 ? `<span style="display:flex;align-items:center;gap:8px"><button type="button" class="pg" data-cbpg="${key}" data-d="-1" ${page === 0 ? 'disabled' : ''}>‹</button><span class="num soft" style="font-size:13px">${page + 1}/${pages}</span><button type="button" class="pg" data-cbpg="${key}" data-d="1" ${page >= pages - 1 ? 'disabled' : ''}>›</button></span>` : '';
 }
@@ -1960,7 +2225,7 @@ function screenSrv(s, v) {
     </section>`;
 
   // Brújula: a la nave o al destino fijado
-  const hasTarget = !!(s.surfaceTarget && v.surfaceNav);
+  const hasTarget = !!v.surfaceNav; // tus coordenadas o el destino fijado en el juego
   const shipOk = !!(V.shipNav && sh && sh.present);
   let to = ui.srvTo || (hasTarget ? 'target' : 'ship');
   if (to === 'target' && !hasTarget) to = 'ship';
@@ -1994,7 +2259,7 @@ function screenSrv(s, v) {
       <span class="note" style="margin-top:auto">${known ? 'Cantidad que llevas / máximo. En cian, lo recogido en esta salida.' : 'Las cantidades aparecen al iniciar el juego (evento Materials).'} Los afloramientos y cristales se buscan con el escáner de ondas del SRV.</span>
     </section>`;
 
-  const toggles = SRV_TOGGLES.map(([l, k, id]) => { const a = actAttrs(id); return `<button type="button" class="ctl ${fl[k] ? 'on' : ''}${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}"><span style="display:flex;align-items:center;gap:8px"><span class="dot ${fl[k] ? 'on' : ''}"></span>${l}</span>${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
+  const toggles = SRV_TOGGLES.map(([l, k, id]) => { const a = actAttrs(id); return `<button type="button" class="ctl ${fl[k] ? 'on' : ''}${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${toggleHex(id)}<span class="ctl-lb" style="display:flex;align-items:center;gap:8px"><span class="dot ${fl[k] ? 'on' : ''}"></span>${l}</span>${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
   const actions = SRV_ACTIONS.map(([l, id]) => { const a = actAttrs(id); return `<button type="button" class="act${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${l}${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
   const right = `<aside style="display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0">
       <section class="pn card">
@@ -2099,8 +2364,62 @@ function carrierDistance(sys) {
   }
   return ui.fcDist[sys];
 }
+
+/* ---------- Carrier: otros portanaves (EDDN) ---------- */
+function fcRow(c, opts = {}) {
+  const ago = c.t ? liveAgo(c.t) : 'sin datos aún';
+  return `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 10px">
+    <span style="display:flex;flex-direction:column;min-width:0">
+      <span class="va nowrap" style="font-size:15px">${c.name ? `${esc(c.name)} <span class="num amber" style="font-size:12px">${esc(c.cs)}</span>` : `<span class="num amber">${esc(c.cs)}</span>`}${c.fresh && opts.fresh !== false ? ' <span class="eb amber" style="font-size:10px">nuevo</span>' : ''}${c.bartender ? ' <span class="eb cyan" style="font-size:10px">bartender</span>' : ''}</span>
+      <span class="eb dim nowrap" style="font-size:10px">${c.system ? `${esc(c.system)}${c.dist != null ? ` · ${nf(c.dist, 1)} al` : ''} · ${ago}${c.prev ? ` · antes en ${esc(c.prev)}` : ''}` : 'Aún no ha aparecido en EDDN'}</span>
+    </span>
+    <span style="display:flex;gap:4px">${c.system && opts.route !== false ? trRowBtns({ system: c.system, station: c.cs, distance: c.dist }, { label: 'Portanaves' }) : ''}<button type="button" class="tab small" data-fcfollow="${esc(c.cs)}" data-on="${c.followed ? '0' : '1'}" title="${c.followed ? 'Dejar de seguir' : 'Seguir: aviso cuando cambie de sistema'}">${c.followed ? '×' : 'Seguir'}</button></span>
+  </div>`;
+}
+
+function screenCarrierOthers(s, v, hasOwn) {
+  const L = v.live;
+  const top = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="ti" style="font-size:20px">Otros portanaves · EDDN</span>
+    <span style="display:flex;gap:8px;align-items:center"><span class="eb ${L && L.status && L.status.connected ? 'cyan' : 'dim'}">${esc(liveStatusText(L))}</span>${hasOwn ? '<button type="button" class="tab small" data-fctab="mine">Tu carrier</button>' : ''}</span></div>`;
+  if (!L || !L.enabled) return `<section class="pn card">${top}<div class="empty" style="flex-direction:column;gap:10px"><span style="font-size:14px">Los datos en vivo están desactivados.</span><button type="button" class="tab small" data-goto="ajustes">Activar en Ajustes</button></div>${hasOwn ? '' : '<span class="note">No veo ningún fleet carrier tuyo: si tienes uno, aparece al iniciar el juego (evento CarrierLocation).</span>'}</section>`;
+  const C = L.carriers;
+  // seguidos
+  const fper = 11; const fpages = Math.max(1, Math.ceil(C.followed.length / fper)); ui.fcFolPage = Math.min(ui.fcFolPage || 0, fpages - 1);
+  const followed = `<section class="pn card" style="min-height:0;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Los que sigues</span>${pager2('fcfol', ui.fcFolPage, fpages)}</div>
+      <div style="display:flex;gap:6px"><input id="fc-follow" class="search" type="text" spellcheck="false" autocomplete="off" maxlength="7" placeholder="Indicativo (XXX-XXX)" value="${esc(ui.fcFollowText || '')}" style="flex:1;height:36px;font-size:15px"><button type="button" class="tab small" data-fcfollowadd="1" ${/^[A-Za-z0-9]{3}-[A-Za-z0-9]{3}$/.test(ui.fcFollowText || '') ? '' : 'disabled'} title="Escribe el indicativo de un portanaves (p. ej. el de tu flota o un amigo)">Seguir</button></div>
+      <div style="display:flex;flex-direction:column;gap:4px">${C.followed.slice(ui.fcFolPage * fper, (ui.fcFolPage + 1) * fper).map((c) => fcRow(c)).join('') || '<span class="soft" style="font-size:14px;line-height:1.4">Sigue un portanaves (el de tu flota, el de un amigo) y la cabecera avisará cuando cambie de sistema. Lo verás cuando alguien lo detecte, atraque en él o compre en su mercado.</span>'}</div>
+      <span class="note" style="margin-top:auto">Su posición sale de lo que envían otros comandantes por EDDN: puede tardar en aparecer si nadie pasa por allí.</span>
+    </section>`;
+  // en tu sistema y en tu destino
+  const nmax = C.destName ? 6 : 13;
+  const list = (arr, empty) => (arr.length ? arr.slice(0, nmax).map((c) => fcRow(c, { fresh: false })).join('') + (arr.length > nmax ? `<span class="eb dim">y ${arr.length - nmax} más</span>` : '') : `<span class="soft" style="font-size:13px">${empty}</span>`);
+  const near = `<section class="pn card" style="min-height:0;overflow:hidden">
+      <span class="ti" style="font-size:16px">En ${esc(L.here || 'tu sistema')}</span>
+      <div style="display:flex;flex-direction:column;gap:4px">${list(C.here, 'Ningún portanaves visto aquí en los últimos dos días.')}</div>
+      ${C.destName ? `<span class="ti" style="font-size:16px;margin-top:8px">En tu destino · ${esc(C.destName)}</span><div style="display:flex;flex-direction:column;gap:4px">${list(C.dest, 'Ningún portanaves visto allí en los últimos dos días.')}</div>` : ''}
+    </section>`;
+  // bartenders
+  const bper = 9; const bpages = Math.max(1, Math.ceil(L.bars.length / bper)); ui.fcBarPage = Math.min(ui.fcBarPage || 0, bpages - 1);
+  const bars = `<section class="pn card" style="min-height:0;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Bartenders cerca</span>${pager2('fcbar', ui.fcBarPage, bpages)}</div>
+      <span class="eb dim">${L.wantMats.length ? `Te faltan ${nf(L.wantMats.length)} materiales para las mejoras de tu equipo` : 'Equipo sin mejoras pendientes alcanzables'} · menos de 100 al</span>
+      <div style="display:flex;flex-direction:column;gap:4px">${L.bars.slice(ui.fcBarPage * bper, (ui.fcBarPage + 1) * bper).map((b) => `<div class="in" style="display:flex;flex-direction:column;gap:3px;padding:6px 10px;${b.match.length ? 'border-color:var(--cyandim)' : ''}">
+          <span style="display:flex;justify-content:space-between;gap:8px"><span class="va nowrap" style="font-size:15px">${b.name ? `${esc(b.name)} <span class="num amber" style="font-size:12px">${esc(b.cs)}</span>` : `<span class="num amber">${esc(b.cs)}</span>`}${b.fresh ? ' <span class="eb amber" style="font-size:10px">nuevo</span>' : ''}</span>${trRowBtns({ system: b.system, station: b.cs, distance: b.dist }, { label: 'Bartender' })}</span>
+          <span class="eb dim nowrap" style="font-size:10px">${esc(b.system)} · ${nf(b.dist, 1)} al · ${liveAgo(b.t)} · ${nf(b.count)} a la venta</span>
+          ${b.match.length ? `<span class="cyan nowrap" style="font-size:13px" title="${esc(b.match.map((x) => `${x.name} · ${x.stock} · ${x.price} cr`).join('\n'))}">${b.match.slice(0, 4).map((x) => `${esc(x.name)} ×${nf(x.stock)}`).join(' · ')}${b.match.length > 4 ? ` y ${b.match.length - 4} más` : ''}</span>` : ''}
+        </div>`).join('') || '<span class="soft" style="font-size:14px;line-height:1.4">Ningún bartender cerca todavía. Aparecen cuando un comandante abre el bartender de un portanaves con EDMC (u otra herramienta).</span>'}</div>
+      <span class="note" style="margin-top:auto">En cian, lo que te falta para las mejoras de ingeniero de tu traje y tus armas (A pie).</span>
+    </section>`;
+  return `<div style="display:flex;flex-direction:column;gap:12px;min-height:0;height:100%">
+      <section class="pn card">${top}</section>
+      <div style="flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-height:0">${followed}${near}${bars}</div>
+    </div>`;
+}
+
 function screenCarrier(s, v) {
   const F = v.carrier;
+  if (ui.fcTab === 'others' || (!F.has && ui.fcTab !== 'mine')) return screenCarrierOthers(s, v, F.has);
   if (!F.has) {
     return `<section class="pn card"><span class="ti" style="font-size:16px">Carrier</span><div class="empty" style="flex-direction:column;gap:8px"><span class="va" style="font-size:20px;color:var(--soft)">No veo ningún fleet carrier tuyo</span><span style="font-size:15px">Si tienes uno, aparece al iniciar el juego (evento CarrierLocation). Los datos de combustible, espacio, finanzas y servicios llegan al abrir la gestión del carrier.</span></div></section>`;
   }
@@ -2110,7 +2429,7 @@ function screenCarrier(s, v) {
   const head = `<section class="pn card" style="border-left:3px solid var(--amber)">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
         <span style="display:flex;flex-direction:column;gap:4px;min-width:0"><span class="eb">Fleet carrier${F.decommission ? ' · <span class="red">desmantelamiento pendiente</span>' : ''}</span><span class="ti nowrap" style="font-size:34px">${esc(F.name || 'Tu carrier')}</span><span class="num amber" style="font-size:18px">${esc(F.callsign || '')}</span></span>
-        <span style="display:flex;gap:8px">${F.callsign ? `<button type="button" class="tab small" data-copy="1" data-name="${esc(F.callsign)}">Copiar indicativo</button>` : ''}${L.system ? `<button type="button" class="tab small" data-copy="1" data-name="${esc(L.system)}">Copiar sistema</button>` : ''}</span>
+        <span style="display:flex;gap:8px"><button type="button" class="tab small" data-fctab="others">Otros portanaves${v.live && (v.live.carrierUnseen + v.live.barUnseen) ? ` · ${v.live.carrierUnseen + v.live.barUnseen}` : ''}</button>${F.callsign ? `<button type="button" class="tab small" data-copy="1" data-name="${esc(F.callsign)}">Copiar indicativo</button>` : ''}${L.system ? `<button type="button" class="tab small" data-copy="1" data-name="${esc(L.system)}">Copiar sistema</button>` : ''}</span>
       </div>
       <div style="display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:8px">
         ${box('Está en', `${esc(L.system || '—')}${L.assumed ? ' <span class="soft" style="font-size:12px">(salto hecho)</span>' : ''}`)}${box('Distancia', F.here ? 'En tu sistema' : dist == null ? '—' : `${nf(dist, 1)} al`, F.here ? 'cyan' : '')}${box('Atraque', esc(F.docking || '—'))}${box('Capitán', esc(F.captain || '—'))}
@@ -2379,7 +2698,7 @@ async function utilClick(b) {
   if (a === 'new') { ui.linkEdit = { id: Date.now().toString(36), name: '', kind: 'url', target: '', icon: null, iconData: null, isNew: true }; render(); return; }
   const E = ui.linkEdit; if (!E) return;
   if (a === 'cancel') { ui.linkEdit = null; render(); return; }
-  if (a === 'pickfile') { const r = await window.edbubble.linkPickFile(E.id); if (r) { E.target = r.target; if (!E.name) E.name = r.name; if (r.icon && !E.icon) { E.icon = r.icon; E.iconData = r.iconData; } render(); } return; }
+  if (a === 'pickfile') { const r = await window.edbubble.linkPickFile(E.id); if (r && r.pcOnly) { E.error = r.error; render(); return; } if (r) { E.target = r.target; if (!E.name) E.name = r.name; if (r.icon && !E.icon) { E.icon = r.icon; E.iconData = r.iconData; } render(); } return; }
   if (a === 'pickicon') { const r = await window.edbubble.linkPickIcon(E.id); if (r && r.icon) { E.icon = r.icon; E.iconData = r.iconData; render(); } else if (r && r.error) { E.error = r.error; render(); } return; }
   if (a === 'noicon') { E.icon = null; E.iconData = null; render(); return; }
   if (a === 'delete') { await window.edbubble.linkDelete(E.id); ui.linkEdit = null; loadLinks(); return; }
@@ -2508,6 +2827,7 @@ function tradeRouteCard(s, v) {
       <span class="soft nowrap" style="font-size:12px">${esc(h.from.station)} (${esc(h.from.system)})</span>
       <span style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="va nowrap" style="font-size:14px">→ ${esc(h.to.station)} · ${esc(h.to.system)}</span>${trRowBtns({ system: h.to.system, station: h.to.station, distance: h.distance })}</span>
       <span class="soft" style="font-size:12px">${h.goods.map((g) => `${esc(g.name)} ×${nf(g.amount)} (${fmtCr(g.buy)} → ${fmtCr(g.sell)})`).join(' · ')} · ${nf(h.distance, 1)} al${h.to.ls != null ? ` · ${nf(h.to.ls)} ls` : ''}</span>
+      ${tradeLiveLine(v, h, i, R)}
     </div>`;
   }).join('');
   const total = R.hops.reduce((n, h) => n + (h.profit || 0), 0);
@@ -2518,6 +2838,22 @@ function tradeRouteCard(s, v) {
     ${msg}
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:auto"><button type="button" class="tab" data-trroute="1" ${busy || !v.trade.docked ? 'disabled' : ''}>Recalcular</button><button type="button" class="tab" data-trrouteclear="1">Borrar ruta</button></div>
   </section>`;
+}
+/** Precio y stock actuales (EDDN) de las paradas de un tramo de la ruta. */
+function tradeLiveLine(v, h, i, R) {
+  const T = (v.live && v.live.trade) || {};
+  const since = Date.parse(R.at) || 0;
+  const parts = [];
+  for (const g of h.goods) {
+    for (const k of ['buy', 'sell']) {
+      const x = Object.values(T).find((y) => y.hop === i && y.kind === k && y.name === g.name);
+      if (!x || x.t <= since) continue;
+      const pct = x.delta != null ? ` (${x.delta > 0 ? '+' : '−'}${nf(Math.abs(x.delta * 100), 0)} %)` : '';
+      const what = x.price === 0 ? (k === 'buy' ? 'ya no se vende' : 'ya no se compra') : `${k === 'buy' ? 'compra' : 'venta'} ${fmtCr(x.price)}${pct} · ${nf(x.qty)} t ${k === 'buy' ? 'en stock' : 'de demanda'}`;
+      parts.push(`<span class="${x.bad ? 'red' : 'cyan'}" title="${esc(`${g.name} · dato de EDDN`)}">${h.goods.length > 1 ? `${esc(g.name)}: ` : ''}${what} · ${liveAgo(x.t)}</span>`);
+    }
+  }
+  return parts.length ? `<span class="nowrap" style="font-size:12px;display:flex;gap:10px;overflow:hidden"><span class="eb dim" style="font-size:10px">En vivo</span>${parts.join('')}</span>` : '';
 }
 function trSideTabs() {
   return `<span style="display:flex;gap:6px">${[['route', 'Ruta de comercio'], ['buy', 'Dónde comprar']].map(([k, t]) => `<button type="button" class="tab small ${ui.trSide === k ? 'on' : ''}" data-trside="${k}">${t}</button>`).join('')}</span>`;
@@ -2750,12 +3086,13 @@ function screenExobiologia(s, v) {
     const done = Object.values((s.bio || {})[y.id] || {}).filter((x) => x.step >= 3).length;
     const gens = (y.genuses || []).map((g) => genusName(g)).join(' · ');
     const est = bioEstimate(s, y.predSpecies, y.bio);
-    return `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;${b && b.name === y.name ? 'border-color:var(--amber)' : ''}"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(shortBodyName(y.name, sysName))}</span><span class="soft nowrap" style="font-size:11px">${esc(gens || (y.landable ? 'Aterrizable' : ''))}</span></span><span style="display:flex;flex-direction:column;align-items:flex-end"><span class="num cyan nowrap" style="font-size:15px">${done}/${y.bio}</span><span class="soft nowrap" style="font-size:11px" title="${est ? `Valor posible: de ${fmtCr(est.min)} a ${fmtCr(est.max)}${est.unknown ? ' (faltan valores de algunas especies)' : ''}` : ''}">${est ? `hasta ${fmtCrShortM(est.max)}${est.unknown ? '+' : ''} · ` : ''}bio${y.distLs != null ? ` · ${nf(y.distLs)} ls` : ''}</span></span></div>`;
+    const cx = ((v.live && v.live.codexHere) || {})[y.name] || [];
+    return `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;${b && b.name === y.name ? 'border-color:var(--amber)' : ''}"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(shortBodyName(y.name, sysName))}</span><span class="soft nowrap" style="font-size:11px">${esc(gens || (y.landable ? 'Aterrizable' : ''))}</span>${cx.length ? `<span class="cyan nowrap" style="font-size:11px" title="${esc(`Registrado en el Códice por otros comandantes (EDDN):\n${cx.join('\n')}`)}">Otros: ${esc(cx.join(' · '))}</span>` : ''}</span><span style="display:flex;flex-direction:column;align-items:flex-end"><span class="num cyan nowrap" style="font-size:15px">${done}/${y.bio}</span><span class="soft nowrap" style="font-size:11px" title="${est ? `Valor posible: de ${fmtCr(est.min)} a ${fmtCr(est.max)}${est.unknown ? ' (faltan valores de algunas especies)' : ''}` : ''}">${est ? `hasta ${fmtCrShortM(est.max)}${est.unknown ? '+' : ''} · ` : ''}bio${y.distLs != null ? ` · ${nf(y.distLs)} ls` : ''}</span></span></div>`;
   }).join('') || '<span class="soft" style="font-size:13px">Ningún cuerpo con señales biológicas conocidas en este sistema.</span>';
   const U = X.unsold.bio;
   const right = `<section class="pn card" style="min-height:0;overflow:hidden">
-    <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti nowrap" style="font-size:16px">Este sistema</span>${pager2('exosys', ui.exoSysPage, spages)}</div>
-    <div style="display:flex;flex-direction:column;gap:4px">${srows}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><span style="display:flex;gap:6px"><button type="button" class="tab small ${ui.exoRight !== 'near' ? 'on' : ''}" data-exoright="sys">Este sistema</button><button type="button" class="tab small ${ui.exoRight === 'near' ? 'on' : ''}" data-exoright="near">Cerca · EDDN</button></span>${ui.exoRight === 'near' ? pager2('exonear', ui.exoNearPage || 0, Math.max(1, Math.ceil(((v.live && v.live.codexNear) || []).length / 7))) : pager2('exosys', ui.exoSysPage, spages)}</div>
+    ${ui.exoRight === 'near' ? exoNearList(v) : `<div style="display:flex;flex-direction:column;gap:4px">${srows}</div>`}
     <span class="ti" style="font-size:16px;margin-top:8px">Lo que llevas</span>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${stat('Muestras sin vender', nf(U.list.length), U.list.length ? 'cyan' : '')}${stat('Valor base', U.list.length ? fmtCr(U.value) + (U.unknown ? ' +¿?' : '') : '—', U.value ? 'cyan' : '')}</div>
     <div style="display:flex;flex-direction:column;gap:4px">${U.list.slice(0, 3).map((x) => `<div class="in" style="display:flex;justify-content:space-between;gap:8px;padding:5px 10px"><span class="va nowrap" style="font-size:13px">${esc(x.name)}</span><span class="num" style="font-size:13px">${fmtCrShortM(x.value)}</span></div>`).join('')}</div>
@@ -2763,6 +3100,19 @@ function screenExobiologia(s, v) {
     <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">Se venden en Vista Genomics. Si mueres, se pierden.</span>
   </section>`;
   return `<div style="display:grid;grid-template-columns:600px minmax(0,1fr) 400px;gap:12px;min-height:0;height:100%">${left}${mid}${right}</div>`;
+}
+
+/** Especies que otros comandantes han registrado cerca (Códice por EDDN), la aparición más cercana de cada una. */
+function exoNearList(v) {
+  const L = v.live;
+  if (!L || !L.enabled) return '<span class="soft" style="font-size:13px">Los datos en vivo están desactivados (Ajustes).</span>';
+  const list = L.codexNear || [];
+  const per = 7; const pages = Math.max(1, Math.ceil(list.length / per)); ui.exoNearPage = Math.min(ui.exoNearPage || 0, pages - 1);
+  const rows = list.slice(ui.exoNearPage * per, (ui.exoNearPage + 1) * per).map((x) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 10px">
+      <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.name)}${x.count > 1 ? ` <span class="soft" style="font-size:11px">×${nf(x.count)}</span>` : ''}</span><span class="eb dim nowrap" style="font-size:10px">${esc(x.body || x.system)} · ${nf(x.dist, 1)} al · ${liveAgo(x.t)}</span></span>
+      ${trRowBtns({ system: x.system, distance: x.dist }, { label: 'Exobiología' })}</div>`).join('');
+  return `<div style="display:flex;flex-direction:column;gap:4px">${rows || '<span class="soft" style="font-size:13px;line-height:1.4">Nada todavía a menos de 100 al. Aparece lo que otros comandantes registran en el Códice (EDDN) mientras la app está abierta.</span>'}</div>
+    <span class="eb dim" style="font-size:10px">Nombres: los que ha visto tu diario; si no, género y número del Códice</span>`;
 }
 
 /* ---------- Exploración: sistema actual, datos sin vender y ruta de neutrones ---------- */
@@ -2916,6 +3266,7 @@ function screenCombate(s, v) {
       ${cbBar('Escudo', t.shield, 'var(--cyan)')}
       ${cbBar('Casco', t.hull, 'var(--amber)')}
       ${t.subsystem ? `<div class="in" style="display:flex;justify-content:space-between;padding:8px 12px"><span class="eb">Subsistema · ${esc(t.subsystem)}</span><span class="num">${t.subHealth != null ? `${nf(t.subHealth)} %` : '—'}</span></div>` : ''}
+      ${(() => { const im = shipRender(t.shipId || t.shipType) || shipRenderByName(t.ship); return im ? `<div class="tgt-ship">${RETICLE.replace('<svg ', '<svg preserveAspectRatio="none" ')}${im}</div>` : ''; })()}
       <span class="eb dim" style="font-size:10px;margin-top:auto">${t.stage >= 3 ? 'Escaneo completo' : `Escaneo ${t.stage}/3`} · ${agoText(t.at)}</span>`;
   }
   // Escudo y casco de tu nave no se muestran: el juego los enseña al momento y el diario no los da al día.
@@ -2968,7 +3319,8 @@ function screenCombate(s, v) {
   const tabs = `<div style="display:flex;gap:6px">
       <button type="button" class="tab ${tab === 'cobrar' ? 'on' : ''}" data-cbtab="cobrar" style="flex:1;white-space:nowrap;padding:0 6px">Por cobrar</button>
       <button type="button" class="tab ${tab === 'masacre' ? 'on' : ''}" data-cbtab="masacre" style="flex:1;white-space:nowrap;padding:0 6px">Masacres${nMass ? ` <span class="num">${nMass}</span>` : ''}</button>
-      <button type="button" class="tab ${tab === 'conflictos' ? 'on' : ''}" data-cbtab="conflictos" style="flex:1;white-space:nowrap;padding:0 6px">Conflictos${c.conflicts && c.conflicts.length ? ` <span class="num">${c.conflicts.length}</span>` : ''}</button></div>`;
+      <button type="button" class="tab ${tab === 'conflictos' ? 'on' : ''}" data-cbtab="conflictos" style="flex:1;white-space:nowrap;padding:0 6px">Conflictos${c.conflicts && c.conflicts.length ? ` <span class="num">${c.conflicts.length}</span>` : ''}</button>
+      <button type="button" class="tab ${tab === 'cerca' ? 'on' : ''}" data-cbtab="cerca" style="flex:1;white-space:nowrap;padding:0 6px" title="Zonas de combate, RES y balizas comprometidas que otros comandantes han detectado cerca (EDDN)">Cerca</button></div>`;
   let body;
   if (tab === 'cobrar') {
     const rows = [...(c.bonds || []).map((x) => ({ ...x, kind: 'bond' })), ...(c.bounties || []).map((x) => ({ ...x, kind: 'bounty' }))];
@@ -2987,6 +3339,17 @@ function screenCombate(s, v) {
           <span class="bar" style="height:6px"><span style="width:${Math.min(1, m.kills / Math.max(1, m.need)) * 100}%;background:${m.done ? 'var(--cyan)' : 'var(--amber)'}"></span></span>
           <span class="eb dim nowrap" style="font-size:10px">Contra ${esc(m.target)} · ${fmtCr(m.reward)}${m.wing ? ' · ala' : ''}${m.done ? ' · <span class="cyan">entrégala</span>' : m.expiry ? ` · vence ${String(m.expiry).slice(5, 10)} ${hhmm(m.expiry)}` : ''}</span></div>`).join('') || '<span class="soft" style="font-size:14px">No tienes misiones de masacre.</span>'}</div>
       <span class="note" style="margin-top:auto">Cada baja cuenta para una misión de cada facción que te la dio, como en el juego. Las bajas que hiciste antes de abrir la app se cuentan desde tus diarios.</span>`;
+  } else if (tab === 'cerca') {
+    const L = v.live;
+    const list = (L && L.signals) || [];
+    const { items, pager } = cbPage('cerca', list);
+    const col = (k) => (k === 'cz' || k === 'ppcz' ? 'red' : k === 'res' ? 'cyan' : 'yellow');
+    body = `<div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">${L && L.enabled ? 'Menos de 80 al · EDDN' : 'EDDN desactivado (Ajustes)'}</span>${pager}</div>
+      <div style="display:flex;flex-direction:column;gap:4px">${items.map((x) => `<div class="in" style="display:flex;flex-direction:column;gap:4px;padding:6px 10px">
+          <span style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="va nowrap" style="font-size:15px">${esc(x.system)} <span class="soft" style="font-size:12px">· ${nf(x.dist, 1)} al</span></span>${trRowBtns({ system: x.system, distance: x.dist }, { label: 'Combate' })}</span>
+          <span style="display:flex;gap:6px;flex-wrap:wrap">${x.items.map((y) => `<span class="eb ${col(y.kind)}" style="font-size:10px">${esc(y.label)}</span>`).join('')}<span class="eb dim" style="font-size:10px">${liveAgo(x.t)}</span></span>
+        </div>`).join('') || '<span class="soft" style="font-size:14px;line-height:1.4">Nada detectado cerca todavía. Aparece cuando otros comandantes escanean sistemas con el FSS o entran en ellos (EDDN).</span>'}</div>
+      <span class="note" style="margin-top:auto">Las zonas de combate duran lo que dura la guerra (se muestran hasta 3 días después de verlas); las RES son fijas.</span>`;
   } else {
     const { items, pager } = cbPage('conflictos', c.conflicts || []);
     body = `<div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">${esc(or(clean(s.location.system), 'Sistema'))}</span>${pager}</div>
@@ -3162,7 +3525,7 @@ function screenEquipo(s, v) {
         <button type="button" class="tab small" data-shipexp="coriolis" title="Abre tu nave actual, con su ingeniería, en coriolis.io (en tu navegador)">Abrir en Coriolis</button><button type="button" class="tab small" data-shipexp="edsy" title="Abre tu nave actual, con su ingeniería, en edsy.org (en tu navegador)">Abrir en EDSY</button><button type="button" class="tab small" data-shipexp="slef" title="Copia tu nave en formato SLEF al portapapeles, para pegarla en Inara, EDSY o Coriolis">Copiar SLEF</button></span>`
     : `<span style="margin-left:auto;display:flex;gap:8px;align-items:center"><button type="button" class="tab small on" data-bimport="1" title="${IMPORT_TIP}">Importar build</button></span>`;
   const msg = ui.eqMsg ? `<span class="eb ${ui.eqMsg.ok ? 'cyan' : 'red'}" style="font-size:11px">${esc(ui.eqMsg.text)}</span>` : '';
-  const tabs = `<section class="pn card" style="gap:8px"><div style="display:flex;gap:8px;align-items:center">${[['mine', 'Tu nave'], ['builds', `Builds${nB ? ` · ${nB}` : ''}`], ['wish', 'Lista de deseos']].map(([k, t]) => `<button type="button" class="tab ${tab === k ? 'on' : ''}" data-eqtab="${k}">${t}</button>`).join('')}${right}</div>${msg}</section>`;
+  const tabs = `<section class="pn card" style="gap:8px"><div style="display:flex;gap:8px;align-items:center">${[['mine', 'Tu nave'], ['builds', `Builds${nB ? ` · ${nB}` : ''}`], ['wish', `Lista de deseos${v.live && v.live.wishUnseen ? ` · ${v.live.wishUnseen} en vivo` : ''}`]].map(([k, t]) => `<button type="button" class="tab ${tab === k ? 'on' : ''}" data-eqtab="${k}">${t}</button>`).join('')}${right}</div>${msg}</section>`;
   if (!D) return `<div style="display:flex;flex-direction:column;gap:12px;height:100%">${tabs}<section class="pn card"><div class="empty">Cargando datos de naves…</div></section></div>`;
   const body = tab === 'builds' ? eqBuilds(s, D) : tab === 'wish' ? eqWish(s, D) : eqMine(s, v, D);
   return `<div style="display:flex;flex-direction:column;gap:12px;min-height:0;height:100%">${tabs}${body}</div>`;
@@ -3270,6 +3633,7 @@ function eqWish(s, D) {
   }).join('') || '<span class="soft" style="font-size:14px">Tu nave ya es igual que esta build.</span>';
   const left = `<section class="pn card" style="min-height:0;overflow:hidden">${nav}
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Pendientes', nf(pend.length), pend.length ? 'amber' : 'cyan')}${stat('Hechos', nf(wish.length - pend.length))}${stat('Precio normal', total ? fmtCr(total) : '—')}</div>
+      ${(() => { const sh = ((ui.snap && ui.snap.view.live && ui.snap.view.live.wish) || {})[String(sel.ship || '').toLowerCase()] || []; return sh.length ? `<span class="nowrap cyan" style="font-size:13px" title="Astilleros que la vendían hace poco (EDDN)">${esc(sel.shipName)} a la venta: ${esc(sh[0].station || '—')} · ${esc(sh[0].system)}${sh[0].dist != null ? ` · ${nf(sh[0].dist, 1)} al` : ''} · ${liveAgo(sh[0].t)}</span>` : ''; })()}
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">Lo que cambia</span>${pager}</div>
       <div style="display:flex;flex-direction:column;gap:4px">${rows}</div></section>`;
   return `<div style="flex:1;display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);gap:12px;min-height:0">${left}${wishBuy(s, D, sel, cur)}</div>`;
@@ -3317,7 +3681,9 @@ function wishBuy(s, D, b, it) {
         <span style="display:flex;flex-direction:column;align-items:flex-end"><span class="num ${x.discount ? 'cyan' : ''}">${x.price != null ? fmtCr(x.price) : '—'}</span>${x.discount ? `<span class="eb cyan" style="font-size:10px">−${x.discount} %${x.power ? ' · Powerplay' : ''}</span>` : ''}</span></div>`).join('') || '<span class="soft" style="font-size:14px">Ninguna estación con estos filtros entre las 100 más cercanas que lo venden.</span>'}</div>`;
   }
   const base = B.results && B.results[0] ? B.results[0].base : (D.modules[it.item] && D.modules[it.item].s ? D.modules[it.item].s.cost : null);
-  return box(`${head}<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${stat('Precio normal', base ? fmtCr(base) : '—')}${stat('Ahora en la ranura', it.from ? modLabel(D, it.from).text : 'Vacía')}</div>${eng}${filt}${list}
+  const seenLive = ((ui.snap && ui.snap.view.live && ui.snap.view.live.wish) || {})[String(it.item).toLowerCase()] || [];
+  const liveBox = seenLive.length ? `<div class="in" style="display:flex;flex-direction:column;gap:3px;padding:8px 12px;border-color:var(--cyandim)"><span class="eb cyan">Visto hace poco (EDDN)</span>${seenLive.slice(0, 2).map((x) => `<span class="nowrap" style="font-size:14px">${x.fresh ? '<span class="eb amber" style="font-size:10px">nuevo</span> ' : ''}${esc(x.station || '—')} <span class="soft">· ${esc(x.system)}${x.dist != null ? ` · ${nf(x.dist, 1)} al` : ''} · ${liveAgo(x.t)}</span></span>`).join('')}</div>` : '';
+  return box(`${head}<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${stat('Precio normal', base ? fmtCr(base) : '—')}${stat('Ahora en la ranura', it.from ? modLabel(D, it.from).text : 'Vacía')}</div>${eng}${liveBox}${filt}${list}
     <span class="note" style="margin-top:auto">Datos de Spansh (las 100 estaciones más cercanas que lo venden). El descuento compara con el precio normal; si el sistema tiene potencia, suele ser de Powerplay.</span>`);
 }
 
@@ -3648,7 +4014,7 @@ async function bindsAction(a) {
     else if (r && r.error) ui.bindsMsg = { ok: false, text: r.error };
   } else if (a === 'auto') { await api.bindsAuto(); ui.bindsMsg = { ok: true, text: 'Vuelvo a usar el esquema activo del juego.' }; }
   else if (a === 'reload') { await api.bindsReload(); ui.bindsMsg = { ok: true, text: 'Controles leídos de nuevo.' }; }
-  else if (a === 'folder') { const e = await api.bindsFolder(); if (e) ui.bindsMsg = { ok: false, text: 'La carpeta de controles no existe todavía: guarda tus controles en el juego una vez.' }; }
+  else if (a === 'folder') { const e = await api.bindsFolder(); if (e && e.pcOnly) ui.bindsMsg = { ok: false, text: e.error }; else if (e) ui.bindsMsg = { ok: false, text: 'La carpeta de controles no existe todavía: guarda tus controles en el juego una vez.' }; }
   render();
 }
 
@@ -3683,7 +4049,37 @@ function screenAjustes(s, v) {
     </section>`;
 
   const ds = ui.displays;
-  const screens = `
+  const isWeb = !!(window.edbubble && window.edbubble.isWeb);
+  const skinPick = (() => { const cur = SKINS.find((k) => k.id === (p.skin || 'aura')) || SKINS[0]; return `<div style="display:flex;align-items:center;gap:10px">
+        <span class="skin-sw">${cur.sw.map((c) => `<i style="background:${c}"></i>`).join('')}</span>
+        <select id="skin-select" class="skin-select" aria-label="Aspecto de la ventana">${SKINS.map((k) => `<option value="${k.id}"${k.id === cur.id ? ' selected' : ''}>${esc(k.label)} · ${esc(k.sub)}</option>`).join('')}</select>
+      </div>`; })();
+  // Tablet: el PC enseña la dirección y el PIN; la tablet, sus propios ajustes de pantalla
+  const W = ui.web; const webOn = !!(p.web && p.web.enabled);
+  const webSub = !webOn ? 'Usa ED BUBBLE con el dedo desde el navegador de una tablet o un móvil'
+    : !W ? 'Arrancando…' : W.error ? esc(W.error) : !W.running ? 'Arrancando…'
+    : W.clients.length ? `${W.clients.length === 1 ? 'Una tablet conectada' : `${W.clients.length} tablets conectadas`} (${esc(W.clients.map((c) => c.ip).join(', '))})` : 'Esperando a la tablet: abre la dirección en su navegador';
+  const webBlock = isWeb ? '' : `
+      <span class="eb" style="margin-top:4px">Tablet</span>
+      ${setRow('web.enabled', 'Cliente web para tablet', webSub, webOn)}
+      ${webOn && W && W.running ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center" class="in" >
+        <span style="display:flex;flex-direction:column;gap:2px;min-width:0;padding:6px 0 6px 12px"><span class="eb" style="font-size:10px">Dirección en el navegador de la tablet</span><span class="num cyan nowrap" style="font-size:20px">${esc((W.urls[0] || `http://localhost:${W.port}`).replace(/^http:\/\//, ''))}</span>${W.urls.length > 1 ? `<span class="soft nowrap" style="font-size:12px" title="${esc(W.urls.slice(1).join('\n'))}">o ${esc(W.urls.slice(1, 3).map((u) => u.replace(/^http:\/\//, '')).join(' · '))}</span>` : ''}</span>
+        <span style="display:flex;flex-direction:column;gap:2px;align-items:center"><span class="eb" style="font-size:10px">PIN</span><span class="num amber" style="font-size:26px;letter-spacing:.12em">${esc(W.pin || '——')}</span></span>
+        <button type="button" class="tab small" data-webpin="1" style="margin-right:8px" title="Crea otro PIN y desconecta las tablets (tendrán que escribirlo de nuevo)">Nuevo PIN</button>
+      </div>` : ''}`;
+  const L0 = isWeb && window.edbubble.webLocal ? window.edbubble.webLocal() : null;
+  const tabletScreens = `
+    <section class="pn card">
+      <span class="ti" style="font-size:16px">Pantalla de esta tablet</span>
+      <span class="soft" style="font-size:14px">Estos ajustes solo cambian esta tablet. Conectada a ED BUBBLE en <span class="num cyan">${esc(L0 ? L0.host : '')}</span>.</span>
+      ${L0 && L0.app ? '' : setRow('fullscreen', 'Pantalla completa', L0 && !L0.fullscreenAvailable ? 'Este navegador no la permite: añade la página a la pantalla de inicio' : 'Sin barras del navegador (se activa al tocar la pantalla)', p.fullscreen)}
+      ${setRow('keepAwake', 'Mantener la pantalla encendida', 'Mientras ED BUBBLE está abierto en la tablet', p.keepAwake !== false)}
+      ${setRow('haptics', 'Vibrar al pulsar', 'Al tocar un botón que envía una tecla al juego', p.haptics !== false)}
+      <span class="eb" style="margin-top:4px">Aspecto (skin) en esta tablet</span>
+      ${skinPick}
+      <span style="display:flex;gap:8px">${L0 && L0.app ? '<button type="button" class="tab small" data-webpc="1" title="Buscar ED BUBBLE en otro PC de la wifi">Cambiar de PC</button>' : ''}<button type="button" class="tab small" data-webforget="1" title="La tablet pedirá otra vez el PIN">Olvidar el PIN</button></span>
+    </section>`;
+  const screens = isWeb ? tabletScreens : `
     <section class="pn card">
       <span class="ti" style="font-size:16px">Pantalla</span>
       <span class="soft" style="font-size:14px">Pulsa una pantalla para llevar la ventana allí. La ventana nunca se pone por encima del juego.</span>
@@ -3695,6 +4091,8 @@ function screenAjustes(s, v) {
       </div>
       ${ds && ds.length > 3 ? `<span class="soft" style="font-size:13px">Hay ${ds.length} pantallas; se muestran las tres primeras.</span>` : ''}
       ${setRow('fullscreen', 'Pantalla completa', 'Sin bordes ni barra de título', p.fullscreen)}
+      <span class="eb" style="margin-top:4px">Aspecto (skin)</span>
+      ${skinPick}${webBlock}
     </section>`;
 
   const start = `
@@ -3708,6 +4106,8 @@ function screenAjustes(s, v) {
       <span class="eb" style="margin-top:6px">Avisos en la cabecera</span>
       ${setRow('alerts.dock', 'Atraque concedido', 'Número de plataforma, desde cualquier sección', p.alerts.dock)}
       ${setRow('alerts.fuelRoute', 'Combustible en ruta', 'Naves sin recolector: avisa antes de quedarte sin combustible', p.alerts.fuelRoute)}
+      ${setRow('alerts.prohibited', 'Carga prohibida', 'Llevas algo que una estación de este sistema prohíbe', p.alerts.prohibited !== false)}
+
       <span class="soft" style="font-size:13px">Los avisos de peligro (casco, calor, interdicción, ataque…) siempre se muestran.</span>
     </section>`;
 
@@ -3726,7 +4126,7 @@ function screenAjustes(s, v) {
         <span class="eb" style="font-size:10px">Controles</span><span>${esc(c.preset || c.error || '—')}</span>
         <span class="eb" style="font-size:10px">Registro</span><span title="${esc(i.log || '')}">${esc(i.log || '—')}</span>
       </div>
-      <button type="button" class="tab" data-opendata style="align-self:flex-start">Abrir carpeta de datos</button>
+      ${isWeb ? '' : '<button type="button" class="tab" data-opendata style="align-self:flex-start">Abrir carpeta de datos</button>'}
     </section>`;
 
   // Teclas pendientes: acciones de ED BUBBLE que no se pueden pulsar con tu preset
@@ -3744,8 +4144,27 @@ function screenAjustes(s, v) {
       <span class="note" style="margin-top:auto">Asígnalas en el juego (Opciones › Controles, preset ${esc(c.preset || '—')}). La app relee los controles sola al guardarlos.</span>
     </section>`;
 
+  const E = p.eddn || { enabled: true, radius: 40 }; const est = ui.eddnSt; const L = v.live;
+  const eddnCard = `
+    <section class="pn card">
+      <span class="ti" style="font-size:16px">Datos en vivo (EDDN)</span>
+      <span class="soft" style="font-size:13px;line-height:1.35">Escucha lo que envían los comandantes con EDMC y otras herramientas: cambios en tus sistemas vigilados (Powerplay › Vigilados), materiales de colonización cerca (Colonización › En vivo) y carga prohibida. Recibe datos sin parar mientras la app está abierta.</span>
+      ${setRow('eddn.enabled', 'Datos en vivo', E.enabled ? esc(liveStatusText(L)) : 'Desactivado: solo tu diario y Spansh', E.enabled)}
+      ${E.enabled ? `<div class="kv" style="font-size:14px">
+        <span class="eb" style="font-size:10px">Mensajes</span><span class="num">${est ? `${nf(est.perMin)} / min` : '—'}</span>
+        <span class="eb" style="font-size:10px">Recibido</span><span class="num">${est ? `${nf(est.mb, 1)} MB en esta sesión` : '—'}</span>
+        <span class="eb" style="font-size:10px">Vigilados</span><span class="num">${L ? L.watch.length : 0}</span>
+      </div>` : ''}
+      <span class="eb">Radio para los materiales de colonización</span>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${[20, 40, 80, 150].map((r) => `<button type="button" class="tab small${Number(E.radius) === r ? ' on' : ''}" data-set="eddn.radius" data-val="${r}">${r} al</button>`).join('')}</div>
+      <span class="eb">Avisos de EDDN en la cabecera</span>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${[['bgs', 'Vigilados', 'Cambios en tus sistemas vigilados (Powerplay › Vigilados)'], ['colLive', 'Colonización', 'Una estación cercana repone lo que le falta a tu construcción'], ['trade', 'Comercio', 'Una parada de tu ruta de comercio ha empeorado'], ['wish', 'Lista de deseos', 'Se acaba de ver un módulo o una nave de tus builds'], ['carrier', 'Portanaves', 'Un portanaves que sigues cambia de sistema'], ['bartender', 'Bartenders', 'Un bartender cercano vende un material que te falta']].map(([k, t, tip]) => {
+        const on = p.alerts[k] !== false;
+        return `<button type="button" class="set-row${on ? ' on' : ''}" data-set="alerts.${k}" title="${tip}" style="min-height:40px;height:40px;padding:0 10px"><span class="va nowrap" style="font-size:14px">${t}</span><span class="sw${on ? ' on' : ''}"></span></button>`;
+      }).join('')}</div>
+    </section>`;
   const col = (x) => `<div style="display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0">${x}</div>`;
-  return `<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,0.9fr);gap:12px;min-height:0;height:100%">${col(jump + about)}${col(screens + start)}${col(keys.replace('<section class="pn card" style="min-height:0;overflow:hidden">', '<section class="pn card" style="min-height:0;overflow:hidden;flex:1">'))}</div>`;
+  return `<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,0.9fr);gap:12px;min-height:0;height:100%">${col(jump + about)}${col(screens + start)}${col(eddnCard + keys.replace('<section class="pn card" style="min-height:0;overflow:hidden">', '<section class="pn card" style="min-height:0;overflow:hidden;flex:1">'))}</div>`;
 }
 
 function render() {
@@ -3757,8 +4176,24 @@ function render() {
 }
 
 function renderNow() {
+  applySkin();
   const snap = ui.snap; if (!snap) return;
   const { state: s, view: v } = snap;
+  // datos en vivo: lo nuevo se da por visto al salir de su pestaña
+  const vw = ui.section === 'powerplay' && ui.ppTab === 'watch';
+  const vl = ui.section === 'colonizacion' && ui.colAside === 'live' && ui.colMode !== 'plan';
+  if (window.edbubble && window.edbubble.eddnSeen) {
+    if (ui.wasWatch && !vw) window.edbubble.eddnSeen('bgs');
+    if (ui.wasLive && !vl) window.edbubble.eddnSeen('col');
+  }
+  ui.wasWatch = vw; ui.wasLive = vl;
+  const vwi = ui.section === 'equipo' && ui.eqTab === 'wish';
+  const vfc = ui.section === 'carrier' && (ui.fcTab === 'others' || !(v.carrier && v.carrier.has));
+  if (window.edbubble && window.edbubble.eddnSeen) {
+    if (ui.wasWish && !vwi) window.edbubble.eddnSeen('mods');
+    if (ui.wasFc && !vfc) { window.edbubble.eddnSeen('carrier'); window.edbubble.eddnSeen('bar'); }
+  }
+  ui.wasWish = vwi; ui.wasFc = vfc;
   const typing = document.activeElement && document.activeElement.tagName === 'INPUT' && !!document.activeElement.id;
   if (ui.autoJump && v.mode.key !== ui.lastModeKey && !typing) {
     if (!ui.pinned && ui.lastModeKey !== null && BUILT.has(v.mode.section) && v.mode.section !== ui.section && ui.section !== 'ajustes' && jumpAllowed(v.mode.key)) goSection(v.mode.section);
@@ -3772,16 +4207,20 @@ function renderNow() {
   renderRail(v);
   const typingId = typing ? document.activeElement.id : null;
   const sel = typing ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+  if (document.activeElement && document.activeElement.id === 'skin-select') return; // no cerrar el desplegable de skins mientras está abierto
   $('screen').innerHTML = ui.section === 'vuelo' ? screenVuelo(s, v) : ui.section === 'orbita' ? screenOrbita(s, v) : ui.section === 'mineria' ? screenMineria(s, v) : ui.section === 'apie' ? screenApie(s, v) : ui.section === 'navegacion' ? screenNavegacion(s, v) : ui.section === 'colonizacion' ? screenColonizacion(s, v) : ui.section === 'estacion' ? screenEstacion(s, v) : ui.section === 'powerplay' ? screenPowerplay(s, v) : ui.section === 'ajustes' ? screenAjustes(s, v) : ui.section === 'controles' ? screenControles(s, v) : ui.section === 'equipo' ? screenEquipo(s, v) : ui.section === 'ingenieros' ? screenIngenieros(s, v) : ui.section === 'combate' ? screenCombate(s, v) : ui.section === 'exploracion' ? screenExploracion(s, v) : ui.section === 'exobiologia' ? screenExobiologia(s, v) : ui.section === 'comercio' ? screenComercio(s, v) : ui.section === 'srv' ? screenSrv(s, v) : ui.section === 'cmdr' ? screenCmdr(s, v) : ui.section === 'carrier' ? screenCarrier(s, v) : ui.section === 'camara' ? screenCamara(s, v) : ui.section === 'utilidades' ? screenUtilidades(s, v) : screenPuente(s, v);
   if (sel) { const el = $(typingId); if (el) { el.focus(); el.setSelectionRange(sel[0], sel[1]); } }
 }
 
 function fit() {
   const st = $('stage');
-  const k = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  // En la tablet el escenario crece en alto hasta su proporción (16:10, 4:3…) para no dejar bandas negras
+  const H = window.edbubble && window.edbubble.isWeb ? Math.round(Math.min(1440, Math.max(1080, (1920 * window.innerHeight) / Math.max(1, window.innerWidth)))) : 1080;
+  st.style.height = `${H}px`;
+  const k = Math.min(window.innerWidth / 1920, window.innerHeight / H);
   st.style.transform = `scale(${k})`;
   st.style.left = `${Math.round((window.innerWidth - 1920 * k) / 2)}px`;
-  st.style.top = `${Math.round((window.innerHeight - 1080 * k) / 2)}px`;
+  st.style.top = `${Math.round((window.innerHeight - H * k) / 2)}px`;
 }
 
 /* Cuadro de información al pasar el ratón por un botón desactivado (usa su title) */
@@ -3838,12 +4277,16 @@ document.addEventListener('click', (ev) => {
 });
 // Buscador: sugerencias de Spansh mientras se escribe (con pausa de 300 ms)
 let searchTimer = null;
+document.addEventListener('change', (ev) => {
+  if (ev.target && ev.target.id === 'skin-select') { const v = ev.target.value; ev.target.blur(); setPref('skin', v); }
+});
 document.addEventListener('input', (ev) => {
   if (ev.target.id === 'coord-input') { ui.coordText = ev.target.value; return; }
   if (ev.target.id === 'link-name' && ui.linkEdit) { ui.linkEdit.name = ev.target.value; return; }
   if (ev.target.id === 'link-target' && ui.linkEdit) { ui.linkEdit.target = ev.target.value; return; }
   if (ev.target.id === 'calc-a' || ev.target.id === 'calc-b') { ui.calc = ui.calc || {}; ui.calc[ev.target.id.slice(-1)] = ev.target.value; return; }
   if (ev.target.id === 'tr-buy') { ui.trBuy.q = ev.target.value; render(); return; }
+  if (ev.target.id === 'fc-follow') { ui.fcFollowText = ev.target.value.toUpperCase(); render(); return; }
   if (ev.target.id === 'nr-dest') {
     ui.nrDest = ev.target.value; clearTimeout(searchTimer);
     const q = ui.nrDest.trim();
@@ -3993,7 +4436,7 @@ document.addEventListener('pointerdown', (ev) => {
     if (d.nrclear) { window.edbubble.neutronClear(); ui.nr = null; return; }
   }
   const minPgBtn = ev.target.closest('button[data-mpager]');
-  if (minPgBtn && !minPgBtn.disabled) { ev.preventDefault(); const k = { sites: 'sitesPage', prosp: 'prospPage', lock: 'lockPage', mod: 'modPage', eng: 'engPage', plan: 'planPage', eqship: 'eqShipPage', eqgrp: 'eqGrpPage', engexp: 'engExpPage', xbody: 'xBodyPage', xcarto: 'xCartoPage', xbio: 'xBioPage', xnr: 'xNrPage', exobody: 'exoBodyPage', exoknown: 'exoKnownPage', exosys: 'exoSysPage', trade: 'trPage', trwhere: 'trWherePage', trroute: 'trRoutePage', trbuy: 'trBuyPage', ppmine: 'ppMinePage', cmdrfleet: 'cmdrFleetPage', fclog: 'fcLogPage', links: 'linkPage', keys: 'keysPage' }[minPgBtn.dataset.mpager];
+  if (minPgBtn && !minPgBtn.disabled) { ev.preventDefault(); const k = { sites: 'sitesPage', prosp: 'prospPage', lock: 'lockPage', mod: 'modPage', eng: 'engPage', plan: 'planPage', eqship: 'eqShipPage', eqgrp: 'eqGrpPage', engexp: 'engExpPage', xbody: 'xBodyPage', xcarto: 'xCartoPage', xbio: 'xBioPage', xnr: 'xNrPage', exobody: 'exoBodyPage', exoknown: 'exoKnownPage', exosys: 'exoSysPage', trade: 'trPage', trwhere: 'trWherePage', trroute: 'trRoutePage', trbuy: 'trBuyPage', ppmine: 'ppMinePage', cmdrfleet: 'cmdrFleetPage', fclog: 'fcLogPage', links: 'linkPage', keys: 'keysPage', watch: 'watchPage', watchlog: 'watchLogPage', live: 'livePage', fcfol: 'fcFolPage', fcbar: 'fcBarPage', exonear: 'exoNearPage' }[minPgBtn.dataset.mpager];
     if (!k && /^eq(core|hard|opt)$/.test(minPgBtn.dataset.mpager)) { const kk = minPgBtn.dataset.mpager.slice(2); ui.eqPages[kk] = Math.max(0, (ui.eqPages[kk] || 0) + Number(minPgBtn.dataset.d)); render(); return; } ui[k] = Math.max(0, ui[k] + Number(minPgBtn.dataset.d)); render(); return; }
   const rigBtn = ev.target.closest('button[data-rig]');
   if (rigBtn && !rigBtn.disabled) {
@@ -4011,7 +4454,14 @@ document.addEventListener('pointerdown', (ev) => {
   const co = ev.target.closest('button[data-coord]');
   if (co) { ev.preventDefault(); coordAction(co.dataset.coord); return; }
   const go = ev.target.closest('[data-goto]');
-  if (go) { ev.preventDefault(); goSection(go.dataset.goto); render(); return; }
+  if (go) {
+    ev.preventDefault();
+    if (go.dataset.gotab && go.dataset.goto === 'powerplay') ui.ppTab = go.dataset.gotab;
+    if (go.dataset.gotab && go.dataset.goto === 'colonizacion') { ui.colAside = go.dataset.gotab; ui.colMode = 'obras'; }
+    if (go.dataset.gotab && go.dataset.goto === 'equipo') ui.eqTab = go.dataset.gotab;
+    if (go.dataset.gotab && go.dataset.goto === 'carrier') ui.fcTab = go.dataset.gotab;
+    goSection(go.dataset.goto); render(); return;
+  }
   const mt = ev.target.closest('[data-mat]');
   if (mt) { ev.preventDefault(); ui.colSel = mt.dataset.mat; ui.colAside = 'buy'; ui.mk.page = 0; ui.mk.pick = null; render(); return; }
   const bdB = ev.target.closest('button[data-bdpg], button[data-buildsel], button[data-buildstep], button[data-wishsel], button[data-bdelask], button[data-bdelno], button[data-bdel], button[data-buydist], button[data-buysort], button[data-buylarge], button[data-bimport], button[data-shipexp]');
@@ -4056,8 +4506,33 @@ document.addEventListener('pointerdown', (ev) => {
     else ui.planSel = d.plansel;
     render(); return;
   }
+  const fct = ev.target.closest('button[data-fctab]');
+  if (fct) { ev.preventDefault(); ui.fcTab = fct.dataset.fctab; render(); return; }
+  const fcf = ev.target.closest('button[data-fcfollow], button[data-fcfollowadd]');
+  if (fcf && !fcf.disabled) {
+    ev.preventDefault();
+    if (fcf.dataset.fcfollowadd) { window.edbubble.eddnFollow(ui.fcFollowText, true); ui.fcFollowText = ''; } else window.edbubble.eddnFollow(fcf.dataset.fcfollow, fcf.dataset.on === '1');
+    return;
+  }
+  const exr = ev.target.closest('button[data-exoright]');
+  if (exr) { ev.preventDefault(); ui.exoRight = exr.dataset.exoright; render(); return; }
   const ca = ev.target.closest('button[data-colaside]');
   if (ca) { ev.preventDefault(); ui.colAside = ca.dataset.colaside; render(); return; }
+  const wa = ev.target.closest('button[data-watchadd], button[data-watchdel]');
+  if (wa) { ev.preventDefault(); const add = wa.dataset.watchadd != null; const n = add ? wa.dataset.watchadd : wa.dataset.watchdel; if (add) ui.watchSel = n; window.edbubble.eddnWatch(n, add); return; }
+  const ws = ev.target.closest('button[data-watchsel]');
+  if (ws) { ev.preventDefault(); ui.watchSel = ws.dataset.watchsel; ui.watchLogPage = 0; render(); return; }
+  const lo = ev.target.closest('button[data-liveonly]');
+  if (lo) { ev.preventDefault(); ui.liveOnly = lo.dataset.liveonly === '1'; ui.livePage = 0; ui.livePick = null; render(); return; }
+  const lp = ev.target.closest('button[data-livepick]');
+  if (lp) { ev.preventDefault(); ui.livePick = Number(lp.dataset.livepick); render(); return; }
+  const lpl = ev.target.closest('button[data-liveplot]');
+  if (lpl && !lpl.disabled) {
+    ev.preventDefault();
+    const o = ui.liveList[Number(lpl.dataset.liveplot)];
+    if (o) { ui.finalDest = { station: o.station, system: o.system, commodity: o.name, supply: o.stock, price: o.buy, label: 'Colonización', icon: o.carrier ? 'carrier' : null }; window.edbubble.plot(o.system, o.dist || 0); }
+    return;
+  }
   const mf = ev.target.closest('button[data-mkf]');
   if (mf) {
     ev.preventDefault();
@@ -4084,7 +4559,7 @@ document.addEventListener('pointerdown', (ev) => {
   if (tpl && !tpl.disabled) {
     ev.preventDefault();
     const d = tpl.dataset; const num = (x) => (x != null && x !== '' ? Number(x) : null);
-    ui.finalDest = { station: d.st || null, system: d.sys, ls: num(d.ls), pad: d.pad || null, commodity: d.comm || null, action: d.action || (d.comm ? 'Comprar' : null), price: num(d.price), supply: num(d.supply), label: 'Comercio' };
+    ui.finalDest = { station: d.st || null, system: d.sys, ls: num(d.ls), pad: d.pad || null, commodity: d.comm || null, action: d.action || (d.comm ? 'Comprar' : null), price: num(d.price), supply: num(d.supply), label: d.label || 'Comercio' };
     window.edbubble.plot(d.sys, num(d.dist) || 0);
     return;
   }
@@ -4139,6 +4614,9 @@ document.addEventListener('pointerdown', (ev) => {
   const dm = ev.target.closest('button[data-display]');
   if (dm && !dm.disabled) { ev.preventDefault(); window.edbubble.moveToDisplay(Number(dm.dataset.display)).then((d) => { ui.displays = d; render(); }); return; }
   if (ev.target.closest('button[data-opendata]')) { ev.preventDefault(); window.edbubble.openData(); return; }
+  if (ev.target.closest('button[data-webpin]')) { ev.preventDefault(); window.edbubble.webNewPin().then((w) => { ui.web = w; render(); }); return; }
+  if (ev.target.closest('button[data-webpc]')) { ev.preventDefault(); window.edbubble.webChangePc(); return; }
+  if (ev.target.closest('button[data-webforget]')) { ev.preventDefault(); window.edbubble.webForget(); return; }
   const pg = ev.target.closest('button[data-ctlpage]');
   if (pg && !pg.disabled) { ev.preventDefault(); ui.ctlPage = Math.max(0, (ui.ctlPage || 0) + Number(pg.dataset.ctlpage)); render(); }
 });
@@ -4149,8 +4627,11 @@ fit();
 renderRail(null);
 if (window.edbubble) {
   window.edbubble.onUpdate((snap) => { ui.snap = snap; render(); });
+  // Ajustes: mensajes por minuto y MB recibidos de EDDN
+  if (window.edbubble.eddnStatus) setInterval(() => { if (ui.section === 'ajustes') window.edbubble.eddnStatus().then((st) => { ui.eddnSt = st; render(); }); }, 5000);
   window.edbubble.onControls((c) => { ui.controls = c; render(); });
   window.edbubble.onFuelStops((x) => { ui.fuelStops = x || {}; render(); });
+  if (window.edbubble.onWeb) window.edbubble.onWeb((w) => { ui.web = w; if (ui.section === 'ajustes') render(); });
   if (window.edbubble.bodies) window.edbubble.bodies().then((b) => { ui.bodyInfo = { ...(b || {}), ...ui.bodyInfo }; render(); });
   if (window.edbubble.skull) window.edbubble.skull().then((k) => { ui.skull = k; render(); });
   if (window.edbubble.onSkull) window.edbubble.onSkull((k) => { ui.skull = k; render(); });
@@ -4166,7 +4647,7 @@ if (window.edbubble) {
   window.edbubble.controls().then((c) => { ui.controls = c; render(); });
   if (window.edbubble.settings) window.edbubble.settings().then((p) => {
     if (!p) return;
-    ui.prefs = p; ui.autoJump = p.autoJump;
+    ui.prefs = p; ui.autoJump = p.autoJump; applySkin();
     if (p.startSection === 'ultima' && BUILT.has(p.lastSection)) { ui.section = p.lastSection; if (p.lastSection === 'ajustes') loadSettingsInfo(); }
     render();
   });

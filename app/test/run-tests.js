@@ -1091,6 +1091,270 @@ test('ruta de neutrones: recuerda el último punto alcanzado y el siguiente', ()
   assert.strictEqual(n.at, 1); assert.strictEqual(n.next.system, 'C'); assert.strictEqual(n.jumpsLeft, 5); assert.ok(Math.abs(n.done - 0.4) < 1e-9);
 });
 
+test('#30: Spansh da como construcción un puerto ya terminado: sin «Construction Site» ni «Construction Services» es una estación normal', () => {
+  const sp = require('../../core/spansh');
+  const y = sp.normalise({ name: 'Pegasi Sector IH-V c2-28', stations: [
+    { name: 'Watson Munitions Hub', type: 'Planetary Construction Depot', has_market: true, large_pads: 1, services: ['Dock', 'Market', 'Missions'] },
+    { name: "Orbital Construction Site: Sisters' Pride", type: 'Space Construction Depot', has_market: true, large_pads: 0, medium_pads: 11, services: ['Dock', 'Market', 'Construction Services'] },
+  ] });
+  const w = y.stations.find((x) => x.name === 'Watson Munitions Hub');
+  assert.strictEqual(w.label, 'Estación de superficie'); assert.strictEqual(w.type, null); assert.strictEqual(w.pad, 'L');
+  const p = y.stations.find((x) => /Sisters/.test(x.name));
+  assert.strictEqual(p.label, 'Construcción orbital'); assert.strictEqual(p.type, 'Space Construction Depot');
+  // en las búsquedas de estaciones los servicios llegan como { name }
+  assert.strictEqual(sp.finishedDepot('Planetary Construction Depot', 'X Hub', [{ name: 'Dock' }]), true);
+  assert.strictEqual(sp.finishedDepot('Space Construction Depot', 'Orbital Construction Site: Y', [{ name: 'Construction Services' }]), false);
+});
+
+test('Órbita: la brújula apunta al puerto o asentamiento que tienes fijado en el juego (Spansh o ApproachSettlement)', () => {
+  const m = require('../../core/model'); const d = require('../../core/derive');
+  const s = m.createState();
+  m.applyEvent(s, { timestamp: '2026-11-30T16:00:00Z', event: 'FSDJump', StarSystem: 'Sol', SystemAddress: 10477373803, StarPos: [0, 0, 0] });
+  s.exploration.spansh = { address: 10477373803, bodies: [{ name: 'Mercury', bodyId: 3, stations: [{ name: 'Walz Depot', latitude: -50.540871, longitude: -41.765411 }] }] };
+  const st = (dest) => m.applyStatus(s, { Flags: 0, Flags2: 0, Latitude: -50, Longitude: -40, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury', Destination: dest }, require('../../src/services/status-reader').decode({ Flags: 0, Flags2: 0, Latitude: -50, Longitude: -40, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury' }));
+  st({ System: 10477373803, Body: 3, Name: 'Walz Depot' });
+  let v = d.view(s);
+  assert.strictEqual(v.navTarget.kind, 'game'); assert.strictEqual(v.navTarget.body, 'Mercury');
+  assert.ok(v.surfaceNav && v.surfaceNav.sameBody && v.surfaceNav.distance > 0);
+  // el diario manda (coordenadas exactas al acercarte)
+  m.applyEvent(s, { timestamp: '2026-11-30T16:01:00Z', event: 'ApproachSettlement', Name: 'Walz Depot', BodyName: 'Mercury', Latitude: -50, Longitude: -40.001 });
+  v = d.view(s);
+  assert.ok(v.surfaceNav.distance < 100);
+  // destino en otro sistema o sin destino: vuelven tus coordenadas
+  s.surfaceTarget = { lat: 10, lon: 10, body: 'Mercury' };
+  st({ System: 999, Body: 1, Name: 'Walz Depot' });
+  v = d.view(s); assert.strictEqual(v.navTarget.kind, 'manual');
+  st(undefined);
+  v = d.view(s); assert.strictEqual(v.navTarget.kind, 'manual');
+});
+
+/* ---------- Datos en vivo (EDDN) ---------- */
+const liveMod = () => require('../../core/live');
+const jumpMsg = (sys, at, extra = {}) => ({ schema: 'journal/1', header: {}, message: { event: 'FSDJump', timestamp: at, StarSystem: sys, StarPos: [10, 0, 0], ...extra } });
+const fac = (Name, Influence, act = [], pend = []) => ({ Name, Influence, FactionState: act[0] || 'None', ActiveStates: act.map((State) => ({ State })), PendingStates: pend.map((State) => ({ State })) });
+
+test('EDDN: descarta esquemas de prueba, la galaxia Legacy y lo que no es JSON comprimido', () => {
+  const zlib = require('zlib');
+  const { decode, schemaName } = require('../../core/eddn');
+  const pack = (o) => zlib.deflateSync(Buffer.from(JSON.stringify(o)));
+  assert.strictEqual(schemaName('https://eddn.edcd.io/schemas/commodity/3'), 'commodity/3');
+  assert.strictEqual(schemaName('https://eddn.edcd.io/schemas/commodity/3/test'), null);
+  assert.strictEqual(decode(pack({ $schemaRef: 'https://eddn.edcd.io/schemas/journal/1', header: { gameversion: '4.2.1.0' }, message: { event: 'FSDJump' } })).schema, 'journal/1');
+  assert.strictEqual(decode(pack({ $schemaRef: 'https://eddn.edcd.io/schemas/journal/1', header: { gameversion: '3.8.0.407' }, message: { event: 'FSDJump' } })), null);
+  assert.strictEqual(decode(pack({ $schemaRef: 'https://eddn.edcd.io/schemas/commodity/3', header: { gameversion: 'CAPI-Legacy-market' }, message: {} })), null);
+  assert.strictEqual(decode(Buffer.from('hola')), null);
+});
+
+test('EDDN · BGS: cambios de influencia, estados, facción que controla y Powerplay; lo antiguo se ignora', () => {
+  const { LiveData } = liveMod();
+  const L = new LiveData(); L.setWatch(['Pegasi Sector IH-V c2-28']);
+  const sys = 'Pegasi Sector IH-V c2-28';
+  const a = L.ingest(jumpMsg(sys, '2026-11-30T10:00:00Z', { SystemFaction: { Name: 'Skull' }, Factions: [fac('Skull', 0.40), fac('Otros', 0.35)], ControllingPower: 'Nakato Kaine', PowerplayState: 'Fortified', PowerplayStateControlProgress: 0.30, PowerplayStateReinforcement: 1000, PowerplayStateUndermining: 0 }), 1000);
+  assert.strictEqual(a.system.items.length, 0); // primera foto: nada que comparar
+  const b = L.ingest(jumpMsg(sys, '2026-11-30T12:00:00Z', { SystemFaction: { Name: 'Otros' }, Factions: [fac('Skull', 0.33, [], ['Election']), fac('Otros', 0.42, ['War'])], ControllingPower: 'Nakato Kaine', PowerplayState: 'Fortified', PowerplayStateControlProgress: 0.32, PowerplayStateReinforcement: 1000, PowerplayStateUndermining: 15000 }), 2000);
+  const t = b.system.items.map((x) => `${x.level}:${x.text}`);
+  assert.ok(t.some((x) => x.startsWith('warn:Otros pasa a controlar')), t.join(' | '));
+  assert.ok(t.some((x) => x === 'info:Skull: 40,0 % → 33,0 % (−7,0)'), t.join(' | '));
+  assert.ok(t.some((x) => x === 'warn:Otros: empieza guerra'));
+  assert.ok(t.some((x) => x === 'warn:Skull: elecciones pendiente'));
+  assert.ok(t.some((x) => x === 'info:Progreso de control 30,0 % → 32,0 %'));
+  assert.ok(t.some((x) => x.startsWith('warn:Undermining +15.000 PC')), t.join(' | '));
+  // mensaje atrasado: no cambia nada
+  const c = L.ingest(jumpMsg(sys, '2026-11-30T11:00:00Z', { Factions: [fac('Skull', 0.9)] }), 3000);
+  assert.strictEqual(c.system.items.length, 0); assert.ok(c.system.old);
+  // sin facciones (p. ej. CarrierJump sin datos): se conservan las anteriores y no «salen» del sistema
+  const d = L.ingest(jumpMsg(sys, '2026-11-30T13:00:00Z', { ControllingPower: 'Nakato Kaine', PowerplayState: 'Fortified', PowerplayStateControlProgress: 0.32, PowerplayStateUndermining: 15000 }), 4000);
+  assert.strictEqual(d.system.items.length, 0);
+  const w = L.watchView([10, 0, 0])[0];
+  assert.strictEqual(w.controlling, 'Otros'); assert.strictEqual(w.updates.length, 1); assert.strictEqual(w.unseen, 1); assert.strictEqual(w.dist, 0);
+  const al = L.bgsAlert(5000); assert.ok(al && al.system === sys);
+  L.markSeen('bgs', 5000); assert.strictEqual(L.bgsAlert(6000), null);
+  // un sistema que no se vigila no guarda nada
+  assert.strictEqual(L.ingest(jumpMsg('Sol', '2026-11-30T12:00:00Z', { Factions: [fac('X', 1)] })).system, null);
+});
+
+test('EDDN · mercados: ofertas de materiales cerca, retirada sin stock y prohibidos por estación', () => {
+  const { LiveData } = liveMod();
+  const L = new LiveData(); L.setTrackKeys(['steel', 'cmmcomposite']);
+  L.ingest({ schema: 'journal/1', header: {}, message: { event: 'Docked', timestamp: '2026-11-30T10:00:00Z', StarSystem: 'Cerca', StarPos: [3, 4, 0] } });
+  const r = L.ingest({ schema: 'commodity/3', header: {}, message: { systemName: 'Cerca', stationName: 'Puerto', marketId: 128, timestamp: '2026-11-30T10:00:05Z',
+    commodities: [{ name: 'Steel', stock: 5000, buyPrice: 400 }, { name: 'Gold', stock: 10, buyPrice: 9000 }, { name: 'CMMComposite', stock: 0 }], prohibited: ['BasicNarcotics', 'Slaves'] } }, 1000);
+  assert.strictEqual(r.offers.length, 1); assert.strictEqual(r.offers[0].key, 'steel');
+  const near = L.offersNear(['steel'], [0, 0, 0], 10, Date.parse('2026-11-30T11:00:00Z'));
+  assert.strictEqual(near.length, 1); assert.strictEqual(near[0].dist, 5);
+  assert.strictEqual(L.offersNear(['steel'], [0, 0, 0], 4, Date.parse('2026-11-30T11:00:00Z')).length, 0);
+  assert.deepStrictEqual(L.prohibitedIn('cerca', ['basicnarcotics', 'gold'])[0].keys, ['basicnarcotics']);
+  // la estación se queda sin acero: la oferta desaparece
+  L.ingest({ schema: 'commodity/3', header: {}, message: { systemName: 'Cerca', stationName: 'Puerto', marketId: 128, timestamp: '2026-11-30T10:30:00Z', commodities: [{ name: 'Steel', stock: 0 }] } });
+  assert.strictEqual(L.offersNear(['steel'], [0, 0, 0], 10, Date.parse('2026-11-30T11:00:00Z')).length, 0);
+  // los portanaves se reconocen por el tipo o por su indicativo
+  L.ingest({ schema: 'commodity/3', header: {}, message: { systemName: 'Cerca', stationName: 'K7Q-B2Z', marketId: 3700000001, timestamp: '2026-11-30T10:40:00Z', commodities: [{ name: 'steel', stock: 900 }] } });
+  assert.strictEqual(L.offersNear(['steel'], [0, 0, 0], 10, Date.parse('2026-11-30T11:00:00Z'))[0].carrier, true);
+});
+
+test('EDDN · prohibidos del volcado de Spansh (nombres en inglés) y el dato más nuevo manda', () => {
+  const { LiveData } = liveMod();
+  const L = new LiveData();
+  const dump = { name: 'Sol', id64: 10477373803, coords: { x: 0, y: 0, z: 0 }, stations: [{ id: 128016384, name: 'Daedalus', market: { prohibitedCommodities: ['Narcotics', 'Battle Weapons'], updateTime: '2026-11-30T06:24:33Z' } }],
+    bodies: [{ name: 'Earth', stations: [{ id: 99, name: 'Base', market: { prohibitedCommodities: ['Imperial Slaves'], updateTime: '2026-11-01T00:00:00Z' } }] }] };
+  assert.strictEqual(L.addDumpStations(dump), 2);
+  assert.deepStrictEqual(L.prohibitedIn('Sol', ['basicnarcotics', 'battleweapons', 'imperialslaves']).map((x) => x.keys.length).sort(), [1, 2]);
+  // EDDN más reciente: Daedalus ya no prohíbe narcóticos
+  L.ingest({ schema: 'commodity/3', header: {}, message: { systemName: 'Sol', stationName: 'Daedalus', marketId: 128016384, timestamp: '2026-11-30T12:00:00Z', commodities: [], prohibited: ['BattleWeapons'] } });
+  assert.deepStrictEqual(L.prohibitedIn('Sol', ['basicnarcotics']).map((x) => x.station), []);
+  // y un volcado antiguo no pisa lo nuevo
+  L.addDumpStations(dump);
+  assert.deepStrictEqual(L.prohibitedIn('Sol', ['basicnarcotics']), []);
+});
+
+test('EDDN · se guarda y se recupera (y la foto de Spansh sirve de partida)', () => {
+  const { LiveData } = liveMod();
+  const L = new LiveData(); L.setWatch(['Sol']); L.setTrackKeys(['steel']);
+  const seeded = L.seedFromDump({ name: 'Sol', coords: { x: 0, y: 0, z: 0 }, date: '2026-11-30T10:00:00Z', controllingFaction: { name: 'Mother Gaia' }, factions: [{ name: 'Mother Gaia', influence: 0.29, state: 'Boom', activeStates: [{ state: 'Boom' }] }], controllingPower: 'Jerome Archer', powerState: 'Stronghold', powerStateControlProgress: 0.5 });
+  assert.strictEqual(seeded.items.length, 0);
+  L.ingest(jumpMsg('Sol', '2026-11-30T12:00:00Z', { StarPos: [0, 0, 0], SystemFaction: { Name: 'Mother Gaia' }, Factions: [fac('Mother Gaia', 0.31, ['Boom'])], ControllingPower: 'Jerome Archer', PowerplayState: 'Stronghold', PowerplayStateControlProgress: 0.5 }), 10);
+  const L2 = new LiveData(); L2.load(JSON.parse(JSON.stringify(L.toJSON())), Date.parse('2026-11-30T13:00:00Z')); L2.setWatch(['Sol']);
+  const w = L2.watchView(null)[0];
+  assert.strictEqual(w.updates[0].from, 'spansh'); assert.ok(/29,0 % → 31,0 %/.test(w.updates[0].items[0].text));
+  assert.deepStrictEqual(L2.posOf('SOL'), [0, 0, 0]);
+});
+
+test('EDDN · Powerplay: el control que llega de fuera se ordena por fecha y no se repite', () => {
+  const { Engine } = require('../../core/engine');
+  const eng = new Engine({ folder: require('os').tmpdir() });
+  const pp = (at, progress, und = 0) => ({ timestamp: at, StarSystem: 'Vigilado', ControllingPower: 'Nakato Kaine', PowerplayState: 'Fortified', PowerplayStateControlProgress: progress, PowerplayStateReinforcement: 100, PowerplayStateUndermining: und });
+  assert.strictEqual(eng.addRemoteControl(pp('2026-11-30T12:00:00Z', 0.40)), true);
+  assert.strictEqual(eng.addRemoteControl(pp('2026-11-30T10:00:00Z', 0.38)), true); // atrasado: va antes
+  assert.strictEqual(eng.addRemoteControl(pp('2026-11-30T12:30:00Z', 0.40)), false); // sin cambios
+  assert.strictEqual(eng.addRemoteControl(pp('2026-11-30T12:00:00Z', 0.40)), false); // repetido
+  const list = eng.state.powerplay.systems.Vigilado;
+  assert.deepStrictEqual(list.map((x) => x.control.progress), [0.38, 0.40]);
+  assert.strictEqual(list[1].src, 'eddn');
+  eng.setTrackedSystem('Vigilado');
+  const v = require('../../core/derive').powerplayView(eng.state, Date.parse('2026-11-30T13:00:00Z'));
+  assert.strictEqual(v.system.progress, 0.40);
+  if (eng._pending) clearTimeout(eng._pending);
+});
+
+test('EDDN · ruta de comercio: precio y stock de cada parada, y aviso si empeora', () => {
+  const { LiveData, commodityKey } = liveMod();
+  const L = new LiveData();
+  L.x.setTradeRoute([{ from: { system: 'A', station: 'Uno' }, to: { system: 'B', station: 'Dos' }, goods: [{ name: 'Gold', amount: 500, buy: 9000, sell: 12000 }] }], commodityKey);
+  const r = L.ingest({ schema: 'commodity/3', header: {}, message: { systemName: 'B', stationName: 'Dos', marketId: 2, timestamp: '2026-11-30T10:00:00Z', commodities: [{ name: 'gold', sellPrice: 11000, demand: 9000 }] } });
+  assert.strictEqual(r.trade.length, 1);
+  const v = L.x.tradeView()['0|sell|gold'];
+  assert.strictEqual(v.price, 11000); assert.ok(v.bad); assert.ok(Math.abs(v.delta + 1000 / 12000) < 1e-9);
+  L.ingest({ schema: 'commodity/3', header: {}, message: { systemName: 'A', stationName: 'Uno', marketId: 1, timestamp: '2026-11-30T10:00:00Z', commodities: [{ name: 'Gold', buyPrice: 9100, stock: 200 }] } });
+  const b = L.x.tradeView()['0|buy|gold'];
+  assert.ok(b.short && b.bad); // solo 200 t de las 500
+  // otra estación con el mismo nombre en otro sistema no cuenta
+  assert.strictEqual(L.ingest({ schema: 'commodity/3', header: {}, message: { systemName: 'C', stationName: 'Dos', marketId: 3, timestamp: '2026-11-30T10:00:00Z', commodities: [{ name: 'Gold', sellPrice: 1 }] } }).trade, null);
+});
+
+test('EDDN · lista de deseos: módulos y naves vistos, y portanaves por señales, atraques y mercados', () => {
+  const { LiveData } = liveMod();
+  const L = new LiveData();
+  L.addCoords('Cerca', [0, 0, 3]);
+  L.x.setWish(['Int_FrameShiftDrive_Size5_Class5'], ['python_nx']);
+  const r = L.ingest({ schema: 'outfitting/2', header: {}, message: { systemName: 'Cerca', stationName: 'Taller', marketId: 7, timestamp: '2026-11-30T10:00:00Z', modules: ['int_frameshiftdrive_size5_class5', 'hpt_x'] } });
+  assert.strictEqual(r.mods.length, 1);
+  L.ingest({ schema: 'shipyard/2', header: {}, message: { systemName: 'Cerca', stationName: 'Taller', marketId: 7, timestamp: '2026-11-30T10:00:00Z', ships: ['python_nx'] } });
+  const w = L.x.wishView([0, 0, 0], Date.parse('2026-11-30T11:00:00Z'));
+  assert.strictEqual(w.int_frameshiftdrive_size5_class5[0].dist, 3); assert.strictEqual(w.python_nx[0].kind, 'ship');
+  // ya no lo vende: desaparece
+  L.ingest({ schema: 'outfitting/2', header: {}, message: { systemName: 'Cerca', stationName: 'Taller', marketId: 7, timestamp: '2026-11-30T10:30:00Z', modules: ['hpt_x'] } });
+  assert.strictEqual(L.x.wishView([0, 0, 0], Date.parse('2026-11-30T11:00:00Z')).int_frameshiftdrive_size5_class5, undefined);
+  // portanaves: señal del FSS en un sistema y luego atracado en otro (lo sigues)
+  L.x.setFollow(['k7q-b2z']);
+  const a = L.ingest({ schema: 'fsssignaldiscovered/1', header: {}, message: { StarSystem: 'Cerca', StarPos: [0, 0, 3], timestamp: '2026-11-30T10:00:00Z', signals: [{ SignalName: 'SKULL ONE K7Q-B2Z', IsStation: true, SignalType: 'FleetCarrier', timestamp: '2026-11-30T10:00:00Z' }, { SignalName: '$Warzone_PointRace_High:#index=1;', timestamp: '2026-11-30T10:00:00Z' }, { SignalName: '$MULTIPLAYER_SCENARIO79_TITLE;' }] } });
+  assert.strictEqual(a.carrier.cs, 'K7Q-B2Z'); assert.strictEqual(a.signal, 'Cerca');
+  const b = L.ingest({ schema: 'journal/1', header: {}, message: { event: 'Docked', StationType: 'FleetCarrier', StationName: 'K7Q-B2Z', StarSystem: 'Lejos', StarPos: [100, 0, 0], timestamp: '2026-11-30T12:00:00Z', MarketID: 3700000001 } });
+  assert.ok(b.carrier.moved && b.carrier.followed);
+  const f = L.x.followedView([0, 0, 0])[0];
+  assert.strictEqual(f.system, 'Lejos'); assert.strictEqual(f.prev, 'Cerca'); assert.strictEqual(f.name, 'SKULL ONE');
+  const sig = L.x.signalsNear([0, 0, 0], 50, Date.parse('2026-11-30T12:00:00Z'));
+  assert.deepStrictEqual(sig[0].items.map((x) => x.label).sort(), ['RES peligrosa', 'Zona de combate alta']);
+  // bartender del portanaves (por su MarketID), con lo que buscas primero
+  L.ingest({ schema: 'fcmaterials_journal/1', header: {}, message: { event: 'FCMaterials', timestamp: '2026-11-30T12:05:00Z', MarketID: 3700000001, CarrierName: 'SKULL ONE', CarrierID: 'K7Q-B2Z', Items: [{ id: 1, Name: '$graphene_name;', Price: 900, Stock: 30, Demand: 0 }, { id: 2, Name: '$carbonfibreplating_name;', Price: 800, Stock: 0 }] } });
+  const bars = L.x.barsNear([100, 0, 0], 20, ['graphene'], Date.parse('2026-11-30T13:00:00Z'));
+  assert.strictEqual(bars[0].match[0].key, 'graphene'); assert.strictEqual(bars[0].count, 1);
+});
+
+test('EDDN · sin EDMC: tu propio atraque en un portanaves, su bartender y tus señales del FSS cuentan', () => {
+  const { LiveData } = liveMod();
+  const L = new LiveData();
+  const ev = (event, x) => L.journal({ timestamp: '2026-11-30T16:00:00Z', event, ...x }, Date.parse('2026-11-30T16:00:01Z'));
+  ev('FSDJump', { StarSystem: 'Aquí', StarPos: [1, 0, 0] });
+  ev('FSSSignalDiscovered', { SystemAddress: 1, SignalName: '$MULTIPLAYER_SCENARIO78_TITLE;', SignalType: 'ResourceExtraction' });
+  ev('Docked', { StationName: 'Q2W-77X', StationType: 'FleetCarrier', StarSystem: 'Aquí', MarketID: 3711111111 });
+  ev('FCMaterials', { MarketID: 3711111111, CarrierName: 'MI BAR', CarrierID: 'Q2W-77X', Items: [{ id: 1, Name: '$weaponcomponent_name;', Price: 1500, Stock: 9, Demand: 0 }] });
+  const now = Date.parse('2026-11-30T16:05:00Z');
+  assert.strictEqual(L.x.carriersIn('Aquí', [1, 0, 0], now)[0].bartender, true);
+  const b = L.x.barsNear([1, 0, 0], 10, ['weaponcomponent'], now)[0];
+  assert.strictEqual(b.name, 'MI BAR'); assert.strictEqual(b.match[0].stock, 9);
+  assert.strictEqual(L.x.signalsNear([1, 0, 0], 10, now)[0].items[0].label, 'RES alta');
+});
+
+test('EDDN · Códice y escaneos: especies por sistema con nombres aprendidos del Journal, y datos de la ruta', () => {
+  const { LiveData } = liveMod();
+  const L = new LiveData();
+  L.ingest({ schema: 'codexentry/1', header: {}, message: { event: 'CodexEntry', timestamp: '2026-11-30T10:00:00Z', EntryID: 2420407, Name: '$Codex_Ent_Stratum_07_M_Name;', Category: '$Codex_Category_Biology;', System: 'Ruta 2', StarPos: [5, 0, 0], BodyName: 'Ruta 2 A 1' } });
+  assert.deepStrictEqual(L.x.codexIn('ruta 2'), { 'Ruta 2 A 1': ['Stratum · 07'] });
+  L.journal({ event: 'ScanOrganic', Species: '$Codex_Ent_Stratum_07_Name;', Species_Localised: 'Stratum Tectonicas', Genus: '$Codex_Ent_Stratum_Genus_Name;' });
+  assert.deepStrictEqual(L.x.codexIn('Ruta 2'), { 'Ruta 2 A 1': ['Stratum Tectonicas'] });
+  assert.strictEqual(L.x.codexNear([0, 0, 0], 10, Date.parse('2026-11-30T11:00:00Z'))[0].dist, 5);
+  L.ingest({ schema: 'journal/1', header: {}, message: { event: 'Scan', timestamp: '2026-11-30T10:00:00Z', StarSystem: 'Ruta 2', StarPos: [5, 0, 0], BodyName: 'Ruta 2 A 2', PlanetClass: 'Earthlike body' } });
+  L.ingest({ schema: 'journal/1', header: {}, message: { event: 'Scan', timestamp: '2026-11-30T10:00:00Z', StarSystem: 'Ruta 2', StarPos: [5, 0, 0], BodyName: 'Ruta 2 A 3', PlanetClass: 'High metal content body', TerraformState: 'Terraformable' } });
+  L.ingest({ schema: 'fssbodysignals/1', header: {}, message: { event: 'FSSBodySignals', timestamp: '2026-11-30T10:00:00Z', StarSystem: 'Ruta 2', StarPos: [5, 0, 0], BodyName: 'Ruta 2 A 1', Signals: [{ Type: '$SAA_SignalType_Biological;', Count: 3 }] } });
+  const R = L.x.routeView(['Ruta 1', 'Ruta 2'], Date.parse('2026-11-30T11:00:00Z'));
+  assert.deepStrictEqual(R['ruta 2'].notable.sort(), ['ELW', 'Terraformable']); assert.strictEqual(R['ruta 2'].bioSignals, 3); assert.strictEqual(R['ruta 1'], undefined);
+  // y todo se guarda
+  const L2 = new LiveData(); L2.load(JSON.parse(JSON.stringify(L.toJSON())), Date.parse('2026-11-30T11:00:00Z'));
+  assert.deepStrictEqual(L2.x.codexIn('Ruta 2'), { 'Ruta 2 A 1': ['Stratum Tectonicas'] });
+});
+
+testAsync('EDDN · ZeroMQ: saludo, READY, suscripción y mensajes troceados (servidor de prueba)', async () => {
+  const net = require('net');
+  const { ZmtpSub, greeting, readyCommand } = require('../../core/zmtp');
+  const frame = (body, more) => { const h = body.length > 255 ? Buffer.alloc(9) : Buffer.alloc(2); h[0] = (body.length > 255 ? 0x02 : 0) | (more ? 1 : 0); if (body.length > 255) h.writeBigUInt64BE(BigInt(body.length), 1); else h[1] = body.length; return Buffer.concat([h, body]); };
+  let subscribed = null;
+  const server = net.createServer((c) => {
+    let buf = Buffer.alloc(0); let step = 0;
+    c.on('data', (d) => {
+      buf = Buffer.concat([buf, d]);
+      if (step === 0 && buf.length >= 64) {
+        buf = buf.slice(64); step = 1;
+        // saludo y READY del PUB, enviados byte a byte para probar el troceado
+        const out = Buffer.concat([greeting(), readyCommand({ 'Socket-Type': 'PUB' })]);
+        for (let i = 0; i < out.length; i += 1) c.write(out.slice(i, i + 1));
+      }
+      if (step === 1) {
+        // READY del SUB (orden corta) y luego la suscripción (mensaje 0x01)
+        if (buf.length >= 2 && buf[0] === 0x04 && buf.length >= 2 + buf[1]) { buf = buf.slice(2 + buf[1]); step = 2; }
+      }
+      if (step === 2 && buf.length >= 3) {
+        subscribed = buf.slice(2, 2 + buf[1]);
+        step = 3;
+        c.write(Buffer.concat([frame(Buffer.from('uno')), frame(Buffer.alloc(1000, 7)), frame(Buffer.from('a'), true), frame(Buffer.from('b'))]));
+      }
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const sub = new ZmtpSub({ host: '127.0.0.1', port: server.address().port });
+  const got = [];
+  await new Promise((resolve, reject) => {
+    sub.on('message', (f) => { got.push(f); if (got.length === 3) resolve(); });
+    sub.on('close', (e) => reject(e || new Error('cerrado')));
+    setTimeout(() => reject(new Error('sin mensajes')), 3000);
+    sub.connect();
+  });
+  sub.close(); server.close();
+  assert.deepStrictEqual([...subscribed], [1]);
+  assert.strictEqual(got[0][0].toString(), 'uno');
+  assert.strictEqual(got[1][0].length, 1000);
+  assert.deepStrictEqual(got[2].map((x) => x.toString()), ['a', 'b']);
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }

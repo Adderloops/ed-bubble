@@ -32,6 +32,10 @@ contextBridge.exposeInMainWorld('edbubble', {
   onBody: (cb) => ipcRenderer.on('ed:body', (_e, b) => cb(b)),
   onFuelStops: (cb) => ipcRenderer.on('ed:fuelstops', (_e, x) => cb(x)),
   ppTrack: (name) => ipcRenderer.invoke('ed:pp-track', name),
+  eddnWatch: (name, on) => ipcRenderer.invoke('ed:eddn-watch', name, on),
+  eddnSeen: (kind) => ipcRenderer.invoke('ed:eddn-seen', kind),
+  eddnStatus: () => ipcRenderer.invoke('ed:eddn-status'),
+  eddnFollow: (callsign, on) => ipcRenderer.invoke('ed:eddn-follow', callsign, on),
   clipboardRead: () => ipcRenderer.invoke('ed:clipboard-read'),
   targetSet: (text) => ipcRenderer.invoke('ed:target-set', text),
   targetClear: () => ipcRenderer.invoke('ed:target-clear'),
@@ -65,4 +69,8 @@ contextBridge.exposeInMainWorld('edbubble', {
   linkOpen: (id) => ipcRenderer.invoke('ed:link-open', id),
   linkPickFile: (id) => ipcRenderer.invoke('ed:link-pick-file', id),
   linkPickIcon: (id) => ipcRenderer.invoke('ed:link-pick-icon', id),
+  // Cliente web para tablet: estado del servidor, PIN nuevo y avisos al conectar o desconectar
+  webInfo: () => ipcRenderer.invoke('ed:web-info'),
+  onWeb: (cb) => ipcRenderer.on('ed:web', (_e, w) => cb(w)),
+  webNewPin: () => ipcRenderer.invoke('ed:web-newpin'),
 });

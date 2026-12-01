@@ -215,3 +215,340 @@ button.eng-mod.click:hover { color: #fff; }
 
 /* estación en construcción: icono de lo que se construye, en ámbar y con borde discontinuo */
 .stimg.building { filter: sepia(1) saturate(5) hue-rotate(-12deg) brightness(1.05); outline: 1px dashed var(--amber); outline-offset: 2px; border-radius: 3px; }
+
+/* ======================================================================
+   SKINS MINIMALISTAS (2026-11-30) · se eligen en Ajustes › Pantalla › Aspecto
+   AURA es el estilo base de arriba; cada skin solo cambia colores, bordes y
+   forma de los botones. El ámbar de "no recogible", plataforma L y
+   "en construcción" mantiene su significado en todas.
+   ====================================================================== */
+
+/* selector de skin en Ajustes: desplegable */
+.skin-select { flex: 1; min-width: 0; height: 42px; padding: 0 12px; font-family: Rajdhani, sans-serif; font-weight: 700; font-size: 16px; letter-spacing: .06em; color: var(--text); background: var(--pn2); border: 1px solid var(--line2); border-radius: 2px; outline: none; cursor: pointer; }
+.skin-select:hover, .skin-select:focus { border-color: var(--cyan); }
+.skin-select option { color: #e3ecf6; background: #0c1b2e; }
+.skin-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; background: #0c1b2e; border: 1px solid var(--line2); border-radius: 2px; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+.skin-pick:hover { border-color: var(--cyan); }
+.skin-pick.on { border-color: var(--amber); background: #221a0e; }
+.skin-sw { display: flex; gap: 3px; }
+.skin-sw i { display: block; width: 16px; height: 16px; border: 1px solid rgba(255,255,255,.18); }
+
+/* ---------- 1 · COMMAND BRIDGE: negro cálido, brillo ámbar ---------- */
+body[data-skin="bridge"] {
+  --bg: #060606; --pn1: #15120e; --pn2: #0c0b09; --line: #5c3a14; --line2: #7a4e1c; --inner: rgba(0,0,0,.4); --inline: #33271a;
+  --text: #efe4d6; --soft: #c9b9a4; --eb: #a8957f; --dim: #7d6e5d; --amber: #ff9a2e; --amberdim: #8a5a1e;
+  --cyan: #58c9e6; --cyandim: #2f7f94; --off: #2a2118;
+}
+body[data-skin="bridge"] #stage { background: radial-gradient(ellipse at 28% -10%, #2a1606 0%, #0a0907 55%, #060606 100%); }
+body[data-skin="bridge"] .pn { border-radius: 6px; box-shadow: 0 0 18px rgba(255,138,30,.12), inset 0 1px 0 rgba(255,170,80,.08); }
+body[data-skin="bridge"] .ti { color: #ff9a2e; text-shadow: 0 0 12px rgba(255,140,30,.35); }
+body[data-skin="bridge"] .va { color: #f6ecdf; }
+body[data-skin="bridge"] .dot.on { background: #ff9a2e; box-shadow: 0 0 6px #ff9a2e; }
+body[data-skin="bridge"] .bt, body[data-skin="bridge"] .nav-btn, body[data-skin="bridge"] .set-row, body[data-skin="bridge"] .disp, body[data-skin="bridge"] .skin-pick, body[data-skin="bridge"] .kf { color: #f6ecdf; background: linear-gradient(180deg,#2a1d10,#17110a); border-color: #7a4e1c; border-radius: 3px; }
+body[data-skin="bridge"] .nv { color: #bfae98; background: linear-gradient(90deg,#17130e,#100e0b); border-color: #2e2418; border-left-color: transparent; border-radius: 3px; }
+body[data-skin="bridge"] .nv.on { color: #1a0e02; background: linear-gradient(90deg,#ffab45,#e07a12); border-color: #ffab45; box-shadow: 0 0 14px rgba(255,150,40,.45); }
+body[data-skin="bridge"] .nv:disabled { color: #5a4c3c; background: #0e0c0a; }
+body[data-skin="bridge"] .gp { color: #8a7864; }
+body[data-skin="bridge"] .chip { color: #a8957f; background: rgba(0,0,0,.35); border-color: #2e2418; border-radius: 3px; }
+body[data-skin="bridge"] .chip.on { color: #fff3e4; background: #3a2410; border-color: #ff9a2e; }
+body[data-skin="bridge"] .ctl { color: #c9b9a4; background: #120f0b; border-color: #4a3418; border-radius: 4px; }
+body[data-skin="bridge"] .ctl.on { color: #1a0e02; background: linear-gradient(180deg,#ffb253,#e07a12); border-color: #ffb253; box-shadow: 0 0 16px rgba(255,150,40,.4); }
+body[data-skin="bridge"] .act:not(:disabled) { color: #ffb253; background: linear-gradient(180deg,#2b1c0c,#1a1209); border-color: #a8661f; border-radius: 4px; box-shadow: inset 0 0 18px rgba(255,140,30,.12); }
+body[data-skin="bridge"] .act:not(:disabled):hover { border-color: #ffb253; }
+body[data-skin="bridge"] .seg span.on { background: linear-gradient(180deg,#ffb253,#e07a12); box-shadow: 0 0 6px rgba(255,150,40,.5); }
+body[data-skin="bridge"] .tab.on, body[data-skin="bridge"] .disp.on, body[data-skin="bridge"] .skin-pick.on, body[data-skin="bridge"] .kf.on, body[data-skin="bridge"] .bt.on { color: #ffb253; border-color: #ff9a2e; background: #3a2410; }
+body[data-skin="bridge"] .sw.on { background: #3a2410; border-color: #ff9a2e; } body[data-skin="bridge"] .sw.on::after { background: #ff9a2e; }
+body[data-skin="bridge"] .chamf > div { background: #120f0b; }
+
+/* ---------- 2 · HOLOGRAPHIC COCKPIT: holograma azul, esquinas cortadas ---------- */
+body[data-skin="holo"] {
+  --bg: #01050d; --pn1: rgba(14,52,96,.45); --pn2: rgba(6,24,48,.55); --line: #2a8bd0; --line2: #2a8bd0; --inner: rgba(4,20,42,.55); --inline: #1c5a8c;
+  --text: #d6ecff; --soft: #a9cbe8; --eb: #7fb3dc; --dim: #5f87ab;
+  --cyan: #5fd0ff; --cyandim: #2a8bd0; --off: #12304e;
+}
+body[data-skin="holo"] #stage { background: radial-gradient(ellipse at 60% 40%, #0b2a4d 0%, #041024 45%, #01050d 100%); }
+body[data-skin="holo"] .pn { border-radius: 0; clip-path: polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px); box-shadow: inset 0 0 28px rgba(60,170,255,.14); }
+body[data-skin="holo"] .in, body[data-skin="holo"] .chip, body[data-skin="holo"] .ctl, body[data-skin="holo"] .tab, body[data-skin="holo"] .pick, body[data-skin="holo"] .search { border-radius: 0; }
+body[data-skin="holo"] .ti { color: #8fdcff; text-shadow: 0 0 14px rgba(80,190,255,.6); letter-spacing: .16em; }
+body[data-skin="holo"] .va { color: #eaf6ff; }
+body[data-skin="holo"] .hdr-clock { color: #8fdcff; text-shadow: 0 0 10px rgba(80,190,255,.5); }
+body[data-skin="holo"] .dot.on { background: #5fd0ff; box-shadow: 0 0 8px #5fd0ff; }
+body[data-skin="holo"] .accent { border-left-color: #5fd0ff !important; }
+body[data-skin="holo"] .bt, body[data-skin="holo"] .nav-btn, body[data-skin="holo"] .set-row, body[data-skin="holo"] .disp, body[data-skin="holo"] .skin-pick, body[data-skin="holo"] .kf { color: #bfe6ff; background: rgba(10,40,74,.6); border-color: #2a8bd0; border-radius: 0; }
+body[data-skin="holo"] .nv { color: #9cc4e6; background: transparent; border-color: transparent; border-left-color: transparent; border-radius: 0; }
+body[data-skin="holo"] .nv:hover:not(:disabled) { border-color: #1c5a8c; }
+body[data-skin="holo"] .nv.on { color: #fff; background: linear-gradient(90deg, rgba(63,184,255,.45), rgba(63,184,255,.05)); border-color: #3fb8ff; border-left-color: #8fdcff; box-shadow: 0 0 16px rgba(63,184,255,.35); }
+body[data-skin="holo"] .nv:disabled { color: #3a5a78; background: transparent; }
+body[data-skin="holo"] .nv.pinned { background: linear-gradient(90deg, rgba(63,184,255,.25), rgba(63,184,255,.02)); }
+body[data-skin="holo"] .chip.on { color: #eaf6ff; background: rgba(40,130,200,.3); border-color: #5fd0ff; }
+body[data-skin="holo"] .ctl { color: #a9cbe8; background: rgba(6,30,60,.6); border-color: #2a8bd0; border-radius: 30px; align-items: center; }
+body[data-skin="holo"] .ctl.on { color: #fff; background: rgba(63,184,255,.35); border-color: #8fdcff; box-shadow: 0 0 18px rgba(63,184,255,.7); }
+body[data-skin="holo"] .act:not(:disabled) { color: #bfe6ff; background: rgba(10,40,74,.5); border-color: #2a8bd0; border-radius: 0; clip-path: polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
+body[data-skin="holo"] .act:not(:disabled):hover { background: rgba(20,70,120,.6); border-color: #8fdcff; }
+body[data-skin="holo"] .seg span.on { background: #5fd0ff; box-shadow: 0 0 8px rgba(95,208,255,.7); }
+body[data-skin="holo"] .tab.on, body[data-skin="holo"] .disp.on, body[data-skin="holo"] .skin-pick.on, body[data-skin="holo"] .kf.on, body[data-skin="holo"] .bt.on, body[data-skin="holo"] .pick.on { color: #fff; border-color: #8fdcff; background: rgba(63,184,255,.3); }
+body[data-skin="holo"] .sw.on { background: rgba(63,184,255,.3); border-color: #8fdcff; } body[data-skin="holo"] .sw.on::after { background: #8fdcff; }
+body[data-skin="holo"] .chamf { background: #2a8bd0; } body[data-skin="holo"] .chamf > div { background: rgba(4,20,42,.9); }
+
+/* ---------- 3 · INDUSTRIAL STARSHIP SYSTEMS: metal, ángulos, naranja y verde azulado ---------- */
+body[data-skin="industrial"] {
+  --bg: #0a0c0e; --pn1: #1b1f24; --pn2: #121519; --line: #363c44; --line2: #4a515b; --inner: #0d1013; --inline: #2a2f36;
+  --text: #e3e6ea; --soft: #b9c0c8; --eb: #97a0ab; --dim: #6f7883; --amber: #f28c28; --amberdim: #8a4f14;
+  --cyan: #43c6d8; --cyandim: #2a7d89; --off: #22272d;
+}
+body[data-skin="industrial"] #stage { background: repeating-linear-gradient(0deg, rgba(255,255,255,.012) 0 2px, transparent 2px 4px), linear-gradient(180deg, #14171b, #0a0c0e); }
+body[data-skin="industrial"] .pn { border-radius: 0; clip-path: polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px)); box-shadow: inset 0 2px 0 #f28c28; }
+body[data-skin="industrial"] .in, body[data-skin="industrial"] .chip, body[data-skin="industrial"] .tab, body[data-skin="industrial"] .pick, body[data-skin="industrial"] .search { border-radius: 0; }
+body[data-skin="industrial"] .ti { color: #f7a04a; }
+body[data-skin="industrial"] .va { color: #f0f2f4; }
+body[data-skin="industrial"] .dot.on { background: #43c6d8; }
+body[data-skin="industrial"] .bt, body[data-skin="industrial"] .nav-btn, body[data-skin="industrial"] .set-row, body[data-skin="industrial"] .disp, body[data-skin="industrial"] .skin-pick, body[data-skin="industrial"] .kf { color: #e3e6ea; background: #1d2227; border-color: #4a515b; border-radius: 0; }
+body[data-skin="industrial"] .nv { color: #aeb6bf; background: #16191d; border-color: #2a2f36; border-left-color: transparent; border-radius: 0; }
+body[data-skin="industrial"] .nv.on { color: #140a00; background: #f28c28; border-color: #f28c28; border-left-color: #ffb66b; }
+body[data-skin="industrial"] .nv:disabled { color: #4d545c; background: #111417; }
+body[data-skin="industrial"] .gp { color: #6f7883; border-bottom: 1px solid #2a2f36; }
+body[data-skin="industrial"] .chip.on { color: #e9fbff; background: #0f2a30; border-color: #43c6d8; }
+body[data-skin="industrial"] .ctl { color: #b9c0c8; background: #111418; border-color: #363c44; border-radius: 0; }
+body[data-skin="industrial"] .ctl.on { color: #e9fbff; background: #0f2a30; border-color: #43c6d8; box-shadow: inset 0 -3px 0 #43c6d8; }
+body[data-skin="industrial"] .act:not(:disabled) { color: #f7a04a; background: #1a1510; border: 2px solid #f28c28; border-radius: 0; clip-path: polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px)); }
+body[data-skin="industrial"] .act:not(:disabled):hover { background: #2a1d10; }
+body[data-skin="industrial"] .seg span.on { background: #43c6d8; }
+body[data-skin="industrial"] .starc { border-radius: 0; }
+body[data-skin="industrial"] .tab.on, body[data-skin="industrial"] .disp.on, body[data-skin="industrial"] .skin-pick.on, body[data-skin="industrial"] .kf.on, body[data-skin="industrial"] .bt.on { color: #f7a04a; border-color: #f28c28; background: #2a1d10; }
+body[data-skin="industrial"] .sw { border-radius: 0; } body[data-skin="industrial"] .sw::after { border-radius: 0; }
+body[data-skin="industrial"] .sw.on { background: #0f2a30; border-color: #43c6d8; } body[data-skin="industrial"] .sw.on::after { background: #43c6d8; }
+body[data-skin="industrial"] .chamf { background: #4a515b; } body[data-skin="industrial"] .chamf > div { background: #111418; }
+body[data-skin="industrial"] .rail::after { content: 'FLY SAFE CMDR'; display: block; margin-top: 8px; padding: 10px 12px 10px 44px; font-family: Rajdhani, sans-serif; font-weight: 700; font-size: 13px; letter-spacing: .14em; color: #f7a04a; background: repeating-linear-gradient(135deg, #f28c28 0 7px, #14171b 7px 14px) left center / 28px 100% no-repeat, #0d1013; border: 1px solid #2a2f36; flex: none; }
+
+/* ======================================================================
+   SKINS DE PALETA (2026-11-30) · Fósforo, Amatista, Neón
+   Cada una define sus colores en variables --sk-*; las reglas comunes
+   de abajo las aplican a los mismos elementos que las skins minimalistas.
+   ====================================================================== */
+/* ---------- 4 · FÓSFORO: verde de terminal sobre negro ---------- */
+body[data-skin="phosphor"] {
+  --bg: #010604; --pn1: #06140d; --pn2: #030b07; --line: #14502e; --line2: #1d6e40; --inner: rgba(0,10,5,.65); --inline: #0f3a22;
+  --text: #c9ffe0; --soft: #8fd8ae; --eb: #5fae80; --dim: #3f7a59; --cyan: #3dff8f; --cyandim: #1d8a4c; --off: #0b2416;
+  --sk-acc: #3dff8f; --sk-acc-ink: #01140a; --sk-acc-bg: #0c3320; --sk-title: #3dff8f; --sk-glow: rgba(61,255,143,.45);
+  --sk-btn1: #0b2416; --sk-btn2: #061409; --sk-btn-line: #1d6e40; --sk-btn-text: #b7ffd6; --sk-act: #b7ffd6; --sk-act-line: #3dff8f; --sk-act-bg: #082014;
+  --sk-r: 0px; --sk-stage: radial-gradient(ellipse at 50% 20%, #072414 0%, #010604 70%);
+}
+body[data-skin="phosphor"] #stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(61,255,143,.035) 0 1px, transparent 1px 3px); }
+body[data-skin="phosphor"] .ti, body[data-skin="phosphor"] .num { text-shadow: 0 0 8px rgba(61,255,143,.35); }
+
+/* ---------- 5 · AMATISTA: violeta profundo con dorado, esquinas suaves ---------- */
+body[data-skin="amethyst"] {
+  --bg: #0a0614; --pn1: #1d1236; --pn2: #130b26; --line: #3b2a66; --line2: #5a3f99; --inner: rgba(10,4,24,.55); --inline: #2e2150;
+  --text: #ece4ff; --soft: #c3b4ea; --eb: #9b8ac6; --dim: #6f6194; --cyan: #b48cff; --cyandim: #6b4fb0; --off: #251a40;
+  --sk-acc: #f2c14e; --sk-acc-ink: #1e1300; --sk-acc-bg: #3a2b0e; --sk-title: #f2c14e; --sk-glow: rgba(242,193,78,.35);
+  --sk-btn1: #2a1b4d; --sk-btn2: #1a1033; --sk-btn-line: #5a3f99; --sk-btn-text: #ece4ff; --sk-act: #f2c14e; --sk-act-line: #b8913a; --sk-act-bg: #261a3e;
+  --sk-r: 8px; --sk-stage: radial-gradient(ellipse at 70% 0%, #2b1450 0%, #120a24 50%, #0a0614 100%);
+}
+body[data-skin="amethyst"] .pn { box-shadow: 0 6px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(200,170,255,.10); }
+
+/* ---------- 6 · NEÓN: violeta casi negro, magenta y verde lima eléctricos ---------- */
+body[data-skin="neon"] {
+  --bg: #07021a; --pn1: #170b38; --pn2: #0d0522; --line: #4a1f8f; --line2: #7a2fd0; --inner: rgba(8,2,26,.6); --inline: #33175f;
+  --text: #f3e9ff; --soft: #cdb6f5; --eb: #a58ad6; --dim: #7563a3; --cyan: #b6ff3c; --cyandim: #6f9a24; --off: #24124a;
+  --sk-acc: #ff2fd0; --sk-acc-ink: #1a0014; --sk-acc-bg: #3d0a33; --sk-title: #ff4fd8; --sk-glow: rgba(255,47,208,.55);
+  --sk-btn1: #24104d; --sk-btn2: #160a33; --sk-btn-line: #7a2fd0; --sk-btn-text: #f3e9ff; --sk-act: #b6ff3c; --sk-act-line: #b6ff3c; --sk-act-bg: #14210a;
+  --sk-r: 4px; --sk-stage: radial-gradient(ellipse at 15% 0%, #3a0a55 0%, transparent 45%), radial-gradient(ellipse at 90% 100%, #2a0a40 0%, transparent 50%), #07021a;
+}
+body[data-skin="neon"] .pn { box-shadow: 0 0 0 1px rgba(255,47,208,.12), 0 0 22px rgba(122,47,208,.25); }
+body[data-skin="neon"] .ti { text-shadow: 0 0 12px rgba(255,47,208,.6); }
+body[data-skin="neon"] .chip.on { background: #24380a; border-color: #b6ff3c; }
+body[data-skin="neon"] .seg span.on { background: #b6ff3c; box-shadow: 0 0 6px rgba(182,255,60,.6); }
+body[data-skin="neon"] .act:not(:disabled) { box-shadow: 0 0 12px rgba(182,255,60,.22), inset 0 0 14px rgba(182,255,60,.10); }
+
+/* ---------- reglas comunes de las skins de paleta ---------- */
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) #stage { background: var(--sk-stage); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .pn { border-radius: var(--sk-r); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) :is(.in, .chip, .ctl, .act, .tab, .pick, .search, .bt, .nav-btn, .set-row, .disp, .skin-pick, .kf, .nv, .pg) { border-radius: var(--sk-r); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .ti { color: var(--sk-title); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .va { color: var(--text); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .accent { border-left-color: var(--sk-acc) !important; }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .dot.on { background: var(--sk-acc); box-shadow: 0 0 6px var(--sk-glow); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) :is(.bt, .nav-btn, .set-row, .disp, .skin-pick, .kf) { color: var(--sk-btn-text); background: linear-gradient(180deg, var(--sk-btn1), var(--sk-btn2)); border-color: var(--sk-btn-line); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .nv { color: var(--soft); background: linear-gradient(90deg, var(--sk-btn1), var(--sk-btn2)); border-color: var(--line); border-left-color: transparent; }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .nv.on { color: var(--sk-acc-ink); background: var(--sk-acc); border-color: var(--sk-acc); box-shadow: 0 0 14px var(--sk-glow); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .nv:disabled { color: var(--dim); background: var(--pn2); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .gp { color: var(--dim); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .chip.on { color: var(--text); background: var(--sk-acc-bg); border-color: var(--sk-acc); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .ctl { color: var(--soft); background: var(--sk-btn2); border-color: var(--sk-btn-line); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .ctl.on { color: var(--sk-acc-ink); background: var(--sk-acc); border-color: var(--sk-acc); box-shadow: 0 0 14px var(--sk-glow); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .act:not(:disabled) { color: var(--sk-act); background: var(--sk-act-bg); border-color: var(--sk-act-line); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .act:not(:disabled):hover { border-color: var(--sk-acc); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .seg span.on { background: var(--sk-acc); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) :is(.tab.on, .disp.on, .skin-pick.on, .kf.on, .bt.on, .pick.on) { color: var(--sk-acc); border-color: var(--sk-acc); background: var(--sk-acc-bg); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .sw.on { background: var(--sk-acc-bg); border-color: var(--sk-acc); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .sw.on::after { background: var(--sk-acc); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .chamf { background: var(--line2); }
+body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .chamf > div { background: var(--pn2); }
+
+/* elementos que solo usa la skin Nave (ocultos en las demás) */
+.nv-ic { display: none; }
+.nv-lb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ship-slot { display: none; }
+
+/* ======================================================================
+   SKIN NAVE (primera versión en la app, 2026-11-30) · HUD de nave
+   Diseño en el lienzo "ED BUBBLE skins" (Nave, borrador 12). Se irá
+   afinando pantalla a pantalla.
+   ====================================================================== */
+body[data-skin="nave"] {
+  --bg: #02070c; --pn1: #0d2f4c; --pn2: #061828; --line: #2b9fd6; --line2: #39d5ff; --inner: rgba(4,18,32,.65); --inline: #1d6a92;
+  --text: #cfeefa; --soft: #a7cfe0; --eb: #79aec6; --dim: #5e8ea6; --cyan: #39d5ff; --cyandim: #1d6a92; --off: #0e2c3c;
+  --nv-cut: polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+}
+body[data-skin="nave"] #stage { background: linear-gradient(rgba(57,213,255,.035) 1px, transparent 1px) 0 0/48px 48px, linear-gradient(90deg, rgba(57,213,255,.035) 1px, transparent 1px) 0 0/48px 48px, radial-gradient(ellipse at 55% 35%, #0c2a40 0%, #061420 55%, #02070c 100%); }
+/* paneles: marco doble (filo cian, franja oscura, cuerpo azul verdoso) con esquinas cortadas */
+body[data-skin="nave"] .pn { position: relative; border: 1.5px solid #39d5ff; border-radius: 0; clip-path: var(--nv-cut);
+  background: linear-gradient(135deg, transparent 9.6px, #39d5ff 9.6px 11.4px, transparent 11.4px) top left/24px 24px no-repeat, linear-gradient(315deg, transparent 9.6px, #39d5ff 9.6px 11.4px, transparent 11.4px) bottom right/24px 24px no-repeat, radial-gradient(ellipse at 50% 0%, rgba(57,190,240,.2), transparent 65%), linear-gradient(180deg, #0c3a52, #06202f);
+  box-shadow: inset 0 0 0 3px #020a11, inset 0 0 0 4px rgba(127,227,255,.35), inset 0 0 24px rgba(57,213,255,.16); }
+body[data-skin="nave"] .pn::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#39d5ff, #39d5ff) 44px 0/110px 4px no-repeat, linear-gradient(#39d5ff, #39d5ff) 160px 0/14px 4px no-repeat, repeating-linear-gradient(115deg, #39d5ff 0 2px, transparent 2px 7px) right 34px bottom 0/84px 4px no-repeat; }
+body[data-skin="nave"] .in { background: rgba(4,18,32,.65); border: 1px solid #1d6a92; border-radius: 0; }
+body[data-skin="nave"] .stat { position: relative; }
+body[data-skin="nave"] .stat::before { content: ''; position: absolute; left: 0; top: 0; border-top: 8px solid #ff4d6d; border-right: 8px solid transparent; }
+body[data-skin="nave"] .stat::after { content: ''; position: absolute; right: 0; bottom: 0; border-bottom: 8px solid #39d5ff; border-left: 8px solid transparent; }
+body[data-skin="nave"] .accent { border-left-color: #39d5ff !important; }
+body[data-skin="nave"] .ti { color: #7fe3ff; text-shadow: 0 0 12px rgba(57,213,255,.45); letter-spacing: .14em; }
+body[data-skin="nave"] .va { color: #e6f8ff; }
+body[data-skin="nave"] .hdr-clock { color: #7fe3ff; text-shadow: 0 0 10px rgba(57,213,255,.5); }
+body[data-skin="nave"] .dot.on { background: #39d5ff; box-shadow: 0 0 8px #39d5ff; }
+body[data-skin="nave"] :is(.chip, .ctl, .act, .tab, .pick, .search, .bt, .nav-btn, .set-row, .disp, .kf, .pg, .skin-select) { border-radius: 0; }
+
+/* botones con relieve 3D: sobresalen sin pulsar y se hunden al pulsarlos */
+body[data-skin="nave"] :is(.bt, .nav-btn, .set-row, .disp, .kf, .tab, .pg) { color: #cfeefa; background: linear-gradient(180deg, #1d5576, #0b2a40); border: 1px solid #2a86ab; border-bottom: 4px solid #04121c; box-shadow: inset 0 1px 0 rgba(170,235,255,.3); }
+body[data-skin="nave"] :is(.bt, .nav-btn, .set-row, .disp, .kf, .tab, .pg):active:not(:disabled) { transform: translateY(3px); border-bottom-width: 1px; background: linear-gradient(180deg, #0b2a40, #164a68); }
+body[data-skin="nave"] :is(.tab.on, .disp.on, .kf.on, .bt.on, .pick.on) { color: #fff; transform: translateY(3px); border-bottom-width: 1px; border-color: #8fe8ff; background: linear-gradient(180deg, #1d6488, #0f3d58); box-shadow: inset 0 0 12px rgba(57,213,255,.45); }
+body[data-skin="nave"] .act:not(:disabled) { color: #f2fbff; background: linear-gradient(180deg, #2c8db3 0%, #13607f 45%, #0a3a50 100%); border: 1px solid #8fe8ff; border-bottom: 7px solid #04202d; text-shadow: 0 1px 0 rgba(0,20,30,.6);
+  clip-path: polygon(0 0, calc(100% - 26px) 0, calc(100% - 18px) 8px, 100% 8px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); }
+body[data-skin="nave"] .act:not(:disabled):hover { border-color: #fff; }
+body[data-skin="nave"] .act:not(:disabled):active { transform: translateY(4px); border-bottom-width: 2px; color: #9ff0ff; background: linear-gradient(180deg, #072a3a, #11506c); }
+body[data-skin="nave"] .act.armed { color: #1a1402; background: var(--yellow); border-color: var(--yellow); }
+body[data-skin="nave"] .act .k { display: none; }
+body[data-skin="nave"] .chip { color: #79aec6; background: rgba(2,12,20,.6); border-color: #123d52; }
+body[data-skin="nave"] .chip .dot { width: 4px; height: 16px; border-radius: 0; }
+body[data-skin="nave"] .chip.on { color: #e6f8ff; background: rgba(20,90,120,.35); border-color: #2a86ab; }
+body[data-skin="nave"] .seg span.on { background: #39d5ff; box-shadow: 0 0 6px rgba(57,213,255,.6); }
+body[data-skin="nave"] .sw { border-radius: 0; } body[data-skin="nave"] .sw::after { border-radius: 0; }
+body[data-skin="nave"] .sw.on { background: #0f3a52; border-color: #39d5ff; } body[data-skin="nave"] .sw.on::after { background: #39d5ff; box-shadow: 0 0 6px #39d5ff; }
+body[data-skin="nave"] .chamf { background: #39d5ff; } body[data-skin="nave"] .chamf > div { background: #06202f; }
+
+/* menú lateral: marco con esquinas cortadas, icono en su compartimento, 3D */
+body[data-skin="nave"] .nv { gap: 0; padding: 0 8px 0 0; color: #d6f2ff; background: linear-gradient(180deg, #133a55, #0a2237); border: 1px solid #2a86ab; border-left: 1px solid #2a86ab; border-bottom: 3px solid #04121c; border-radius: 0; box-shadow: inset 0 1px 0 rgba(160,230,255,.18); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
+body[data-skin="nave"] .nv-ic { display: flex; align-items: center; justify-content: center; align-self: stretch; width: 36px; flex: none; margin-right: 10px; color: #7fe3ff; border-right: 1px solid #1d6a92; }
+body[data-skin="nave"] .nv:hover:not(:disabled) { border-color: #7fe3ff; }
+body[data-skin="nave"] .nv.on, body[data-skin="nave"] .nv:active:not(:disabled) { color: #fff; transform: translateY(2px); border-bottom-width: 1px; border-color: #8fe8ff; background: linear-gradient(180deg, #1d6488, #0f3d58); box-shadow: inset 0 0 14px rgba(57,213,255,.5); text-shadow: 0 0 8px rgba(127,227,255,.8); }
+body[data-skin="nave"] .nv.on .nv-ic { color: #fff; border-right-color: #8fe8ff; }
+body[data-skin="nave"] .nv:disabled { color: #3d6378; background: #06151f; }
+body[data-skin="nave"] .nv:disabled .nv-ic { color: #2a4a5c; }
+body[data-skin="nave"] .nv.pinned { border-color: #7fe3ff; background: linear-gradient(90deg, #125774, #0b3046); box-shadow: none; }
+body[data-skin="nave"] .nv .pin { color: #9ff0ff; filter: drop-shadow(0 0 4px #39d5ff); }
+/* mantener pulsado 2 s: barra de carga segmentada que llena el botón */
+body[data-skin="nave"] .nv.holding::after { top: 0; bottom: 0; height: auto; width: 0; transform: none; background: repeating-linear-gradient(90deg, rgba(57,213,255,.55) 0 5px, rgba(57,213,255,.16) 5px 8px); border-right: 2px solid #e6f8ff; animation: navefill 2s linear forwards; }
+body[data-skin="nave"] .nv.holding .nv-ic { animation: naveicpulse .45s ease-in-out infinite alternate; }
+@keyframes navefill { from { width: 0; } to { width: 100%; } }
+@keyframes naveicpulse { to { color: #fff; filter: drop-shadow(0 0 6px #39d5ff); } }
+@media (prefers-reduced-motion: reduce) { body[data-skin="nave"] .nv.holding .nv-ic { animation: none; } }
+body[data-skin="nave"] .gp { display: flex; align-items: center; gap: 8px; color: #7fe3ff; }
+body[data-skin="nave"] .gp::before { content: ''; order: 2; flex: none; width: 34px; height: 8px; background: repeating-linear-gradient(115deg, #1c6584 0 3px, transparent 3px 9px); }
+body[data-skin="nave"] .gp::after { content: ''; order: 3; flex: 1; height: 1px; background: #1d6a92; }
+
+/* Vuelo: render de la nave actual a la derecha del modo de vuelo */
+body[data-skin="nave"] .vuelo-hero { grid-template-columns: minmax(0,1fr) 220px 340px !important; }
+body[data-skin="nave"] .ship-slot { display: flex; align-items: center; justify-content: center; height: 150px; min-width: 0; }
+body[data-skin="nave"] .ship-img { width: 214px; height: 150px; object-fit: contain; filter: drop-shadow(0 0 3px rgba(57,213,255,.9)) drop-shadow(0 0 10px rgba(57,213,255,.35)); }
+
+/* --- Nave · segunda pasada (Vuelo): rueda de combustible, ruta animada, interruptores hexagonales, retículo, estaciones --- */
+.fuel-wheel { display: none; }
+.reticle { display: none; }
+body[data-skin="nave"] .fuel-pn { display: grid !important; grid-template-columns: 176px minmax(0,1fr); grid-template-rows: auto 1fr; column-gap: 14px; align-items: start; }
+body[data-skin="nave"] .fuel-pn .fuel-head, body[data-skin="nave"] .fuel-pn .fuel-stats { grid-column: 2; }
+body[data-skin="nave"] .fuel-pn .fuel-head .num { display: none; }
+body[data-skin="nave"] .fuel-pn .seg { display: none; }
+body[data-skin="nave"] .fuel-pn .fuel-stats { grid-template-columns: repeat(3, minmax(0,1fr)) !important; align-self: stretch; }
+body[data-skin="nave"] .fuel-wheel { display: block; grid-column: 1; grid-row: 1 / 3; width: 168px; height: 168px; margin: -2px 0 -4px 4px; }
+body[data-skin="nave"] .fuel-wheel svg { display: block; filter: drop-shadow(0 0 6px rgba(57,213,255,.25)); }
+body[data-skin="nave"] .fw-off { stroke: #12425a; stroke-width: 3; stroke-linecap: butt; }
+body[data-skin="nave"] .fw-on { stroke: #39d5ff; stroke-width: 3.4; filter: drop-shadow(0 0 3px #39d5ff); }
+body[data-skin="nave"] .fw-on.fw-low { stroke: #ff4d6d; filter: drop-shadow(0 0 3px #ff4d6d); }
+body[data-skin="nave"] .fw-tip { animation: fwtip 1.1s ease-in-out infinite alternate; }
+body[data-skin="nave"] .fw-ring { fill: none; stroke: #1d6a92; stroke-width: 1; stroke-dasharray: 1 5; }
+body[data-skin="nave"] .fw-spin { fill: none; stroke: #2a86ab; stroke-width: 1.4; stroke-dasharray: 14 9 3 9; transform-origin: 84px 84px; animation: fwspin 14s linear infinite; }
+body[data-skin="nave"] .fw-lb { font: 700 9px 'Share Tech Mono', monospace; letter-spacing: .18em; fill: #7fe3ff; }
+body[data-skin="nave"] .fw-num { font: 700 30px 'Share Tech Mono', monospace; fill: #e6f8ff; }
+body[data-skin="nave"] .fw-cap { font: 13px 'Share Tech Mono', monospace; fill: #79aec6; }
+@keyframes fwspin { to { transform: rotate(360deg); } }
+@keyframes fwtip { from { opacity: 1; } to { opacity: .35; } }
+
+body[data-skin="nave"] .rg-todo { stroke: #8fe8ff; stroke-width: 2; stroke-dasharray: 6 12; stroke-linecap: butt; animation: rgflow 1.4s linear infinite; filter: drop-shadow(0 0 3px #39d5ff); }
+body[data-skin="nave"] .rg-next { animation: rgpulse 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+body[data-skin="nave"] .rg-ship { animation: rgbob 1.2s ease-in-out infinite alternate; }
+@keyframes rgflow { to { stroke-dashoffset: -18; } }
+@keyframes rgpulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: .55; } }
+@keyframes rgbob { from { transform: translateY(-2px); } to { transform: translateY(2px); } }
+
+
+body[data-skin="nave"] .ship-slot { position: relative; }
+body[data-skin="nave"] .reticle { display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; fill: none; stroke: #39d5ff; stroke-width: 2; opacity: .85; pointer-events: none; }
+body[data-skin="nave"] .reticle .rt-tick { stroke-width: 1.5; opacity: .6; }
+body[data-skin="nave"] .reticle .rt-scan { stroke: #8fe8ff; stroke-width: 1.2; animation: rtscan 4.2s linear infinite; filter: drop-shadow(0 0 4px #39d5ff); }
+body[data-skin="nave"] .ship-img { position: relative; z-index: 1; }
+@keyframes rtscan { 0% { transform: translateY(6px); opacity: 0; } 12% { opacity: .85; } 88% { opacity: .85; } 100% { transform: translateY(140px); opacity: 0; } }
+
+body[data-skin="nave"] .st-row { border: 1px solid #1d6a92 !important; border-left: 4px solid #39d5ff !important; background: linear-gradient(90deg, rgba(57,213,255,.16), rgba(4,18,32,.72) 45%) !important; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+body[data-skin="nave"] .st-row[style*="5a4524"] { border-left-color: #f0a443 !important; }
+body[data-skin="nave"] .st-row .pad { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); border-radius: 0; }
+@media (prefers-reduced-motion: reduce) { body[data-skin="nave"] :is(.fw-tip, .fw-spin, .rg-todo, .rg-next, .rg-ship, .rt-scan) { animation: none; } }
+
+/* Combate (skin Nave): render de la nave objetivo en el hueco de la columna izquierda */
+.tgt-ship { display: none; }
+body[data-skin="nave"] .tgt-ship { display: flex; flex: 1; min-height: 120px; align-items: center; justify-content: center; position: relative; margin: 6px 0; }
+body[data-skin="nave"] .tgt-ship .reticle { vector-effect: non-scaling-stroke; }
+body[data-skin="nave"] .tgt-ship .reticle * { vector-effect: non-scaling-stroke; }
+body[data-skin="nave"] .tgt-ship .ship-img { width: calc(100% - 40px); height: calc(100% - 30px); max-height: 300px; }
+
+/* Interruptores · hexágono con icono y etiqueta debajo (diseño del boceto Nave, elegido por Carlos 01-12-2026) */
+.hxw { display: none; }
+body[data-skin="nave"] .ctl, body[data-skin="nave"] .vuelo-estado .ctl { height: 90px; padding: 0; border: 0; background: transparent; clip-path: none; box-shadow: none; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; color: #a7cfe0; font-size: 13px; letter-spacing: .08em; }
+body[data-skin="nave"] .ctl:active:not(:disabled) { transform: none; }
+body[data-skin="nave"] .ctl .dot { display: none; }
+body[data-skin="nave"] .ctl .hxw { display: block; position: relative; width: 66px; height: 64px; flex: none; }
+body[data-skin="nave"] .ctl .hxb { position: absolute; left: 0; top: 6px; width: 66px; height: 58px; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); background: linear-gradient(180deg, #0b3550, #020b12); }
+body[data-skin="nave"] .ctl .hxo { position: absolute; left: 0; top: 0; width: 66px; height: 58px; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); background: #3aa9d8; display: flex; align-items: center; justify-content: center; }
+body[data-skin="nave"] .ctl .hxi { width: 62px; height: 54px; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); background: linear-gradient(180deg, #2a6d95 0%, #0f3350 48%, #071c2d 100%); display: flex; align-items: center; justify-content: center; color: #9be8ff; }
+body[data-skin="nave"] .ctl:hover:not(:disabled) .hxo { background: #8fe8ff; }
+body[data-skin="nave"] .ctl:active:not(:disabled) .hxo, body[data-skin="nave"] .ctl.on .hxo { transform: translateY(5px); }
+body[data-skin="nave"] .ctl.on { color: #e6f8ff; background: transparent; }
+body[data-skin="nave"] .ctl.on .hxw { filter: drop-shadow(0 0 9px rgba(57,213,255,.75)); }
+body[data-skin="nave"] .ctl.on .hxo { background: #b5f2ff; }
+body[data-skin="nave"] .ctl.on .hxi { background: linear-gradient(180deg, #137fae 0%, #39d5ff 60%, #8fe8ff 100%); color: #03121c; }
+
+/* Órbita planetaria (skin Nave): brújula HUD sobre el horizonte del planeta y planeta en la tarjeta Cuerpo */
+.nv-only { display: none; } .orb-bg, .planet-orb { display: none; }
+body[data-skin="nave"] .nv-only { display: inline; }
+body[data-skin="nave"] .cmp-spin { fill: none; stroke: #39d5ff; stroke-width: 1.4; stroke-dasharray: 2 7; opacity: .7; transform-origin: 160px 160px; animation: fwspin 60s linear infinite; }
+body[data-skin="nave"] .cmp-sweep { transform-origin: 160px 160px; animation: fwspin 7s linear infinite; pointer-events: none; }
+body[data-skin="nave"] .orb-wrap { overflow: hidden; }
+body[data-skin="nave"] .orb-wrap > :not(.orb-bg) { position: relative; z-index: 1; }
+body[data-skin="nave"] .orb-bg { display: block; position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  background: radial-gradient(1.5px 1.5px at 12% 18%, #cfeefa 50%, transparent 51%), radial-gradient(1px 1px at 78% 12%, #9be8ff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 90% 34%, #cfeefa 50%, transparent 51%), radial-gradient(1px 1px at 26% 40%, #9be8ff 50%, transparent 51%), radial-gradient(1px 1px at 58% 8%, #cfeefa 50%, transparent 51%), radial-gradient(1px 1px at 6% 62%, #9be8ff 50%, transparent 51%); }
+body[data-skin="nave"] .orb-bg::before { content: ''; position: absolute; left: -35%; top: 66%; width: 170%; height: 170%; border-radius: 50%;
+  background: radial-gradient(circle at 50% 0, #1f6a8c 0, #0d3a56 22%, #062235 50%, #03101a 75%); box-shadow: 0 -3px 22px rgba(57,213,255,.55), inset 0 8px 16px rgba(143,232,255,.4); }
+body[data-skin="nave"] .orb-bg::after { content: ''; position: absolute; left: 12%; right: 12%; top: calc(66% - 2px); height: 3px; background: linear-gradient(90deg, transparent, #8fe8ff, transparent); filter: blur(1.5px); opacity: .8; }
+body[data-skin="nave"] .has-orb { position: relative; }
+body[data-skin="nave"] .planet-orb { display: block; position: absolute; top: 34px; right: 20px; width: 70px; height: 70px; border-radius: 50%; z-index: 1; pointer-events: none;
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--pc) 70%, #fff) 0, var(--pc) 38%, color-mix(in srgb, var(--pc) 35%, #000) 72%, #02070c 100%);
+  box-shadow: 0 0 14px rgba(57,213,255,.45), inset -10px -8px 16px rgba(0,0,0,.55); }
+@media (prefers-reduced-motion: reduce) { body[data-skin="nave"] :is(.cmp-spin, .cmp-sweep) { animation: none; } }
+
+/* planetas por tipo (aspecto aproximado; la wiki solo describe bien los gigantes gaseosos) */
+body[data-skin="nave"] .planet-orb { --sh: radial-gradient(circle at 32% 28%, rgba(255,255,255,.3) 0, transparent 38%), radial-gradient(circle at 70% 72%, transparent 38%, rgba(0,0,0,.7) 100%);
+  background: var(--sh), radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--pc) 70%, #fff) 0, var(--pc) 45%, color-mix(in srgb, var(--pc) 40%, #000) 100%); }
+body[data-skin="nave"] .planet-orb.rock { background: var(--sh), radial-gradient(circle at 60% 40%, rgba(0,0,0,.28) 0 13%, transparent 14%), radial-gradient(circle at 34% 66%, rgba(0,0,0,.22) 0 10%, transparent 11%), radial-gradient(circle at 72% 70%, rgba(255,255,255,.14) 0 7%, transparent 8%), radial-gradient(circle at 30% 30%, rgba(255,255,255,.1) 0 9%, transparent 10%), radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--pc) 75%, #fff), var(--pc) 55%, color-mix(in srgb, var(--pc) 45%, #000)); }
+body[data-skin="nave"] .planet-orb.ice { background: var(--sh), radial-gradient(circle at 58% 42%, rgba(120,170,200,.35) 0 14%, transparent 15%), radial-gradient(circle at 34% 64%, rgba(120,170,200,.3) 0 10%, transparent 11%), radial-gradient(circle at 40% 35%, #fff, var(--pc) 60%, color-mix(in srgb, var(--pc) 50%, #000)); }
+body[data-skin="nave"] .planet-orb.water { background: var(--sh), repeating-linear-gradient(-18deg, rgba(255,255,255,.14) 0 3px, transparent 3px 11px), radial-gradient(circle at 36% 30%, color-mix(in srgb, var(--pc) 70%, #fff), var(--pc) 55%, color-mix(in srgb, var(--pc) 45%, #000)); }
+body[data-skin="nave"] .planet-orb.earth { background: var(--sh), repeating-linear-gradient(-18deg, rgba(255,255,255,.16) 0 2px, transparent 2px 12px), radial-gradient(circle at 40% 46%, #3f8f4a 0 17%, transparent 18%), radial-gradient(circle at 66% 62%, #4a9a55 0 13%, transparent 14%), radial-gradient(circle at 28% 70%, #6a8f3f 0 8%, transparent 9%), radial-gradient(circle at 36% 30%, #5fa0e0, var(--pc) 55%, #123a68); }
+body[data-skin="nave"] .planet-orb.gas { background: var(--sh), repeating-linear-gradient(-10deg, color-mix(in srgb, var(--pc) 65%, #fff) 0 5px, var(--pc) 5px 11px, color-mix(in srgb, var(--pc) 60%, #000) 11px 15px, var(--pc) 15px 19px); }
+body[data-skin="nave"] .planet-orb.hot { box-shadow: 0 0 16px rgba(255,90,40,.6), inset -10px -8px 16px rgba(0,0,0,.45); }

@@ -38,6 +38,7 @@ Estados: **Abierto** (anotado, sin corregir) · **Corregido** (hecho en el repo,
 | 27 | Salto automático: a veces cambia a Órbita planetaria sin estar en órbita (al despegar de una estación orbital junto a un planeta) | Adder | 0.7.0-beta.5 | 0.7.0-beta.6 | Corregido |
 | 28 | Carrier: sin tritio, espacio, finanzas ni servicios si la última vez que abriste la gestión del carrier fue hace más de 25 diarios | Adder | 0.7.0-beta.5 | 0.7.0-beta.6 | Corregido |
 | 29 | Colonización › Comprar: «Copiar» copiaba el nombre de la estación en vez del sistema (en el mapa galáctico se busca por sistema) | Adder | 0.7.0-beta.5 | 0.7.0-beta.6 | Corregido |
+| 30 | Estaciones del sistema: puertos de superficie ya terminados salen como «Construcción en superficie» (con el icono ámbar de obra si no son construcciones de tu diario) | Adder (captura) | 0.7.0-beta.5 | 0.7.0-beta.6 | Corregido |
 
 ## Detalle
 
@@ -297,3 +298,10 @@ Revisado todo lo que la app toma del Journal y de los archivos del juego:
   - La ficha solo se buscaba tras el evento `ApproachBody`; si la app se abría ya en el planeta (o se llegaba de otra forma), no se buscaba. Ahora también vale el cuerpo de `Location`, `SupercruiseExit`, `Touchdown` y `Liftoff`, y el de `Status.json` si el diario tiene su BodyID.
   - El radio sale ahora también de `Status.json` (`PlanetRadius`), que el juego da siempre cerca de un planeta.
 
+### 30 · Puertos terminados que salen como construcción
+
+- **Informado por:** Adder (30-11-2026), con captura de las estaciones de Pegasi Sector IH-V c2-28 (Watson Munitions Hub y Andrews Agricultural Enterprise).
+- **Encontrado en:** 0.7.0-beta.5 · **Corregido en:** 0.7.0-beta.6
+- **Qué pasaba:** en la lista de estaciones del sistema, dos puertos de superficie terminados salían como «Construcción en superficie» con el icono ámbar de obra. Lopez Metallurgic Installation salía con el icono normal (la app sabía por tu diario que estaba terminada) pero con la misma etiqueta.
+- **Causa:** Spansh no cambia el tipo de una construcción al terminarla: sigue como «Planetary Construction Depot» aunque ya tenga su nombre final. La app solo corregía el icono si la construcción estaba en tus diarios.
+- **Arreglo:** una construcción en curso se llama «Orbital/Planetary Construction Site: …» y ofrece «Construction Services». Si Spansh la da como construcción pero no cumple ninguna de las dos cosas, se trata como terminada: «Estación de superficie» (o «Estación orbital») con el icono normal y sus plataformas reales. El tipo exacto (puesto, asentamiento…) no se sabe hasta que Spansh lo actualice. Vale para la ficha del sistema (Vuelo, Navegación) y para las búsquedas de estaciones (Comprar, Dónde vender, Equipo).

@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.adder.edbubble'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.adder.edbubble'
+        minSdk 24          // Android 7.0
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+    }
+
+    // Firma: si existen las variables EDB_KEYSTORE… (GitHub Actions o tu PC), la APK de release
+    // sale firmada siempre con la misma clave y se puede actualizar sin desinstalar.
+    signingConfigs {
+        release {
+            def ks = System.getenv('EDB_KEYSTORE_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('EDB_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('EDB_KEY_ALIAS') ?: 'edbubble'
+                keyPassword System.getenv('EDB_KEY_PASSWORD') ?: System.getenv('EDB_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('EDB_KEYSTORE_FILE')) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

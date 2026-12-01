@@ -46,6 +46,7 @@ function createState() {
     colonisation: { depots: {}, current: null, contributions: [] },
     jumpFuel: [], // saltos recientes { ship, fsd, dist, fuel } para calcular el consumo
     surfaceTarget: null, // coordenadas fijadas en un planeta: { lat, lon, body, at }
+    settlements: {}, // puertos y asentamientos de superficie de este sistema (ApproachSettlement): { nombre en minúsculas: { name, body, lat, lon, marketId } }
     station: null, // última estación en la que has atracado (datos del evento Docked / Location)
     market: null, // Market.json: { marketId, station, at, items[] }
     communityGoals: [], // objetivos comunitarios activos (evento CommunityGoal)
@@ -253,7 +254,7 @@ const HANDLERS = {
   },
   FSDJump(state, e) {
     setSystemInfo(state, e);
-    state.location.approach = null; state.bodies = {}; state.bio = {}; state.bioCurrent = null;
+    state.location.approach = null; state.bodies = {}; state.bio = {}; state.bioCurrent = null; state.settlements = {};
     state.location.docked = false; state.location.station = null; state.location.stationType = null;
     state.location.landed = false;
     state.lastJump = { distance: e.JumpDist ?? null, fuelUsed: e.FuelUsed ?? null, at: e.timestamp || null };
@@ -295,6 +296,13 @@ const HANDLERS = {
     pushLog(state, e, 'Aproximación', e.Body);
   },
   LeaveBody(state, e) { state.location.approach = null; pushLog(state, e, 'Alejándose', e.Body); },
+  // al acercarte a un puerto o asentamiento de superficie: sus coordenadas exactas (para la brújula)
+  ApproachSettlement(state, e) {
+    if (!e.Name || e.Latitude == null || e.Longitude == null) return;
+    if (!state.settlements) state.settlements = {};
+    const name = e.Name_Localised || e.Name;
+    state.settlements[String(name).toLowerCase()] = { name, body: e.BodyName || null, lat: e.Latitude, lon: e.Longitude, marketId: e.MarketID != null ? String(e.MarketID) : null };
+  },
   Scan(state, e) {
     if (!e.BodyName) return;
     const b = bodyEntry(state, e.BodyName, e.BodyID);

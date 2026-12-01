@@ -59,15 +59,31 @@ const STATION_KIND = [
   [/outpost/i, 'outpost', 'Puesto orbital', false],
 ];
 
-function stationKind(type, name) {
+/**
+ * Spansh tarda en cambiar el tipo de una construcción terminada: sigue como «… Construction Depot» aunque ya
+ * tenga su nombre final. Una construcción en curso se llama «Orbital/Planetary Construction Site: …» y ofrece
+ * «Construction Services»; si no tiene ninguna de las dos cosas, ya está terminada.
+ */
+function finishedDepot(type, name, services) {
+  if (!/construction depot/i.test(String(type || '')) || !Array.isArray(services)) return false;
+  if (/construction site|sitio de construcci|chantier|baustelle|cantiere/i.test(String(name || ''))) return false;
+  // en la ficha del sistema son textos; en las búsquedas de estaciones, { name }
+  return !services.some((x) => /construction services/i.test(String(x && typeof x === 'object' ? x.name : x)));
+}
+
+function stationKind(type, name, services) {
   if (/^stronghold carrier$/i.test(String(name || ''))) type = 'Stronghold Carrier';
+  if (finishedDepot(type, name, services)) {
+    // terminada: no se sabe el tipo exacto hasta que Spansh lo actualice
+    return /planetary/i.test(String(type)) ? { icon: 'surface_outpost', label: 'Estación de superficie', surface: true, finished: true } : { icon: 'outpost', label: 'Estación orbital', surface: false, finished: true };
+  }
   const k = STATION_KIND.find(([re]) => re.test(String(type || '')));
   return k ? { icon: k[1], label: k[2], surface: k[3] } : { icon: null, label: type || 'Desconocido', surface: false };
 }
 
-/** Tamaño de plataforma más grande. Las construcciones siempre tienen L. */
+/** Tamaño de plataforma más grande. Las construcciones siempre tienen L (las ya terminadas, las suyas). */
 function padSize(st) {
-  if (/construction/i.test(st.type || '')) return 'L';
+  if (/construction/i.test(st.type || '') && !finishedDepot(st.type, st.name, st.services)) return 'L';
   if (st.has_large_pad || st.large_pads > 0) return 'L';
   if (st.medium_pads > 0) return 'M';
   if (st.small_pads > 0) return 'S';
@@ -83,7 +99,7 @@ function normalise(r) {
   };
   const stations = (r.stations || [])
     .filter((st) => st.type || st.has_market) // sin tipo ni mercado suelen ser datos incompletos
-    .map((st) => { const k = stationKind(st.type, st.name); return { name: st.name, type: st.type || null, ...k, carrier: k.icon === 'carrier', bastion: /bastión/.test(k.label), pad: k.label === 'Portanaves bastión' ? 'L' : padSize(st), distance: st.distance_to_arrival ?? null, faction: st.controlling_minor_faction || null, services: services(st) }; })
+    .map((st) => { const k = stationKind(st.type, st.name, st.services); return { name: st.name, type: k.finished ? null : st.type || null, ...k, carrier: k.icon === 'carrier', bastion: /bastión/.test(k.label), pad: k.label === 'Portanaves bastión' ? 'L' : padSize(st), distance: st.distance_to_arrival ?? null, faction: st.controlling_minor_faction || null, services: services(st) }; })
     .sort((a, b) => (a.distance ?? 1e12) - (b.distance ?? 1e12));
   const factions = (r.minor_faction_presences || [])
     .map((f) => ({ name: f.name, influence: f.influence ?? null, state: f.state || null, government: f.government || null, allegiance: f.allegiance || null, controlling: f.name === r.controlling_minor_faction }))
@@ -137,7 +153,7 @@ function markets({ commodity, reference, minSupply = 1, largePad = false }) {
     });
     return (d.results || []).map((r) => {
       const m = (r.market || []).find((x) => String(x.commodity).toLowerCase() === c.toLowerCase()) || {};
-      const kind = stationKind(r.type, r.name);
+      const kind = stationKind(r.type, r.name, r.services);
       return {
         station: r.name, system: r.system_name, type: r.type || null, ...kind,
         carrier: /carrier/i.test(r.type || ''), planetary: !!r.is_planetary || kind.surface,
@@ -215,7 +231,7 @@ function outfitting({ item, info, reference }) {
       base = top ? Number(top[0]) : null;
     }
     for (const [r, m] of found) {
-      const kind = stationKind(r.type, r.name);
+      const kind = stationKind(r.type, r.name, r.services);
       const price = m.price ?? null;
       const disc = price && base ? Math.round((1 - price / base) * 100) : null;
       out.push({
@@ -250,7 +266,7 @@ function sellSearch({ commodity, reference, minPrice = 1, power = null, largePad
     });
     return (d.results || []).filter((r) => !/carrier/i.test(r.type || '')).map((r) => {
       const m = (r.market || []).find((x) => String(x.commodity).toLowerCase() === c.toLowerCase()) || {};
-      const kind = stationKind(r.type, r.name);
+      const kind = stationKind(r.type, r.name, r.services);
       return { station: r.name, system: r.system_name, ...kind, distance: r.distance ?? null, ls: r.distance_to_arrival ?? null, pad: padSize(r),
         sell: m.sell_price ?? null, demand: m.demand ?? null, power: r.system_controlling_power || null, powerState: r.system_power_state || null,
         updatedAt: r.market_updated_at || r.updated_at || null };
@@ -319,4 +335,4 @@ async function neutronRoute({ from, to, range, efficiency = 60, maxWaitMs = 9000
   }
 }
 
-module.exports = { body, dump, neutronRoute, speciesValue, sellSearch, tradeRoute, bodyId64, markets, outfitting, setFetch, suggest, system, normalise, stationKind, padSize };
+module.exports = { finishedDepot, body, dump, neutronRoute, speciesValue, sellSearch, tradeRoute, bodyId64, markets, outfitting, setFetch, suggest, system, normalise, stationKind, padSize };

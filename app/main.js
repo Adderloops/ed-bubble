@@ -20,6 +20,21 @@ const { plotRoute } = require('../core/plot');
 const geo = require('../core/geo');
 const commodities = require('../core/commodities');
 const mining = require('../core/mining');
+const { EddnReceiver } = require('../core/eddn');
+const { LiveData, commodityKey: liveKey } = require('../core/live');
+const { WebClientServer } = require('./webserver');
+
+/* ---------- Canales con la ventana (y con la tablet) ---------- */
+// Cada canal de ipcMain.handle se guarda también aquí para que el cliente web de la tablet
+// llame exactamente a las mismas funciones; broadcast() envía a la ventana y a las tablets.
+const handlers = new Map();
+function handle(ch, fn) { handlers.set(ch, fn); ipcMain.handle(ch, fn); }
+let persistSettings = () => {}; // guarda settings.json (se asigna al arrancar)
+let web = null; // servidor del cliente web (solo si está activado en Ajustes)
+function broadcast(ch, data) {
+  if (win && !win.isDestroyed()) win.webContents.send(ch, data);
+  if (web) web.send(ch, data);
+}
 
 // Registro de incidencias: %APPDATA%\\ed-bubble-app\\ed-bubble.log (máx. ~1 MB)
 const LOG_FILE = () => path.join(app.getPath('userData'), 'ed-bubble.log');
@@ -57,16 +72,22 @@ const DEFAULT_PREFS = {
   autoJump: true,
   jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true, srv: true }, // a qué secciones salta solo
   startSection: 'puente', lastSection: 'puente', // al abrir: Puente o la última sección vista
-  alerts: { dock: true, fuelRoute: true }, // avisos opcionales en la cabecera
+  alerts: { dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true }, // avisos opcionales en la cabecera
+  eddn: { enabled: true, radius: 40 }, // datos en vivo de EDDN: activado y radio (al) de las ofertas de colonización
   fullscreen: false,
+  skin: 'aura', // aspecto de la ventana: aura = Start Blue (por defecto), bridge, holo, industrial, phosphor, amethyst, neon, nave
   rigMin: 75, // guía de taladros: distancia mínima entre taladros (m)
+  web: { enabled: false }, // cliente web para tablet (servidor en la red local, con PIN)
 };
 let settings = {};
 function prefs() {
   const p = { ...DEFAULT_PREFS, ...settings };
   p.jump = { ...DEFAULT_PREFS.jump, ...(settings.jump || {}) };
   p.alerts = { ...DEFAULT_PREFS.alerts, ...(settings.alerts || {}) };
-  delete p.ppTracked; delete p.skull; delete p.bindsFile; // datos internos, no son ajustes de la ventana
+  p.eddn = { ...DEFAULT_PREFS.eddn, ...(settings.eddn || {}) };
+  p.web = { ...DEFAULT_PREFS.web, ...(settings.web || {}) };
+  if (p.skin === 'graphite') p.skin = 'neon'; // Grafito se sustituyó por Neón (2026-11-30)
+  delete p.ppTracked; delete p.skull; delete p.bindsFile; delete p.eddnWatch; delete p.eddnCarriers; delete p.webPin; delete p.webPort; // datos internos, no son ajustes de la ventana
   return p;
 }
 const SECTION_IDS = ['puente', 'vuelo', 'orbita', 'combate', 'exploracion', 'exobiologia', 'comercio', 'equipo', 'mineria', 'apie', 'ingenieros', 'navegacion', 'colonizacion', 'estacion', 'powerplay', 'ajustes', 'controles', 'srv', 'cmdr', 'carrier', 'camara', 'utilidades'];
@@ -76,10 +97,14 @@ function cleanPref(key, value) {
   if (key === 'autoJump' || key === 'fullscreen') return bool(value);
   if (key === 'startSection') return ['puente', 'ultima'].includes(value) ? value : undefined;
   if (key === 'lastSection') return SECTION_IDS.includes(value) ? value : undefined;
+  if (key === 'skin') return ['aura', 'bridge', 'holo', 'industrial', 'phosphor', 'amethyst', 'neon', 'nave'].includes(value) ? value : undefined;
   if (key === 'rigMin') return Number.isFinite(value) && value >= 30 && value <= 200 ? Math.round(value) : undefined;
   const [group, sub] = String(key).split('.');
   if (group === 'jump' && sub in DEFAULT_PREFS.jump) return bool(value);
   if (group === 'alerts' && sub in DEFAULT_PREFS.alerts) return bool(value);
+  if (key === 'eddn.enabled') return bool(value);
+  if (key === 'web.enabled') return bool(value);
+  if (key === 'eddn.radius') { const n = Number(value); return Number.isFinite(n) && n >= 10 && n <= 500 ? Math.round(n) : undefined; }
   return undefined;
 }
 
@@ -120,7 +145,7 @@ function skullInfo() {
     sites: skull.sites, sitesKey: skull.sitesKey, sitesAt: skull.sitesAt,
   };
 }
-function sendSkull() { if (win && !win.isDestroyed()) win.webContents.send('ed:skull', skullInfo()); }
+function sendSkull() { broadcast('ed:skull', skullInfo()); }
 
 /** Sitios de la flota del cuerpo actual, de la web Skullmining (la misma consulta que hace el plugin). */
 /**
@@ -244,6 +269,242 @@ function readEdmcSkull() {
   return { ok: true, url, token };
 }
 
+/* ---------- Datos en vivo: EDDN (core/eddn.js y core/live.js) ---------- */
+const live = new LiveData();
+let eddn = null; // receptor (solo si está activado en Ajustes)
+let liveFile = null;
+let liveSaveTimer = null;
+let liveCache = { key: null, view: null };
+let liveNeedKeys = '';
+let pushTimer = null;
+// todas las mercancías que puede pedir una construcción: sus ofertas se guardan aunque aún no te falten
+const COL_KEYS = (() => { try { return [...new Set(require('../core/colcosts').costList().flatMap((b) => b.cargo.map((c) => c.key)))]; } catch (e) { return []; } })();
+
+let buildsFile = null; // builds.json (lista de deseos de Equipo)
+let wishState = { at: 0, sig: null, mods: [], ships: [] };
+/** Módulos y naves de tus builds que aún no tienes (para buscarlos en EDDN). Se recalcula cada 10 s como mucho. */
+function wishFor(st) {
+  const now = Date.now();
+  if (now - wishState.at < 10000) return wishState;
+  wishState.at = now;
+  let list = [];
+  try { list = JSON.parse(fs.readFileSync(buildsFile, 'utf8')); } catch (e) { list = []; }
+  const fleet = st.fleet || {};
+  const owned = new Set([...Object.keys(fleet), ...(((st.cmdr.extra || {}).fleet) || []).map((x) => String(x.type || '').toLowerCase())]);
+  const mods = new Map(); const ships = new Map();
+  for (const b of Array.isArray(list) ? list : []) {
+    const f = fleet[b.ship];
+    for (const it of b.wish || []) {
+      if ((it.kind !== 'buy' && it.kind !== 'add') || !it.item) continue;
+      const h = f && (f.modules || []).find((m) => m.slot && String(m.slot).toLowerCase() === String(it.slot).toLowerCase());
+      if (h && h.item === it.item) continue;
+      const sym = String(it.item).toLowerCase();
+      if (!mods.has(sym)) { const i = require('../core/builds').moduleInfo(it.item); mods.set(sym, i ? `${i.cls != null ? i.cls : ''}${i.rating || ''} ${i.name}`.trim() : it.item); }
+    }
+    if (b.ship && !owned.has(String(b.ship).toLowerCase())) ships.set(String(b.ship).toLowerCase(), b.shipName || b.ship);
+  }
+  const sig = JSON.stringify([[...mods.keys()], [...ships.keys()]]);
+  wishState = { at: now, sig, mods: [...mods.keys()], ships: [...ships.keys()], names: Object.fromEntries([...mods, ...ships]) };
+  live.x.setWish(wishState.mods, wishState.ships);
+  return wishState;
+}
+
+/** Materiales de Odyssey que te faltan para las mejoras de ingeniero alcanzables de tu equipo actual. */
+function odyWanted(snap) {
+  const M = snap.view.mods;
+  if (!M) return [];
+  const want = new Set();
+  for (const r of [M.suit, ...Object.values(M.weapons || {})]) {
+    if (!r || !r.free) continue;
+    for (const m of r.list || []) if (!m.installed && m.reachable) for (const x of m.materials) if (!x.ok) want.add(x.key);
+  }
+  return [...want];
+}
+
+function eddnPrefs() { return { enabled: true, radius: 40, ...(settings.eddn || {}) }; }
+function eddnWatchList() { return Array.isArray(settings.eddnWatch) ? settings.eddnWatch : []; }
+
+function liveSave() {
+  if (!liveFile || !live.dirty) return;
+  try { fs.writeFileSync(liveFile, JSON.stringify(live.toJSON())); live.dirty = false; } catch (e) { logLine(`[eddn] guardar: ${e.message}`); }
+}
+
+/** Materiales que faltan en las construcciones sin terminar: { clave: { name, remaining } }. */
+function liveNeeds(snap) {
+  const need = {};
+  for (const d of (snap.view.col && snap.view.col.depots) || []) {
+    if (d.complete || d.failed) continue;
+    for (const r of d.resources || []) if (r.remaining > 0) { const n = need[r.key]; need[r.key] = { name: r.name, remaining: Math.max(r.remaining, n ? n.remaining : 0) }; }
+  }
+  return need;
+}
+
+/** Lo que la ventana necesita de los datos en vivo (se recalcula solo si algo ha cambiado). */
+function liveViewFor(snap) {
+  const st = snap.state; const P = eddnPrefs();
+  const origin = Array.isArray(st.location.starPos) ? st.location.starPos : null;
+  const need = liveNeeds(snap);
+  const keys = Object.keys(need).sort();
+  const nk = keys.join(',');
+  if (nk !== liveNeedKeys) { liveNeedKeys = nk; live.setTrackKeys([...COL_KEYS, ...keys]); }
+  const cargo = (st.cargo && st.cargo.inventory) || [];
+  const here = st.location.system || null;
+  // configuración de los vigilantes que dependen del estado: ruta de comercio y lista de deseos
+  live.x.setTradeRoute(st.tradeRoute && st.tradeRoute.hops, liveKey);
+  const wish = wishFor(st);
+  const wantMats = odyWanted(snap);
+  const legs = (st.routeFull && st.routeFull.length ? st.routeFull : st.route || []).map((x) => x.system);
+  const dest = legs.length ? legs[legs.length - 1] : null; // destino de la ruta trazada
+  const base = [origin && origin.join(','), nk, P.radius, P.enabled, here, cargo.map((i) => i.key).join(','), eddn ? `${eddn.status().connected}|${eddn.status().error}` : '-', wish.sig, wantMats.join(','), legs.join(','), st.tradeRoute && st.tradeRoute.at].join('|');
+  const key = `${live.version}|${base}`;
+  if (liveCache.key === key) return liveCache.view;
+  const now = Date.now();
+  // muchos mensajes seguidos: como mucho un recálculo cada 2 s si solo han cambiado los datos de EDDN
+  if (liveCache.base === base && liveCache.view && now - liveCache.at < 2000) return liveCache.view;
+  const offers = live.offersNear(keys, origin, P.radius, now).map((o) => ({ station: o.station, system: o.sysName, key: o.key, name: need[o.key].name, stock: o.stock, buy: o.buy, t: o.t, rx: o.rx, carrier: o.carrier, dist: o.dist, fresh: o.rx > live.seen.col }));
+  const names = Object.fromEntries(cargo.map((i) => [i.key, i.name]));
+  const prohibitedHere = here ? live.prohibitedIn(here, cargo.map((i) => i.key)).sort((a, b) => b.t - a.t).slice(0, 40).map((x) => ({ ...x, names: x.keys.map((k) => names[k] || k) })) : [];
+  const watch = live.watchView(origin, now);
+  const view = {
+    enabled: P.enabled, radius: P.radius, status: eddn ? eddn.status() : { running: false, connected: false },
+    watch, here, hereWatched: here ? live.isWatched(here) : false, tracked: st.powerplay.tracked || null,
+    trackedWatched: st.powerplay.tracked ? live.isWatched(st.powerplay.tracked) : false,
+    offers, colUnseen: offers.filter((o) => o.fresh).length, bgsUnseen: watch.reduce((t, w) => t + w.unseen, 0),
+    prohibitedHere, hasOrigin: !!origin, seen: { ...live.seen },
+    alertInfo: { bgs: live.bgsAlert(now), need, cap: st.ship.cargoCapacity || 0 },
+    // más datos de EDDN
+    trade: live.x.tradeView(),
+    tradeInfo: st.tradeRoute && st.tradeRoute.hops ? { at: Date.parse(st.tradeRoute.at) || 0, hops: st.tradeRoute.hops, from: Math.max(0, st.tradeRoute.hops.findIndex((h) => String(h.from.station).toLowerCase() === String(st.location.station || '').toLowerCase())) } : null,
+    wish: live.x.wishView(origin, now), wishNames: wish.names || {},
+    carriers: { followed: live.x.followedView(origin), here: here ? live.x.carriersIn(here, origin, now) : [], dest: dest && dest !== here ? live.x.carriersIn(dest, origin, now) : [], destName: dest && dest !== here ? dest : null },
+    bars: live.x.barsNear(origin, 100, wantMats, now).map((b) => ({ ...b, match: b.match.map((x) => ({ ...x, name: require('../core/odymods').MAT_NAMES[x.key] || x.key })) })), wantMats,
+    signals: live.x.signalsNear(origin, 80, now),
+    codexHere: here ? live.x.codexIn(here) : {}, codexNear: live.x.codexNear(origin, 100, now),
+    route: live.x.routeView(legs, now),
+    xseen: { ...live.x.seen },
+  };
+  view.wishUnseen = Object.values(view.wish).flat().filter((x) => x.fresh).length;
+  view.carrierUnseen = view.carriers.followed.filter((c) => c.fresh).length;
+  view.barUnseen = view.bars.filter((b) => b.fresh && b.match.length).length;
+  liveCache = { key, base, at: now, view };
+  return view;
+}
+
+/** Avisos de la cabecera que salen de los datos en vivo. */
+function liveAlerts(L) {
+  const out = [];
+  if (L.prohibitedHere.length) {
+    const names = [...new Set(L.prohibitedHere.flatMap((x) => x.names))];
+    out.push({ level: 'warn', kind: 'prohibited', goto: 'comercio', text: names.length === 1 ? `Prohibido aquí: ${names[0]}` : `Prohibido aquí: ${names.length} mercancías`,
+      title: `${L.prohibitedHere.slice(0, 6).map((x) => `${x.station || 'Estación'}: ${x.names.join(', ')}`).join(' · ')}${L.prohibitedHere.length > 6 ? ` · y ${L.prohibitedHere.length - 6} estaciones más` : ''}` });
+  }
+  const b = L.alertInfo.bgs;
+  if (b) {
+    const t = `${b.system}: ${b.text}`;
+    out.push({ level: 'warn', kind: 'bgs', goto: 'powerplay', tab: 'watch', text: t.length > 70 ? `${t.slice(0, 68)}…` : t, title: b.more ? `Y ${b.more} cambio${b.more === 1 ? '' : 's'} más en tus sistemas vigilados` : t });
+  }
+  const { need, cap } = L.alertInfo;
+  const hit = L.offers.find((o) => o.fresh && Date.now() - o.rx < 3600000 && o.stock >= Math.min(need[o.key].remaining, cap || need[o.key].remaining));
+  if (hit) out.push({ level: 'info', kind: 'colLive', goto: 'colonizacion', tab: 'live', text: `${hit.name}: ${Math.round(hit.stock).toLocaleString('es-ES')} t a ${hit.dist.toFixed(0)} al`, title: `${hit.station} · ${hit.system} (EDDN)` });
+  const now = Date.now();
+  const nf0 = (x) => Math.round(x).toLocaleString('es-ES');
+  // ruta de comercio: una parada pendiente que ha empeorado desde que se calculó
+  const R = L.tradeInfo;
+  if (R) {
+    const bad = Object.values(L.trade).filter((x) => x.bad && x.hop >= R.from && x.t > R.at).sort((a, b) => a.hop - b.hop)[0];
+    if (bad) {
+      const where = bad.kind === 'buy' ? R.hops[bad.hop].from.station : R.hops[bad.hop].to.station;
+      const text = bad.price === 0 ? `Ruta: ${bad.kind === 'buy' ? 'ya no venden' : 'ya no compran'} ${bad.name} en ${where}`
+        : bad.short ? `Ruta: ${bad.kind === 'buy' ? 'solo' : 'demanda de'} ${nf0(bad.qty)} t de ${bad.name} en ${where}`
+          : `Ruta: ${bad.name} en ${where} a ${nf0(bad.price)} cr (${bad.delta > 0 ? '+' : '−'}${Math.abs(bad.delta * 100).toFixed(0)} %)`;
+      out.push({ level: 'warn', kind: 'trade', goto: 'comercio', text, title: `Tramo ${bad.hop + 1} · previsto ${nf0(bad.planned)} cr para ${nf0(bad.amount)} t (EDDN)` });
+    }
+  }
+  // lista de deseos: dónde se acaba de ver algo que buscas
+  const w = Object.entries(L.wish).flatMap(([sym, list]) => list.map((x) => ({ ...x, sym }))).filter((x) => x.fresh && now - x.rx < 3600000).sort((a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9))[0];
+  if (w) out.push({ level: 'info', kind: 'wish', goto: 'equipo', tab: 'wish', text: `${L.wishNames[w.sym] || w.sym}: ${w.station}${w.dist != null ? ` (${nf0(w.dist)} al)` : ''}`, title: `${w.kind === 'ship' ? 'Nave' : 'Módulo'} de tu lista de deseos · ${w.system} (EDDN)` });
+  // portanaves que sigues: ha cambiado de sistema
+  const c = L.carriers.followed.filter((x) => x.fresh && now - x.rx < 2 * 3600000).sort((a, b) => b.rx - a.rx)[0];
+  if (c) out.push({ level: 'info', kind: 'carrier', goto: 'carrier', tab: 'others', text: `${c.name || c.cs} → ${c.system}${c.dist != null ? ` (${nf0(c.dist)} al)` : ''}`, title: `${c.cs}${c.prev ? ` · antes en ${c.prev}` : ''} (EDDN)` });
+  // bartender cerca con un material que te falta
+  const b2 = L.bars.find((x) => x.fresh && x.match.length && now - x.rx < 3600000);
+  if (b2) {
+    const MAT = require('../core/odymods').MAT_NAMES;
+    out.push({ level: 'info', kind: 'bartender', goto: 'carrier', tab: 'others', text: `Bartender: ${MAT[b2.match[0].key] || b2.match[0].key}${b2.match.length > 1 ? ` y ${b2.match.length - 1} más` : ''} (${nf0(b2.dist)} al)`, title: `${b2.name || b2.cs} · ${b2.system} (EDDN)` });
+  }
+  return out;
+}
+
+/** Añade al snapshot los datos en vivo y sus avisos. */
+function decorateLive(snap) {
+  if (!snap || !snap.view) return snap;
+  if (!snap.view.baseAlerts) snap.view.baseAlerts = snap.view.alerts;
+  try {
+    snap.view.live = liveViewFor(snap);
+    snap.view.alerts = [...snap.view.baseAlerts, ...liveAlerts(snap.view.live)];
+  } catch (e) { logLine(`[eddn] vista: ${e.message}`); }
+  return snap;
+}
+
+/** Reenvía a la ventana el último snapshot con los datos en vivo al día (como mucho una vez por segundo). */
+function pushLive() {
+  liveCache.at = 0; // que el próximo recálculo no espere
+  if (pushTimer) return;
+  pushTimer = setTimeout(() => {
+    pushTimer = null;
+    if (!last) return;
+    decorateLive(last);
+    broadcast('ed:update', last);
+  }, 1000);
+}
+
+function onEddnMessage(m) {
+  const r = live.ingest(m);
+  if (r.system) {
+    if (r.system.event && engine) engine.addRemoteControl(r.system.event, 'eddn');
+    if (r.system.items.length) pushLive();
+  }
+  if (r.offers.length && last) {
+    const need = liveNeeds(last);
+    if (r.offers.some((o) => need[o.key])) pushLive();
+  }
+  if (r.trade || r.mods || r.bar) pushLive();
+  if (r.carrier && last && (r.carrier.followed || String(r.carrier.sysName).toLowerCase() === String(last.state.location.system || '').toLowerCase())) pushLive();
+  // el mercado de una estación de tu sistema puede cambiar el aviso de prohibidos
+  if (r.market && last && last.state.location.system && String(m.message.systemName || '').toLowerCase() === String(last.state.location.system).toLowerCase()) pushLive();
+}
+
+function eddnApply() {
+  const P = eddnPrefs();
+  if (P.enabled && !eddn) {
+    // solo desarrollo: ED_BUBBLE_EDDN=host:puerto (p. ej. un servidor de prueba local)
+    const dev = /^([^:]+):(\d+)$/.exec(process.env.ED_BUBBLE_EDDN || '');
+    eddn = new EddnReceiver(dev ? { host: dev[1], port: Number(dev[2]) } : {});
+    eddn.on('message', onEddnMessage);
+    eddn.on('status', (st) => { if (st.error) logLine(`[eddn] ${st.error}`); liveCache.key = null; pushLive(); });
+    eddn.start();
+    logLine('[eddn] receptor activado');
+  } else if (!P.enabled && eddn) {
+    eddn.stop(); eddn.removeAllListeners(); eddn = null;
+    logLine('[eddn] receptor desactivado');
+  }
+  liveCache.key = null;
+  pushLive();
+}
+
+/** Foto de partida de un sistema vigilado (Spansh), para tener con qué comparar desde el principio. */
+async function seedWatched(name) {
+  try {
+    const y = await spansh.system(name);
+    if (!y || y.id64 == null) return;
+    const d = await spansh.dump(y.id64);
+    if (!d) return;
+    const r = live.seedFromDump(d);
+    if (r && r.event && engine) engine.addRemoteControl(r.event, 'spansh');
+    liveCache.key = null; pushLive();
+  } catch (e) { logLine(`[eddn] Spansh para ${name}: ${e.message}`); }
+}
+
 /** Estaciones y portanaves del sistema actual (Spansh), para la tarjeta de Vuelo. */
 let hereInfo = null; let hereName = null;
 async function lookHere(snap) {
@@ -255,7 +516,7 @@ async function lookHere(snap) {
     if (hereName !== name) return;
     hereInfo = y ? { system: y.name, stations: y.stations, at: Date.now() } : { system: name, stations: [], at: Date.now() };
   } catch (e) { hereInfo = { system: name, error: e.message }; hereName = null; logLine(`[spansh] sistema ${name}: ${e.message}`); }
-  if (win && !win.isDestroyed()) win.webContents.send('ed:here', hereInfo);
+  broadcast('ed:here', hereInfo);
 }
 
 /** Valores de especies biológicas que aún no se saben (predichas en este cuerpo, muestreadas o sin vender), desde Spansh. */
@@ -295,6 +556,7 @@ async function lookExplore(snap) {
   try {
     const d = await spansh.dump(addr);
     if (exploreLooked !== addr) return;
+    if (d) live.addDumpStations(d); // mercancías prohibidas de cada estación (aviso de carga prohibida)
     engine.setSpanshSystem(addr, d && Array.isArray(d.bodies) ? d.bodies : null);
   } catch (e) {
     if (/ 404/.test(e.message)) engine.setSpanshSystem(addr, null);
@@ -403,7 +665,7 @@ async function lookBody(snap) {
     }
   } catch (e) { logLine(`[bio] predicción: ${e.message}`); }
   bodyInfo[a.body] = info;
-  if (win && !win.isDestroyed()) win.webContents.send('ed:body', bodyInfo[a.body]);
+  broadcast('ed:body', bodyInfo[a.body]);
 }
 // claves de género del juego (SAASignalsFound) → nombre de género de las reglas
 const GENUS_KEYS = { Bacterial: 'Bacterium', Fonticulus: 'Fonticulua', Shrubs: 'Frutexa', Tussocks: 'Tussock', Cactoid: 'Cactoida', Clypeus: 'Clypeus', Conchas: 'Concha',
@@ -425,7 +687,7 @@ async function lookFuelStops(snap) {
       const st = y ? y.stations.filter((x) => x.services && x.services.refuel && !/carrier/i.test(x.type || '')).sort((a, b) => (a.distance ?? 1e12) - (b.distance ?? 1e12)) : [];
       fuelStops.systems[name] = st.length ? { name: st[0].name, label: st[0].label, ls: st[0].distance, pad: st[0].pad, icon: st[0].icon, count: st.length } : null;
     } catch (e) { fuelStops.key = null; break; } // sin red: se reintenta en la siguiente actualización
-    if (win && !win.isDestroyed()) win.webContents.send('ed:fuelstops', fuelStops.systems);
+    broadcast('ed:fuelstops', fuelStops.systems);
   }
   fuelStops.busy = false;
 }
@@ -439,7 +701,7 @@ function loadControls() {
   if (controls.error) { console.warn('[controles]', controls.error); logLine(`[controles] ${controls.error}`); }
   else console.log(`[controles] preset ${controls.preset} (${Object.keys(controls.binds).length} acciones de teclado)`);
   watchControls();
-  if (win && !win.isDestroyed()) win.webContents.send('ed:controls', controlsInfo());
+  broadcast('ed:controls', controlsInfo());
 }
 
 function controlsInfo() {
@@ -463,6 +725,40 @@ function watchControls() {
   try {
     ctlWatch = { folder, w: fs.watch(folder, () => { clearTimeout(t); t = setTimeout(loadControls, 800); }) };
   } catch (e) { console.warn('[controles] no puedo vigilar', folder, e.message); }
+}
+
+/* ---------- Cliente web para tablet ---------- */
+// Canales que la tablet no puede usar: abren diálogos o ventanas en el PC, o tocan el propio servidor
+const WEB_DENY = new Set(['ed:binds-import', 'ed:link-pick-file', 'ed:link-pick-icon', 'ed:display-move', 'ed:open-data', 'ed:binds-folder', 'ed:web-newpin']);
+function webPin() {
+  if (!/^\d{6}$/.test(settings.webPin || '')) { settings.webPin = String(require('crypto').randomInt(0, 1000000)).padStart(6, '0'); persistSettings(); }
+  return settings.webPin;
+}
+function webInfo() {
+  const on = !!(settings.web && settings.web.enabled);
+  const st = web ? web.status() : { running: false, port: Number(settings.webPort) || 8742, urls: [], clients: [], error: null };
+  return { enabled: on, pin: on ? webPin() : null, ...st };
+}
+/** Arranca o para el servidor de la tablet según Ajustes. */
+async function webApply() {
+  const on = !!(settings.web && settings.web.enabled);
+  if (!on) { if (web) { web.stop(); web = null; } broadcast('ed:web', webInfo()); return; }
+  if (!web) {
+    webPin();
+    web = new WebClientServer({
+      port: Number(settings.webPort) || 8742,
+      rendererDir: path.join(__dirname, 'renderer'),
+      extraRoots: [['/node_modules/@fontsource/', path.join(__dirname, 'node_modules', '@fontsource')]], // en desarrollo (en el instalador van en renderer/fontsource)
+      handlers, deny: WEB_DENY, denySettings: new Set(['web.enabled']),
+      getPin: () => settings.webPin,
+      version: require('./package.json').version,
+      initial: () => [['ed:update', last], ['ed:controls', controlsInfo()], ['ed:skull', skullInfo()], ['ed:here', hereInfo], ['ed:fuelstops', fuelStops.systems]],
+      log: (m) => { console.log(m); logLine(m); },
+      onChange: () => broadcast('ed:web', webInfo()),
+    });
+  }
+  await web.start();
+  broadcast('ed:web', webInfo());
 }
 
 function createWindow() {
@@ -577,7 +873,8 @@ app.whenReady().then(() => {
     const fj = JSON.stringify(snap.state.fleet || {});
     if (fj !== fleetSaved) { fleetSaved = fj; try { fs.writeFileSync(FLEET_FILE, fj); } catch (e) { /* no se guarda */ } }
     snap.view.mine = mineView(snap);
-    if (win && !win.isDestroyed()) win.webContents.send('ed:update', snap);
+    decorateLive(snap);
+    broadcast('ed:update', snap);
     lookFuelStops(snap);
     lookBody(snap);
     lookHere(snap);
@@ -657,7 +954,7 @@ app.whenReady().then(() => {
     const nj = JSON.stringify(snap.state.neutron || null);
     if (nj !== neutronSaved) { neutronSaved = nj; try { if (snap.state.neutron) fs.writeFileSync(NEUTRON_FILE, nj); else fs.unlinkSync(NEUTRON_FILE); } catch (e) { /* no se guarda */ } }
   };
-  ipcMain.handle('ed:neutron-plot', async (_e, opts) => {
+  handle('ed:neutron-plot', async (_e, opts) => {
     const st = (last || engine.snapshot()).state;
     const to = String((opts && opts.to) || '').trim().slice(0, 80);
     const from = String((opts && opts.from) || st.location.system || '').trim().slice(0, 80);
@@ -672,12 +969,12 @@ app.whenReady().then(() => {
       return { ok: true };
     } catch (e) { logLine(`[spansh] ruta de neutrones: ${e.message}`); return { ok: false, error: /400|422/.test(e.message) ? 'Spansh no conoce ese sistema' : e.message }; }
   });
-  ipcMain.handle('ed:neutron-clear', () => { engine.setNeutronRoute(null); return true; });
+  handle('ed:neutron-clear', () => { engine.setNeutronRoute(null); return true; });
   // Comercio: dónde vender (Spansh) y ruta de comercio (planificador de Spansh)
   const TRADE_FILE = path.join(app.getPath('userData'), 'traderoute.json');
   try { engine.setTradeRoute(JSON.parse(fs.readFileSync(TRADE_FILE, 'utf8'))); } catch (e) { /* sin ruta */ }
   const shipPad = (st) => { try { const sd = require('../core/data/shipdata.json').ships[st.ship.type]; return sd && sd.spec && sd.spec.class === 3 ? 'L' : 'M'; } catch (e) { return 'M'; } };
-  ipcMain.handle('ed:trade-sell', async (_e, q) => {
+  handle('ed:trade-sell', async (_e, q) => {
     const st = (last || engine.snapshot()).state;
     const here = st.location.system;
     if (!here) return { ok: false, error: 'Aún no sé en qué sistema estás' };
@@ -688,8 +985,8 @@ app.whenReady().then(() => {
     } catch (e) { logLine(`[spansh] dónde vender ${name}: ${e.message}`); return { ok: false, error: e.message }; }
   });
   // Comercio · comprar: lista de mercancías (inglés para Spansh + el nombre del juego que hayas visto en mercados y bodega)
-  ipcMain.handle('ed:commodity-list', () => Object.entries(commodities.NAMES).map(([key, en]) => ({ key, en, es: commNames[key] || null })));
-  ipcMain.handle('ed:trade-route', async (_e, q) => {
+  handle('ed:commodity-list', () => Object.entries(commodities.NAMES).map(([key, en]) => ({ key, en, es: commNames[key] || null })));
+  handle('ed:trade-route', async (_e, q) => {
     const st = (last || engine.snapshot()).state;
     const L = st.location;
     if (!L.docked || !L.station) return { ok: false, error: 'Atraca en una estación para calcular desde ella' };
@@ -707,16 +1004,60 @@ app.whenReady().then(() => {
       return { ok: true };
     } catch (e) { logLine(`[spansh] ruta de comercio: ${e.message}`); return { ok: false, error: e.message }; }
   });
-  ipcMain.handle('ed:trade-route-clear', () => { engine.setTradeRoute(null); try { fs.unlinkSync(TRADE_FILE); } catch (e) { /* no había */ } return true; });
+  handle('ed:trade-route-clear', () => { engine.setTradeRoute(null); try { fs.unlinkSync(TRADE_FILE); } catch (e) { /* no había */ } return true; });
   engine.on('warning', (msg) => { console.warn('[engine]', msg); logLine(`[motor] ${msg}`); });
+  // Datos en vivo (EDDN): lo guardado, los sistemas vigilados y tus propios saltos
+  liveFile = path.join(app.getPath('userData'), 'eddn-live.json');
+  try { live.load(JSON.parse(fs.readFileSync(liveFile, 'utf8'))); } catch (e) { /* aún no hay */ }
+  live.setWatch(eddnWatchList()); live.dirty = false;
+  live.setPowerplaySystems([settings.ppTracked]);
+  live.setTrackKeys(COL_KEYS);
+  buildsFile = path.join(app.getPath('userData'), 'builds.json');
+  live.x.setFollow(settings.eddnCarriers || []);
+  engine.tailer.on('event', (e) => { const r = live.journal(e); if (r && r.items.length) pushLive(); });
+  liveSaveTimer = setInterval(liveSave, 5 * 60000); // cada 5 min (y al cerrar)
+  for (const n of eddnWatchList()) if (!live.bgs[n.toLowerCase()] || !live.bgs[n.toLowerCase()].snap) seedWatched(n);
   engine.start();
-  ipcMain.handle('ed:snapshot', () => last || engine.snapshot());
+  // control de Powerplay de los vigilados guardado de otras sesiones (EDDN no repite lo antiguo)
+  for (const W of Object.values(live.bgs)) {
+    const S = W.snap;
+    if (S && S.ppState) engine.addRemoteControl({ timestamp: S.at, StarSystem: W.name, ControllingPower: S.power, Powers: S.powers, PowerplayState: S.ppState, PowerplayStateControlProgress: S.progress, PowerplayStateReinforcement: S.reinf, PowerplayStateUndermining: S.underm }, S.src);
+  }
+  if (process.env.ED_BUBBLE_OFFLINE !== '1') eddnApply();
+  handle('ed:eddn-watch', (_e, name, on) => {
+    const n = String(name || '').trim().slice(0, 120);
+    if (!n) return eddnWatchList();
+    const list = eddnWatchList().filter((x) => x.toLowerCase() !== n.toLowerCase());
+    if (on) list.push(n);
+    settings.eddnWatch = list.slice(0, 30);
+    saveSettings();
+    live.setWatch(settings.eddnWatch);
+    if (on) seedWatched(n);
+    liveCache.key = null; pushLive();
+    return settings.eddnWatch;
+  });
+  handle('ed:eddn-status', () => (eddn ? eddn.status() : null));
+  handle('ed:eddn-follow', (_e, callsign, on) => {
+    const cs = String(callsign || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{3}-[A-Z0-9]{3}$/.test(cs)) return settings.eddnCarriers || [];
+    const list = (settings.eddnCarriers || []).filter((x) => x !== cs);
+    if (on) list.push(cs);
+    settings.eddnCarriers = list.slice(0, 30);
+    saveSettings();
+    live.x.setFollow(settings.eddnCarriers);
+    liveCache.key = null; pushLive();
+    return settings.eddnCarriers;
+  });
+  handle('ed:eddn-seen', (_e, kind) => { live.markSeen(kind); liveCache.key = null; pushLive(); return true; });
+  handle('ed:snapshot', () => last || decorateLive(engine.snapshot()));
   loadControls();
   keys.on('warning', (m) => console.warn('[teclas]', m));
   keys.start();
+  handle('ed:web-info', () => webInfo());
+  handle('ed:web-newpin', () => { delete settings.webPin; webPin(); for (const c of web ? [...web.clients] : []) web.drop(c); broadcast('ed:web', webInfo()); return webInfo(); });
   ipcMain.on('ed:log', (_e, msg) => { console.warn('[ventana]', msg); logLine(`[ventana] ${msg}`); });
-  ipcMain.handle('ed:controls', () => controlsInfo());
-  ipcMain.handle('ed:run', async (_e, id) => {
+  handle('ed:controls', () => controlsInfo());
+  handle('ed:run', async (_e, id) => {
     if (plotting) return { ok: false, error: 'plot-busy' };
     const built = actions.build(String(id), controls.binds);
     if (built.error) return { ok: false, error: built.error, action: built.action };
@@ -725,9 +1066,9 @@ app.whenReady().then(() => {
     return res;
   });
   // En Electron 45 el portapapeles es asíncrono (devuelve promesas): hay que esperarlo
-  ipcMain.handle('ed:copy', async (_e, text) => { await clipboard.writeText(String(text || '').slice(0, 200)); return true; });
+  handle('ed:copy', async (_e, text) => { await clipboard.writeText(String(text || '').slice(0, 200)); return true; });
   // Solo se abren estas webs, construidas aquí: la ventana no puede pedir una URL cualquiera.
-  ipcMain.handle('ed:open', (_e, req) => {
+  handle('ed:open', (_e, req) => {
     const name = encodeURIComponent(String((req && req.name) || '').slice(0, 120));
     const addr = /^\d{1,20}$/.test(String((req && req.address) || '')) ? String(req.address) : null;
     const urls = {
@@ -741,7 +1082,7 @@ app.whenReady().then(() => {
     return true;
   });
   // Utilidades: estación actual en Inara y Spansh
-  ipcMain.handle('ed:open-station', (_e, req) => {
+  handle('ed:open-station', (_e, req) => {
     const name = String((req && req.name) || '').slice(0, 120);
     const market = /^\d{1,20}$/.test(String((req && req.market) || '')) ? String(req.market) : null;
     const url = req && req.site === 'spansh' && market ? `https://spansh.co.uk/station/${market}` : req && req.site === 'inara' && name ? `https://inara.cz/elite/station/?search=${encodeURIComponent(name)}` : null;
@@ -770,8 +1111,8 @@ app.whenReady().then(() => {
     if (kind === 'url' && target && !/^https?:\/\//i.test(target)) target = `https://${target}`;
     return { id: String((x && x.id) || Date.now().toString(36)).replace(/[^a-z0-9]/gi, '').slice(0, 24), name: String((x && x.name) || '').trim().slice(0, 40), kind, target, icon: x && x.icon ? path.basename(String(x.icon)) : null };
   };
-  ipcMain.handle('ed:links', () => readLinks().map((l) => ({ ...l, iconData: iconData(l.icon) })));
-  ipcMain.handle('ed:link-save', (_e, link) => {
+  handle('ed:links', () => readLinks().map((l) => ({ ...l, iconData: iconData(l.icon) })));
+  handle('ed:link-save', (_e, link) => {
     const l = cleanLink(link);
     if (!l.target) return { ok: false, error: 'Falta la dirección o el programa' };
     const list = readLinks(); const i = list.findIndex((x) => x.id === l.id);
@@ -779,18 +1120,18 @@ app.whenReady().then(() => {
     writeLinks(list);
     return { ok: true, id: l.id };
   });
-  ipcMain.handle('ed:link-delete', (_e, id) => {
+  handle('ed:link-delete', (_e, id) => {
     const list = readLinks(); const l = list.find((x) => x.id === id);
     if (l && l.icon) { try { fs.unlinkSync(path.join(ICON_DIR, path.basename(l.icon))); } catch (e) { /* ya no está */ } }
     writeLinks(list.filter((x) => x.id !== id));
     return true;
   });
-  ipcMain.handle('ed:link-move', (_e, id, d) => {
+  handle('ed:link-move', (_e, id, d) => {
     const list = readLinks(); const i = list.findIndex((x) => x.id === id); const j = i + (d > 0 ? 1 : -1);
     if (i < 0 || j < 0 || j >= list.length) return false;
     [list[i], list[j]] = [list[j], list[i]]; writeLinks(list); return true;
   });
-  ipcMain.handle('ed:link-open', async (_e, id) => {
+  handle('ed:link-open', async (_e, id) => {
     const l = readLinks().find((x) => x.id === id);
     if (!l) return { ok: false, error: 'Acceso no encontrado' };
     if (l.kind === 'url') { if (!/^https?:\/\//i.test(l.target)) return { ok: false, error: 'Dirección no válida' }; shell.openExternal(l.target); return { ok: true }; }
@@ -799,7 +1140,7 @@ app.whenReady().then(() => {
     return err ? { ok: false, error: err } : { ok: true };
   });
   // elegir un programa o archivo: devuelve la ruta y su icono de Windows (si lo tiene)
-  ipcMain.handle('ed:link-pick-file', async (_e, id) => {
+  handle('ed:link-pick-file', async (_e, id) => {
     const r = await dialog.showOpenDialog(win, { title: 'Elige el programa o archivo', defaultPath: process.env.ProgramFiles || app.getPath('home'), properties: ['openFile'] });
     if (r.canceled || !r.filePaths[0]) return null;
     const file = r.filePaths[0];
@@ -807,7 +1148,7 @@ app.whenReady().then(() => {
     try { icon = saveIcon(id, await app.getFileIcon(file, { size: 'large' })); } catch (e) { /* sin icono */ }
     return { target: file, name: path.basename(file).replace(/\.(exe|lnk|url|bat|cmd)$/i, ''), icon, iconData: iconData(icon) };
   });
-  ipcMain.handle('ed:link-pick-icon', async (_e, id) => {
+  handle('ed:link-pick-icon', async (_e, id) => {
     const r = await dialog.showOpenDialog(win, { title: 'Elige una imagen para el icono', defaultPath: app.getPath('pictures'), filters: [{ name: 'Imágenes', extensions: ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'ico', 'webp'] }], properties: ['openFile'] });
     if (r.canceled || !r.filePaths[0]) return null;
     const { nativeImage } = require('electron');
@@ -816,14 +1157,14 @@ app.whenReady().then(() => {
   });
 
   // Spansh: sugerencias y ficha (con la distancia desde el sistema actual)
-  ipcMain.handle('ed:suggest', async (_e, q) => {
+  handle('ed:suggest', async (_e, q) => {
     try { return { ok: true, results: await spansh.suggest(String(q || '').slice(0, 80)) }; } catch (e) { return { ok: false, error: e.message }; }
   });
-  ipcMain.handle('ed:system', async (_e, name) => {
+  handle('ed:system', async (_e, name) => {
     const here = last && last.state.location.system;
     try { return { ok: true, system: await spansh.system(String(name || '').slice(0, 120), here || undefined) }; } catch (e) { return { ok: false, error: e.message }; }
   });
-  ipcMain.handle('ed:markets', async (_e, q) => {
+  handle('ed:markets', async (_e, q) => {
     const here = last && last.state.location.system;
     if (!here) return { ok: false, error: 'Sin sistema actual (abre el juego)' };
     try {
@@ -834,8 +1175,8 @@ app.whenReady().then(() => {
     } catch (e) { return { ok: false, error: e.message }; }
   });
   // Trazar ruta en el mapa galáctico
-  const plotStatus = (st) => { if (win && !win.isDestroyed()) win.webContents.send('ed:plot-status', st); };
-  ipcMain.handle('ed:plot', async (_e, name, distance) => {
+  const plotStatus = (st) => { broadcast('ed:plot-status', st); };
+  handle('ed:plot', async (_e, name, distance) => {
     const target = String(name || '').trim().slice(0, 120);
     if (!target) return { ok: false, error: 'no-target' };
     if (plotting) return { ok: false, error: 'plot-busy' };
@@ -856,21 +1197,25 @@ app.whenReady().then(() => {
   });
   // Ajustes guardados (sistema de Powerplay seguido, …)
   const saveSettings = () => { try { fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2)); } catch (e) { logLine(`[ajustes] ${e.message}`); } };
+  persistSettings = saveSettings;
   if (settings.ppTracked) engine.setTrackedSystem(settings.ppTracked);
-  ipcMain.handle('ed:pp-track', (_e, name) => {
+  handle('ed:pp-track', (_e, name) => {
     settings.ppTracked = name ? String(name).slice(0, 120) : null;
     engine.setTrackedSystem(settings.ppTracked);
+    live.setPowerplaySystems([settings.ppTracked]);
     saveSettings();
     return true;
   });
-  ipcMain.handle('ed:settings', () => prefs());
-  ipcMain.handle('ed:settings-set', (_e, key, value) => {
+  handle('ed:settings', () => prefs());
+  handle('ed:settings-set', (_e, key, value) => {
     const v = cleanPref(key, value);
     if (v === undefined) return prefs();
     const [group, sub] = String(key).split('.');
     if (sub) settings[group] = { ...(settings[group] || {}), [sub]: v }; else settings[key] = v;
     saveSettings();
     if (key === 'fullscreen' && win && !win.isDestroyed()) win.setFullScreen(v);
+    if (group === 'eddn') eddnApply();
+    if (group === 'web') webApply();
     return prefs();
   });
   // Pantallas conectadas: para mover la ventana a otra
@@ -880,8 +1225,8 @@ app.whenReady().then(() => {
     return screen.getAllDisplays().sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y)
       .map((d, i) => ({ id: d.id, n: i + 1, label: d.label || '', width: d.size.width, height: d.size.height, scale: d.scaleFactor, primary: d.id === prim, current: d.id === cur }));
   };
-  ipcMain.handle('ed:displays', () => displayList());
-  ipcMain.handle('ed:display-move', (_e, id) => {
+  handle('ed:displays', () => displayList());
+  handle('ed:display-move', (_e, id) => {
     const d = screen.getAllDisplays().find((x) => x.id === Number(id));
     if (!d || !win || win.isDestroyed()) return displayList();
     const full = win.isFullScreen();
@@ -894,7 +1239,7 @@ app.whenReady().then(() => {
     return displayList();
   });
   // Controles: importar un .binds, volver al preset activo del juego, releer, abrir carpeta
-  ipcMain.handle('ed:binds-import', async () => {
+  handle('ed:binds-import', async () => {
     const def = controls.folder || binds.defaultBindingsFolder();
     const r = await dialog.showOpenDialog(win, { title: 'Elige tu archivo de controles de Elite Dangerous', defaultPath: fs.existsSync(def) ? def : app.getPath('home'), filters: [{ name: 'Controles de Elite Dangerous', extensions: ['binds'] }], properties: ['openFile'] });
     if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
@@ -903,16 +1248,16 @@ app.whenReady().then(() => {
     settings.bindsFile = r.filePaths[0]; saveSettings(); loadControls();
     return { ok: true };
   });
-  ipcMain.handle('ed:binds-auto', () => { delete settings.bindsFile; saveSettings(); loadControls(); return true; });
-  ipcMain.handle('ed:binds-reload', () => { loadControls(); return true; });
-  ipcMain.handle('ed:binds-folder', () => {
+  handle('ed:binds-auto', () => { delete settings.bindsFile; saveSettings(); loadControls(); return true; });
+  handle('ed:binds-reload', () => { loadControls(); return true; });
+  handle('ed:binds-folder', () => {
     const f = controls.folder || binds.defaultBindingsFolder();
     return fs.existsSync(f) ? shell.openPath(f) : 'No existe la carpeta';
   });
-  ipcMain.handle('ed:bodies', () => bodyInfo);
+  handle('ed:bodies', () => bodyInfo);
   // recetas de ingeniería de nave (datos fijos; el renderer las pide una vez)
   // naves y módulos (datos fijos: coriolis-data + EDCD FDevIDs), con nombres en español de los módulos conocidos
-  ipcMain.handle('ed:shipdata', () => {
+  handle('ed:shipdata', () => {
     const d = require('../core/data/shipdata.json');
     const norm = (x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, '');
     const es = {};
@@ -924,8 +1269,8 @@ app.whenReady().then(() => {
   const BUILDS_FILE = path.join(app.getPath('userData'), 'builds.json');
   const readBuilds = () => { try { const b = JSON.parse(fs.readFileSync(BUILDS_FILE, 'utf8')); return Array.isArray(b) ? b : []; } catch (e) { return []; } };
   const writeBuilds = (b) => { try { fs.writeFileSync(BUILDS_FILE, JSON.stringify(b)); } catch (e) { logLine(`[builds] no se pudo guardar: ${e.message}`); } };
-  ipcMain.handle('ed:builds', () => readBuilds());
-  ipcMain.handle('ed:build-import', async () => {
+  handle('ed:builds', () => readBuilds());
+  handle('ed:build-import', async () => {
     const text = String((await clipboard.readText()) || '').slice(0, 2000000);
     try {
       const b = builds.parse(text);
@@ -937,8 +1282,8 @@ app.whenReady().then(() => {
       return { ok: true, build: item };
     } catch (e) { return { ok: false, error: e.message }; }
   });
-  ipcMain.handle('ed:build-delete', (_e, id) => { writeBuilds(readBuilds().filter((b) => b.id !== id)); return true; });
-  ipcMain.handle('ed:ship-export', async (_e, kind) => {
+  handle('ed:build-delete', (_e, id) => { writeBuilds(readBuilds().filter((b) => b.id !== id)); return true; });
+  handle('ed:ship-export', async (_e, kind) => {
     const L = engine.snapshot().state.ship.loadout;
     if (!L) return { ok: false, error: 'El diario aún no ha escrito los módulos de tu nave.' };
     if (kind === 'slef') { await clipboard.writeText(builds.toSlef(L, require('./package.json').version)); return { ok: true, copied: true }; }
@@ -947,7 +1292,7 @@ app.whenReady().then(() => {
     shell.openExternal(url);
     return { ok: true };
   });
-  ipcMain.handle('ed:buy-search', async (_e, item) => {
+  handle('ed:buy-search', async (_e, item) => {
     const info = builds.moduleInfo(item);
     const st = engine.snapshot().state;
     const ref = st.location && st.location.system;
@@ -956,8 +1301,8 @@ app.whenReady().then(() => {
     try { return { ok: true, ref, info, results: await spansh.outfitting({ item: String(item).toLowerCase(), info, reference: ref }) }; } catch (e) { return { ok: false, error: e.message }; }
   });
   // mercancías por tipo de construcción de colonización (datos fijos de SrvSurvey / Raven Colonial)
-  ipcMain.handle('ed:colcosts', () => require('../core/colcosts').costList());
-  ipcMain.handle('ed:recipes', () => {
+  handle('ed:colcosts', () => require('../core/colcosts').costList());
+  handle('ed:recipes', () => {
     const b = require('../core/shipblueprints');
     // Nombres del juego en español y máximo que se puede llevar (core/data/materials.json); por símbolo y, si falta, por nombre en inglés.
     const M = require('../core/data/materials.json').materials;
@@ -966,33 +1311,33 @@ app.whenReady().then(() => {
     for (const [k, m] of Object.entries(b.MATS)) { const x = M[k] || byEn[String(m.name).toLowerCase()]; mats[k] = x ? { ...m, es: x.es, max: x.max } : m; }
     return { mats, blueprints: b.BLUEPRINTS, specials: b.SPECIALS, modules: b.MODULE_RECIPES };
   });
-  ipcMain.handle('ed:here', () => hereInfo);
+  handle('ed:here', () => hereInfo);
   // Minería (Skull Mining)
-  ipcMain.handle('ed:skull', () => { skullRead(); return skullInfo(); });
-  ipcMain.handle('ed:skull-connect', () => {
+  handle('ed:skull', () => { skullRead(); return skullInfo(); });
+  handle('ed:skull-connect', () => {
     const r = readEdmcSkull();
     if (r.ok) { settings.skull = { url: r.url, token: r.token }; saveSettings(); if (engine) skullSites(engine.snapshot(), true); }
     return r.ok ? { ok: true } : r;
   });
-  ipcMain.handle('ed:skull-disconnect', () => { delete settings.skull; saveSettings(); skull.sites = null; skull.sitesStatus = ''; sendSkull(); return true; });
-  ipcMain.handle('ed:rig', (_e, op) => {
+  handle('ed:skull-disconnect', () => { delete settings.skull; saveSettings(); skull.sites = null; skull.sitesStatus = ''; sendSkull(); return true; });
+  handle('ed:rig', (_e, op) => {
     const pos = minePos((last || engine.snapshot()).state);
     if (op === 'add' && pos) { if (rigs.body !== pos.body) rigs = { body: pos.body, list: [] }; rigs.list.push({ lat: pos.lat, lon: pos.lon, t: Date.now() }); }
     else if (op === 'undo') rigs.list.pop();
     else if (op === 'clear') rigs.list = [];
-    if (last) { last.view.mine = mineView(last); if (win && !win.isDestroyed()) win.webContents.send('ed:update', last); }
+    if (last) { last.view.mine = mineView(last); broadcast('ed:update', last); }
     return rigs.list.length;
   });
-  ipcMain.handle('ed:skull-refresh', () => { if (engine) skullSites(engine.snapshot(), true); return true; });
-  ipcMain.handle('ed:open-skull-web', () => shell.openExternal('https://skullflota.github.io/SkullMining/'));
+  handle('ed:skull-refresh', () => { if (engine) skullSites(engine.snapshot(), true); return true; });
+  handle('ed:open-skull-web', () => shell.openExternal('https://skullflota.github.io/SkullMining/'));
   // relectura de los archivos del plugin cada 5 s (los guarda cada 20 s durante una sesión)
   skullRead(); setInterval(() => { skullRead(); sendSkull(); }, 5000);
-  ipcMain.handle('ed:open-data', () => shell.openPath(app.getPath('userData')));
+  handle('ed:open-data', () => shell.openPath(app.getPath('userData')));
   // Coordenadas de destino en un planeta (se guardan entre sesiones)
   const TARGET_FILE = path.join(app.getPath('userData'), 'surface-target.json');
   try { engine.setSurfaceTarget(JSON.parse(fs.readFileSync(TARGET_FILE, 'utf8'))); } catch (e) { /* sin destino guardado */ }
-  ipcMain.handle('ed:clipboard-read', async () => String((await clipboard.readText()) || '').slice(0, 200));
-  ipcMain.handle('ed:target-set', (_e, text) => {
+  handle('ed:clipboard-read', async () => String((await clipboard.readText()) || '').slice(0, 200));
+  handle('ed:target-set', (_e, text) => {
     const c = geo.parseCoords(String(text || '').slice(0, 200));
     if (!c) return { ok: false, error: 'No entiendo esas coordenadas. Ejemplo: 12.345, -67.89' };
     const st = (last || engine.snapshot()).state;
@@ -1001,16 +1346,20 @@ app.whenReady().then(() => {
     try { fs.writeFileSync(TARGET_FILE, JSON.stringify(t)); } catch (e) { /* no se guarda */ }
     return { ok: true, target: t };
   });
-  ipcMain.handle('ed:target-clear', () => { engine.setSurfaceTarget(null); try { fs.unlinkSync(TARGET_FILE); } catch (e) { /* ya no estaba */ } return true; });
-  ipcMain.handle('ed:plot-cancel', () => { if (plotting) plotting.cancelled = true; return true; });
-  ipcMain.handle('ed:info', () => ({ version: require('./package.json').version, journalFolder: engine.folder, log: LOG_FILE() }));
+  handle('ed:target-clear', () => { engine.setSurfaceTarget(null); try { fs.unlinkSync(TARGET_FILE); } catch (e) { /* ya no estaba */ } return true; });
+  handle('ed:plot-cancel', () => { if (plotting) plotting.cancelled = true; return true; });
+  handle('ed:info', () => ({ version: require('./package.json').version, journalFolder: engine.folder, log: LOG_FILE() }));
   logLine(`[inicio] ED BUBBLE ${require('./package.json').version} · Journal: ${engine.folder}`);
+  webApply();
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
 app.on('window-all-closed', () => {
   if (engine) engine.stop();
+  if (eddn) eddn.stop();
+  if (web) web.stop();
+  clearInterval(liveSaveTimer); liveSave();
   keys.stop();
   app.quit();
 });

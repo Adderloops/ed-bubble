@@ -228,6 +228,25 @@ Sección **Controles** (menú, grupo Comandante; también el botón «Guía» de
 - **Importar archivo .binds**: elige cualquier archivo de controles; la app lo usa y lo vigila. «Usar el esquema activo del juego» vuelve a la detección automática (StartPreset.4.start).
 - Lista de las acciones que usa ED BUBBLE con su tecla y estado (lista, sin asignar, solo en mando, tecla compartida o no enviable).
 
+## Datos en vivo (EDDN)
+
+ED BUBBLE escucha EDDN (`tcp://eddn.edcd.io:9500`), donde EDMC y otras herramientas publican lo que ven los comandantes al jugar. Se activa o desactiva en **Ajustes › Datos en vivo (EDDN)** (activado por defecto), con mensajes por minuto, MB recibidos en la sesión y el radio para los materiales de colonización (20, 40, 80 o 150 al). La cabecera tiene un piloto **EDDN**.
+
+- **Conexión:** cliente ZeroMQ propio en JavaScript (`core/zmtp.js`, ZMTP 3.0, solo SUB), sin librerías nativas: no hay que compilar nada para Electron. `core/eddn.js` descomprime cada mensaje (zlib), descarta los esquemas de prueba y la galaxia Legacy, y reconecta solo (5 s → 2 min; si EDDN calla 3 min, reconecta).
+- **Powerplay › Vigilados:** los sistemas que vigilas (botón «+ Vigilar» con el sistema actual o el seguido; «×» para quitar; se guardan en `settings.json` como `eddnWatch`). De cada uno: facción que controla e influencia, potencia, estado y progreso, distancia y antigüedad del dato. A la derecha, los cambios por fecha: influencia (medio punto o más), estados que empiezan, terminan o quedan pendientes, facciones que llegan o se van, cambio de facción o de potencia que controla, progreso de control y undermining del ciclo. La foto de partida sale de Spansh (`api/dump`); después cuentan los saltos de cualquiera por EDDN y los tuyos del Journal. El control de Powerplay que llega así entra también en **Historial** (con la marca EDDN o Spansh), así que el sistema seguido se actualiza sin ir allí.
+- **Colonización › En vivo:** estaciones a menos del radio elegido que acaban de publicar stock de lo que le falta a la construcción (lo más reciente primero, «nuevo» si no lo habías visto, cian si llena tu bodega o cubre lo que falta, portanaves con su icono). Se guardan las ofertas de todas las mercancías de colonización, con menos de 3 días. Trazar ruta y Copiar sistema como en Comprar. Las coordenadas de cada sistema salen de los propios mensajes de EDDN.
+- **Carga prohibida:** al llegar a un sistema, las listas de prohibidos de sus estaciones (volcado de Spansh, que ya se pedía para Exploración, y mercados de EDDN; manda el dato más nuevo; sin portanaves, que se mueven) se cruzan con tu bodega. Si llevas algo prohibido en alguna, la cabecera avisa («Prohibido aquí: …»; al pasar el ratón, en qué estaciones).
+- **Avisos en la cabecera** (se pueden quitar en Ajustes): carga prohibida, el cambio más importante sin ver de tus sistemas vigilados (guerra, elecciones, expansión, retirada, cambio de control, undermining de 10.000 PC o más…) y una estación cercana que repone un material que te falta. Pulsar el aviso abre la pestaña; lo nuevo se da por visto al salir de ella.
+- **Comercio › Ruta de comercio:** debajo de cada tramo, «En vivo» con el precio y el stock (o la demanda) que acaban de publicar las estaciones de compra y de venta, en rojo si ha empeorado desde que se calculó la ruta (más de un 5 % peor, no hay bastante o ya no se vende). Aviso en la cabecera con la primera parada pendiente que ha empeorado.
+- **Equipo › Lista de deseos:** «Visto hace poco (EDDN)» con las estaciones que acaban de publicar el módulo elegido en su equipamiento (`outfitting/2`), y la nave de la build si aún no la tienes (`shipyard/2`). La pestaña cuenta lo nuevo y la cabecera avisa del más cercano.
+- **Carrier › Otros portanaves** (también se abre si no tienes portanaves): los que sigues (por indicativo; se guardan en `settings.json` como `eddnCarriers`), con dónde se vieron por última vez y dónde estaban antes; los vistos en tu sistema y en el destino de tu ruta, con «Seguir»; y los **bartenders** a menos de 100 al (`fcmaterials_journal/1` y `fcmaterials_capi/1`), primero los que venden materiales que te faltan para las mejoras de ingeniero alcanzables de tu traje y tus armas. La posición de cada portanaves sale de las señales del FSS, los atraques, sus saltos y su mercado. Tus propios atraques en portanaves, el bartender que abres (`FCMaterials`) y las señales que detectas con el FSS se leen también de tu diario, así que funcionan sin EDMC.
+- **Combate › Cerca:** zonas de combate (también las de Powerplay), RES y balizas comprometidas que otros comandantes han detectado a menos de 80 al (`fsssignaldiscovered/1`), con Ruta y Copiar.
+- **Exobiología:** en «Este sistema», las especies que otros han registrado en el Códice en cada cuerpo («Otros: …»); y la pestaña «Cerca · EDDN» con la aparición más cercana de cada especie a menos de 100 al. EDDN no trae el nombre de la especie: se usa el que ha visto tu diario (`CodexEntry`, `ScanOrganic`) y, si no, el género y el número del Códice.
+- **Navegación (ruta trazada):** cada sistema de la ruta lleva una etiqueta con lo que otros han escaneado hace poco (mundos tipo Tierra, de agua o amoníaco, terraformables y cuerpos con señales biológicas).
+- Los avisos de EDDN se pueden quitar uno a uno en **Ajustes › Datos en vivo (EDDN) › Avisos de EDDN en la cabecera**.
+- Se guarda en `eddn-live.json` (carpeta de datos de la app) cada 5 minutos y al cerrar, con topes: 40.000 sistemas con coordenadas, 20.000 estaciones con prohibidos, 20.000 ofertas, 20.000 portanaves, 15.000 sistemas con señales, 30.000 registros del Códice y 30.000 sistemas escaneados. Código: `core/live.js` y `core/live-extra.js`.
+- Desarrollo: `ED_BUBBLE_EDDN=host:puerto` conecta a otro servidor (p. ej. uno de prueba local); `ED_BUBBLE_OFFLINE=1` no conecta al arrancar.
+
 ## Ajustes
 
 Botón **Ajustes** de la cabecera (vuelve a pulsarlo para regresar a la sección anterior). Se guardan en `settings.json`, en la carpeta de datos de la app.
@@ -240,6 +259,27 @@ Botón **Ajustes** de la cabecera (vuelve a pulsarlo para regresar a la sección
 - **Avisos opcionales** en la cabecera: atraque concedido y combustible en ruta. Los de peligro se muestran siempre.
 - **Idioma**: de momento solo español.
 - **Información**: versión, carpeta del Journal, preset de controles, registro y botón para abrir la carpeta de datos.
+
+## Cliente web para tablet
+
+ED BUBBLE puede servir su propia interfaz a una tablet o un móvil por la red local, para pulsar los botones con el dedo. No hace falta instalar nada en la tablet: basta con el navegador (Chrome en Android).
+
+1. En el PC: **Ajustes › Pantalla › Tablet** y activa **Cliente web para tablet**. Aparecen la dirección (p. ej. `192.168.1.20:8742`) y un **PIN** de 6 cifras.
+2. La primera vez, Windows pregunta si ED BUBBLE puede usar la red: permítelo en **redes privadas**.
+3. En la tablet (misma wifi): abre la dirección en el navegador y escribe el PIN. La tablet lo recuerda.
+4. Opcional: menú de Chrome › *Añadir a pantalla de inicio* para abrirla como una app.
+
+Cómo funciona:
+
+- La tablet usa la misma interfaz que la ventana del PC (`renderer/`); `renderer/web/shim.js` crea el mismo `window.edbubble` que `preload.js`, pero por WebSocket. Las funciones del proceso principal se registran con `handle()` y los avisos salen con `broadcast()`, así que la ventana y las tablets reciben lo mismo.
+- Servidor: `webserver.js`, sin dependencias (HTTP de Node y un WebSocket mínimo). Puerto 8742 (se puede cambiar con `"webPort"` en `settings.json`).
+- Seguridad: no se puede llamar a nada sin el PIN; 8 PIN erróneos en 10 minutos bloquean esa IP; solo se aceptan conexiones de la propia página (cabecera Origin). **Nuevo PIN** desconecta las tablets.
+- Lo que abre ventanas o diálogos en el PC (importar controles, elegir programa o icono de un enlace, mover la ventana, abrir carpetas) solo se puede hacer desde el PC.
+- Copiar un sistema desde la tablet lo copia en el portapapeles **del PC** (para pegarlo en el mapa galáctico). Los enlaces (Inara, Spansh…) se abren en el navegador del PC.
+- Ajustes propios de cada tablet (no cambian los del PC): pantalla completa, mantener la pantalla encendida, vibrar al pulsar, skin y última sección. El resto de los ajustes son los del PC.
+- En la tablet el escenario crece en alto hasta la proporción de la pantalla (16:10, 4:3), sin bandas negras. Si se corta la wifi o se cierra ED BUBBLE, la tablet lo avisa, bloquea los botones y se reconecta sola.
+- Las instantáneas del juego llegan a la tablet como mucho 5 veces por segundo; si la wifi va lenta, se saltan las intermedias.
+- **App de Android** (carpeta `android/` del repo): abre esta misma página a pantalla completa y con la pantalla encendida, y encuentra sola el PC en la wifi (el PC contesta por UDP en el puerto 8742 al texto `EDBUBBLE?`). Cómo compilarla e instalarla: `android/README.md`.
 
 ## Instalador (beta)
 

@@ -145,6 +145,41 @@ class Engine extends EventEmitter {
   /** Sistema de Powerplay que se sigue (se mantiene aunque saltes a otro). */
   setTrackedSystem(name) { this.state.powerplay.tracked = name || null; this.changed(); }
 
+  /**
+   * Control de Powerplay de un sistema que llega de fuera (EDDN o Spansh): se mete en su
+   * sitio por fecha y no se repite si no ha cambiado nada desde la entrada anterior.
+   */
+  addRemoteControl(e, src = 'eddn') {
+    if (!e || !e.StarSystem || !e.timestamp) return false;
+    const { computeControl } = require('../src/services/powerplay-control');
+    const pp = this.state.powerplay;
+    const put = (bucket, entry, same, cap) => {
+      const list = bucket[e.StarSystem] || (bucket[e.StarSystem] = []);
+      if (list.some((x) => x.at === entry.at)) return false;
+      let i = list.findIndex((x) => String(x.at) > String(entry.at));
+      if (i < 0) i = list.length;
+      if (i > 0 && same(list[i - 1], entry)) return false;
+      list.splice(i, 0, entry);
+      if (list.length > cap) list.splice(0, list.length - cap);
+      return true;
+    };
+    let changed = false;
+    const control = computeControl(e);
+    if (control) {
+      const same = (a, b) => a.power === b.power && ['state', 'progress', 'reinforcement', 'undermining'].every((k) => a.control[k] === b.control[k]);
+      changed = put(pp.systems, { at: e.timestamp, control, power: e.ControllingPower || null, powers: e.Powers || [], src }, same, 40) || changed;
+    }
+    if (Array.isArray(e.PowerplayConflictProgress) && e.PowerplayConflictProgress.length) {
+      const { ACQ_CAP } = model;
+      if (!pp.conflicts) pp.conflicts = {};
+      const powers = e.PowerplayConflictProgress.map((x) => ({ power: x.Power, progress: Number(x.ConflictProgress) || 0, cp: Math.round((Number(x.ConflictProgress) || 0) * ACQ_CAP) })).sort((a, b) => b.progress - a.progress);
+      const same = (a, b) => a.powers.length === b.powers.length && a.powers.every((x, j) => x.power === b.powers[j].power && x.progress === b.powers[j].progress);
+      changed = put(pp.conflicts, { at: e.timestamp, state: e.PowerplayState || null, powers, src }, same, 20) || changed;
+    }
+    if (changed) this.changed();
+    return changed;
+  }
+
   /** Posiciones de las muestras biológicas guardadas (el diario no las tiene): se recuperan al reabrir la app en el mismo sistema. */
   restoreBioSamples(saved) {
     let n = 0;

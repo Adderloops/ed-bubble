@@ -1,0 +1,67 @@
+/* ED BUBBLE en la tablet (solo lo carga la página servida por webserver.js) */
+
+html.web, html.web body {
+  background: #04080f;
+  touch-action: manipulation;          /* sin zoom con doble toque ni retraso al pulsar */
+  overscroll-behavior: none;           /* sin "tirar para recargar" */
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+html.web input, html.web textarea, html.web select { -webkit-user-select: text; user-select: text; }
+
+/* Respuesta visual al tocar: con el dedo no hay "hover" que avise */
+html.web button:not(:disabled):active { filter: brightness(1.45) saturate(1.15); transform: translateY(1px); }
+html.web button { cursor: default; }
+
+/* ---------- capa de conexión y PIN ---------- */
+#edbw { display: none; }
+#edbw.edbw-on {
+  position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 50% 30%, rgba(14, 32, 54, .97) 0%, rgba(4, 8, 15, .98) 70%);
+  font-family: 'Rajdhani', 'Exo 2', system-ui, sans-serif; color: #e6eef8;
+}
+#edbw.edbw-lost { background: rgba(4, 8, 15, .82); }
+#edbw.edbw-flash .edbw-box { animation: edbw-shake .35s; }
+@keyframes edbw-shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.edbw-box {
+  display: flex; flex-direction: column; align-items: center; gap: 1.2vmin;
+  padding: 4vmin 6vmin; border: 1px solid #2a4a6c; border-radius: 6px;
+  background: linear-gradient(180deg, rgba(16, 34, 56, .92), rgba(8, 16, 28, .95));
+  box-shadow: 0 0 0 1px rgba(73, 199, 232, .08), 0 20px 60px rgba(0, 0, 0, .6);
+  max-width: 92vw;
+}
+.edbw-brand { font-weight: 700; font-size: 5.2vmin; letter-spacing: .14em; color: #f0a443; }
+.edbw-brand span { color: #49c7e8; font-weight: 600; letter-spacing: .06em; }
+.edbw-msg { font-size: 3.4vmin; font-weight: 600; text-align: center; }
+.edbw-sub { font-family: 'Exo 2', system-ui, sans-serif; font-size: 2.3vmin; color: #8fa6bd; text-align: center; max-width: 70vmin; }
+.edbw-sub b { color: #49c7e8; font-weight: 600; }
+.edbw-host { font-family: 'Share Tech Mono', monospace; font-size: 2.2vmin; color: #5c7690; margin-top: 1vmin; }
+.edbw-spin { width: 7vmin; height: 7vmin; border-radius: 50%; border: .7vmin solid #1c3550; border-top-color: #49c7e8; animation: edbw-rot 1s linear infinite; margin: 1.5vmin 0; }
+@keyframes edbw-rot { to { transform: rotate(360deg); } }
+.edbw-dots { display: flex; gap: 2.2vmin; margin: 2.4vmin 0 .6vmin; }
+.edbw-dot { width: 3.4vmin; height: 3.4vmin; border-radius: 50%; border: .35vmin solid #49c7e8; }
+.edbw-dot.on { background: #49c7e8; box-shadow: 0 0 1.6vmin rgba(73, 199, 232, .7); }
+.edbw-err { min-height: 3.2vmin; font-size: 2.6vmin; font-weight: 600; color: #ff6b5a; }
+.edbw-pad { display: grid; grid-template-columns: repeat(3, 15vmin); gap: 1.6vmin; }
+.edbw-key {
+  height: 11vmin; border-radius: 4px; border: 1px solid #2f5478; background: #0d1e33; color: #e6eef8;
+  font-family: 'Rajdhani', system-ui, sans-serif; font-weight: 700; font-size: 5.4vmin; touch-action: manipulation;
+}
+.edbw-key.del, .edbw-key.ok { font-size: 3vmin; letter-spacing: .08em; text-transform: uppercase; }
+.edbw-key.ok { background: #3a2508; border-color: #f0a443; color: #f0a443; }
+.edbw-key:disabled { opacity: .35; }
+.edbw-key:not(:disabled):active { background: #1a3a5c; }
+.edbw-key.ok:not(:disabled):active { background: #6a420e; }
+.edbw-small { gap: 1vmin; }
+.edbw-key.edbw-pc { height: 7vmin; width: 100%; max-width: 48vmin; margin-top: 1.6vmin; font-size: 2.6vmin; letter-spacing: .08em; text-transform: uppercase; color: #8fa6bd; }
+
+/* Tablet en vertical: la app es apaisada */
+@media (orientation: portrait) {
+  html.web body::after {
+    content: 'Gira la tablet: ED BUBBLE se usa en horizontal';
+    position: fixed; inset: 0; z-index: 99998; display: flex; align-items: center; justify-content: center; padding: 10vw;
+    background: #04080f; color: #f0a443; text-align: center; font: 700 6vw 'Rajdhani', system-ui, sans-serif; letter-spacing: .06em;
+  }
+  #edbw.edbw-on { z-index: 99999; }
+}

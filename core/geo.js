@@ -69,4 +69,29 @@ function adoptBody(target, state) {
   return body ? { ...target, body } : null;
 }
 
-module.exports = { adoptBody, parseCoords, bearing, distance, relative, surfaceNav };
+/**
+ * Destino que has fijado en el juego (Status.json › Destination) si es un sitio de superficie de este sistema
+ * con coordenadas conocidas: puertos y asentamientos (Spansh o ApproachSettlement del diario).
+ * Devuelve { lat, lon, body, name } o null.
+ */
+function gameTarget(state) {
+  const d = state.destination || {};
+  if (!d.name || d.system == null || d.system !== state.location.systemAddress) return null;
+  const want = String(d.name).toLowerCase().trim();
+  const strip = (n) => String(n || '').toLowerCase().replace(/^[^:]{4,48}?(?:construct|constru[cç]|sitio|obra|chantier|baustelle|cantiere)[^:]{0,30}:\s*/i, '').replace(/\s+/g, ' ').trim();
+  // 1) tu diario: coordenadas exactas al acercarte
+  const j = (state.settlements || {})[want] || Object.values(state.settlements || {}).find((x) => strip(x.name) === strip(d.name));
+  if (j) return { lat: j.lat, lon: j.lon, body: j.body, name: j.name };
+  // 2) Spansh (volcado del sistema): estaciones de cada cuerpo con latitud y longitud
+  const sp = state.exploration && state.exploration.spansh;
+  if (!sp || sp.address !== state.location.systemAddress || !Array.isArray(sp.bodies)) return null;
+  for (const b of sp.bodies) {
+    for (const st of b.stations || []) {
+      if (st.latitude == null || st.longitude == null) continue;
+      if (String(st.name || '').toLowerCase().trim() === want || strip(st.name) === strip(d.name)) return { lat: st.latitude, lon: st.longitude, body: b.name, name: st.name };
+    }
+  }
+  return null;
+}
+
+module.exports = { adoptBody, parseCoords, bearing, distance, relative, surfaceNav, gameTarget };

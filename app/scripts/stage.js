@@ -21,7 +21,7 @@ fs.rmSync(stage, { recursive: true, force: true });
 fs.mkdirSync(stage, { recursive: true });
 
 // app/ sin dependencias de desarrollo, pruebas ni salidas de compilación
-for (const f of ['main.js', 'preload.js', 'package.json', 'renderer']) copy(path.join('app', f));
+for (const f of ['main.js', 'preload.js', 'webserver.js', 'package.json', 'renderer']) copy(path.join('app', f));
 // Tipos de letra: dentro de renderer/, porque electron-builder quita de node_modules lo que no
 // está en las dependencias del package.json del stage (y sin ellos la app usa letras más anchas
 // y los paneles se descuadran)
