@@ -12,6 +12,14 @@ name: APK Android
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Etiqueta de una release existente (p. ej. v0.7.0-beta.7) a la que adjuntar la APK. Vacío = solo artefacto.'
+        required: false
+        default: ''
+  # Al publicar una release (la del .exe), la APK se compila y se adjunta a esa misma release.
+  release:
+    types: [published]
   push:
     paths: ['android/**', '.github/workflows/android-apk.yml']
     tags: ['apk-v*']
@@ -68,6 +76,15 @@ jobs:
         with:
           name: ED-BUBBLE-tablet-apk
           path: ED-BUBBLE-tablet.apk
+
+      - name: Adjuntar a la release del instalador (.exe)
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+        run: |
+          cp ED-BUBBLE-tablet.apk "ED-BUBBLE-tablet-$TAG.apk"
+          gh release upload "$TAG" "ED-BUBBLE-tablet-$TAG.apk" --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: Publicar en Releases (etiquetas apk-v*)
         if: startsWith(github.ref, 'refs/tags/apk-v')
