@@ -21,22 +21,35 @@ const control = require('../services/powerplay-control');
 module.exports = function registerPowerplayHandlers(router, ctx) {
   const { state, session } = ctx;
 
+  // Último rango y méritos totales conocidos: los méritos que faltan se derivan siempre de los dos
+  // (PowerplayRank no trae méritos y PowerplayMerits no trae rango).
+  let knownRank = null;
+  let knownMerits = null;
+
+  function renderRemaining() {
+    if (knownRank === null) return;
+    const next = getMeritsToNextRank(knownRank, knownMerits === null ? 0 : knownMerits);
+    state.set(defs.states.nextRank.id, next.nextRank);
+    if (knownMerits === null && next.remainingMerits !== null) return; // sin méritos conocidos no se inventa el dato
+    state.set(defs.states.remainingMerits.id, formatThousands(next.remainingMerits === null ? t('missionRequired') : Math.max(0, next.remainingMerits)));
+  }
+
   function applyMerits(power, rank, totalMerits) {
     if (power !== undefined) {
       state.set(defs.states.name.id, power);
       state.set(defs.states.color.id, getPowerplayColor(power));
     }
     if (rank !== undefined) {
+      knownRank = rank;
       state.set(defs.states.rank.id, rank);
-      const next = getMeritsToNextRank(rank, totalMerits || 0);
-      state.set(defs.states.nextRank.id, next.nextRank);
-      state.set(defs.states.remainingMerits.id, formatThousands(next.remainingMerits === null ? t('missionRequired') : next.remainingMerits));
     }
     if (totalMerits !== undefined) {
+      knownMerits = totalMerits;
       if (session.powerplay.meritsAtReset === null) session.powerplay.meritsAtReset = totalMerits;
       state.set(defs.states.totalMerits.id, formatThousands(totalMerits));
       state.set(defs.states.gainedMerits.id, formatThousands(totalMerits - session.powerplay.meritsAtReset));
     }
+    if (rank !== undefined || totalMerits !== undefined) renderRemaining();
     state.set(defs.states.status.id, t('connected'));
   }
 
@@ -54,9 +67,11 @@ module.exports = function registerPowerplayHandlers(router, ctx) {
     applyMerits(e.Power, rank, undefined);
   });
 
-  router.on('PowerplayJoin', (e) => applyMerits(e.Power, 0, 0));
-  router.on('PowerplayLeave', () => applyMerits('', 0, 0));
-  router.on('PowerplayDefect', (e) => applyMerits(e.ToPower, 0, 0));
+  // los méritos vuelven a 0: la base de «ganados» también, o saldrían en negativo
+  const restart = (power) => { session.powerplay.meritsAtReset = null; applyMerits(power, 0, 0); };
+  router.on('PowerplayJoin', (e) => restart(e.Power));
+  router.on('PowerplayLeave', () => restart(''));
+  router.on('PowerplayDefect', (e) => restart(e.ToPower));
 
   // ---------------------------------------------------------------------
   // Control del SISTEMA (barra hacia el siguiente estado, como el panel del juego).
@@ -148,6 +163,7 @@ module.exports = function registerPowerplayHandlers(router, ctx) {
   }
   router.on('Location', onSystemEvent);
   router.on('FSDJump', onSystemEvent);
+  router.on('CarrierJump', onSystemEvent); // el carrier también te lleva a otro sistema
 
   // API para plugin.js: ajuste "Tracked system" de Touch Portal (vacío = sistema actual).
   ctx.powerplay = {

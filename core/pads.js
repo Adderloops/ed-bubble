@@ -17,8 +17,14 @@
  * Landing Pad Map» de GrenadianAngel (9 L, 18 M, 18 S, como dan los diarios de
  * una Coriolis). Antes se usaba ed-landing-pads (rdnt, MIT), que solo daba 3 L.
  *
- * Otros tipos (Dodec…): plataformas comprobadas a mano y, si no, la regla
- * general (n - 1) mod 12.
+ * Dodec: misma hora que en el mapa de los puertos estelares (comprobado por
+ * Adder en Cleopatra Vista el 2026-12-04 con las plataformas 2, 24 y 40), pero
+ * sin profundidad ni tamaño, que no están comprobados. Las 17 y 32 de KNOWN
+ * (capturas con el holograma, 2026-11-22) quedan a 6 h justas del mapa:
+ * mandan ellas hasta volver a comprobarlas en el juego.
+ *
+ * Otros tipos: plataformas comprobadas a mano y, si no, la regla general
+ * (n - 1) mod 12.
  */
 
 // plataforma: [línea 1-12, profundidad 0-4, tamaño 1=S 2=M 3=L]; las L de fuera (9, 24, 39) ocupan las dos filas exteriores
@@ -28,6 +34,7 @@ const STARPORT_TYPES = new Set(['Coriolis', 'Orbis', 'Ocellus', 'Bernal']);
 // Comprobadas en el juego (vista al entrar), para tipos sin mapa.
 const KNOWN = {
   // Cleopatra Vista (Pegasi Sector JN-S b4-7), 2026-11-22: capturas con el holograma
+  // 2026-12-04, capturas desde la cabina: 2 a las 6, 24 a las 12 y 40 a las 4, como en el mapa
   Dodec: { 17: 4, 32: 8 },
   // Bogdanov's Folly (Pegasi Sector IH-V c2-19), 2026-12-02: la 2 a las 6, vista al entrar
   AsteroidBase: { 2: 6 },
@@ -43,6 +50,7 @@ function padInfo(stationType, pad) {
   }
   const h = KNOWN[stationType] && KNOWN[stationType][n];
   if (h != null) return { hour: h % 12, depth: null, size: null, source: 'comprobada' };
+  if (stationType === 'Dodec' && STARPORT[n]) return { hour: (STARPORT[n][0] + 5) % 12, depth: null, size: null, source: 'mapa' };
   // bases en asteroide: sin regla conocida; solo las comprobadas
   if (stationType === 'AsteroidBase') return null;
   return { hour: (n - 1) % 12, depth: null, size: null, source: 'regla' };

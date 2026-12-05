@@ -26,8 +26,6 @@ const ACTIONS = {
   silent:      { label: 'Modo silencioso', steps: [press('ToggleButtonUpInput')] },
   eject:       { label: 'Expulsar toda la carga', steps: [press('EjectAllCargo')], confirm: true },
   nextsys:     { label: 'Siguiente sistema de la ruta', steps: [press('TargetNextRouteSystem')] },
-  // Macro de la página Vuelo de Touch Portal: panel izquierdo → pestaña de
-  // contactos → solicitar atraque.
   // Combate. «Fijar planta de energía»: como el botón de la página Combate de Touch Portal,
   // 6 pulsaciones de «subsistema anterior» (en el juego no hay tecla directa para la planta).
   powerplant:  { label: 'Fijar planta de energía', steps: [press('CyclePreviousSubsystem'), wait(40), press('CyclePreviousSubsystem'), wait(40), press('CyclePreviousSubsystem'), wait(40), press('CyclePreviousSubsystem'), wait(40), press('CyclePreviousSubsystem'), wait(40), press('CyclePreviousSubsystem')] },
@@ -83,6 +81,8 @@ const ACTIONS = {
   cam_zout:     { label: 'Alejar', steps: [press('FreeCamZoomOut')] },
   cam_fup:      { label: 'Más desenfoque', steps: [press('FStopDec')] },
   cam_fdown:    { label: 'Menos desenfoque', steps: [press('FStopInc')] },
+  // Macro de la página Vuelo de Touch Portal: panel izquierdo → pestaña de
+  // contactos → solicitar atraque.
   dock:        { label: 'Solicitar atraque', steps: [press('FocusLeftPanel'), wait(450), press('CyclePreviousPanel'), wait(250), press('CyclePreviousPanel'), wait(300), press('UI_Right'), wait(250), press('UI_Select')] },
 };
 
@@ -93,7 +93,7 @@ const BIND_NAMES = {
   ShipSpotLightToggle: 'Luces', ToggleCargoScoop: 'Recolector de carga', NightVisionToggle: 'Visión nocturna',
   DeployHeatSink: 'Disipador de calor', ToggleButtonUpInput: 'Modo silencioso', EjectAllCargo: 'Expulsar toda la carga',
   TargetNextRouteSystem: 'Siguiente sistema de la ruta', FocusLeftPanel: 'Panel izquierdo', CyclePreviousPanel: 'Pestaña anterior',
-  UI_Up: 'Interfaz: arriba', UI_Right: 'Interfaz: derecha', UI_Select: 'Interfaz: seleccionar', UI_Back: 'Interfaz: atrás',
+  UI_Up: 'Interfaz: arriba', UI_Right: 'Interfaz: derecha', UI_Select: 'Interfaz: seleccionar',
   CyclePreviousSubsystem: 'Subsistema anterior', TargetWingman0: 'Compañero 1', TargetWingman1: 'Compañero 2', TargetWingman2: 'Compañero 3', SelectTargetsTarget: 'Objetivo del compañero',
   OpenOrders: 'Órdenes del caza', OrderDefensiveBehaviour: 'Caza: defender', OrderAggressiveBehaviour: 'Caza: agresivo', OrderFocusTarget: 'Caza: atacar mi objetivo',
   OrderHoldFire: 'Caza: alto el fuego', OrderHoldPosition: 'Caza: mantener posición', OrderFollow: 'Caza: seguirme', OrderRequestDock: 'Caza: volver a la nave',
@@ -106,6 +106,8 @@ const BIND_NAMES = {
   MoveFreeCamForward: 'Cámara libre: adelante', MoveFreeCamBackwards: 'Cámara libre: atrás', MoveFreeCamLeft: 'Cámara libre: izquierda', MoveFreeCamRight: 'Cámara libre: derecha', MoveFreeCamUp: 'Cámara libre: subir', MoveFreeCamDown: 'Cámara libre: bajar',
   PitchCameraUp: 'Cámara: mirar arriba', PitchCameraDown: 'Cámara: mirar abajo', YawCameraLeft: 'Cámara: girar a la izquierda', YawCameraRight: 'Cámara: girar a la derecha', RollCameraLeft: 'Cámara: inclinar a la izquierda', RollCameraRight: 'Cámara: inclinar a la derecha',
   ToggleReverseThrottleInputFreeCam: 'Cámara libre: invertir avance',
+  VanityCameraOne: 'Cámara 1', VanityCameraTwo: 'Cámara 2', VanityCameraThree: 'Cámara 3', VanityCameraFour: 'Cámara 4', VanityCameraFive: 'Cámara 5',
+  VanityCameraSix: 'Cámara 6', VanityCameraSeven: 'Cámara 7', VanityCameraEight: 'Cámara 8', VanityCameraNine: 'Cámara 9', VanityCameraTen: 'Cámara 10',
   GalaxyMapOpen_Buggy: 'SRV: mapa galáctico', SelectTarget_Buggy: 'SRV: fijar objetivo', EjectAllCargo_Buggy: 'SRV: expulsar carga',
 };
 const CHECK_GROUPS = [
@@ -113,7 +115,7 @@ const CHECK_GROUPS = [
   { name: 'Combate', binds: ['CyclePreviousSubsystem', 'TargetWingman0', 'TargetWingman1', 'TargetWingman2', 'SelectTargetsTarget'] },
   { name: 'Caza', binds: ['OpenOrders', 'OrderDefensiveBehaviour', 'OrderAggressiveBehaviour', 'OrderFocusTarget', 'OrderHoldFire', 'OrderHoldPosition', 'OrderFollow', 'OrderRequestDock'] },
   { name: 'SRV', binds: ['AutoBreakBuggyButton', 'ToggleDriveAssist', 'ToggleBuggyTurretButton', 'HeadlightsBuggyButton', 'ToggleCargoScoop_Buggy', 'PlayerHUDModeToggle_Buggy', 'RecallDismissShip', 'SystemMapOpen_Buggy', 'GalaxyMapOpen_Buggy', 'SelectTarget_Buggy', 'EjectAllCargo_Buggy'] },
-  { name: 'Cámara', binds: ['PhotoCameraToggle', 'PhotoCameraToggle_Buggy', 'PhotoCameraToggle_Humanoid', 'VanityCameraScrollLeft', 'VanityCameraScrollRight', 'ToggleFreeCam', 'FreeCamToggleHUD', 'QuitCamera', 'FixCameraRelativeToggle', 'FixCameraWorldToggle', 'FreeCamSpeedInc', 'FreeCamSpeedDec', 'FreeCamZoomIn', 'FreeCamZoomOut', 'FStopDec', 'FStopInc'] },
+  { name: 'Cámara', binds: ['PhotoCameraToggle', 'PhotoCameraToggle_Buggy', 'PhotoCameraToggle_Humanoid', 'VanityCameraScrollLeft', 'VanityCameraScrollRight', 'VanityCameraOne', 'VanityCameraTwo', 'VanityCameraThree', 'VanityCameraFour', 'VanityCameraFive', 'VanityCameraSix', 'VanityCameraSeven', 'VanityCameraEight', 'VanityCameraNine', 'VanityCameraTen', 'ToggleFreeCam', 'FreeCamToggleHUD', 'QuitCamera', 'FixCameraRelativeToggle', 'FixCameraWorldToggle', 'FreeCamSpeedInc', 'FreeCamSpeedDec', 'FreeCamZoomIn', 'FreeCamZoomOut', 'FStopDec', 'FStopInc'] },
   { name: 'Trazar ruta', binds: require('./plot').NEEDED },
 ];
 
@@ -177,9 +179,14 @@ function describe(binds) {
   return out;
 }
 
+/** La acción con ese id, o null (sin claves heredadas del objeto: «constructor», «toString»…). */
+function getAction(id) {
+  return typeof id === 'string' && Object.prototype.hasOwnProperty.call(ACTIONS, id) ? ACTIONS[id] : null;
+}
+
 /** Operaciones de teclado para una acción, o { error }. */
 function build(id, binds) {
-  const a = ACTIONS[id];
+  const a = getAction(id);
   if (!a) return { error: 'unknown-action' };
   if (!binds) return { error: 'no-binds' };
   const ops = [{ op: 'focus' }, { op: 'sleep', ms: 120 }];
@@ -205,4 +212,4 @@ function cameraHelp(controls) {
   return CAMERA_HELP.map(([group, list]) => ({ group, items: list.map((a) => ({ action: a, label: BIND_NAMES[a] || a, key: kb[a] ? bindLabel(kb[a]) : other.has(a) ? 'mando' : null })) }));
 }
 
-module.exports = { ACTIONS, CHECK_GROUPS, BIND_NAMES, describe, build, checkControls, cameraHelp };
+module.exports = { ACTIONS, getAction, CHECK_GROUPS, BIND_NAMES, describe, build, checkControls, cameraHelp };

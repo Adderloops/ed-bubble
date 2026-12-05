@@ -113,6 +113,12 @@ function neutronView(state) {
     jumpsLeft: r.jumps.slice(at + 1).reduce((n, j) => n + (j.jumps || 0), 0), done: total ? Math.max(0, Math.min(1, 1 - left / total)) : 0, left };
 }
 
+/** Avisos por gravedad: peligro, aviso (con el atraque concedido) e información; dentro de cada grupo se conserva el orden. */
+function sortAlerts(list) {
+  const rank = (a) => (a.level === 'danger' ? 0 : a.level === 'warn' || a.kind === 'dock' ? 1 : 2);
+  return list.map((a, i) => [a, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map((p) => p[0]);
+}
+
 function alerts(state) {
   const f = state.status.flags || {};
   const out = [];
@@ -124,7 +130,7 @@ function alerts(state) {
   if (f.isBeingInterdicted) out.push({ level: 'danger', text: 'Interdicción en curso' });
   if (f.isInDanger) out.push({ level: 'warn', text: 'En peligro' });
   if (f.areShieldsUp === false && f.isInMainShip && !f.isDocked && !f.isLanded) out.push({ level: 'warn', text: 'Escudos caídos' });
-  const lastAttack = state.log.find((l) => l.event === 'UnderAttack');
+  const lastAttack = state.log.find((l) => l.event === 'UnderAttack' && (!l.detail || l.detail === 'You')); // solo si te atacan a ti (Target ausente = a ti; el caza y la nave nodriza no cuentan)
   if (lastAttack && lastAttack.at && Date.now() - Date.parse(lastAttack.at) < 20000) out.push({ level: 'danger', text: 'Bajo ataque' });
   if (state.cmdr.legalState && !['Clean', 'Allied', 'Thargoid'].includes(state.cmdr.legalState)) out.push({ level: 'warn', text: `Estado legal: ${legalLabel(state.cmdr.legalState)}` });
   const stolen = (state.cargo.inventory || []).reduce((a, i) => a + (i.stolen || 0), 0);
@@ -137,7 +143,7 @@ function alerts(state) {
   }
   // atraque concedido: visible desde cualquier sección
   if (state.docking && state.docking.active && state.docking.pad) out.unshift({ kind: 'dock', level: 'info', text: `Atraque · plataforma ${state.docking.pad}` });
-  return out;
+  return sortAlerts(out);
 }
 
 function legalLabel(s) {
@@ -377,6 +383,7 @@ function view(state) {
     srv: srvView(state),
     cmdr: require('./cmdr').view(state),
     carrier: require('./carrier').view(state),
+    bgs: require('./bgs').view(state), // BGS: tu actividad por tick y la influencia de las facciones
     fuelPlan: require('./fuel').fuelPlan(state),
     // brújula: el destino que tienes fijado en el juego (puerto o asentamiento de superficie) manda; si no, tus coordenadas
     ...(() => {
@@ -404,4 +411,4 @@ function view(state) {
   };
 }
 
-module.exports = { dockRange, DOCK_RANGE, DOCK_RANGE_EXIT, view, colonisationView, stationView, powerplayView, lastWeeklyCut, flightMode, alerts, fuel, routeView, isScoopable, FUEL_ALERT, HULL_ALERT };
+module.exports = { dockRange, DOCK_RANGE, DOCK_RANGE_EXIT, view, colonisationView, stationView, powerplayView, lastWeeklyCut, flightMode, alerts, sortAlerts, fuel, routeView, isScoopable, FUEL_ALERT, HULL_ALERT };

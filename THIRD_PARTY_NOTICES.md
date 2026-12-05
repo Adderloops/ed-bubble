@@ -114,3 +114,10 @@ En Exobiología, el valor de cada especie y las ubicaciones de plantas que han s
 ## Comercio
 
 Los precios de otras estaciones (Dónde vender) salen de la búsqueda de estaciones de Spansh y la ruta de comercio, de su planificador de comercio (https://spansh.co.uk/trade); ED BUBBLE solo los consulta. Las reglas de méritos de Powerplay por comercio (40 % de margen en refuerzo, menos de 500 CR/t al socavar, minerales minados en el mismo sistema, ética Finanzas) están resumidas, con palabras propias, de la guía de Powerplay 2.0 publicada en Inara (https://inara.cz/elite/logbook/84502/); no se copia texto ni datos de Inara.
+
+## BGS-Tally (reglas del registro de BGS)
+
+La pantalla BGS (`core/bgs.js`) sigue las reglas de BGS-Tally para repartir cada acción entre facciones (influencia por «+», recompensas a la mitad en portanaves, facción de la nave fijada para los asesinatos…) y usa el mismo detector de tick. El código es propio; no se incluye código de BGS-Tally.
+
+- Proyecto: https://github.com/aussig/BGS-Tally (licencia MIT, Copyright (c) 2020 tezw21 y colaboradores)
+- Tick de la galaxia: detector de CMDR Zoy, `http://tick.infomancer.uk/galtick.json`

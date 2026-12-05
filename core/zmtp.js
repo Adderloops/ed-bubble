@@ -102,6 +102,7 @@ class ZmtpSub extends EventEmitter {
 
   _onData(d) {
     this.buf = this.buf.length ? Buffer.concat([this.buf, d]) : d;
+    const msgs = []; // mensajes completos: se entregan fuera del try del framing
     try {
       if (this.stage === 'greeting') {
         if (this.buf.length >= 1 && this.buf[0] !== 0xff) throw new Error('El servidor no habla ZeroMQ');
@@ -120,10 +121,14 @@ class ZmtpSub extends EventEmitter {
         if (f.command) this._onCommand(parseCommand(f.body));
         else if (this.stage === 'ready') {
           this.parts.push(f.body);
-          if (!f.more) { const parts = this.parts; this.parts = []; this.emit('message', parts); }
+          if (!f.more) { const parts = this.parts; this.parts = []; msgs.push(parts); }
         }
       }
-    } catch (e) { this._fail(e); }
+    } catch (e) { this._fail(e); return; }
+    // un error del consumidor no es un error del protocolo: no se cierra la conexión
+    for (const parts of msgs) {
+      try { this.emit('message', parts); } catch (e) { this.emit('consumer-error', e); }
+    }
   }
 
   /** Saca la siguiente trama completa del búfer (o null si aún no ha llegado entera). */

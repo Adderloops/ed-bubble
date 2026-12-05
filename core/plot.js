@@ -66,6 +66,12 @@ async function plotRoute(target, distanceLy, ctx) {
     return cond();
   };
 
+  // Lo que ya valía antes de trazar: si la ruta o el destino fijado ya eran el pedido, que coincidan después no prueba nada
+  const routeSig = (st) => (st.route || []).map((r) => r.system).join('>');
+  const fsdSig = (st) => { const f = st.fsdTarget || {}; return `${f.name || ''}|${f.remainingJumps ?? ''}`; };
+  const before0 = getState();
+  const before = { route: routeSig(before0), fsd: fsdSig(before0) };
+
   try {
     await clipboard.writeText(target); // en Electron 45 es asíncrono
 
@@ -112,7 +118,9 @@ async function plotRoute(target, distanceLy, ctx) {
     const ok = await waitFor(() => {
       const s = getState();
       const r = s.route || [];
-      return (r.length && same(r[r.length - 1].system, target)) || same(s.fsdTarget && s.fsdTarget.name, target);
+      const routeOk = r.length && same(r[r.length - 1].system, target) && (!same(before.route.split('>').pop(), target) || routeSig(s) !== before.route);
+      const fsdOk = same(s.fsdTarget && s.fsdTarget.name, target) && (!same(before.fsd.split('|')[0], target) || fsdSig(s) !== before.fsd);
+      return routeOk || fsdOk;
     }, T.verifyTimeout);
 
     if (guiFocus() === 'GalaxyMap') {
@@ -121,7 +129,12 @@ async function plotRoute(target, distanceLy, ctx) {
     if (isCancelled()) return { ok: false, error: 'cancelled' };
     return ok ? { ok: true } : { ok: false, error: 'not-confirmed' };
   } catch (e) {
-    return { ok: false, error: e.code || e.message, step: e.step };
+    const code = e.code || e.message;
+    // cancelado o fallado a mitad: no dejar el mapa galáctico abierto (salvo si el juego perdió el foco o no está: ahí no se pulsa nada)
+    if (!['focus-lost', 'focus-failed', 'game-not-running', 'no-key'].includes(code)) {
+      try { if (guiFocus() === 'GalaxyMap') await keys.run(press('GalaxyMapOpen')); } catch (e2) { /* el mapa se queda abierto */ }
+    }
+    return { ok: false, error: code, step: e.step };
   }
 }
 

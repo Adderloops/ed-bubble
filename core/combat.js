@@ -99,7 +99,8 @@ const H = {
   LoadGame(c, e) { c.session = { ...create().session, since: e.timestamp || null }; c.target = null; c.zone = null; c.fighter = null; },
   ShipTargeted(c, e) {
     if (e.TargetLocked === false) { c.target = null; return; }
-    const prev = c.target && c.target.sym === e.Ship ? c.target : null;
+    // solo se heredan datos si es el mismo objetivo avanzando el escaneo (ScanStage > 0); un fijado nuevo de la misma nave no hereda nada
+    const prev = c.target && c.target.sym === e.Ship && (e.ScanStage || 0) > 0 ? c.target : null;
     const t = {
       sym: e.Ship || null,
       ship: shipName(e.Ship, e.Ship_Localised),
@@ -131,6 +132,7 @@ const H = {
   SupercruiseEntry(c) { c.zone = null; c.target = null; },
   FSDJump(c, e) { c.zone = null; c.target = null; c.conflicts = conflictsFrom(e); },
   Location(c, e) { c.conflicts = conflictsFrom(e); },
+  CarrierJump(c, e) { c.zone = null; c.target = null; c.conflicts = conflictsFrom(e); },
   Docked(c) { c.zone = null; c.target = null; },
   UnderAttack(c, e) { if (!e.Target || e.Target === 'You') touch(c, e); },
   FactionKillBond(c, e) {

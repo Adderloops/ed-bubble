@@ -38,7 +38,11 @@ router.onAny((event) => {
   state.set(metaDefs.states.lastEventName.id, event.event);
 });
 
-journalTailer.on('event', (event) => router.dispatch(event));
+journalTailer.on('event', (event, meta) => {
+  // el repaso inicial reconstruye el estado, pero no debe disparar pulsos/eventos de Touch Portal como si fueran en vivo
+  state.replaying = !!(meta && meta.historical);
+  try { router.dispatch(event); } finally { state.replaying = false; }
+});
 
 journalTailer.on('file-changed', (filePath) => {
   console.log(`[plugin] Following Journal: ${filePath}`);

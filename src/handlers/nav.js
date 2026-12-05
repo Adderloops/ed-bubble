@@ -18,18 +18,28 @@ module.exports = function registerNavHandlers(router, ctx) {
     ]);
   });
 
+  // datos del sistema al que llegas (los comparten FSDJump y CarrierJump)
+  const systemPairs = (e, body) => [
+    { id: defs.states.currentSystem.id, value: e.StarSystem },
+    { id: defs.states.currentBody.id, value: body },
+    { id: defs.states.systemAllegiance.id, value: e.SystemAllegiance },
+    { id: defs.states.systemGovernment.id, value: e.SystemGovernment_Localised || e.SystemGovernment },
+    { id: defs.states.systemEconomy.id, value: e.SystemEconomy_Localised || e.SystemEconomy },
+    { id: defs.states.systemSecurity.id, value: e.SystemSecurity_Localised || e.SystemSecurity },
+    { id: defs.states.population.id, value: formatThousands(e.Population) },
+  ];
+
   router.on('FSDJump', (e) => {
     state.setMany([
-      { id: defs.states.currentSystem.id, value: e.StarSystem },
-      { id: defs.states.systemAllegiance.id, value: e.SystemAllegiance },
-      { id: defs.states.systemGovernment.id, value: e.SystemGovernment_Localised || e.SystemGovernment },
-      { id: defs.states.systemEconomy.id, value: e.SystemEconomy_Localised || e.SystemEconomy },
-      { id: defs.states.systemSecurity.id, value: e.SystemSecurity_Localised || e.SystemSecurity },
-      { id: defs.states.population.id, value: formatThousands(e.Population) },
+      ...systemPairs(e, ''), // el cuerpo/estación del sistema anterior ya no vale
       { id: defs.states.lastJumpDistance.id, value: e.JumpDist },
       { id: defs.states.lastJumpFuelUsed.id, value: e.FuelUsed },
     ]);
     state.pulse(defs.states.isJumping.id, 'false', 'false', 1); // asegura reset si venía de StartJump
+  });
+
+  router.on('CarrierJump', (e) => {
+    state.setMany(systemPairs(e, e.Body || '')); // sin distancia ni combustible: no es un salto de tu nave
   });
 
   router.on('Docked', (e) => {

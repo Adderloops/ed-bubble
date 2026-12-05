@@ -42,6 +42,12 @@ const pct = (x, d = 1) => `${(x * 100).toFixed(d).replace('.', ',')} %`;
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const ms = (iso) => { const t = Date.parse(iso); return Number.isFinite(t) ? t : null; };
 
+/** ¿a no es más nuevo que b? Compara como fechas (EDDN y Spansh escriben el formato distinto); si alguna no se entiende, como texto. */
+function atNotNewer(a, b) {
+  const x = ms(a); const y = ms(b);
+  return x != null && y != null ? x <= y : String(a) <= String(b);
+}
+
 /** Clave de mercancía como en model.js («$CMMComposite_name;», «CMMComposite», «CMM Composite» -> «cmmcomposite»). */
 let NAME_KEY = null;
 function commodityKey(name) {
@@ -246,7 +252,7 @@ class LiveData {
     if (!watched) return { name: e.StarSystem, event: e, items: [] };
     const W = this.bgs[k] || (this.bgs[k] = { name: e.StarSystem, snap: null, updates: [] });
     const snap = snapOf(e, src);
-    if (W.snap && W.snap.at && snap.at && String(snap.at) <= String(W.snap.at)) return { name: e.StarSystem, event: e, items: [], old: true };
+    if (W.snap && W.snap.at && snap.at && atNotNewer(snap.at, W.snap.at)) return { name: e.StarSystem, event: e, items: [], old: true };
     // sin facciones en el mensaje: se conservan las de la foto anterior
     if (!snap.hasFactions && W.snap && W.snap.hasFactions) { snap.hasFactions = true; snap.factions = W.snap.factions; snap.controlling = W.snap.controlling; }
     const items = W.snap ? diffSnaps(W.snap, snap) : [];

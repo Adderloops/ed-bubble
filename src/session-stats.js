@@ -14,7 +14,8 @@ class SessionStats {
 
   reset() {
     this.startedAt = new Date();
-    this.activeMissionIds = new Set();
+    // las misiones activas no son un contador de sesión: se conservan al reiniciar
+    this.activeMissionIds = this.activeMissionIds || new Set();
     this.combat = { bountyTotal: 0, deaths: 0 };
     this.trade = { profit: 0, miningCount: 0 };
     this.exploration = { scans: 0, dataSoldCredits: 0 };

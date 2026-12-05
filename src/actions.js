@@ -255,7 +255,7 @@ function exportSessionStats(state, session) {
     sessionStartedAt: session.startedAt.toISOString(),
     combat: session.combat,
     trade: session.trade,
-    exploration: session.exploration,
+    exploration: { scans: session.exploration.scans, dataSoldCredits: session.exploration.dataSoldCredits },
     missions: { ...session.missions, active: session.activeMissionIds.size },
     powerplay: {
       power: state.get(powerDefs.states.name.id),

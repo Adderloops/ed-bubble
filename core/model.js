@@ -61,6 +61,7 @@ function createState() {
     onfoot: { loadout: null, loadouts: {}, suits: {}, weapons: {}, locker: null, backpack: null },
     srv: { type: null, name: null, launchedAt: null, collected: {} }, // SRV desplegado (LaunchSRV): 'mev_rhino' es el Rhino de minería; collected: materiales recogidos en esta salida
     carrier: require('./carrier').create(), // tu fleet carrier (core/carrier.js)
+    bgs: require('./bgs').create(), // BGS: ticks, tu facción y lo excluido del informe (lo demás, oculto: core/bgs.js)
     shipSurface: null, // dónde está la nave aparcada en la superficie: { body, lat, lon, present } (present false = despedida, en órbita)
     marketOpenedAt: null, marketOpenedStation: null, dockedAt: null,
     tradeRoute: null, // ruta de comercio de Spansh: { at, params, hops: [...] }
@@ -86,6 +87,9 @@ const tidyRaw = (x) => {
 const loc = (e, key) => e[`${key}_Localised`] || tidyRaw(e[key]) || null;
 const DENIED = { NoSpace: 'no hay plataforma libre', TooLarge: 'tu nave es demasiado grande', Hostile: 'la estación te es hostil', Offences: 'tienes delitos pendientes aquí', Distance: 'estás demasiado lejos', ActiveFighter: 'tienes un caza fuera', NoReason: 'sin motivo', RestrictedAccess: 'acceso restringido', JumpImminent: 'el carrier va a saltar', DockOffline: 'atraque fuera de servicio' };
 const deniedText = (r) => DENIED[r] || (r ? String(r).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() : '');
+
+/** Sin vehículo desplegado (SRV, Rhino, Nomad…). */
+function clearVehicle(state) { state.srv = { type: null, name: null, launchedAt: null, collected: {} }; }
 
 function pushLog(state, e, title, detail, level) {
   state.log.unshift({ at: e.timestamp || null, event: e.event, title, detail: detail || '', level: level || 'info' });
@@ -119,6 +123,11 @@ function applyMarket(state, raw) {
       buy: i.BuyPrice || 0, sell: i.SellPrice || 0, mean: i.MeanPrice || 0, stock: i.Stock || 0, demand: i.Demand || 0, rare: !!i.Rare,
     })),
   };
+}
+
+/** Al cambiar de sistema se olvida lo del anterior: aproximación, cuerpos, exobiología y asentamientos. */
+function clearSystemData(state) {
+  state.location.approach = null; state.bodies = {}; state.bio = {}; state.bioCurrent = null; state.settlements = {};
 }
 
 function setSystemInfo(state, e) {
@@ -208,6 +217,7 @@ const HANDLERS = {
   Commander(state, e) { state.cmdr.name = e.Name || state.cmdr.name; },
   LoadGame(state, e) {
     state.stationRange = null; // otra sesión: el aviso de «a distancia de atraque» no se arrastra
+    clearVehicle(state); // un SRV sin recoger de la sesión anterior no sigue fuera
     state.cmdr.name = e.Commander || state.cmdr.name;
     if (e.Credits !== undefined) state.cmdr.credits = e.Credits;
     if (e.Ship && e.Ship !== state.ship.type) state.ship.typeLocalised = e.Ship_Localised || null;
@@ -242,12 +252,15 @@ const HANDLERS = {
       // para exportar a Coriolis o EDSY, y para comparar builds con cada nave de tu flota
       S.loadout = { timestamp: e.timestamp, event: 'Loadout', Ship: e.Ship, ShipID: e.ShipID, ShipName: e.ShipName, ShipIdent: e.ShipIdent, HullValue: e.HullValue, ModulesValue: e.ModulesValue, HullHealth: e.HullHealth, UnladenMass: e.UnladenMass, CargoCapacity: e.CargoCapacity, MaxJumpRange: e.MaxJumpRange, FuelCapacity: e.FuelCapacity, Rebuy: e.Rebuy, Modules: e.Modules };
       if (!state.fleet) state.fleet = {};
-      const fk = String(e.Ship || '').toLowerCase(); const prev = state.fleet[fk];
+      // clave tipo|ShipID: dos naves del mismo modelo no se pisan (las guardadas con la clave antigua, solo el tipo, se siguen leyendo)
+      const ft = String(e.Ship || '').toLowerCase(); const fk = e.ShipID != null ? `${ft}|${e.ShipID}` : ft; const prev = state.fleet[fk];
       if (!prev || !prev.at || !e.timestamp || e.timestamp >= prev.at) state.fleet[fk] = { name: e.ShipName || null, ident: e.ShipIdent || null, at: e.timestamp || null, modules: S.modules };
     }
   },
   Location(state, e) {
     state.stationRange = null; // posición nueva (también al reconectar): sin estación a la vista
+    // Location también sale al reconectar en el mismo sistema (ahí se conserva lo escaneado): solo se limpia si cambia
+    if (e.SystemAddress != null && state.location.systemAddress !== e.SystemAddress) clearSystemData(state);
     if (e.Docked) setStation(state, e);
     setSystemInfo(state, e);
     state.location.docked = !!e.Docked;
@@ -259,7 +272,7 @@ const HANDLERS = {
   FSDJump(state, e) {
     setSystemInfo(state, e);
     state.stationRange = null;
-    state.location.approach = null; state.bodies = {}; state.bio = {}; state.bioCurrent = null; state.settlements = {};
+    clearSystemData(state);
     state.location.docked = false; state.location.station = null; state.location.stationType = null;
     state.location.landed = false;
     state.lastJump = { distance: e.JumpDist ?? null, fuelUsed: e.FuelUsed ?? null, at: e.timestamp || null };
@@ -279,7 +292,7 @@ const HANDLERS = {
     clearDocking(state);
     pushLog(state, e, 'Salto FSD', `${e.StarSystem} · ${fmtNum(e.JumpDist, 2)} al`);
   },
-  CarrierJump(state, e) { state.stationRange = null; setSystemInfo(state, e); pushLog(state, e, 'Salto del carrier', e.StarSystem); },
+  CarrierJump(state, e) { state.stationRange = null; clearSystemData(state); setSystemInfo(state, e); pushLog(state, e, 'Salto del carrier', e.StarSystem); },
   FSDTarget(state, e) {
     state.fsdTarget = { name: e.Name || null, starClass: e.StarClass || null, remainingJumps: e.RemainingJumpsInRoute ?? null };
   },
@@ -434,6 +447,7 @@ const HANDLERS = {
   Repair(state, e) { const it = [].concat(e.Items || e.Item || []).map((x) => String(x).toLowerCase()); if (it.some((x) => x === 'hull' || x === 'all')) { state.ship.hull = 1; state.ship.hullAt = e.timestamp || null; } },
   Died(state, e) {
     clearDocking(state);
+    clearVehicle(state); state.shipSurface = null;
     state.stationRange = null;
     // al morir se pierde lo que llevabas sin analizar: sin muestreo en curso ni progreso de especies a medias
     state.bioCurrent = null;
@@ -445,6 +459,7 @@ const HANDLERS = {
     state.trade.costs = {}; state.trade.mined = {};
     pushLog(state, e, 'Nave destruida', e.KillerName || '', 'danger');
   },
+  Resurrect(state, e) { clearVehicle(state); state.shipSurface = null; },
   NavRoute() { /* el contenido real está en NavRoute.json */ },
   NavRouteClear(state, e) { state.route = []; state.routeFull = []; pushLog(state, e, 'Ruta borrada', ''); },
   Powerplay(state, e) { state.powerplay.power = e.Power || null; state.powerplay.rank = e.Rank ?? null; state.powerplay.merits = e.Merits ?? null; },
@@ -463,6 +478,10 @@ const HANDLERS = {
     }
   },
   PowerplayRank(state, e) { state.powerplay.rank = e.Rank ?? state.powerplay.rank; },
+  // cambiar de potencia: empiezas de cero en la nueva; al dejarla, sin potencia
+  PowerplayJoin(state, e) { Object.assign(state.powerplay, { power: e.Power || null, rank: 0, merits: 0 }); },
+  PowerplayLeave(state) { Object.assign(state.powerplay, { power: null, rank: null, merits: null }); },
+  PowerplayDefect(state, e) { Object.assign(state.powerplay, { power: e.ToPower || null, rank: 0, merits: 0 }); },
   Bounty(state, e) { state.session.bounties += Number(e.TotalReward || e.Reward) || 0; },
   MiningRefined(state, e) {
     state.session.mined += 1;
@@ -530,6 +549,7 @@ const HANDLERS = {
   SRVDestroyed(state, e) { state.srv = { type: null, name: null, launchedAt: null, collected: {} }; },
   // vehículos nuevos (p. ej. la Nomad, «lander01»): LaunchVessel / DockVessel / VesselDestroyed
   LaunchVessel(state, e) {
+    if (e.PlayerControlled === false) return; // lo lanza otro (tripulante o NPC), no tú
     state.srv = { type: e.VesselType || null, name: e.VesselType_Localised || null, launchedAt: e.timestamp || null, collected: {} };
     const S = state.status;
     if (!state.shipSurface && S && S.latitude != null) state.shipSurface = { body: S.bodyName || state.location.body || null, lat: S.latitude, lon: S.longitude, present: true };
@@ -778,4 +798,16 @@ function applyNavRoute(state, raw) {
   state.route = i >= 0 ? route.slice(i) : route;
 }
 
-module.exports = { ACQ_CAP, recordConflict, applyLocker, suitName, recordJumpFuel, recordControl, createState, applyEvent, applyStatus, applyCargo, applyNavRoute, applyMarket, HANDLERS, fmtNum, commodityKey };
+/** Entrada de flota guardada para un tipo de nave (la más reciente entre las claves tipo|ShipID y la antigua solo-tipo). */
+function fleetOfType(fleet, type) {
+  const t = String(type || '').toLowerCase(); let best = null;
+  for (const [k, v] of Object.entries(fleet || {})) {
+    if (k !== t && !k.startsWith(`${t}|`)) continue;
+    if (!best || String(v.at || '') > String(best.at || '')) best = v;
+  }
+  return best;
+}
+/** Tipos de nave con datos guardados en la flota. */
+const fleetTypes = (fleet) => new Set(Object.keys(fleet || {}).map((k) => k.split('|')[0]));
+
+module.exports = { fleetOfType, fleetTypes, ACQ_CAP, recordConflict, applyLocker, suitName, recordJumpFuel, recordControl, createState, applyEvent, applyStatus, applyCargo, applyNavRoute, applyMarket, HANDLERS, fmtNum, commodityKey };

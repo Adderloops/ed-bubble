@@ -57,7 +57,8 @@ import java.util.Map;
  * a pantalla completa, con la pantalla siempre encendida, y busca solo el PC en la wifi.
  *
  * El PC contesta por UDP al texto "EDBUBBLE?" en el puerto 8742 (app/webserver.js).
- * El PIN lo pide y lo guarda la propia página.
+ * El PIN (8 cifras) lo pide la propia página y lo cambia por un token de sesión que guarda ella en localStorage;
+ * esta app no lee ni valida el PIN ni el token, así que no necesita cambios para el PIN de 8 cifras.
  */
 public class MainActivity extends Activity {
     static final int PORT = 8742;
@@ -79,6 +80,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private EditText manual;
     private String serverUrl; // http://192.168.1.20:8742
+    private boolean loadFailed; // la carga de la página principal falló: no se guarda el PC
     private boolean searching;
     private boolean awake = true;
 
@@ -113,7 +115,7 @@ public class MainActivity extends Activity {
         w.setBackgroundColor(BG);
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true); // el PIN y los ajustes de la tablet se guardan en localStorage
+        s.setDomStorageEnabled(true); // el token de sesión y los ajustes de la tablet se guardan en localStorage
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(100); // que el tamaño de letra de Android no descuadre la app
         s.setUseWideViewPort(true);
@@ -137,13 +139,21 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
                 if (!req.isForMainFrame()) return;
+                loadFailed = true;
                 showPicker("No se pudo abrir ED BUBBLE en " + hostOf(serverUrl) + ". ¿Está la app abierta en el PC, con Tablet activado?");
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                // el PC solo se recuerda cuando de verdad ha cargado (no una dirección mal escrita o apagada)
+                if (!loadFailed && serverUrl != null && url != null && url.startsWith(serverUrl)) prefs().edit().putString("url", serverUrl).apply();
             }
         });
         return w;
     }
 
     private void open(String url) {
+        loadFailed = false;
         serverUrl = url;
         picker.setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
@@ -264,8 +274,7 @@ public class MainActivity extends Activity {
     }
 
     private void choose(String url) {
-        prefs().edit().putString("url", url).apply();
-        open(url);
+        open(url); // se guarda en onPageFinished, cuando carga bien
     }
 
     /** Pregunta por UDP (difusión) qué PCs tienen ED BUBBLE abierto. */

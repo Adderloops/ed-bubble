@@ -6,7 +6,7 @@ const SECTIONS = [
   { id: 'puente', label: 'Puente de mando', home: true, built: true },
   { group: 'Nave' }, { id: 'vuelo', label: 'Vuelo', built: true }, { id: 'orbita', label: 'Órbita planetaria', built: true }, { id: 'combate', label: 'Combate', built: true }, { id: 'equipo', label: 'Equipo', built: true }, { id: 'srv', label: 'SRV', built: true },
   { group: 'Viaje' }, { id: 'navegacion', label: 'Navegación', built: true }, { id: 'exploracion', label: 'Exploración', built: true }, { id: 'estacion', label: 'Estación', built: true }, { id: 'apie', label: 'A pie', built: true },
-  { group: 'Actividades' }, { id: 'powerplay', label: 'Powerplay', built: true }, { id: 'comercio', label: 'Comercio', built: true }, { id: 'mineria', label: 'Minería', built: true }, { id: 'exobiologia', label: 'Exobiología', built: true }, { id: 'colonizacion', label: 'Colonización', built: true },
+  { group: 'Actividades' }, { id: 'powerplay', label: 'Powerplay', built: true }, { id: 'bgs', label: 'BGS', built: true }, { id: 'comercio', label: 'Comercio', built: true }, { id: 'mineria', label: 'Minería', built: true }, { id: 'exobiologia', label: 'Exobiología', built: true }, { id: 'colonizacion', label: 'Colonización', built: true },
   { group: 'Comandante' }, { id: 'cmdr', label: 'CMDR', built: true }, { id: 'ingenieros', label: 'Ingenieros', built: true }, { id: 'carrier', label: 'Carrier', built: true }, { id: 'camara', label: 'Cámara', built: true }, { id: 'utilidades', label: 'Utilidades', built: true }, { id: 'controles', label: 'Controles', built: true }, { id: 'ajustes', label: 'Ajustes', built: true, hidden: true }, // se abre desde la cabecera
 ];
 const BUILT = new Set(SECTIONS.filter((s) => s.built).map((s) => s.id));
@@ -37,9 +37,10 @@ const ui = {
   plot: null, // { running, target, text, ok, error }
   extOk: null, // última consulta a Spansh: true / false
   prefs: { autoJump: true, jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true }, rigMin: 75, startSection: 'puente', lastSection: 'puente', alerts: { dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true }, fullscreen: false, skin: 'aura', eddn: { enabled: true, radius: 40 }, web: { enabled: false } },
+  bgsWin: 0, bgsSys: null, bgsFac: null, bgsPage: 0, bgsFacPage: 0, bgsMsg: null, // BGS
   watchSel: null, watchPage: 0, watchLogPage: 0, livePage: 0, livePick: null, liveList: [], eddnSt: null, // datos en vivo (EDDN)
   exoBodyPage: 0, exoKnownPage: 0, exoSysPage: 0, // Exobiología
-  trTab: 'cargo', trPage: 0, trWhere: null, trWherePage: 0, trRoute: null, trRoutePage: null, trSide: 'route', trBuy: { q: '', sel: null, large: null, surface: true, carriers: false, cargo: false, page: 0 }, trBuyPage: 0, // Comercio
+  trTab: 'cargo', trPage: 0, trWhere: null, trWherePage: 0, trRoute: null, trRoutePage: null, trSide: 'route', trBuy: { q: '', sels: [], large: null, surface: true, carriers: false, cargo: false, page: 0 }, trBuyPage: 0, // Comercio
   xTab: 'all', xBodyPage: 0, xCartoPage: 0, xBioPage: 0, xNrPage: 0, nrDest: '', nrSug: [], nr: null, // Exploración
   displays: null, info: null, // Ajustes: pantallas conectadas y datos de la app
   web: null, // Ajustes: cliente web para tablet (dirección, PIN, tablets conectadas)
@@ -62,10 +63,18 @@ const SKINS = [
   { id: 'phosphor', label: 'Fósforo', sub: 'Verde de terminal', sw: ['#04100a', '#3dff8f', '#b7ffd6'] },
   { id: 'amethyst', label: 'Amatista', sub: 'Violeta y dorado', sw: ['#1a1030', '#b48cff', '#f2c14e'] },
   { id: 'neon', label: 'Neón', sub: 'Magenta y lima eléctricos', sw: ['#160a33', '#ff2fd0', '#b6ff3c'] },
-  { id: 'nave', label: 'Nave', sub: 'HUD de nave (en desarrollo)', sw: ['#0c3a52', '#39d5ff', '#ff4d6d'] },
+  { id: 'nave', label: 'Scify Blue', sub: 'HUD de nave, cian (en desarrollo)', sw: ['#0c3a52', '#39d5ff', '#ff4d6d'] },
+  { id: 'nave-amber', label: 'Scify Amber', sub: 'HUD de nave, ámbar clásico de Elite', sw: ['#402309', '#ff9539', '#ff4d6d'] },
+  { id: 'nave-green', label: 'Scify Green', sub: 'HUD de nave, verde', sw: ['#0b3f23', '#3efa96', '#ff4d6d'] },
+  { id: 'nave-violet', label: 'Scify Violet', sub: 'HUD de nave, violeta', sw: ['#2d104e', '#a45bf6', '#ff4d6d'] },
+  { id: 'nave-silver', label: 'Scify Silver', sub: 'HUD de nave, plata', sw: ['#2c3033', '#929ea6', '#ff4d6d'] },
+  { id: 'nave-imperial', label: 'Scify Imperial', sub: 'Marino, oro y marfil', sw: ['#142346', '#f0be48', '#6d747e'] },
+  { id: 'nave-nebula', label: 'Scify Nebula', sub: 'Índigo, oro rosa y turquesa', sw: ['#211941', '#db7b64', '#409f98'] },
+  { id: 'nave-emerald', label: 'Scify Emerald', sub: 'Esmeralda, champán y granate', sw: ['#0f412f', '#dbb66d', '#955562'] },
+  { id: 'nave-elite', label: 'Scify Elite', sub: 'Grafito, ámbar de Elite y cian', sw: ['#20262b', '#ff9239', '#2c91b3'] },
 ];
-/** Iconos del menú lateral (los muestra la skin Nave). */
-const NAV_ICONS = {"puente": "M12 3L19 20L12 16L5 20Z", "vuelo": "M12 3c1 0 1.5 1 1.5 2.5V10l7 4v2l-7-2v4l2 1.5V21l-3.5-1-3.5 1v-1.5l2-1.5v-4l-7 2v-2l7-4V5.5C10.5 4 11 3 12 3z", "orbita": "M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M3.5 16.5c-1-1.7 3-5 8.5-7.5s9.8-2.8 10.5-1.1-3 5-8.5 7.5-9.8 2.8-10.5 1.1z", "combate": "M4 4l10 10M20 4L10 14M3 3h3M3 3v3M21 3h-3M21 3v3M8 16l-3 3M16 16l3 3M6 14l4 4M18 14l-4 4", "equipo": "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z", "srv": "M5 4h14v5H5zM5 10h14v5H5zM5 16h14v4H5zM8 6.5h.01M8 12.5h.01M8 18h.01", "navegacion": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M16 8l-2.5 6L8 16l2.5-6z", "exploracion": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0", "estacion": "M8 7h8v10H8zM12 3v4M12 17v4M4 12h4M16 12h4M10 10h4M10 14h4", "apie": "M10 3h4v8c0 1 2 2 2 4v1H9v-6c0-1 1-2 1-3zM9 19h7v2H9z", "powerplay": "M13 2L4 14h7l-1 8 9-12h-7z", "comercio": "M5 20v-8M10 20V8M15 20v-10M20 20V4M3 21h19", "mineria": "M14.5 12.5l-8 8a1.4 1.4 0 0 1-2-2l8-8M15.7 4.3A12.5 12.5 0 0 0 5.5 3a1 1 0 0 0 .1 1.7 22 22 0 0 1 6.3 3.4M17.7 3.7a1 1 0 0 0-1.4 0l-4.6 4.6a1 1 0 0 0 0 1.4l2.6 2.6a1 1 0 0 0 1.4 0l4.6-4.6a1 1 0 0 0 0-1.4zM19.7 8.3a12.5 12.5 0 0 1 1.3 10.2 1 1 0 0 1-1.7-.1 22 22 0 0 0-3.4-6.3", "exobiologia": "M7 3c0 5 10 7 10 12 0 3-2 5-2 6M17 3c0 5-10 7-10 12 0 3 2 5 2 6M8 7h8M8 17h8", "colonizacion": "M3 19h18M5 19a7 7 0 0 1 14 0M9 14l1.5 1M14 13.5l1 1.5M12 10.5v1", "cmdr": "M12 2l8.5 5v10L12 22l-8.5-5V7zM12 8l3.5 2v4L12 16l-3.5-2v-4z", "ingenieros": "M6 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M14.5 9a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 14.5c2.8 0 5 2 5 5.5", "carrier": "M2 15h20l-3 3H5zM6 15l2-3h8l2 3M10 12v-2h4v2", "camara": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M14.3 8l5.7 9.9M9.7 8h11.4M7.4 12l5.7-9.9M9.7 16L4 6.1M14.3 16H2.9M16.6 12l-5.7 9.9", "utilidades": "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0", "controles": "M4 6h4M12 6h8M4 12h10M18 12h2M4 18h2M10 18h10M8 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0"};
+/** Iconos del menú lateral (los muestra la skin Scify, id 'nave'). */
+const NAV_ICONS = {"puente": "M12 3L19 20L12 16L5 20Z", "vuelo": "M12 3c1 0 1.5 1 1.5 2.5V10l7 4v2l-7-2v4l2 1.5V21l-3.5-1-3.5 1v-1.5l2-1.5v-4l-7 2v-2l7-4V5.5C10.5 4 11 3 12 3z", "orbita": "M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M3.5 16.5c-1-1.7 3-5 8.5-7.5s9.8-2.8 10.5-1.1-3 5-8.5 7.5-9.8 2.8-10.5 1.1z", "combate": "M4 4l10 10M20 4L10 14M3 3h3M3 3v3M21 3h-3M21 3v3M8 16l-3 3M16 16l3 3M6 14l4 4M18 14l-4 4", "equipo": "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z", "srv": "M5 4h14v5H5zM5 10h14v5H5zM5 16h14v4H5zM8 6.5h.01M8 12.5h.01M8 18h.01", "navegacion": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M16 8l-2.5 6L8 16l2.5-6z", "exploracion": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0", "estacion": "M8 7h8v10H8zM12 3v4M12 17v4M4 12h4M16 12h4M10 10h4M10 14h4", "apie": "M10 3h4v8c0 1 2 2 2 4v1H9v-6c0-1 1-2 1-3zM9 19h7v2H9z", "powerplay": "M13 2L4 14h7l-1 8 9-12h-7z", "bgs": "M5 21V3M5 4h12l-2.5 4L17 12H5M9 17h10M9 20h7", "comercio": "M5 20v-8M10 20V8M15 20v-10M20 20V4M3 21h19", "mineria": "M14.5 12.5l-8 8a1.4 1.4 0 0 1-2-2l8-8M15.7 4.3A12.5 12.5 0 0 0 5.5 3a1 1 0 0 0 .1 1.7 22 22 0 0 1 6.3 3.4M17.7 3.7a1 1 0 0 0-1.4 0l-4.6 4.6a1 1 0 0 0 0 1.4l2.6 2.6a1 1 0 0 0 1.4 0l4.6-4.6a1 1 0 0 0 0-1.4zM19.7 8.3a12.5 12.5 0 0 1 1.3 10.2 1 1 0 0 1-1.7-.1 22 22 0 0 0-3.4-6.3", "exobiologia": "M7 3c0 5 10 7 10 12 0 3-2 5-2 6M17 3c0 5-10 7-10 12 0 3 2 5 2 6M8 7h8M8 17h8", "colonizacion": "M3 19h18M5 19a7 7 0 0 1 14 0M9 14l1.5 1M14 13.5l1 1.5M12 10.5v1", "cmdr": "M12 2l8.5 5v10L12 22l-8.5-5V7zM12 8l3.5 2v4L12 16l-3.5-2v-4z", "ingenieros": "M6 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M14.5 9a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 14.5c2.8 0 5 2 5 5.5", "carrier": "M2 15h20l-3 3H5zM6 15l2-3h8l2 3M10 12v-2h4v2", "camara": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M14.3 8l5.7 9.9M9.7 8h11.4M7.4 12l5.7-9.9M9.7 16L4 6.1M14.3 16H2.9M16.6 12l-5.7 9.9", "utilidades": "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0", "controles": "M4 6h4M12 6h8M4 12h10M18 12h2M4 18h2M10 18h10M8 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0"};
 /** Renders de naves y vehículos: obra original de Carlos (CMDR Adder), © todos los derechos reservados. Tipo del Journal → archivo en renderer/ships/. */
 const SHIP_RENDERS = {"adder": "adder.png", "typex_3": "alliance-challenger.png", "typex": "alliance-chieftain.png", "typex_2": "alliance-crusader.png", "anaconda": "anaconda.png", "asp": "asp-explorer.png", "asp_scout": "asp-scout.png", "belugaliner": "beluga-liner.png", "cobramkiii": "cobra-mk-iii.png", "cobramkiv": "cobra-mk-iv.png", "diamondbackxl": "diamondback-explorer.png", "diamondback": "diamondback-scout.png", "dolphin": "dolphin.png", "eagle": "eagle-mk-ii.png", "federation_dropship_mkii": "federal-assault-ship.png", "federation_corvette": "federal-corvette.png", "federation_dropship": "federal-dropship.png", "federation_gunship": "federal-gunship.png", "ferdelance": "fer-de-lance.png", "hauler": "hauler.png", "empire_trader": "imperial-clipper.png", "empire_courier": "imperial-courier.png", "cutter": "imperial-cutter.png", "empire_eagle": "imperial-eagle.png", "independant_trader": "keelback.png", "krait_mkii": "krait-mk-ii.png", "krait_light": "krait-phantom.png", "mamba": "mamba.png", "orca": "orca.png", "python": "python.png", "testbuggy": "scarab.png", "combat_multicrew_srv_01": "scorpion.png", "sidewinder": "sidewinder-mk-i.png", "type9_military": "type-10-defender.png", "type6": "type-6-transporter.png", "type7": "type-7-transporter.png", "type9": "type-9-heavy.png", "viper": "viper-mk-iii.png", "viper_mkiv": "viper-mk-iv.png", "vulture": "vulture.png", "explorer_nx": "caspian-explorer.png", "cobramkv": "cobra-mk-v.png", "corsair": "corsair.png", "smallcombat01_nx": "kestrel-mk-ii.png", "mandalay": "mandalay.png", "panthermkii": "panther-clipper-mk-ii.png", "python_nx": "python-mk-ii.png", "lakonminer": "type-11-prospector.png", "type8": "type-8-transporter.png", "type10": "type-10-defender.png"};
 function shipRender(type) {
@@ -79,14 +88,19 @@ function shipRenderByName(name) {
   const f = RENDER_BY_SLUG[slug] || SHIP_RENDERS[slug.replace(/-/g, '_')];
   return f ? `<img class="ship-img" src="ships/${f}" alt="">` : '';
 }
-/** Pone la skin elegida en el <body> (Start Blue, id 'aura', no lleva atributo: es el estilo base). */
+/** Pone la skin elegida en el <body> (Start Blue, id 'aura', no lleva atributo: es el estilo base).
+ *  Las variantes de color de Scify ('nave-amber', 'nave-green'…) usan las reglas de Scify Blue ('nave') más data-tint. */
 function applySkin() {
   const id = (ui.prefs && ui.prefs.skin) || 'aura';
-  if (id === 'aura') delete document.body.dataset.skin; else if (document.body.dataset.skin !== id) document.body.dataset.skin = id;
+  const m = /^nave-(\w+)$/.exec(id);
+  const skin = m ? 'nave' : id; const tint = m ? m[1] : null;
+  const b = document.body.dataset;
+  if (skin === 'aura') delete b.skin; else if (b.skin !== skin) b.skin = skin;
+  if (!tint) delete b.tint; else if (b.tint !== tint) b.tint = tint;
 }
 /** ¿Se salta solo a la sección de esta situación? */
 function jumpAllowed(key) {
-  const g = key === 'approach' || key === 'dockrange' ? 'approach' : key === 'docked' ? 'docked' : key === 'docked-depot' ? 'depot' : key === 'orbit' || key === 'landed' ? 'orbita' : key === 'rhino' || key === 'mining' ? 'mineria' : key === 'combat' ? 'combate' : key === 'explore' ? 'exploracion' : key === 'exobio' || key === 'exobio-srv' ? 'exobiologia' : key === 'docked-market' ? 'comercio' : key === 'srv' ? 'srv' : 'vuelo';
+  const g = key === 'approach' || key === 'dockrange' ? 'approach' : key === 'docked' ? 'docked' : key === 'docked-depot' ? 'depot' : key === 'orbit' || key === 'landed' ? 'orbita' : key === 'rhino' || key === 'mining' ? 'mineria' : key === 'combat' ? 'combate' : key === 'explore' ? 'exploracion' : key === 'exobio' || key === 'exobio-srv' ? 'exobiologia' : key === 'docked-market' ? 'comercio' : key === 'srv' ? 'srv' : key === 'onfoot' ? 'apie' : 'vuelo';
   return ui.prefs.jump[g] !== false;
 }
 /** Abre una sección. La recuerda para la próxima vez solo si la elige el usuario (no en saltos automáticos) y no es «ajustes». */
@@ -174,6 +188,23 @@ function seg(ratio, cls = 'on') {
 }
 
 /* ---------- cabecera y menú ---------- */
+/** Los avisos que no caben en la cabecera se esconden y se resumen en un chip «+N» (el texto completo, en su globo). */
+function fitAlerts(box) {
+  const items = [...box.querySelectorAll('.alert')];
+  if (items.length < 2) return;
+  const scale = box.getBoundingClientRect().width / (box.offsetWidth || 1) || 1;
+  const right = (el) => (el.getBoundingClientRect().right - box.getBoundingClientRect().left) / scale;
+  const limit = box.clientWidth - 16;
+  if (right(items[items.length - 1]) <= limit) return;
+  const room = limit - 70; // sitio para el chip
+  let keep = 0;
+  while (keep < items.length - 1 && right(items[keep]) <= room) keep += 1;
+  keep = Math.max(1, keep);
+  const hidden = items.slice(keep);
+  const title = hidden.map((x) => x.textContent).join(' · ');
+  for (const x of hidden) x.style.display = 'none';
+  box.insertAdjacentHTML('beforeend', `<span class="alert warn" title="${esc(title)}">+${hidden.length}</span>`);
+}
 function renderHeader(s, v) {
   $('hdr-section').textContent = `ED BUBBLE · ${SECTIONS.find((x) => x.id === ui.section).label}`;
   $('hdr-settings').classList.toggle('on', ui.section === 'ajustes');
@@ -186,6 +217,7 @@ function renderHeader(s, v) {
       return `<span class="alert ${x.level}"${go ? ` data-goto="${go}"` : ''}${x.tab ? ` data-gotab="${esc(x.tab)}"` : ''}${title ? ` title="${esc(title)}"` : ''}${go && x.level !== 'info' ? ' style="cursor:pointer"' : ''}>${esc(x.text)}</span>`;
     }).join('')}`
     : '<span class="eb dim">Alertas</span><span class="va soft" style="font-size:17px">Sin alertas activas</span>';
+  fitAlerts($('hdr-alerts'));
   const recent = s.connection.lastEventAt && (Date.now() - Date.parse(s.connection.lastEventAt) < 15 * 60 * 1000);
   const lamp = (on, label, title) => `<span class="eb lamp ${on ? 'cyan' : ''}" title="${esc(title)}"><span class="dot ${on ? 'on' : ''}"></span>${label}</span>`;
   $('hdr-lamps').innerHTML = lamp(s.connection.journal, 'Journal', s.connection.journalFile || 'Sin Journal')
@@ -467,6 +499,7 @@ function toggleHex(id) {
 const ACTIONS = [['Disipador de calor', 'heatsink'], ['Modo silencioso', 'silent'], ['Expulsar carga', 'eject'], ['Siguiente sistema', 'nextsys'], ['Solicitar atraque', 'dock']];
 
 const ERRORS = {
+  'needs-confirm': 'Hace falta confirmar la acción: púlsala otra vez',
   'game-not-running': 'El juego no está abierto',
   'focus-failed': 'No he podido traer el juego al frente',
   'focus-lost': 'El juego perdió el foco: acción detenida',
@@ -502,7 +535,7 @@ async function runAction(id) {
     render(); return;
   }
   ui.armed = null;
-  const res = await window.edbubble.run(id);
+  const res = await window.edbubble.run(id, !!a.confirm);
   const at = Date.now();
   ui.flash = { id, ok: res.ok, at };
   ui.feedback = { ok: res.ok, at, text: res.ok ? `${a.label}: enviado${res.simulated ? ' (simulación)' : ''}` : `${a.label}: ${ERRORS[res.error] || res.error}` };
@@ -977,7 +1010,7 @@ function screenColPlan(s, v) {
     </section>`;
   let detail = '<div class="empty">Elige un tipo de construcción.</div>';
   if (sel) {
-    const max = sel.cargo.length ? sel.cargo[0].t : 1;
+    const max = Math.max(1, ...sel.cargo.map((x) => x.t));
     detail = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="ti" style="font-size:22px">${esc(sel.name)}</span><span class="eb dim">${esc(sel.en)} · ${esc(LOC_ES[sel.location] || sel.location)} · nivel ${sel.tier}</span></span></div>
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Total', `${nf(sel.total)} t`, 'amber')}${stat('Mercancías', nf(sel.cargo.length))}${stat(`Viajes${cap ? ` (${nf(cap)} t)` : ''}`, cap ? `≈ ${nf(Math.ceil(sel.total / cap))}` : '—', 'cyan')}</div>
       <div style="display:flex;flex-direction:column;gap:3px">${sel.cargo.map((x) => `<div class="plan-cargo"><span class="nowrap">${esc(x.name)}</span><span class="bar" style="height:6px"><span style="width:${(x.t / max) * 100}%;background:var(--amber)"></span></span><span class="num" style="text-align:right">${nf(x.t)} t</span></div>`).join('')}</div>`;
@@ -1367,7 +1400,7 @@ function compassSvg(nav, size) {
   return `<svg viewBox="0 0 320 320" width="${size}" height="${size}" style="display:block;flex:none;overflow:visible">
     <defs>
       <filter id="cglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      <linearGradient id="cswp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#39d5ff" stop-opacity="0"/><stop offset="1" stop-color="#39d5ff" stop-opacity=".28"/></linearGradient>
+      <linearGradient id="cswp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--cyan,#39d5ff)" stop-opacity="0"/><stop offset="1" style="stop-color:var(--cyan,#39d5ff)" stop-opacity=".28"/></linearGradient>
       <radialGradient id="cbg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#0c2038"/><stop offset="1" stop-color="#050d18"/></radialGradient>
     </defs>
     <!-- arcos decorativos exteriores -->
@@ -1377,7 +1410,7 @@ function compassSvg(nav, size) {
     <path d="${arc(152, 70, 88)}" fill="none" stroke="#49c7e8" stroke-width="3" opacity=".8" filter="url(#cglow)"/>
     <circle class="nv-only cmp-spin" cx="${C}" cy="${C}" r="157" style="animation-delay:${phase(60000)}"/>
     <circle cx="${C}" cy="${C}" r="142" fill="url(#cbg)" stroke="#1f3a5a"/>
-    <g class="nv-only cmp-sweep" style="animation-delay:${phase(7000)}"><path d="M${C} ${C} L${C} ${C - 130} A130 130 0 0 1 ${(C + 130 * Math.sin(Math.PI / 6)).toFixed(1)} ${(C - 130 * Math.cos(Math.PI / 6)).toFixed(1)} Z" fill="url(#cswp)"/><line x1="${C}" y1="${C}" x2="${C}" y2="${C - 130}" stroke="#8fe8ff" stroke-width="1.2"/></g>
+    <g class="nv-only cmp-sweep" style="animation-delay:${phase(7000)}"><path d="M${C} ${C} L${C} ${C - 130} A130 130 0 0 1 ${(C + 130 * Math.sin(Math.PI / 6)).toFixed(1)} ${(C - 130 * Math.cos(Math.PI / 6)).toFixed(1)} Z" fill="url(#cswp)"/><line x1="${C}" y1="${C}" x2="${C}" y2="${C - 130}" style="stroke:var(--nv-hi,#8fe8ff)" stroke-width="1.2"/></g>
     <circle cx="${C}" cy="${C}" r="134" fill="none" stroke="#49c7e8" stroke-width="1.6" opacity=".55" filter="url(#cglow)"/>
     <!-- mira fija -->
     <line x1="${C - 128}" y1="${C}" x2="${C + 128}" y2="${C}" stroke="#1f4a6e" stroke-width="1"/>
@@ -1427,6 +1460,13 @@ function planetNoise(seed) {
     const p = Math.round(f); const a = at(i % p, j); const b = at((i + 1) % p, j); const c = at(i % p, j + 1); const d = at((i + 1) % p, j + 1);
     return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
   return (u, w, oct = 5) => { let s = 0; let amp = 0.5; let f = 4; for (let o = 0; o < oct; o += 1) { s += amp * v(u, w, f); amp *= 0.5; f *= 2; } return s; };
+}
+/** Color del acento de la skin (variable CSS del <body>) como [r,g,b]; se recalcula solo al cambiar de skin o de tinte. */
+const skinToneCache = {};
+function skinTone(v, fallback) {
+  const key = `${document.body.dataset.skin || ''}/${document.body.dataset.tint || ''}${v}`;
+  if (!skinToneCache[key]) { const c = getComputedStyle(document.body).getPropertyValue(v).trim(); skinToneCache[key] = hexRgb(/^#[0-9a-f]{6}$/i.test(c) ? c : fallback); }
+  return skinToneCache[key];
 }
 function hexRgb(h) { const n = parseInt(String(h).replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 function mixRgb(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
@@ -1493,7 +1533,7 @@ function planetDraw(now) {
   const ctx = cv.getContext('2d'); const { w, h, map: M, tex: T, P } = B;
   const img = ctx.createImageData(w, h); const o = img.data;
   const spin = ((now - B.t0) / 1000) * 0.012; // radianes por segundo: una vuelta cada ~9 min
-  const atm = P.atmo ? hexRgb('#8fe8ff') : hexRgb('#39d5ff');
+  const atm = skinTone(P.atmo ? '--nv-hi' : '--cyan', P.atmo ? '#8fe8ff' : '#39d5ff');
   for (let k = 0; k < w * h; k += 1) {
     const sh = M.shade[k]; const p = k * 4;
     if (sh < 0) { const r = M.rim[k] * (P.atmo ? 0.9 : 0.5); o[p] = atm[0]; o[p + 1] = atm[1]; o[p + 2] = atm[2]; o[p + 3] = r * 255; continue; }
@@ -1552,14 +1592,14 @@ async function coordAction(kind) {
   const say = (ok, text) => { ui.coordMsg = { ok, text, at: Date.now() }; render(); setTimeout(render, 5100); };
   if (kind === 'paste') {
     let text = '';
-    try { text = await window.edbubble.clipboardRead(); } catch (e) { reportError('pegar', e.message); }
+    try { text = (await window.edbubble.clipboardRead()) || ''; } catch (e) { reportError('pegar', e.message); }
     if (!text.trim()) { say(false, document.documentElement.classList.contains('web') ? 'En el portapapeles del PC no hay unas coordenadas. Copia en el PC algo como 12.345, -67.89 (o Lat: 12.3 Lon: 45.6) y vuelve a pulsar.' : 'El portapapeles está vacío o no tiene texto'); return; }
     ui.coordText = text.trim(); render(); return;
   }
   if (kind === 'pasteset') {
     // cambiar de destino de una vez con lo copiado (p. ej. mientras vas a otro sitio)
     let text = '';
-    try { text = await window.edbubble.clipboardRead(); } catch (e) { reportError('pegar', e.message); }
+    try { text = (await window.edbubble.clipboardRead()) || ''; } catch (e) { reportError('pegar', e.message); }
     if (!text.trim()) { say(false, document.documentElement.classList.contains('web') ? 'En el portapapeles del PC no hay unas coordenadas. Copia en el PC algo como 12.345, -67.89 (o Lat: 12.3 Lon: 45.6) y vuelve a pulsar.' : 'El portapapeles está vacío o no tiene texto'); return; }
     const r = await window.edbubble.targetSet(text.trim());
     if (r.ok) ui.coordText = '';
@@ -1750,11 +1790,10 @@ function screenOrbita(s, v) {
   }
   const GENUS_OF = { Bacterial: 'Bacterium', Fonticulus: 'Fonticulua', Shrubs: 'Frutexa', Tussocks: 'Tussock', Cactoid: 'Cactoida', Clypeus: 'Clypeus', Conchas: 'Concha', Electricae: 'Electricae', Fumerolas: 'Fumerola', Fungoids: 'Fungoida', Osseus: 'Osseus', Recepta: 'Recepta', Stratum: 'Stratum', Tubus: 'Tubus', Aleoids: 'Aleoida', Vents: 'Amphora Plant', Sphere: 'Luteolum Anemone', Cone: 'Bark Mounds', Brancae: 'Brain Trees', Ground_Struct_Ice: 'Crystalline Shards', Tubers: 'Roseum Sinuous Tubers' };
   const predForGenus = (g) => { const k = GENUS_OF[String(g.key || '').replace(/^\$Codex_Ent_|_Genus_Name;$/g, '')]; return k ? predGroups.filter((x) => x.genus === k) : []; };
-  const shortSp = (x) => x.species.split(' ').slice(1).join(' ') || x.species;
   const dots = (n) => `<span style="display:inline-flex;gap:4px">${[1, 2, 3].map((i) => `<span class="dot ${i <= n ? 'on' : ''}"></span>`).join('')}</span>`;
   const bioRows = [
     ...scanned.map(([, x]) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px">${esc(x.species || x.genus)}</span><span class="eb dim" style="font-size:10px">${x.step >= 3 ? 'Análisis completo' : `Muestra ${x.step} de 3`}</span></span>${dots(x.step)}</div>`),
-    ...genuses.filter((g) => !b.scans[g.key]).map((g) => { const pg = predForGenus(g); return `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px">${esc(g.name)}</span>${pg.length ? `<span class="eb cyan nowrap" style="font-size:10px" title="${esc(pg.map((x) => `${x.species}: ${x.variants.join(', ')}`).join(' · '))}">Posible: ${esc(pg.map(shortSp).join(' · '))}</span>` : ''}</span><span class="eb dim" style="font-size:10px">Sin muestras</span></div>`; }),
+    ...genuses.filter((g) => !b.scans[g.key]).map((g) => { const pg = predForGenus(g); return `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px">${esc(g.name)}</span>${pg.length ? `<span class="eb cyan nowrap" style="font-size:10px" title="${esc(pg.map((x) => `${x.species}: ${x.variants.join(', ')}`).join(' · '))}">Posible: ${esc(shortSpList(pg))}</span>` : ''}</span><span class="eb dim" style="font-size:10px">Sin muestras</span></div>`; }),
     ...(genuses.length || scanned.length || species.length || b.bio === 0 ? [] : predGroups.map((x) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px">${esc(x.species)}</span><span class="eb dim nowrap" style="font-size:10px">${esc(x.variants.join(', '))}</span></span><span class="eb ${x.unsure ? 'amber' : 'cyan'}" style="font-size:10px" title="${x.unsure ? 'Faltan datos del cuerpo (por ejemplo, la composición de la atmósfera): escanéalo para afinar' : ''}">${x.unsure ? 'Posible ?' : 'Posible'}</span></div>`)),
     ...(genuses.length || scanned.length ? [] : species.map((x) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px">${esc(x.species)}</span><span class="eb dim" style="font-size:10px">${fmtCr(x.value)} · ${x.count} conocida${x.count === 1 ? '' : 's'}</span></span>${x.lat != null ? `<button type="button" class="tab small" data-spot="${x.lat},${x.lon}" title="Fijar como destino la primera posición conocida">Fijar</button>` : '<span></span>'}</div>`)),
   ];
@@ -2111,6 +2150,185 @@ async function skullAction(a) {
   else if (a === 'refresh') await api.skullRefresh();
   else if (a === 'web') await api.openSkullWeb();
   render();
+}
+
+/* ---------- BGS: tu actividad por tick y la influencia de las facciones (core/bgs.js) ---------- */
+const BGS_ROWS = [
+  ['inf', 'Misiones · INF', 'pts'], ['inf2', 'INF secundaria', 'pts'], ['conflict', 'Misiones de guerra o elecciones', 'n'],
+  ['trade', 'Comercio (beneficio)', 'cr'], ['buy', 'Compras', 'cr'], ['black', 'Mercado negro', 'cr'], ['carto', 'Cartografía', 'cr'], ['exo', 'Exobiología', 'cr'],
+  ['bounty', 'Recompensas', 'cr'], ['bonds', 'Bonos de combate', 'cr'], ['sar', 'Búsqueda y rescate', 'n'], ['scenario', 'Escenarios (a mano)', 'n'],
+  ['failed', 'Misiones fallidas', 'bad'], ['murder', 'Naves asesinadas', 'bad'], ['murderFoot', 'Asesinatos a pie', 'bad'],
+];
+const BGS_CONFLICT = { war: 'Guerra', civilwar: 'Guerra civil', election: 'Elecciones' };
+const BGS_CZ_SIZE = { h: 'alta', m: 'media', l: 'baja' };
+const bgsCzSizes = (S) => ['h', 'm', 'l'].filter((k) => S && S[k]).map((k) => `${S[k]} ${BGS_CZ_SIZE[k]}`).join(', ');
+const bgsCzObj = (o) => (o ? [[o.capt, 'capitán', 'capitanes'], [o.specops, 'ala de op. especiales', 'alas de op. especiales'], [o.prop, 'propagandista', 'propagandistas'], [o.cs, 'nave capital', 'naves capitales']].filter(([n]) => n).map(([n, a, b2]) => (n === 1 ? a : `${n} ${b2}`)).join(', ') : '');
+const bgsSigned = (n) => (n > 0 ? `+${nf(n)}` : n < 0 ? `−${nf(-n)}` : '0');
+const bgsCr = (n) => (n < 0 ? `−${fmtCrShort(-n)}` : fmtCrShort(n));
+const bgsTickTxt = (iso) => { const d = new Date(iso); if (!Number.isFinite(d.getTime())) return '—'; const p = (x) => String(x).padStart(2, '0'); return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`; };
+function bgsSay(ok, text) { ui.bgsMsg = { ok, text, at: Date.now() }; render(); setTimeout(render, 6100); }
+
+function screenBgs(s, v) {
+  const G = v.bgs;
+  if (!G) return '<div class="empty">Cargando…</div>';
+  const net = G.net || {};
+  const wins = G.wins && G.wins.length ? G.wins : [{ ...G.win.cur, systems: G.cur }, { ...G.win.prev, systems: G.prev }];
+  const wi = Math.max(0, Math.min(wins.length - 1, Number(ui.bgsWin) || 0)); ui.bgsWin = wi;
+  const which = wi === 0 ? 'cur' : 'prev'; // para los textos: este tick o uno anterior
+  const W = wins[wi];
+  const list = W.systems.slice();
+  // el sistema actual va siempre el primero (aunque aún no hayas hecho nada en él)
+  if (G.here && !list.some((x) => x.addr === G.here) && G.systems[G.here]) list.unshift({ addr: G.here, name: G.hereName, factions: [], n: 0, excluded: false, last: null, onlyHere: true });
+  else if (G.here) { const i = list.findIndex((x) => x.addr === G.here); if (i > 0) list.unshift(list.splice(i, 1)[0]); }
+  if (!ui.bgsSys || !list.some((x) => x.addr === ui.bgsSys)) ui.bgsSys = list.length ? list[0].addr : null;
+  const sel = list.find((x) => x.addr === ui.bgsSys) || null;
+  const info = sel ? G.systems[sel.addr] : null;
+  const isWeb = !!(window.edbubble && window.edbubble.isWeb);
+
+  // ---- cabecera: tick, ventana, informe
+  const tickLine = G.tick ? `Tick ${bgsTickTxt(G.tick)} · ${liveAgo(G.tick)}` : 'Tick desconocido';
+  const tickSub = net.error ? `<span class="red">Detector de tick sin respuesta (${esc(net.error)})</span>` : net.fetchedAt ? `Comprobado ${liveAgo(net.fetchedAt)} · detector de CMDR Zoy` : 'Consultando el detector de tick de CMDR Zoy…';
+  const msg = ui.bgsMsg && Date.now() - ui.bgsMsg.at < 6000 ? `<span class="eb ${ui.bgsMsg.ok ? 'cyan' : 'red'}" style="max-width:420px;min-width:0;white-space:normal;text-align:right;font-size:10px">${esc(ui.bgsMsg.text)}</span>` : '';
+  const winTxt = W.noTick ? 'Últimas 24 h (sin tick)' : wi ? `${bgsTickTxt(W.from)}${W.approx ? ' (aprox.)' : ''} → ${bgsTickTxt(W.to)}${W.gap ? ' · varios ticks (app cerrada)' : ''}` : `Desde ${bgsTickTxt(W.from)}`;
+  const winName = wi === 0 ? 'Este tick' : wi === 1 ? 'Tick anterior' : `Hace ${wi} ticks`;
+  const head = `<section class="pn card" style="flex-direction:row;align-items:center;gap:12px;flex-wrap:nowrap;overflow:hidden">
+      <span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="va nowrap" style="font-size:18px">${esc(tickLine)}</span><span class="soft nowrap" style="font-size:12px">${tickSub}</span></span>
+      <button type="button" class="pg" data-bgs="tick" title="Volver a consultar el tick">⟳</button>
+      <span style="display:flex;gap:6px;margin-left:12px;align-items:center;flex-shrink:0">
+        <button type="button" class="tab small ${wi === 0 ? 'on' : ''}" data-bgs="win" data-v="0" style="white-space:nowrap;flex-shrink:0">Este tick</button>
+        <button type="button" class="pg" data-bgs="win" data-v="${wi + 1}" ${wi >= wins.length - 1 ? 'disabled' : ''} title="Tick anterior">‹</button>
+        <span style="display:flex;flex-direction:column;min-width:150px;align-items:center"><span class="va nowrap" style="font-size:15px">${winName}</span><span class="num soft nowrap" style="font-size:12px">${nf(W.n || 0)} acci${W.n === 1 ? 'ón' : 'ones'} · ${wi + 1}/${wins.length}</span></span>
+        <button type="button" class="pg" data-bgs="win" data-v="${wi - 1}" ${wi === 0 ? 'disabled' : ''} title="Tick siguiente">›</button>
+      </span>
+      ${msg ? '' : `<span class="eb dim nowrap" style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(winTxt)}</span>`}
+      <span style="flex:1"></span>${msg}
+      <button type="button" class="tab small" data-bgs="copy" style="white-space:nowrap;flex-shrink:0" title="Copia el informe al portapapeles del PC">Copiar informe</button>
+      ${G.my ? `<button type="button" class="tab small" data-bgs="post" data-v="mine" style="white-space:nowrap;flex-shrink:0;${net.webhook ? '' : 'opacity:.55'}" title="Envía a Discord solo lo que has hecho por ${esc(G.my)}">Enviar ⚑ mi facción</button>` : ''}
+      <button type="button" class="tab small" data-bgs="post" title="${net.webhook ? 'Envía el informe al canal de Discord configurado' : 'Configura el webhook de Discord abajo, a la derecha'}" style="white-space:nowrap;flex-shrink:0;${net.webhook ? '' : 'opacity:.55'}">Enviar a Discord</button>
+    </section>`;
+
+  // ---- sistemas
+  const per = fitN('bgssys', 7); const pages = Math.max(1, Math.ceil(list.length / per));
+  ui.bgsPage = Math.min(ui.bgsPage || 0, pages - 1);
+  const sysRows = list.slice(ui.bgsPage * per, (ui.bgsPage + 1) * per).map((x) => {
+    const I = G.systems[x.addr];
+    const conf = I && I.conflicts.length ? I.conflicts.map((c) => BGS_CONFLICT[c.type] || c.type).join(', ') : '';
+    const sub = x.onlyHere ? 'Sistema actual · sin actividad' : `${nf(x.n)} acci${x.n === 1 ? 'ón' : 'ones'}${x.addr === G.here ? ' · actual' : ''}`;
+    return `<button type="button" class="pick ${x.addr === ui.bgsSys ? 'on' : ''}" data-bgs="sys" data-v="${esc(x.addr)}" style="height:auto;padding:6px 10px;display:flex;flex-direction:column;align-items:stretch;gap:2px;text-align:left;${x.excluded ? 'opacity:.5' : ''}">
+        <span class="va nowrap" style="font-size:16px">${esc(x.name || `Sistema ${x.addr}`)}</span>
+        <span style="display:flex;justify-content:space-between;gap:8px"><span class="soft nowrap" style="font-size:13px">${esc(sub)}${x.excluded ? ' · fuera del informe' : ''}</span>${conf ? `<span class="eb amber nowrap" style="font-size:10px">${esc(conf)}</span>` : ''}</span>
+      </button>`;
+  }).join('') || `<span class="soft" style="font-size:14px;line-height:1.4">${which === 'prev' ? 'Sin actividad en ese tick.' : 'Aún no hay actividad en este tick. Entrega misiones, vende o cobra bonos y aparecerá aquí.'}</span>`;
+  const sysCard = `<section class="pn card" style="min-height:0;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Sistemas</span>${pager2('bgssys', ui.bgsPage, pages)}</div>
+      <div style="display:flex;flex-direction:column;gap:6px;min-height:0">${sysRows}</div>
+      ${sel && !sel.onlyHere ? `<button type="button" class="tab small" data-bgs="excl" data-v="${esc(sel.addr)}" style="margin-top:auto;align-self:flex-start">${sel.excluded ? 'Incluir en el informe' : 'Quitar del informe'}</button>` : ''}
+    </section>`;
+
+  // ---- facciones del sistema elegido
+  let facCard;
+  if (!info) {
+    facCard = `<section class="pn card" style="min-height:0"><span class="ti" style="font-size:16px">Facciones</span><div class="empty" style="flex-direction:column;gap:8px"><span style="font-size:15px;text-align:center;line-height:1.4">${sel ? `Sin datos de facciones de ${esc(sel.name || sel.addr)}: aparecen al saltar al sistema.` : 'Salta a un sistema para ver sus facciones.'}</span></div></section>`;
+  } else {
+    const fper = fitN('bgsfac', 8); const fpages = Math.max(1, Math.ceil(info.factions.length / fper));
+    ui.bgsFacPage = Math.min(ui.bgsFacPage || 0, fpages - 1);
+    const maxInf = Math.max(0.01, ...info.factions.map((f) => f.inf || 0));
+    const act = new Set(((sel && sel.factions) || []).map((f) => f.name));
+    const rows = info.factions.slice(ui.bgsFacPage * fper, (ui.bgsFacPage + 1) * fper).map((f) => {
+      const d = f.delta != null && Math.abs(f.delta) >= 0.0005 ? `<span class="num ${f.delta > 0 ? 'cyan' : 'red'}" style="font-size:13px">${f.delta > 0 ? '+' : '−'}${nf(Math.abs(f.delta) * 100, 1)}</span>` : '';
+      const states = [f.state && f.state !== 'None' ? tr(f.state) : null, ...f.pending.filter((x) => x !== f.state).map((x) => `pendiente: ${tr(x)}`), ...f.recovering.map((x) => `recuperando: ${tr(x)}`)].filter(Boolean).slice(0, 3).join(' · ');
+      const ctrl = f.name === info.controlling;
+      return `<button type="button" class="pick ${ui.bgsFac === f.name ? 'on' : ''}" data-bgs="fac" data-v="${esc(f.name)}" style="height:auto;padding:6px 10px;display:flex;flex-direction:column;align-items:stretch;gap:3px;text-align:left;${f.my ? 'border-color:var(--cyan)' : ''}">
+          <span style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span class="nowrap ${f.my ? 'cyan' : ctrl ? 'amber' : ''}" style="font-size:15px">${f.my ? '⚑ ' : ''}${esc(f.name)}${act.has(f.name) ? ' <span class="eb cyan" style="font-size:10px">tu actividad</span>' : ''}</span><span style="display:flex;gap:8px;align-items:baseline"><span class="num" style="font-size:15px">${f.inf != null ? `${nf(f.inf * 100, 1)} %` : '—'}</span>${d}</span></span>
+          <span class="bar" style="height:6px"><span style="width:${((f.inf || 0) / maxInf) * 100}%;background:${f.my ? 'var(--cyan)' : ctrl ? 'var(--amber)' : 'var(--soft)'}"></span></span>
+          <span class="soft nowrap" style="font-size:12px">${esc(states || 'Sin estado')}${ctrl ? ' · controla el sistema' : ''}${f.happiness ? ` · ${esc(f.happiness)}` : ''}</span>
+        </button>`;
+    }).join('');
+    const conflicts = info.conflicts.map((c) => `<span class="amber" style="font-size:14px">${esc(BGS_CONFLICT[c.type] || c.type)}${c.status === 'pending' ? ' (pendiente)' : ''}: ${esc(c.f1.name)} <span class="num">${c.f1.won}–${c.f2.won}</span> ${esc(c.f2.name)}${c.f1.stake || c.f2.stake ? ` <span class="soft" style="font-size:12px">· en juego: ${esc([c.f1.stake, c.f2.stake].filter(Boolean).join(' / '))}</span>` : ''}</span>`).join('');
+    // ¿EDDN tiene datos más nuevos que tu última visita? (sistemas vigilados)
+    const Wt = v.live && v.live.watch ? v.live.watch.find((w) => String(w.name).toLowerCase() === String(info.name).toLowerCase()) : null;
+    const newer = Wt && Wt.at && Wt.src !== 'journal' && Date.parse(Wt.at) > Date.parse(info.at) + 60000;
+    const mine = info.factions.find((f) => f.my);
+    const myLine = G.my ? (mine ? (info.myRank === 1 ? `<span class="cyan" style="font-size:14px">⚑ ${esc(G.my)} es la primera.</span>` : `<span style="font-size:14px">⚑ ${esc(G.my)}: puesto ${info.myRank}, a <span class="num amber">${nf(info.myGap * 100, 1)}</span> puntos de la primera.</span>`) : '') : '';
+    facCard = `<section class="pn card" style="min-height:0;overflow:hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="ti nowrap" style="font-size:16px">Facciones · ${esc(info.name || '')}</span>${pager2('bgsfac', ui.bgsFacPage, fpages)}</div>
+        <span class="eb dim" style="font-size:10px">Tu última visita ${liveAgo(info.at)}${info.refAt ? ` · variación frente al ${bgsTickTxt(info.refAt)}` : ''}${info.government ? ` · ${esc(info.government)}` : ''}${info.population ? ` · ${nf(info.population)} hab.` : ''}</span>
+        ${conflicts ? `<div style="display:flex;flex-direction:column;gap:2px">${conflicts}</div>` : ''}${myLine}
+        <div style="display:flex;flex-direction:column;gap:5px;min-height:0">${rows}</div>
+        ${newer ? `<span class="yellow" style="font-size:13px;margin-top:auto">EDDN trae datos más recientes (${liveAgo(Wt.at)}): <button type="button" class="tab small" data-goto="powerplay" data-gotab="watch">Ver en Vigilados</button></span>` : ''}
+      </section>`;
+  }
+
+  // ---- tu actividad por facción
+  const facs = (sel && sel.factions) || [];
+  if (!ui.bgsFac || !(facs.some((f) => f.name === ui.bgsFac) || (info && info.factions.some((f) => f.name === ui.bgsFac)))) ui.bgsFac = facs.length ? facs[0].name : (info && info.factions[0] ? info.factions[0].name : null);
+  const F = facs.find((f) => f.name === ui.bgsFac) || null;
+  const lines = F ? BGS_ROWS.filter(([k]) => F[k]).map(([k, t, kind]) => {
+    const val = kind === 'cr' ? bgsCr(F[k]) : kind === 'pts' ? bgsSigned(F[k]) : nf(F[k]);
+    const cls = kind === 'bad' || F[k] < 0 ? 'red' : 'cyan';
+    const extra = k === 'inf' && F.lvl ? F.lvl.map((n, i) => (n ? `${n}×${'+'.repeat(i)}` : '')).filter(Boolean).join(' ') : '';
+    return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:4px 0;border-bottom:1px solid var(--inline)"><span class="${kind === 'bad' ? 'red' : ''}" style="font-size:15px">${t}${extra ? ` <span class="soft" style="font-size:12px">(${extra})</span>` : ''}</span><span class="num ${cls}" style="font-size:16px">${val}</span></div>`;
+  }).join('') + [['gcz', 'Zonas de conflicto a pie', F.gczSize, F.settlements && F.settlements.length ? F.settlements.join(', ') : ''], ['scz', 'Zonas de conflicto en el espacio', F.sczSize, bgsCzObj(F.czObj)]].filter(([k]) => F[k]).map(([k, t, S, sub]) => `<div style="display:flex;flex-direction:column;gap:1px;padding:4px 0;border-bottom:1px solid var(--inline)">
+      <span style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:baseline"><span style="font-size:15px">${t}</span><span class="num cyan" style="font-size:16px">${nf(F[k])}</span></span>
+      <span class="soft" style="font-size:12px;line-height:1.3">${esc(bgsCzSizes(S))}${sub ? ` · ${esc(sub)}` : ''}</span></div>`).join('') : '';
+  const isMy = G.my && ui.bgsFac === G.my;
+  const others = facs.filter((f) => f.name !== ui.bgsFac).slice(0, 4).map((f) => `<button type="button" class="tab small" data-bgs="fac" data-v="${esc(f.name)}" style="max-width:100%;overflow:hidden;text-overflow:ellipsis">${esc(f.name)}</button>`).join('');
+  const hook = isWeb ? '' : `<div class="in" style="padding:8px 10px;display:flex;flex-direction:column;gap:6px;margin-top:auto">
+      <span style="display:flex;justify-content:space-between;align-items:center"><span class="eb">Discord</span><span class="eb ${net.webhook ? 'cyan' : 'dim'}">${net.webhook ? 'Webhook configurado' : 'Sin webhook'}</span></span>
+      <span style="display:flex;gap:6px"><button type="button" class="tab small" data-bgs="hook">${net.webhook ? 'Cambiar (pegar URL)' : 'Pegar URL del webhook'}</button>${net.webhook ? '<button type="button" class="tab small" data-bgs="unhook">Quitar</button>' : ''}</span>
+      ${net.webhook ? `<span style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font-size:14px">Envío automático al cambiar de tick</span><button type="button" class="tab small ${net.auto ? 'on' : ''}" data-bgs="auto" data-v="${net.auto ? '0' : '1'}">${net.auto ? 'Activado' : 'Desactivado'}</button></span>
+      <span class="soft" style="font-size:12px;line-height:1.35">${net.autoError ? `<span class="red">Último intento: ${esc(net.autoError)}</span>` : net.autoLast ? `Tick ${bgsTickTxt(net.autoLast.tick)}: ${net.autoLast.sent ? `enviado ${liveAgo(net.autoLast.at)}` : 'sin actividad, no se envió nada'}` : net.auto ? 'Al detectar el tick nuevo se envía el informe del que acaba de terminar.' : 'Con la app abierta, envía el informe de cada tick al terminar.'}</span>` : ''}
+      <span class="soft" style="font-size:12px;line-height:1.35">Copia la URL en Discord (canal › Integraciones › Webhooks) y pulsa «Pegar». Se guarda solo en este PC.</span>
+    </div>`;
+  const actCard = `<section class="pn card" style="min-height:0;overflow:hidden">
+      <span class="ti nowrap" style="font-size:16px">Tu actividad${ui.bgsFac ? ` · ${esc(ui.bgsFac)}` : ''}</span>
+      ${F && F.excluded ? '<span class="eb dim">Fuera del informe</span>' : ''}
+      ${lines ? `<div style="display:flex;flex-direction:column;min-height:0">${lines}</div>` : `<span class="soft" style="font-size:14px;line-height:1.4">${ui.bgsFac ? `Nada para ${esc(ui.bgsFac)} ${which === 'prev' ? 'en ese tick' : 'en este tick'}.` : 'Elige una facción.'}</span>`}
+      ${others ? `<span style="display:flex;gap:6px;flex-wrap:wrap">${others}</span>` : ''}
+      ${ui.bgsFac && sel ? `<div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${which === 'cur' ? `<button type="button" class="tab small" data-bgs="scen" data-v="1" title="Escenario de instalación espacial ganado (el juego no lo registra)">Escenario +1</button>
+        <button type="button" class="tab small" data-bgs="scen" data-v="-1" title="Deshacer un escenario anotado en este tick">−1</button>` : ''}
+        <button type="button" class="tab small ${isMy ? 'on' : ''}" data-bgs="my" data-v="${isMy ? '' : esc(ui.bgsFac)}">${isMy ? '⚑ Mi facción' : 'Marcar como mi facción'}</button>
+        ${F ? `<button type="button" class="tab small" data-bgs="excl" data-v="${esc(`${sel.addr}|${ui.bgsFac}`)}">${F.excluded ? 'Incluir en el informe' : 'Quitar del informe'}</button>` : ''}
+      </div>` : ''}
+      ${hook}
+    </section>`;
+
+  return `<div style="display:flex;flex-direction:column;gap:12px;min-height:0;height:100%">
+    ${head}
+    <div style="display:grid;grid-template-columns:380px minmax(0,1fr) 460px;gap:12px;min-height:0;flex:1">${sysCard}${facCard}${actCard}</div>
+    <span class="note">Cuenta lo que haces por cada facción con las reglas de BGS-Tally: misiones (influencia por «+»), comercio, cartografía, exobiología, recompensas, bonos, rescate, zonas de conflicto, asesinatos y misiones fallidas. Zonas: cuentan al primer bono y se dan por ganadas (el diario no dice quién gana); objetivos secundarios aproximados. Influencia: la de tu última visita y su cambio frente a la anterior.</span>
+  </div>`;
+}
+
+async function bgsClick(b) {
+  const d = b.dataset; const E = window.edbubble; const a = d.bgs;
+  const G = ui.snap && ui.snap.view && ui.snap.view.bgs;
+  if (a === 'win') { ui.bgsWin = Math.max(0, Number(d.v) || 0); ui.bgsPage = 0; ui.bgsFacPage = 0; render(); return; }
+  if (a === 'auto') { setPref('bgsAuto', d.v === '1'); return; }
+  if (a === 'sys') { ui.bgsSys = d.v; ui.bgsFac = null; ui.bgsFacPage = 0; render(); return; }
+  if (a === 'fac') { ui.bgsFac = d.v; render(); return; }
+  if (a === 'tick') { await E.bgsTickRefresh(); bgsSay(true, 'Consultando el tick…'); return; }
+  if (a === 'my') { await E.bgsMy(d.v || null); return; }
+  if (a === 'excl') { await E.bgsExclude(d.v); return; }
+  if (a === 'scen') {
+    const name = G && G.systems[ui.bgsSys] ? G.systems[ui.bgsSys].name : null;
+    await E.bgsManual({ addr: ui.bgsSys, name, faction: ui.bgsFac, d: Number(d.v) });
+    bgsSay(true, Number(d.v) > 0 ? `Escenario anotado para ${ui.bgsFac}` : 'Escenario quitado');
+    return;
+  }
+  const which = Math.max(0, Number(ui.bgsWin) || 0); // número del tick del historial (0 = este)
+  if (a === 'copy') { const r = await E.bgsCopy(which); bgsSay(!!(r && r.ok), r && r.ok ? 'Informe copiado en el portapapeles del PC' : (r && r.error) || 'No se pudo copiar'); return; }
+  if (a === 'post') {
+    if (!(G && G.net && G.net.webhook)) { bgsSay(false, E.isWeb ? 'Configura el webhook de Discord desde el PC (pantalla BGS).' : 'Primero pega la URL del webhook de Discord (abajo, a la derecha).'); return; }
+    bgsSay(true, 'Enviando a Discord…');
+    const mine = d.v === 'mine';
+    const r = await E.bgsPost(which, mine ? { mine: true } : undefined);
+    bgsSay(!!(r && r.ok), r && r.ok ? `Enviado a Discord${mine ? ` (solo ${G.my})` : ''}${r.parts > 1 ? ` (${r.parts} mensajes)` : ''}` : (r && r.error) || 'No se pudo enviar');
+    return;
+  }
+  if (a === 'hook') { const r = await E.bgsWebhookPaste(); bgsSay(!!(r && r.ok), r && r.ok ? 'Webhook de Discord guardado' : (r && r.error) || 'No se pudo guardar'); return; }
+  if (a === 'unhook') { await E.bgsWebhookClear(); bgsSay(true, 'Webhook quitado'); }
 }
 
 /* ---------- Powerplay ---------- */
@@ -2526,16 +2744,28 @@ function screenCmdr(s, v) {
     </main>${fleet}</div>`;
 }
 
+/** Nombres cortos de especies (sin el género delante). Si al quitar la primera palabra dos coinciden (p. ej. "Luteolum Anemone" y "Croceum Anemone"), se usa el nombre completo. */
+function shortSpList(list) {
+  const short = list.map((x) => String(x.species).split(' ').slice(1).join(' ') || x.species);
+  return list.map((x, i) => (short.indexOf(short[i]) !== short.lastIndexOf(short[i]) ? x.species : short[i])).join(' · ');
+}
 /* ---------- Carrier: tu fleet carrier ---------- */
 const fmtLeft = (ms) => { if (ms == null) return '—'; const t = Math.round(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 function carrierDistance(sys) {
   if (!sys) return null;
   ui.fcDist = ui.fcDist || {};
-  if (!(sys in ui.fcDist)) {
-    ui.fcDist[sys] = undefined;
-    window.edbubble.system(sys).then((r) => { ui.fcDist[sys] = r && r.ok && r.system ? r.system.distance : null; render(); }).catch(() => { ui.fcDist[sys] = null; });
+  // la distancia se calcula desde el sistema actual: la clave incluye ambos para no mostrar una distancia vieja tras saltar
+  const here = (ui.snap && ui.snap.state && ui.snap.state.location && ui.snap.state.location.system) || '';
+  const key = `${sys}|${here}`;
+  const hit = ui.fcDist[key];
+  if (hit && typeof hit === 'object' && hit.at && Date.now() - hit.at > 30000) delete ui.fcDist[key]; // un fallo se reintenta pasado un rato
+  if (!(key in ui.fcDist)) {
+    ui.fcDist[key] = undefined;
+    const done = (d) => { ui.fcDist[key] = d == null ? { fail: true, at: Date.now() } : d; render(); };
+    window.edbubble.system(sys).then((r) => done(r && r.ok && r.system ? r.system.distance : null)).catch(() => done(null));
   }
-  return ui.fcDist[sys];
+  const v = ui.fcDist[key];
+  return v && typeof v === 'object' ? null : v;
 }
 
 /* ---------- Carrier: otros portanaves (EDDN) ---------- */
@@ -3058,11 +3288,24 @@ function commodityMatches(q, n = 8) {
   return ui.comList.map((c) => [score(c), c]).filter(([k]) => k < 9).sort((x, y) => x[0] - y[0] || (x[1].es || x[1].en).localeCompare(y[1].es || y[1].en)).slice(0, n).map(([, c]) => c);
 }
 const BUY_PAGE = 12;
-function buyQuery(s) {
+const BUY_MAX = 5; // mercancías a la vez en «Dónde comprar» (la estación tiene que vender todas)
+/** Añade una mercancía a la búsqueda (sin repetir y como mucho BUY_MAX). */
+function buyAdd(c) {
   const B = ui.trBuy;
+  if (c && !B.sels.some((x) => x.key === c.key) && B.sels.length < BUY_MAX) B.sels = [...B.sels, c];
+  B.q = ''; B.res = null; ui.trBuyPage = 0;
+}
+function buyQuery(s) {
+  const B = ui.trBuy; const S = B.sels;
   const large = B.large != null ? B.large : LARGE_SHIPS.has(String(s.ship.type || '').toLowerCase());
-  const minSupply = B.cargo && s.ship.cargoCapacity ? s.ship.cargoCapacity : 1;
-  return { commodity: B.sel.en, symbol: B.sel.key, minSupply, largePad: large, key: `${B.sel.key}|${minSupply}|${large}|${s.location.system || ''}` };
+  // «Stock ≥ bodega»: con varias, lo que llena la bodega repartido entre ellas
+  const minSupply = B.cargo && s.ship.cargoCapacity ? Math.ceil(s.ship.cargoCapacity / S.length) : 1;
+  return { commodity: S[0].en, symbol: S[0].key, symbols: S.map((c) => c.key), names: S.map((c) => c.en), minSupply, largePad: large, key: `${S.map((c) => c.key).join('+')}|${minSupply}|${large}|${s.location.system || ''}` };
+}
+/** Título de la búsqueda: el nombre (y en inglés) con una; «N mercancías a la vez» con varias. */
+function buyTitle(S, label) {
+  if (S.length === 1) return `<span class="ti nowrap" style="font-size:20px">${esc(label(S[0]))}${S[0].es && S[0].es !== S[0].en ? ` <span class="soft" style="font-size:13px">${esc(S[0].en)}</span>` : ''}</span>`;
+  return `<span class="ti nowrap" style="font-size:20px">${S.length} mercancías a la vez <span class="soft" style="font-size:13px">estaciones que venden todas · precio de 1 t de cada una</span></span>`;
 }
 async function loadBuy(q) {
   const B = ui.trBuy;
@@ -3077,33 +3320,47 @@ function tradeBuyCard(s, v) {
   const B = ui.trBuy;
   if (!ui.comList && !ui.comListLoading && !loadBlocked('comList')) { ui.comListLoading = true; window.edbubble.commodityList().then((l) => { ui.comList = l || []; ui.comListLoading = false; delete loadFail.comList; render(); }).catch(() => { ui.comListLoading = false; loadFailed('comList'); }); }
   const label = (c) => c.es || c.en;
-  const typing = B.q.trim() && (!B.sel || foldText(B.q) !== foldText(label(B.sel)));
-  const input = `<input id="tr-buy" class="search" type="text" spellcheck="false" autocomplete="off" placeholder="Mercancía (ej. Torio o Thorium)…" value="${esc(B.q)}">`;
+  const S = B.sels; const full = S.length >= BUY_MAX;
+  const typing = !!B.q.trim();
+  const input = `<input id="tr-buy" class="search" type="text" spellcheck="false" autocomplete="off" placeholder="${full ? `Máximo ${BUY_MAX} mercancías` : S.length ? 'Añadir otra mercancía…' : 'Mercancía (ej. Torio o Thorium)…'}" value="${esc(B.q)}" ${full ? 'disabled' : ''}>`;
+  // mercancías elegidas: se quitan con ×
+  const picked = S.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${S.map((c) => `<button type="button" class="tab small on" data-trbuydel="${esc(c.key)}" title="Quitar ${esc(label(c))}" style="white-space:nowrap">${esc(label(c))} ×</button>`).join('')}${S.length > 1 ? '<button type="button" class="tab small" data-trbuyclear="1">Quitar todas</button>' : ''}</div>` : '';
   let body = '';
-  if (typing || !B.sel) {
-    const m = commodityMatches(B.q);
-    body = m.length ? `<div style="display:flex;flex-direction:column;gap:4px">${m.map((c) => `<button type="button" class="pick" data-trbuypick="${esc(c.key)}"><span class="nowrap">${esc(label(c))}</span><span class="soft nowrap">${c.es && c.es !== c.en ? esc(c.en) : ''}</span></button>`).join('')}</div>`
-      : `<div class="empty" style="flex-direction:column;gap:6px;font-size:14px">${B.q.trim().length >= 2 ? 'Ninguna mercancía con ese nombre.' : 'Escribe el nombre de la mercancía y elígela de la lista: verás las estaciones más cercanas que la venden, con existencias y precio.'}</div>`;
+  if (typing || !S.length) {
+    const m = commodityMatches(B.q).filter((c) => !S.some((x) => x.key === c.key));
+    body = m.length ? `<div style="display:flex;flex-direction:column;gap:4px">${m.map((c) => `<button type="button" class="pick" data-trbuypick="${esc(c.key)}"><span class="nowrap">${S.length ? '+ ' : ''}${esc(label(c))}</span><span class="soft nowrap">${c.es && c.es !== c.en ? esc(c.en) : ''}</span></button>`).join('')}</div>`
+      : `<div class="empty" style="flex-direction:column;gap:6px;font-size:14px">${B.q.trim().length >= 2 ? 'Ninguna mercancía con ese nombre.' : `Escribe el nombre de la mercancía y elígela de la lista: verás las estaciones más cercanas que la venden, con existencias y precio. Puedes añadir hasta ${BUY_MAX}: saldrán las estaciones que venden todas.`}</div>`;
     if (!ui.comList) body = '<div class="empty">Cargando mercancías…</div>';
   } else {
     const q = buyQuery(s);
     if (!B.res || B.res.key !== q.key) { if (!B.res || !B.res.busy) setTimeout(() => loadBuy(q), 0); }
     const chip = (k, on, t) => `<button type="button" class="tab small ${on ? 'on' : ''}" data-trbuyf="${k}">${t}</button>`;
-    const chips = `<div style="display:flex;gap:6px;flex-wrap:wrap">${chip('large', q.largePad, 'Plataforma L')}${chip('surface', B.surface, 'Superficie')}${chip('carriers', B.carriers, 'Carriers')}${s.ship.cargoCapacity ? chip('cargo', B.cargo, `Stock ≥ ${nf(s.ship.cargoCapacity)} t`) : ''}</div>`;
+    const chips = `<div style="display:flex;gap:6px;flex-wrap:wrap">${chip('large', q.largePad, 'Plataforma L')}${chip('surface', B.surface, 'Superficie')}${chip('carriers', B.carriers, 'Carriers')}${s.ship.cargoCapacity ? chip('cargo', B.cargo, S.length > 1 ? `Stock ≥ ${nf(Math.ceil(s.ship.cargoCapacity / S.length))} t de cada una` : `Stock ≥ ${nf(s.ship.cargoCapacity)} t`) : ''}</div>`;
     let list = '';
     if (!B.res || B.res.busy || B.res.key !== q.key) list = '<div class="empty">Buscando en Spansh…</div>';
     else if (B.res.error) list = `<div class="empty red">${esc(B.res.error)}</div>`;
     else {
       const all = B.res.list.filter((m) => (B.surface || !m.planetary) && (B.carriers || !m.carrier));
       const _pg_trbuy = fitN('trbuy', BUY_PAGE); const pages = Math.max(1, Math.ceil(all.length / _pg_trbuy)); ui.trBuyPage = Math.min(ui.trBuyPage || 0, pages - 1);
-      const rows = all.slice(ui.trBuyPage * _pg_trbuy, (ui.trBuyPage + 1) * _pg_trbuy).map((x) => trRow(x, x.price ? fmtCr(x.price) : '—', nf(x.supply), trRowBtns(x, { price: x.price, supply: x.supply, comm: label(B.sel) }))).join('');
-      list = rows ? `<div style="display:flex;flex-direction:column;gap:4px">${trHead('Stock')}${rows}</div><span style="display:flex;justify-content:flex-end">${pager2('trbuy', ui.trBuyPage, pages)}</span>` : '<div class="empty" style="font-size:14px">Ninguna estación cercana la vende con estos filtros. Prueba a quitar alguno.</div>';
+      const one = S.length === 1;
+      const rows = all.slice(ui.trBuyPage * _pg_trbuy, (ui.trBuyPage + 1) * _pg_trbuy).map((x) => {
+        if (one) return trRow(x, x.price ? fmtCr(x.price) : '—', nf(x.supply), trRowBtns(x, { price: x.price, supply: x.supply, comm: label(S[0]) }));
+        // varias: precio de todas juntas (1 t de cada) y el stock más bajo; debajo, cada una con su precio y stock
+        const its = x.items || [];
+        const sum = its.every((i) => i.price) ? its.reduce((a, i) => a + i.price, 0) : null;
+        const minS = its.length ? Math.min(...its.map((i) => i.supply || 0)) : x.supply;
+        const row = trRow(x, sum ? fmtCr(sum) : '—', nf(minS), trRowBtns(x, { comm: S.map(label).join(', ') }));
+        const line = `<span class="soft nowrap" style="grid-column:1/-1;font-size:12px;overflow:hidden;text-overflow:ellipsis;margin-top:-2px">${its.map((i, k) => `<span style="color:var(--text)">${esc(label(S[k]) || i.name)}</span> ${i.price ? fmtCr(i.price) : '—'} · ${nf(i.supply)} t`).join('&nbsp;&nbsp;|&nbsp;&nbsp;')}</span>`;
+        return row.replace(/<\/div>\s*$/, `${line}</div>`);
+      }).join('');
+      list = rows ? `<div style="display:flex;flex-direction:column;gap:4px">${trHead(one ? 'Stock' : 'Stock mín.')}${rows}</div><span style="display:flex;justify-content:flex-end">${pager2('trbuy', ui.trBuyPage, pages)}</span>` : `<div class="empty" style="font-size:14px">${one ? 'Ninguna estación cercana la vende con estos filtros. Prueba a quitar alguno.' : 'Ninguna estación cercana vende todas a la vez con estos filtros. Prueba a quitar alguna mercancía o filtro.'}</div>`;
     }
-    body = `<span class="ti nowrap" style="font-size:20px">${esc(label(B.sel))}${B.sel.es && B.sel.es !== B.sel.en ? ` <span class="soft" style="font-size:13px">${esc(B.sel.en)}</span>` : ''}</span>${chips}${list}`;
+    body = `${buyTitle(S, label)}${chips}${list}`;
   }
   return `<section class="pn card" style="min-height:0;overflow:hidden">
     ${trSideTabs()}
     ${input}
+    ${picked}
     ${body}
     <span style="margin-top:auto">${plotLine()}</span>
     <span class="soft" style="font-size:12px;line-height:1.35">De la más cercana a ${esc(s.location.system || 'tu sistema')}. Precios y existencias de Spansh: fíjate en la antigüedad. «Ruta» traza la ruta a ese sistema; «Copiar» copia el sistema.</span>
@@ -3235,7 +3492,7 @@ function screenExobiologia(s, v) {
       const pg = groups.filter((x) => x.genus === gname || String(x.species).startsWith(gname.split(' ')[0]));
       const vals = pg.map((x) => bioValue(s, x.species)).filter((n) => n != null);
       const range = vals.length ? (Math.min(...vals) === Math.max(...vals) ? fmtCrShortM(vals[0]) : `${fmtCrShortM(Math.min(...vals))}–${fmtCrShortM(Math.max(...vals))}`) : '¿?';
-      rows.push({ v: vals.length ? Math.max(...vals) : 0, html: `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px">${esc(g.name || gname)}</span><span class="eb ${pg.length ? 'cyan' : 'dim'} nowrap" style="font-size:10px" title="${esc(pg.map((x) => `${x.species}: ${x.variants.join(', ')}`).join(' · '))}">${pg.length ? `Posible: ${esc(pg.map((x) => x.species.split(' ').slice(1).join(' ')).join(' · '))}` : `Distancia mínima ${fmtM(BIO_RANGE[genusKeyId(g.key)])}`}</span></span><span class="num" style="font-size:14px">${range}</span><span class="eb dim" style="font-size:10px">Pendiente</span></div>` });
+      rows.push({ v: vals.length ? Math.max(...vals) : 0, html: `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px">${esc(g.name || gname)}</span><span class="eb ${pg.length ? 'cyan' : 'dim'} nowrap" style="font-size:10px" title="${esc(pg.map((x) => `${x.species}: ${x.variants.join(', ')}`).join(' · '))}">${pg.length ? `Posible: ${esc(shortSpList(pg))}` : `Distancia mínima ${fmtM(BIO_RANGE[genusKeyId(g.key)])}`}</span></span><span class="num" style="font-size:14px">${range}</span><span class="eb dim" style="font-size:10px">Pendiente</span></div>` });
     }
     if (!genuses.length && !scans.length) for (const x of groups) { const val = bioValue(s, x.species); rows.push({ v: val || 0, html: `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px">${esc(x.species)}</span><span class="eb dim nowrap" style="font-size:10px">${esc(x.variants.join(', '))}</span></span><span class="num" style="font-size:14px">${fmtCrShortM(val)}</span><span class="eb ${x.unsure ? 'amber' : 'cyan'}" style="font-size:10px">${x.unsure ? 'Posible ?' : 'Posible'}</span></div>` }); }
     rows.sort((a, c) => c.v - a.v);
@@ -3278,7 +3535,7 @@ function screenExobiologia(s, v) {
   }).join('') || '<span class="soft" style="font-size:13px">Ningún cuerpo con señales biológicas conocidas en este sistema.</span>';
   const U = X.unsold.bio;
   const right = `<section class="pn card" style="min-height:0;overflow:hidden">
-    <div style="display:flex;justify-content:space-between;align-items:center"><span style="display:flex;gap:6px"><button type="button" class="tab small ${ui.exoRight !== 'near' ? 'on' : ''}" data-exoright="sys">Este sistema</button><button type="button" class="tab small ${ui.exoRight === 'near' ? 'on' : ''}" data-exoright="near">Cerca · EDDN</button></span>${ui.exoRight === 'near' ? pager2('exonear', ui.exoNearPage || 0, Math.max(1, Math.ceil(((v.live && v.live.codexNear) || []).length / 7))) : pager2('exosys', ui.exoSysPage, spages)}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><span style="display:flex;gap:6px"><button type="button" class="tab small ${ui.exoRight !== 'near' ? 'on' : ''}" data-exoright="sys">Este sistema</button><button type="button" class="tab small ${ui.exoRight === 'near' ? 'on' : ''}" data-exoright="near">Cerca · EDDN</button></span>${ui.exoRight === 'near' ? pager2('exonear', ui.exoNearPage || 0, Math.max(1, Math.ceil(((v.live && v.live.codexNear) || []).length / fitN('exonear', 7)))) : pager2('exosys', ui.exoSysPage, spages)}</div>
     ${ui.exoRight === 'near' ? exoNearList(v) : `<div style="display:flex;flex-direction:column;gap:4px">${srows}</div>`}
     <span class="ti" style="font-size:16px;margin-top:8px">Lo que llevas</span>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${stat('Muestras sin vender', nf(U.list.length), U.list.length ? 'cyan' : '')}${stat('Valor base', U.list.length ? fmtCr(U.value) + (U.unknown ? ' +¿?' : '') : '—', U.value ? 'cyan' : '')}</div>
@@ -4282,6 +4539,7 @@ function screenAjustes(s, v) {
       ${setRow('jump.mineria', 'Minería', 'Minas con el Rhino o con la nave', p.jump.mineria, off)}
       ${setRow('jump.combate', 'Combate', 'Armamento desplegado, zona de combate o te atacan', p.jump.combate !== false, off)}
       ${setRow('jump.exobiologia', 'Exobiología', 'Sacas el escáner genético o vas en la Nomad', p.jump.exobiologia !== false, off)}
+      ${setRow('jump.apie', 'A pie', 'Bajas de la nave a pie', p.jump.apie !== false, off)}
       ${setRow('jump.srv', 'SRV', 'Bajas en un SRV (sin minería ni exobiología)', p.jump.srv !== false, off)}
       ${setRow('jump.exploracion', 'Exploración', 'Abres el escáner FSS o lanzas sondas DSS', p.jump.exploracion !== false, off)}
       ${setRow('jump.approach', 'Vuelo · atraque', 'Sales del supercrucero junto a una estación, llegas a 7,5 km del puerto o asentamiento fijado, o te conceden el atraque', p.jump.approach, off)}
@@ -4427,6 +4685,8 @@ function screenAjustes(s, v) {
 function render() {
   try { renderNow(); planetBgAttach(); } catch (e) {
     reportError(`render(${ui.section})`, e);
+    const scr = $('screen');
+    if (scr) scr.innerHTML = '<div class="empty" style="flex:1"><span style="font-size:16px">No se ha podido pintar esta pantalla (ver ed-bubble.log). Se reintenta con la próxima actualización.</span></div>';
     const a = $('hdr-alerts');
     if (a) a.innerHTML = `<span class="eb">Alertas</span><span class="alert danger" title="${esc(String(e && e.message))}">Error al pintar ${esc(ui.section)} · ver ed-bubble.log</span>`;
   }
@@ -4472,7 +4732,7 @@ function renderNow() {
 }
 
 function screenHtml(s, v) {
-  return ui.section === 'vuelo' ? screenVuelo(s, v) : ui.section === 'orbita' ? screenOrbita(s, v) : ui.section === 'mineria' ? screenMineria(s, v) : ui.section === 'apie' ? screenApie(s, v) : ui.section === 'navegacion' ? screenNavegacion(s, v) : ui.section === 'colonizacion' ? screenColonizacion(s, v) : ui.section === 'estacion' ? screenEstacion(s, v) : ui.section === 'powerplay' ? screenPowerplay(s, v) : ui.section === 'ajustes' ? screenAjustes(s, v) : ui.section === 'controles' ? screenControles(s, v) : ui.section === 'equipo' ? screenEquipo(s, v) : ui.section === 'ingenieros' ? screenIngenieros(s, v) : ui.section === 'combate' ? screenCombate(s, v) : ui.section === 'exploracion' ? screenExploracion(s, v) : ui.section === 'exobiologia' ? screenExobiologia(s, v) : ui.section === 'comercio' ? screenComercio(s, v) : ui.section === 'srv' ? screenSrv(s, v) : ui.section === 'cmdr' ? screenCmdr(s, v) : ui.section === 'carrier' ? screenCarrier(s, v) : ui.section === 'camara' ? screenCamara(s, v) : ui.section === 'utilidades' ? screenUtilidades(s, v) : screenPuente(s, v);
+  return ui.section === 'vuelo' ? screenVuelo(s, v) : ui.section === 'orbita' ? screenOrbita(s, v) : ui.section === 'mineria' ? screenMineria(s, v) : ui.section === 'apie' ? screenApie(s, v) : ui.section === 'navegacion' ? screenNavegacion(s, v) : ui.section === 'colonizacion' ? screenColonizacion(s, v) : ui.section === 'estacion' ? screenEstacion(s, v) : ui.section === 'powerplay' ? screenPowerplay(s, v) : ui.section === 'bgs' ? screenBgs(s, v) : ui.section === 'ajustes' ? screenAjustes(s, v) : ui.section === 'controles' ? screenControles(s, v) : ui.section === 'equipo' ? screenEquipo(s, v) : ui.section === 'ingenieros' ? screenIngenieros(s, v) : ui.section === 'combate' ? screenCombate(s, v) : ui.section === 'exploracion' ? screenExploracion(s, v) : ui.section === 'exobiologia' ? screenExobiologia(s, v) : ui.section === 'comercio' ? screenComercio(s, v) : ui.section === 'srv' ? screenSrv(s, v) : ui.section === 'cmdr' ? screenCmdr(s, v) : ui.section === 'carrier' ? screenCarrier(s, v) : ui.section === 'camara' ? screenCamara(s, v) : ui.section === 'utilidades' ? screenUtilidades(s, v) : screenPuente(s, v);
 }
 
 /* ---------- Listas paginadas que llenan su panel ----------
@@ -4641,7 +4901,7 @@ document.addEventListener('input', (ev) => {
   ui.search.q = ev.target.value;
   clearTimeout(searchTimer);
   const q = ui.search.q.trim();
-  if (q.length < 3) { ui.search.results = []; ui.search.loading = false; ui.search.error = null; render(); return; }
+  if (q.length < 3) { ui.search.seq += 1; ui.search.results = []; ui.search.loading = false; ui.search.error = null; render(); return; }
   ui.search.loading = true;
   searchTimer = setTimeout(async () => {
     const seq = ++ui.search.seq;
@@ -4657,7 +4917,7 @@ document.addEventListener('input', (ev) => {
 document.addEventListener('keydown', (ev) => {
   if (ev.target.id === 'coord-input' && ev.key === 'Enter') { coordAction('set'); return; }
   if ((ev.target.id === 'calc-a' || ev.target.id === 'calc-b') && ev.key === 'Enter' && ui.snap) { calcDistance(ui.snap.state); return; }
-  if (ev.target.id === 'tr-buy' && ev.key === 'Enter') { const c = commodityMatches(ui.trBuy.q, 1)[0]; if (c) { ui.trBuy.sel = c; ui.trBuy.q = c.es || c.en; ui.trBuy.res = null; render(); } return; }
+  if (ev.target.id === 'tr-buy' && ev.key === 'Enter') { const c = commodityMatches(ui.trBuy.q, 8).find((x) => !ui.trBuy.sels.some((y) => y.key === x.key)); if (c) { buyAdd(c); render(); } return; }
   if (ev.target.id === 'nr-dest' && ev.key === 'Enter') { neutronPlot((ui.nrDest || '').trim()); return; }
   if (ev.target.id === 'nav-search' && ev.key === 'Enter') {
     const q = ui.search.q.trim();
@@ -4718,6 +4978,8 @@ document.addEventListener('pointerdown', (ev) => {
   if (ut && !ut.disabled) { utilClick(ut); return; }
   const srvT = ev.target.closest('button[data-srvto]');
   if (srvT) { ui.srvTo = srvT.dataset.srvto; render(); return; }
+  const bgB = ev.target.closest('button[data-bgs]');
+  if (bgB && !bgB.disabled) { ev.preventDefault(); bgsClick(bgB); return; }
   const ppT = ev.target.closest('button[data-pptab], button[data-ppact]');
   if (ppT) { if (ppT.dataset.pptab) ui.ppTab = ppT.dataset.pptab; else ui.ppActKind = ppT.dataset.ppact; render(); return; }
   const pt = ev.target.closest('button[data-pptrack]');
@@ -4756,7 +5018,7 @@ document.addEventListener('pointerdown', (ev) => {
   }
   const minTabBtn = ev.target.closest('button[data-minetab]');
   if (minTabBtn) { ev.preventDefault(); ui.mineTab = minTabBtn.dataset.minetab; render(); return; }
-  const trB = ev.target.closest('[data-trtab], [data-trwhere], [data-trwhereclose], [data-trmerits], [data-trroute], [data-trrouteclear], [data-trside], [data-trbuypick], [data-trbuyf]');
+  const trB = ev.target.closest('[data-trtab], [data-trwhere], [data-trwhereclose], [data-trmerits], [data-trroute], [data-trrouteclear], [data-trside], [data-trbuypick], [data-trbuydel], [data-trbuyclear], [data-trbuyf]');
   if (trB && !trB.disabled) {
     ev.preventDefault(); const d = trB.dataset;
     if (d.trtab) { ui.trTab = d.trtab; ui.trPage = 0; render(); return; }
@@ -4764,7 +5026,9 @@ document.addEventListener('pointerdown', (ev) => {
     if (d.trwhereclose) { ui.trWhere = null; render(); return; }
     if (d.trmerits && ui.trWhere) { const W = ui.trWhere; const c = ((ui.snap && ui.snap.view.trade.cargo) || []).find((x) => x.key === W.key); const min = d.trmerits === '1' ? Math.round((c && c.paid ? c.paid : W.min) * 1.4) : (c && c.sell) || W.min; tradeWhere(W.key, W.name, min, d.trmerits === '1'); return; }
     if (d.trside) { ui.trSide = d.trside; ui.trWhere = null; render(); return; }
-    if (d.trbuypick) { const c = (ui.comList || []).find((x) => x.key === d.trbuypick); if (c) { ui.trBuy.sel = c; ui.trBuy.q = c.es || c.en; ui.trBuy.res = null; } render(); return; }
+    if (d.trbuypick) { buyAdd((ui.comList || []).find((x) => x.key === d.trbuypick)); render(); return; }
+    if (d.trbuydel) { ui.trBuy.sels = ui.trBuy.sels.filter((x) => x.key !== d.trbuydel); ui.trBuy.res = null; ui.trBuyPage = 0; render(); return; }
+    if (d.trbuyclear) { ui.trBuy.sels = []; ui.trBuy.q = ''; ui.trBuy.res = null; ui.trBuyPage = 0; render(); return; }
     if (d.trbuyf) { const B = ui.trBuy; if (d.trbuyf === 'large') { const s0 = ui.snap && ui.snap.state; B.large = !(B.large != null ? B.large : LARGE_SHIPS.has(String((s0 && s0.ship.type) || '').toLowerCase())); } else B[d.trbuyf] = !B[d.trbuyf]; ui.trBuyPage = 0; render(); return; }
     if (d.trroute) { tradeRoutePlot(); return; }
     if (d.trrouteclear) { window.edbubble.tradeRouteClear(); ui.trRoute = null; return; }
@@ -4779,7 +5043,7 @@ document.addEventListener('pointerdown', (ev) => {
     if (d.nrclear) { window.edbubble.neutronClear(); ui.nr = null; return; }
   }
   const minPgBtn = ev.target.closest('button[data-mpager]');
-  if (minPgBtn && !minPgBtn.disabled) { ev.preventDefault(); const k = { sites: 'sitesPage', prosp: 'prospPage', lock: 'lockPage', mod: 'modPage', eng: 'engPage', plan: 'planPage', eqship: 'eqShipPage', eqgrp: 'eqGrpPage', engexp: 'engExpPage', xbody: 'xBodyPage', xcarto: 'xCartoPage', xbio: 'xBioPage', xnr: 'xNrPage', exobody: 'exoBodyPage', exoknown: 'exoKnownPage', exosys: 'exoSysPage', trade: 'trPage', trwhere: 'trWherePage', trroute: 'trRoutePage', trbuy: 'trBuyPage', ppmine: 'ppMinePage', cmdrfleet: 'cmdrFleetPage', fclog: 'fcLogPage', links: 'linkPage', keys: 'keysPage', watch: 'watchPage', watchlog: 'watchLogPage', live: 'livePage', fcfol: 'fcFolPage', fcbar: 'fcBarPage', exonear: 'exoNearPage' }[minPgBtn.dataset.mpager];
+  if (minPgBtn && !minPgBtn.disabled) { ev.preventDefault(); const k = { sites: 'sitesPage', prosp: 'prospPage', lock: 'lockPage', mod: 'modPage', eng: 'engPage', plan: 'planPage', eqship: 'eqShipPage', eqgrp: 'eqGrpPage', engexp: 'engExpPage', xbody: 'xBodyPage', xcarto: 'xCartoPage', xbio: 'xBioPage', xnr: 'xNrPage', exobody: 'exoBodyPage', exoknown: 'exoKnownPage', exosys: 'exoSysPage', trade: 'trPage', trwhere: 'trWherePage', trroute: 'trRoutePage', trbuy: 'trBuyPage', ppmine: 'ppMinePage', cmdrfleet: 'cmdrFleetPage', fclog: 'fcLogPage', links: 'linkPage', keys: 'keysPage', watch: 'watchPage', watchlog: 'watchLogPage', bgssys: 'bgsPage', bgsfac: 'bgsFacPage', live: 'livePage', fcfol: 'fcFolPage', fcbar: 'fcBarPage', exonear: 'exoNearPage' }[minPgBtn.dataset.mpager];
     if (!k && /^eq(core|hard|opt)$/.test(minPgBtn.dataset.mpager)) { const kk = minPgBtn.dataset.mpager.slice(2); ui.eqPages[kk] = Math.max(0, (ui.eqPages[kk] || 0) + Number(minPgBtn.dataset.d)); render(); return; } ui[k] = Math.max(0, ui[k] + Number(minPgBtn.dataset.d)); render(); return; }
   const rigBtn = ev.target.closest('button[data-rig]');
   if (rigBtn && !rigBtn.disabled) {
@@ -4860,7 +5124,7 @@ document.addEventListener('pointerdown', (ev) => {
     return;
   }
   const exr = ev.target.closest('button[data-exoright]');
-  if (exr) { ev.preventDefault(); ui.exoRight = exr.dataset.exoright; render(); return; }
+  if (exr) { ev.preventDefault(); ui.exoRight = exr.dataset.exoright; ui.exoNearPage = 0; render(); return; }
   const ca = ev.target.closest('button[data-colaside]');
   if (ca) { ev.preventDefault(); ui.colAside = ca.dataset.colaside; render(); return; }
   const wa = ev.target.closest('button[data-watchadd], button[data-watchdel]');

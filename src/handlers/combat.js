@@ -45,7 +45,8 @@ module.exports = function registerCombatHandlers(router, ctx) {
   });
 
   router.on('HullDamage', (e) => {
-    if (e.Health !== undefined) {
+    // HullDamage también llega para el caza (Fighter: true) o un piloto que no eres tú: no es tu casco (BUGFIXES #15)
+    if (e.PlayerPilot !== false && !e.Fighter && e.Health !== undefined) {
       state.set(defs.states.hullHealthPercent.id, Math.round(e.Health * 100));
     }
   });
@@ -64,6 +65,9 @@ module.exports = function registerCombatHandlers(router, ctx) {
     }
     if (e.PilotName_Localised || e.PilotName) {
       state.set(defs.states.targetName.id, e.PilotName_Localised || e.PilotName);
+    } else if (!e.ScanStage) {
+      // objetivo nuevo aún sin escanear: no dejar el nombre del anterior
+      state.set(defs.states.targetName.id, '');
     }
     if (e.Ship_Localised || e.Ship) {
       state.set(defs.states.targetShip.id, e.Ship_Localised || e.Ship);

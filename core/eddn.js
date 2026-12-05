@@ -111,6 +111,7 @@ class EddnReceiver extends EventEmitter {
       if (this.st.minute.length > 5000) this.st.minute.splice(0, this.st.minute.length - 5000);
       this.emit('message', m);
     });
+    sub.on('consumer-error', (e) => this.emit('consumer-error', e)); // un fallo del consumidor no corta la conexión
     sub.on('close', (err) => {
       if (this.sub !== sub) return;
       this.st.connected = false;

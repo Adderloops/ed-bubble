@@ -11,6 +11,7 @@
 const UA = 'ED-BUBBLE (https://github.com/Adderloops/ed-bubble)';
 const TIMEOUT = 15000;
 const TTL = 10 * 60 * 1000;
+const MAX_CACHE = 300;
 const cache = new Map();
 let fetchImpl = (...a) => fetch(...a);
 /** En Electron se usa net.fetch (red de Chromium, respeta el proxy del sistema). */
@@ -26,6 +27,13 @@ function cached(key, fn) {
   const c = cache.get(key);
   if (c && Date.now() - c.at < TTL) return c.p;
   const p = fn().catch((e) => { cache.delete(key); throw e; });
+  // el Map no crece sin límite: primero se purgan las caducadas y, si aún sobra, se borra la más antigua (orden de inserción)
+  if (cache.size >= MAX_CACHE) {
+    const now = Date.now();
+    for (const [k, v] of cache) if (now - v.at >= TTL) cache.delete(k);
+    while (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value);
+  }
+  cache.delete(key); // si había una caducada, la nueva pasa al final
   cache.set(key, { at: Date.now(), p });
   return p;
 }
@@ -251,30 +259,37 @@ function system(name, reference) {
 }
 
 /**
- * Estaciones que venden un material, de la más cercana a la más lejana.
- * minSupply: stock mínimo; largePad: solo con plataforma L.
+ * Estaciones que venden un material (o todos los de una lista, como en Inara), de la más cercana a la más lejana.
+ * commodity: un nombre en inglés; commodities: varios (hasta 5; la estación tiene que vender todos).
+ * minSupply: stock mínimo de cada uno; largePad: solo con plataforma L.
+ * Cada estación trae items: [{ name, supply, price }] en el orden pedido (y supply/price del primero).
  */
-function markets({ commodity, reference, minSupply = 1, largePad = false }) {
-  const c = String(commodity || '').trim();
-  if (!c || !reference) return Promise.resolve([]);
+function markets({ commodity, commodities, reference, minSupply = 1, largePad = false }) {
+  const names = [...new Set((Array.isArray(commodities) && commodities.length ? commodities : [commodity]).map((x) => String(x || '').trim()).filter(Boolean))].slice(0, 5);
+  if (!names.length || !reference) return Promise.resolve([]);
   const min = Math.max(1, Math.round(minSupply));
-  return cached(`m:${c.toLowerCase()}|${reference}|${min}|${largePad}`, async () => {
-    const filters = { market: [{ name: c, supply: { value: [String(min), '1000000000'], comparison: '<=>' } }] };
+  const low = names.map((n) => n.toLowerCase());
+  return cached(`m:${low.join('+')}|${reference}|${min}|${largePad}`, async () => {
+    const filters = { market: names.map((n) => ({ name: n, supply: { value: [String(min), '1000000000'], comparison: '<=>' } })) };
     if (largePad) filters.has_large_pad = { value: true };
     const d = await getJson('https://spansh.co.uk/api/stations/search', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filters, sort: [{ distance: { direction: 'asc' } }], reference_system: reference, size: 40, page: 0 }),
+      body: JSON.stringify({ filters, sort: [{ distance: { direction: 'asc' } }], reference_system: reference, size: names.length > 1 ? 100 : 40, page: 0 }),
     });
     return (d.results || []).map((r) => {
-      const m = (r.market || []).find((x) => String(x.commodity).toLowerCase() === c.toLowerCase()) || {};
+      const items = names.map((n, i) => {
+        const m = (r.market || []).find((x) => String(x.commodity).toLowerCase() === low[i]) || {};
+        return { name: n, supply: m.supply ?? null, price: m.buy_price ?? null };
+      });
       const kind = stationKind(r.type, r.name, r.services);
       return {
         station: r.name, system: r.system_name, type: r.type || null, ...kind,
         carrier: /carrier/i.test(r.type || ''), planetary: !!r.is_planetary || kind.surface,
         distance: r.distance ?? null, ls: r.distance_to_arrival ?? null, pad: padSize(r),
-        supply: m.supply ?? null, price: m.buy_price ?? null, updatedAt: r.market_updated_at || r.updated_at || null,
+        supply: items[0].supply, price: items[0].price, items, updatedAt: r.market_updated_at || r.updated_at || null,
       };
-    });
+    // con varias mercancías, solo las estaciones que tienen todas con el stock pedido (por si Spansh devolviera alguna que no)
+    }).filter((x) => names.length < 2 || x.items.every((i) => i.supply != null && i.supply >= min));
   });
 }
 

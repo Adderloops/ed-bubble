@@ -18,9 +18,12 @@
   const LOCAL_DEFAULTS = { fullscreen: true, keepAwake: true, haptics: true };
   // Si no hay conexión, estas llamadas no se guardan para luego: una tecla pulsada tarde es peor que ninguna
   // Canales cuya respuesta es { ok, ... }: sin conexión devuelven { ok:false } (si no, la pantalla lanza TypeError y se queda «cargando»)
-  const OK_CH = new Set(['ed:run', 'ed:plot', 'ed:neutron-plot', 'ed:target-set', 'ed:markets', 'ed:suggest', 'ed:system', 'ed:trade-sell', 'ed:trade-route', 'ed:buy-search']);
+  const OK_CH = new Set(['ed:run', 'ed:plot', 'ed:neutron-plot', 'ed:target-set', 'ed:markets', 'ed:suggest', 'ed:system', 'ed:trade-sell', 'ed:trade-route', 'ed:buy-search', 'ed:link-open', 'ed:link-save', 'ed:skull-connect']);
   const lost = (ch) => (OK_CH.has(ch) ? { ok: false, error: 'Sin conexión con el PC' } : null);
   const NO_QUEUE = new Set(['ed:run', 'ed:plot', 'ed:neutron-plot', 'ed:rig', 'ed:target-set']);
+  // Las llamadas en cola caducan: al reconectar, una búsqueda de hace minutos ya no interesa (los ajustes sí se conservan)
+  const QUEUE_TTL = 20000;
+  const DURABLE = new Set(['ed:settings-set', 'ed:pp-track']);
   // Dentro de la app de Android (android/): pantalla completa y encendida las pone la app
   const APP = (() => { try { return window.EDBubbleAndroid && window.EDBubbleAndroid.isApp() ? window.EDBubbleAndroid : null; } catch (e) { return null; } })();
   const buzz = (ms) => { try { if (APP) APP.vibrate(ms); else if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* sin vibración */ } };
@@ -101,7 +104,10 @@
         if (m.token) store.set(LS.token, m.token); // sesión nueva: a partir de ahora se reconecta con ella
         store.set(LS.pin, null); // el PIN ya no se guarda en la tablet
         setState('ready');
-        while (queue.length) { const q = queue.shift(); sendCall(q.ch, q.args, q.resolve, q.reject); }
+        while (queue.length) {
+          const q = queue.shift();
+          if (!DURABLE.has(q.ch) && Date.now() - q.at > QUEUE_TTL) q.resolve(lost(q.ch)); else sendCall(q.ch, q.args, q.resolve, q.reject);
+        }
         // Ajustes del PC al día (por si cambiaron mientras la tablet no estaba)
         call('ed:settings', []).then((p) => { if (p) remotePrefs = p; });
       } else {
@@ -136,7 +142,7 @@
     return new Promise((resolve, reject) => {
       if (authed && ws && ws.readyState === 1) { sendCall(ch, args, resolve, reject); return; }
       if (NO_QUEUE.has(ch)) { flash(); resolve(lost(ch)); return; }
-      queue.push({ ch, args, resolve, reject });
+      queue.push({ ch, args, resolve, reject, at: Date.now() });
     });
   }
   const on = (ch) => (cb) => { if (!listeners.has(ch)) listeners.set(ch, []); listeners.get(ch).push(cb); };
@@ -326,6 +332,14 @@
     onBody: on('ed:body'),
     onFuelStops: on('ed:fuelstops'),
     ppTrack: c('ed:pp-track'),
+    bgsTickRefresh: c('ed:bgs-tick-refresh'),
+    bgsMy: c('ed:bgs-my'),
+    bgsExclude: c('ed:bgs-exclude'),
+    bgsManual: c('ed:bgs-manual'),
+    bgsCopy: c('ed:bgs-copy'),
+    bgsPost: c('ed:bgs-post'),
+    bgsWebhookPaste: c('ed:bgs-webhook-paste'),
+    bgsWebhookClear: c('ed:bgs-webhook-clear'),
     eddnWatch: c('ed:eddn-watch'),
     eddnSeen: c('ed:eddn-seen'),
     eddnStatus: c('ed:eddn-status'),

@@ -59,6 +59,7 @@ function findLatestJournalFile(folder) {
  *  - 'event' (parsedJsonLine)  por cada línea de Journal parseada con éxito
  *  - 'rawline' (line)          por cada línea leída, incluso si no parsea (debug)
  *  - 'file-changed' (path)     cuando empieza a seguir un fichero nuevo
+ *  - 'event' recibe un segundo argumento { historical }: true en el repaso inicial y en reloadFromStart (no son hechos en vivo)
  *  - 'error' (err)
  */
 class JournalTailer extends EventEmitter {
@@ -71,10 +72,10 @@ class JournalTailer extends EventEmitter {
     this.remainder = Buffer.alloc(0); // línea a medias pendiente de completarse
     this._timer = null;
     this._active = false;
-    /** Si true, la primera vez que se abre un fichero se lee desde el principio
-     * (útil para tests / "reload"); por defecto se posiciona al final para no
-     * disparar años de historial al arrancar. */
+    /** (Sin uso.) El tailer siempre lee desde el principio del fichero de journal actual para reconstruir el estado
+     * (Commander, LoadGame, Rank…); esos eventos del repaso salen marcados con { historical: true }. */
     this.readFromStart = false;
+    this._historical = false;
   }
 
   start() {
@@ -96,7 +97,8 @@ class JournalTailer extends EventEmitter {
   reloadFromStart() {
     this.position = 0;
     this.remainder = Buffer.alloc(0);
-    this._readNewBytes();
+    this._historical = true;
+    try { this._readNewBytes(); } finally { this._historical = false; }
   }
 
   _checkForNewFileAndRead(isFirstRun) {
@@ -122,7 +124,9 @@ class JournalTailer extends EventEmitter {
       this.emit('file-changed', this.currentFile);
     }
 
-    this._readNewBytes();
+    // el primer repaso (arranque) solo reconstruye estado; un fichero nuevo durante la ejecución es una sesión en vivo
+    this._historical = !!isFirstRun;
+    try { this._readNewBytes(); } finally { this._historical = false; }
   }
 
   _readNewBytes() {
@@ -164,12 +168,21 @@ class JournalTailer extends EventEmitter {
       const lines = text.split(/\r?\n/).filter((l) => l.length > 0);
       for (const line of lines) {
         this.emit('rawline', line);
+        let json;
         try {
-          const json = JSON.parse(line);
-          this.emit('event', json);
+          json = JSON.parse(line);
         } catch (err) {
           // línea incompleta (el juego escribe línea a línea, no debería
           // pasar casi nunca leyendo por tamaño de fichero, pero se protege)
+          continue;
+        }
+        // una excepción de un oyente no debe cortar el bucle ni perderse sin rastro: se avisa con el nombre del evento
+        try {
+          this.emit('event', json, { historical: this._historical });
+        } catch (err) {
+          const info = { event: json && json.event, error: err };
+          if (this.listenerCount('listener-error')) this.emit('listener-error', info);
+          else console.error(`[journal-tailer] error de un oyente en ${info.event}:`, err);
         }
       }
     } finally {

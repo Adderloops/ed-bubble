@@ -16,6 +16,8 @@ class StateStore {
     this.tpClient = tpClient;
     this._values = new Map();
     this._pulseTimers = new Map();
+    /** true mientras se repasa el Journal antiguo: los pulsos (que disparan eventos de Touch Portal) se ignoran. */
+    this.replaying = false;
   }
 
   /** Establece un valor solo si difiere del último enviado. */
@@ -50,6 +52,7 @@ class StateStore {
    * temporizador anterior se cancela (no se pisan pulsos).
    */
   pulse(id, value, resetValue = 'false', resetAfterMs = 800) {
+    if (this.replaying) return; // evento antiguo del repaso inicial: no es un hecho en vivo
     const existingTimer = this._pulseTimers.get(id);
     if (existingTimer) clearTimeout(existingTimer);
 

@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node plugin.js start",
     "build-entry": "node scripts/build-entry.js",
-    "test": "node test/run-tests.js"
+    "test": "node test/run-tests.js && node app/test/run-tests.js"
   },
   "dependencies": {
     "touchportal-api": "^4.0.0"

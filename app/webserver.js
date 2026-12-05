@@ -31,6 +31,8 @@ const UPDATE_MS = 200; // como mucho 5 snapshots por segundo a cada tablet
 const BACKLOG = 2 * 1024 * 1024; // si la tablet va atrasada más de 2 MB, se salta snapshots
 const PING_MS = 15000;
 const DEAD_MS = 45000;
+const AUTH_MS = 30000; // una conexión que no se autentica en este tiempo se cierra (los pong no la mantienen)
+const MAX_UNAUTH_MSG = 2048; // antes de autenticarse solo caben mensajes pequeños (auth, llamadas rechazadas)
 const MAX_SOCKETS_PER_IP = 16; // conexiones abiertas a la vez desde una misma IP (la tablet usa 1)
 // Búsqueda en la red: la app de Android envía este texto por UDP (difusión) al puerto del servidor
 // y cada PC con ED BUBBLE contesta con su nombre, puerto y versión. No lleva datos del juego ni el PIN.
@@ -98,6 +100,8 @@ class WebClientServer {
     this.port = this.o.port;
     this.clients = new Set();
     this.server = null;
+    this.starting = null; // promesa del arranque en curso (evita un segundo servidor en el mismo puerto)
+    this.cancelStart = false; // stop() pedido mientras arrancaba
     this.error = null;
     this.sessions = this.o.sessions || createSessions();
     this.limiter = createLimiter(); // el contador está en la IP, no en la conexión: reconectar no lo reinicia
@@ -110,17 +114,29 @@ class WebClientServer {
   start(port) {
     if (port) this.port = port;
     if (this.server) return Promise.resolve(this.status());
+    if (this.starting) { this.cancelStart = false; return this.starting; } // ya arrancando: se espera a ese (y se anula un stop() pendiente)
     this.error = null;
-    return new Promise((resolve) => {
+    this.cancelStart = false;
+    this.starting = new Promise((resolve) => {
       const srv = http.createServer((req, res) => this.onHttp(req, res));
       srv.on('upgrade', (req, sock, head) => this.onUpgrade(req, sock, head));
-      srv.once('error', (e) => {
+      const onStartError = (e) => {
         this.error = e.code === 'EADDRINUSE' ? `El puerto ${this.port} está ocupado por otro programa` : e.message;
         this.o.log(`[tablet] no arranca: ${this.error}`);
         this.server = null;
+        this.starting = null;
         resolve(this.status());
-      });
+      };
+      srv.once('error', onStartError);
       srv.listen(this.port, '0.0.0.0', () => {
+        srv.removeListener('error', onStartError); // un error posterior no es un fallo de arranque
+        this.starting = null;
+        if (this.cancelStart) { // stop() llegó mientras arrancaba: no se deja un servidor suelto
+          this.cancelStart = false;
+          try { srv.close(); } catch (e) { /* ya cerrado */ }
+          resolve(this.status());
+          return;
+        }
         this.server = srv;
         srv.on('error', (e) => this.o.log(`[tablet] ${e.message}`));
         this.pingTimer = setInterval(() => this.heartbeat(), PING_MS);
@@ -129,9 +145,11 @@ class WebClientServer {
         resolve(this.status());
       });
     });
+    return this.starting;
   }
 
   stop() {
+    if (this.starting) this.cancelStart = true; // el arranque en curso se cierra solo al terminar
     clearInterval(this.pingTimer); this.pingTimer = null;
     for (const c of this.clients) { try { c.sock.end(frame(0x8, Buffer.from([0x03, 0xe9]))); } catch (e) { /* ya cerrada */ } c.sock.destroy(); }
     const had = [...this.clients].some((c) => c.authed);
@@ -299,12 +317,14 @@ class WebClientServer {
     const now = Date.now();
     for (const c of [...this.clients]) {
       if (now - c.seen > DEAD_MS) { this.drop(c); continue; } // tablet dormida o fuera de la wifi
+      if (!c.authed && now - c.since > AUTH_MS) { this.drop(c); continue; } // sin PIN ni token a tiempo
       this.raw(c, frame(0x9, ''));
       if (c.authed) { this.write(c, '{"t":"hb"}'); if (c.tokenHash) this.sessions.touch(c.tokenHash, now); }
     }
   }
 
   onMessage(c, text) {
+    if (!c.authed && text.length > MAX_UNAUTH_MSG) { this.drop(c); return; }
     let m;
     try { m = JSON.parse(text); } catch (e) { return; }
     if (!m || typeof m !== 'object') return;

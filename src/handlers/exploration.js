@@ -14,7 +14,11 @@ module.exports = function registerExplorationHandlers(router, ctx) {
   });
 
   router.on('Scan', (e) => {
-    session.exploration.scans += 1;
+    // AutoScan y Detailed del mismo cuerpo son dos eventos: el contador cuenta cuerpos, no eventos
+    const seen = session.exploration.scannedBodies || (session.exploration.scannedBodies = new Set());
+    const key = e.BodyName ? `${e.SystemAddress ?? ''}|${e.BodyID ?? ''}|${e.BodyName}` : null;
+    if (!key || !seen.has(key)) session.exploration.scans += 1;
+    if (key) seen.add(key);
     state.setMany([
       { id: defs.states.lastScannedBody.id, value: e.BodyName },
       { id: defs.states.lastScannedBodyType.id, value: e.StarType || e.PlanetClass || '' },

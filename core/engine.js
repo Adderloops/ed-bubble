@@ -18,6 +18,7 @@ const { JournalTailer, getJournalFolder } = require('../src/services/journal-tai
 const StatusReader = require('../src/services/status-reader');
 const model = require('./model');
 const derive = require('./derive');
+const bgs = require('./bgs');
 
 class JsonFileWatcher {
   constructor(file, intervalMs, onData) {
@@ -51,7 +52,10 @@ class Engine extends EventEmitter {
     this.market = new JsonFileWatcher(path.join(this.folder, 'Market.json'), 1500, (j) => { model.applyMarket(this.state, j); this.changed(); });
     this.navroute = new JsonFileWatcher(path.join(this.folder, 'NavRoute.json'), 1000, (j) => { model.applyNavRoute(this.state, j); this.changed(); });
 
-    this.tailer.on('event', (e) => { if (model.applyEvent(this.state, e)) this.changed(); });
+    this.tailer.on('event', (e) => {
+      const b = bgs.apply(this.state, e); // BGS: tu actividad por facción y la influencia de cada sistema (core/bgs.js)
+      if (model.applyEvent(this.state, e) || b) this.changed();
+    });
     this.tailer.on('file-changed', (file) => {
       this.state.connection.journal = true;
       this.state.connection.journalFile = path.basename(file);
@@ -79,6 +83,8 @@ class Engine extends EventEmitter {
       'MarketBuy', 'MarketSell', 'MiningRefined', 'EjectCargo',
       // Powerplay: méritos ganados en cada sistema (para los puntos de control del ciclo)
       'PowerplayMerits',
+      // BGS: lo que solo usa core/bgs.js (el resto de sus eventos ya está en la lista)
+      'SearchAndRescue', 'ShipTargeted', 'CommitCrime', 'ApproachSettlement', 'SupercruiseDestinationDrop', 'SupercruiseEntry',
       // CMDR: rangos, reputación, estadísticas, escuadrón y flota
       'Rank', 'Progress', 'Promotion', 'Reputation', 'Statistics', 'SquadronStartup', 'JoinedSquadron', 'LeftSquadron', 'SquadronPromotion', 'SquadronDemotion', 'KickedFromSquadron', 'DisbandedSquadron', 'StoredShips', 'ShipyardSwap', 'ShipyardBuy', 'ShipyardSell', 'SellShipOnRebuy', 'ShipyardTransfer', 'SetUserShipName',
       // Carrier
@@ -108,6 +114,9 @@ class Engine extends EventEmitter {
         if (!line || !KEEP.some((k) => line.includes(`"${k}"`))) continue;
         let e; try { e = JSON.parse(line); } catch (x) { continue; }
         if (!KEEP.includes(e.event)) continue;
+        // BGS: todas sus acciones de los diarios recientes (el tick actual y los anteriores)
+        if (bgs.EVENTS.includes(e.event)) bgs.apply(this.state, e);
+        if (bgs.ONLY_BGS.has(e.event)) { n += 1; continue; }
         // de los saltos antiguos solo interesa el control de Powerplay (no cuentan como sesión)
         // de los sistemas antiguos solo cuenta lo que queda sin vender (no los cuerpos del sistema actual)
         if (EXPLORE.has(e.event)) require('./exploration').apply(this.state, e);
@@ -156,7 +165,8 @@ class Engine extends EventEmitter {
     const put = (bucket, entry, same, cap) => {
       const list = bucket[e.StarSystem] || (bucket[e.StarSystem] = []);
       if (list.some((x) => x.at === entry.at)) return false;
-      let i = list.findIndex((x) => String(x.at) > String(entry.at));
+      const tm = (v) => { const t = Date.parse(v); return Number.isFinite(t) ? t : null; }; // EDDN y Spansh escriben la fecha distinto
+      let i = list.findIndex((x) => (tm(x.at) != null && tm(entry.at) != null ? tm(x.at) > tm(entry.at) : String(x.at) > String(entry.at)));
       if (i < 0) i = list.length;
       if (i > 0 && same(list[i - 1], entry)) return false;
       list.splice(i, 0, entry);
@@ -191,6 +201,14 @@ class Engine extends EventEmitter {
     }
     if (n) this.changed();
   }
+
+  /** BGS: ticks conocidos, tu facción, lo excluido del informe y lo anotado a mano (ver core/bgs.js). */
+  setBgsTicks(list) { bgs.setTicks(this.state, list); this.changed(); }
+  addBgsTick(iso) { const n = bgs.addTick(this.state, iso); if (n) this.changed(); return n; }
+  setBgsMy(name) { bgs.setMy(this.state, name); this.changed(); }
+  setBgsExclude(list) { bgs.setExclude(this.state, list); this.changed(); }
+  setBgsManual(list) { bgs.setManual(this.state, list); this.changed(); }
+  bgsView() { return bgs.view(this.state); }
 
   /** Ruta de comercio de Spansh (o null para quitarla). */
   setTradeRoute(r) { this.state.tradeRoute = r || null; this.changed(); }

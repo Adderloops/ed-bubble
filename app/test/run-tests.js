@@ -239,6 +239,22 @@ testAsync('dónde comprar: pide a Spansh el material con stock mínimo y platafo
   sp.setFetch((...a) => fetch(...a));
 });
 
+testAsync('dónde comprar con varias mercancías: una condición por mercancía y solo estaciones que venden todas', async () => {
+  const sp = require('../../core/spansh');
+  let sent = null;
+  sp.setFetch(async (url, opts) => { sent = { url, body: JSON.parse(opts.body) }; return { ok: true, json: async () => ({ results: [
+    { name: 'Todo', system_name: 'A', type: 'Coriolis Starport', distance: 5, market: [{ commodity: 'Steel', supply: 900, buy_price: 3000 }, { commodity: 'Titanium', supply: 500, buy_price: 1200 }] },
+    { name: 'Solo acero', system_name: 'B', type: 'Coriolis Starport', distance: 6, market: [{ commodity: 'Steel', supply: 900, buy_price: 3000 }] },
+    { name: 'Poco titanio', system_name: 'C', type: 'Coriolis Starport', distance: 7, market: [{ commodity: 'Steel', supply: 900, buy_price: 3000 }, { commodity: 'titanium', supply: 10, buy_price: 1200 }] }] }) }; });
+  const l = await sp.markets({ commodities: ['Steel', 'Titanium', 'Steel'], reference: 'Aquí-multi', minSupply: 100 });
+  assert.strictEqual(sent.body.filters.market.length, 2);
+  assert.deepStrictEqual(sent.body.filters.market.map((m) => m.name), ['Steel', 'Titanium']);
+  assert.strictEqual(sent.body.size, 100);
+  assert.deepStrictEqual(l.map((x) => x.station), ['Todo']);
+  assert.deepStrictEqual(l[0].items, [{ name: 'Steel', supply: 900, price: 3000 }, { name: 'Titanium', supply: 500, price: 1200 }]);
+  sp.setFetch((...a) => fetch(...a));
+});
+
 // ---- Trazar ruta: con un juego simulado (teclas falsas y estado que reacciona) ----
 const plot = require('../../core/plot');
 function fakeGame({ confirm = true, loseFocusAt = null } = {}) {
@@ -618,11 +634,24 @@ test('plataformas: mapa de puertos estelares (línea, profundidad, tamaño) y co
   assert.strictEqual(pads.padHour('Coriolis', 9), 8);
   assert.strictEqual(pads.padHour('Coriolis', 25), 0);
   assert.strictEqual(pads.padHour('Coriolis', 27), 1);
-  assert.deepStrictEqual(pads.padInfo('Coriolis', 29), { hour: 1, depth: 3, size: 'S', source: 'mapa' });
+  assert.deepStrictEqual(pads.padInfo('Coriolis', 29), { hour: 1, depth: 3, size: 'M', source: 'mapa' });
+  // mapa de GrenadianAngel: 9 L, 18 M, 18 S; la 2 es L en la segunda fila; la 3, pequeña en el anillo interior
+  const sizes = Object.keys(pads.STARPORT).map((n) => pads.padInfo('Coriolis', n).size);
+  assert.deepStrictEqual(['L', 'M', 'S'].map((z) => sizes.filter((x) => x === z).length), [9, 18, 18]);
+  assert.deepStrictEqual(pads.padInfo('Coriolis', 2), { hour: 6, depth: 1, size: 'L', source: 'mapa' });
+  assert.deepStrictEqual(pads.padInfo('Ocellus', 3), { hour: 6, depth: 3, size: 'S', source: 'mapa' });
+  assert.deepStrictEqual(pads.padInfo('Orbis', 40), { hour: 4, depth: 3, size: 'L', source: 'mapa' });
   assert.strictEqual(pads.padInfo('Orbis', 1).hour, 6); // la 1, bajo la ranura
+  assert.deepStrictEqual(pads.padInfo('AsteroidBase', 2), { hour: 6, depth: null, size: null, source: 'comprobada' }); // Bogdanov's Folly
+  assert.strictEqual(pads.padInfo('AsteroidBase', 5), null); // sin comprobar: sin esquema
   assert.strictEqual(pads.padInfo('Bernal', 24).hour, 0); // la 24, encima
   assert.strictEqual(pads.padHour('Dodec', 32), 8);
-  assert.strictEqual(pads.padInfo('Dodec', 5).source, 'regla');
+  // Dodec: hora del mapa de puertos estelares, sin profundidad ni tamaño (Cleopatra Vista, 2026-12-04)
+  assert.deepStrictEqual(pads.padInfo('Dodec', 2), { hour: 6, depth: null, size: null, source: 'mapa' });
+  assert.strictEqual(pads.padHour('Dodec', 24), 0);
+  assert.strictEqual(pads.padHour('Dodec', 40), 4);
+  assert.strictEqual(pads.padInfo('Dodec', 5).source, 'mapa');
+  assert.strictEqual(pads.padInfo('Dodec', 46).source, 'regla');
   assert.strictEqual(pads.padHour('Orbis', 0), null);
 });
 
@@ -846,10 +875,24 @@ test('exobiología: posición de cada muestra, distancia mínima por género y s
   assert.strictEqual(require('../../core/exobio').colonyRange('$Codex_Ent_Osseus_Genus_Name;'), 800);
 });
 
-test('exobiología: nombres de especie sin repetir el género (Sinuous Tubers, Anemone)', () => {
+test('#49 exobiología: nombres de especie sin repetir el género (Sinuous Tubers, Anemone)', () => {
   const bp = require('../../core/biopredict');
-  const all = bp.predict({ planetClass: 'Rocky body', body: 'Rocky', atmosType: 'None', temp: 300, pressure: 0, gravity: 0.2, volcanism: 'Minor Rocky Magma', regions: ['TubersBatch'] }, {});
-  for (const p of all) assert.ok(!/(\b\w+ \w+ \w+)\s+\1/.test(p.species) && !/Tubers .*Tubers/.test(p.species), `nombre repetido: ${p.species}`);
+  // propiedades con los nombres que lee predict() (los de bodyProps)
+  const props = { PlanetClass: 'Rocky body', SurfaceGravity: 0.2, SurfaceTemperature: 300, SurfacePressure: 0, AtmosphereType: 'None', Atmosphere: '', Volcanism: 'minor rocky magma volcanism', Region: '18', Star: ['F'], PrimaryStar: 'F', DistanceFromArrivalLS: 500 };
+  const all = bp.predict(props, {});
+  const names = all.map((p) => p.species);
+  assert.ok(names.includes('Roseum Brain Tree'), `Brain Trees: ${names}`);
+  assert.ok(names.includes('Roseum Sinuous Tubers') && names.includes('Bark Mounds'));
+  for (const p of all) assert.ok(!/Brain Trees /.test(p.species) && !/(\b\w+ \w+ \w+)\s+\1/.test(p.species) && !/Tubers .*Tubers/.test(p.species), `nombre repetido: ${p.species}`);
+  // especie ya muestreada: se indexa por el género real (de varias palabras) y filtra solo ese género
+  const f = bp.predict(props, { species: { 'Brain Trees': 'Gypseeum Brain Tree' } });
+  const fb = f.filter((p) => p.genus === 'Brain Trees').map((p) => p.species);
+  assert.deepStrictEqual(fb, ['Gypseeum Brain Tree'], `filtrado por especie: ${fb}`);
+  assert.ok(f.some((p) => p.genus === 'Bark Mounds'), 'los demás géneros no se tocan');
+  assert.ok(f.length < all.length, 'el filtro quita especies');
+  // especie de una palabra: lleva el género delante
+  const co2 = bp.predict({ PlanetClass: 'Rocky body', SurfaceGravity: 0.15, SurfaceTemperature: 180, SurfacePressure: 0.015, Atmosphere: 'thin carbon dioxide', AtmosphereType: 'CarbonDioxide', AtmosphereComposition: { CarbonDioxide: 100 }, Materials: { iron: 20 }, Region: '18', Star: ['F'],PrimaryStar: 'F', DistanceFromArrivalLS: 500 }, {});
+  assert.ok(co2.some((p) => /^Bacterium \w+$/.test(p.species)), `Bacterium con nombre completo: ${co2.map((p) => p.species)}`);
 });
 
 test('minería: las zonas de minería del escaneo se cuentan con la misma clave que Spansh', () => {
@@ -1098,7 +1141,7 @@ test('#30: Spansh da como construcción un puerto ya terminado: sin «Constructi
     { name: "Orbital Construction Site: Sisters' Pride", type: 'Space Construction Depot', has_market: true, large_pads: 0, medium_pads: 11, services: ['Dock', 'Market', 'Construction Services'] },
   ] });
   const w = y.stations.find((x) => x.name === 'Watson Munitions Hub');
-  assert.strictEqual(w.label, 'Estación de superficie'); assert.strictEqual(w.type, null); assert.strictEqual(w.pad, 'L');
+  assert.strictEqual(w.label, 'Asentamiento'); assert.strictEqual(w.type, null); assert.strictEqual(w.pad, null);
   const p = y.stations.find((x) => /Sisters/.test(x.name));
   assert.strictEqual(p.label, 'Construcción orbital'); assert.strictEqual(p.type, 'Space Construction Depot');
   // en las búsquedas de estaciones los servicios llegan como { name }
@@ -1126,6 +1169,392 @@ test('Órbita: la brújula apunta al puerto o asentamiento que tienes fijado en 
   v = d.view(s); assert.strictEqual(v.navTarget.kind, 'manual');
   st(undefined);
   v = d.view(s); assert.strictEqual(v.navTarget.kind, 'manual');
+  // manda lo último: destino del juego fijado y luego coordenadas pegadas (y al revés)
+  const stT = (dest, ts) => m.applyStatus(s, { timestamp: ts, Flags: 0, Flags2: 0, Latitude: -50, Longitude: -40, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury', Destination: dest }, require('../../src/services/status-reader').decode({ Flags: 0, Flags2: 0, Latitude: -50, Longitude: -40, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury' }));
+  stT({ System: 10477373803, Body: 3, Name: 'Walz Depot' }, '2026-12-02T10:00:00Z');
+  s.surfaceTarget = { lat: 10, lon: 10, body: 'Mercury', at: '2026-12-02T10:05:00.000Z' };
+  stT({ System: 10477373803, Body: 3, Name: 'Walz Depot' }, '2026-12-02T10:06:00Z'); // mismo destino: no cuenta como nuevo
+  v = d.view(s); assert.strictEqual(v.navTarget.kind, 'manual'); assert.strictEqual(v.navTarget.game, 'Walz Depot');
+  stT({ System: 10477373803, Body: 3, Name: 'Otro sitio' }, '2026-12-02T10:07:00Z');
+  stT({ System: 10477373803, Body: 3, Name: 'Walz Depot' }, '2026-12-02T10:08:00Z'); // vuelves a fijarlo en el juego
+  v = d.view(s); assert.strictEqual(v.navTarget.kind, 'game');
+});
+
+test('Órbita → Vuelo: a 7,5 km del puerto o asentamiento fijado en el juego cambia a Vuelo para pedir atraque', () => {
+  const m = require('../../core/model'); const d = require('../../core/derive');
+  const SR = require('../../src/services/status-reader');
+  const s = m.createState();
+  m.applyEvent(s, { timestamp: '2026-11-30T16:00:00Z', event: 'FSDJump', StarSystem: 'Sol', SystemAddress: 10477373803, StarPos: [0, 0, 0] });
+  s.exploration.spansh = { address: 10477373803, bodies: [{ name: 'Mercury', bodyId: 3, stations: [{ name: 'Walz Depot', latitude: -50.540871, longitude: -41.765411 }] }] };
+  const LL = 0x200000; // HasLatLong
+  const st = (lat, lon, alt, dest, flags = LL) => { const raw = { Flags: flags, Flags2: 0, Latitude: lat, Longitude: lon, Altitude: alt, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury', Destination: dest }; m.applyStatus(s, raw, SR.decode(raw)); };
+  const walz = { System: 10477373803, Body: 3, Name: 'Walz Depot' };
+  st(-50, -40, 3000, walz);
+  assert.strictEqual(d.view(s).mode.key, 'orbit'); // a decenas de km
+  st(-50.53, -41.76, 3000, walz);
+  let v = d.view(s); assert.strictEqual(v.mode.key, 'dockrange'); assert.strictEqual(v.mode.section, 'vuelo'); assert.ok(v.mode.distance < 7500);
+  st(-50.53, -41.76, 9000, walz); // muy alto: aún no
+  assert.strictEqual(d.view(s).mode.key, 'orbit');
+  st(-50.53, -41.76, 3000, undefined); // sin destino en el juego (coordenadas pegadas no cuentan)
+  assert.strictEqual(d.view(s).mode.key, 'orbit');
+  st(-50.53, -41.76, 3000, walz, LL | 0x10); // en supercrucero no
+  assert.notStrictEqual(d.view(s).mode.key, 'dockrange');
+});
+
+test('#33: evadir una interdicción y salir del supercrucero en una estación no lleva a Combate', () => {
+  const m = require('../../core/model'); const d = require('../../core/derive');
+  const SR = require('../../src/services/status-reader');
+  const s = m.createState();
+  m.applyEvent(s, { timestamp: '2026-12-02T18:02:52Z', event: 'FSDJump', StarSystem: 'Pegasi Sector IH-V c2-28', SystemAddress: 7780098314962, StarPos: [0, 0, 0] });
+  m.applyEvent(s, { timestamp: '2026-12-02T18:05:50Z', event: 'EscapeInterdiction', Interdictor: 'Raskol', IsPlayer: false });
+  m.applyEvent(s, { timestamp: '2026-12-02T18:06:18Z', event: 'SupercruiseExit', StarSystem: 'Pegasi Sector IH-V c2-28', SystemAddress: 7780098314962, Body: "Macgregor's Progress", BodyType: 'Station' });
+  const raw = { timestamp: '2026-12-02T18:06:30Z', Flags: 0x01000008, Flags2: 0 };
+  m.applyStatus(s, raw, SR.decode(raw));
+  s.status.timestamp = raw.timestamp; // el modo mide «hace poco» con la hora del Status
+  assert.strictEqual(d.view(s).mode.section, 'vuelo');
+  // si te someten (o pierdes) la interdicción, sí cuenta
+  m.applyEvent(s, { timestamp: '2026-12-02T18:06:20Z', event: 'Interdicted', Submitted: true, Interdictor: 'Raskol', IsPlayer: false });
+  assert.strictEqual(d.view(s).mode.section, 'combate');
+});
+
+test('Atraque a tiro: al salir del supercrucero junto a una estación orbital, Vuelo y el botón «Solicitar atraque» se mueve', () => {
+  const m = require('../../core/model'); const d = require('../../core/derive');
+  const SR = require('../../src/services/status-reader');
+  const s = m.createState();
+  const now = new Date().toISOString();
+  m.applyEvent(s, { timestamp: now, event: 'FSDJump', StarSystem: 'Pegasi Sector IH-V c2-28', SystemAddress: 7780098314962, StarPos: [0, 0, 0] });
+  const flight = () => { const raw = { Flags: 0x01000008, Flags2: 0 }; m.applyStatus(s, raw, SR.decode(raw)); };
+  m.applyEvent(s, { timestamp: now, event: 'SupercruiseExit', StarSystem: 'Pegasi Sector IH-V c2-28', Body: "Macgregor's Progress", BodyType: 'Station' });
+  flight();
+  let v = d.view(s); assert.strictEqual(v.mode.key, 'dockrange'); assert.strictEqual(v.mode.target, "Macgregor's Progress"); assert.strictEqual(v.mode.distance, null);
+  // denegado por distancia: ya no
+  m.applyEvent(s, { timestamp: now, event: 'DockingDenied', StationName: "Macgregor's Progress", Reason: 'Distance' });
+  assert.notStrictEqual(d.view(s).mode.key, 'dockrange');
+  // salir junto a un planeta no cuenta; junto a una estación otra vez sí, y al conceder el atraque pasa a «approach»
+  m.applyEvent(s, { timestamp: now, event: 'SupercruiseExit', Body: 'Pegasi Sector IH-V c2-28 A 1', BodyType: 'Planet' });
+  assert.notStrictEqual(d.view(s).mode.key, 'dockrange');
+  m.applyEvent(s, { timestamp: now, event: 'SupercruiseExit', Body: "Macgregor's Progress", BodyType: 'Station' });
+  assert.strictEqual(d.view(s).mode.key, 'dockrange');
+  m.applyEvent(s, { timestamp: now, event: 'DockingGranted', StationName: "Macgregor's Progress", StationType: 'Coriolis', LandingPad: 12 });
+  assert.strictEqual(d.view(s).mode.key, 'approach');
+  // atracado y luego despegado: nada que avisar
+  m.applyEvent(s, { timestamp: now, event: 'Docked', StationName: "Macgregor's Progress", StationType: 'Coriolis' });
+  m.applyEvent(s, { timestamp: now, event: 'Undocked', StationName: "Macgregor's Progress" });
+  flight();
+  assert.notStrictEqual(d.view(s).mode.key, 'dockrange');
+  // un aviso viejo (más de 10 min) no cuenta
+  m.applyEvent(s, { timestamp: new Date(Date.now() - 11 * 60000).toISOString(), event: 'SupercruiseExit', Body: "Macgregor's Progress", BodyType: 'Station' });
+  assert.notStrictEqual(d.view(s).mode.key, 'dockrange');
+});
+
+test('#63: el aviso de estación orbital se limpia al morir, cambiar de sesión, relogar, saltar en carrier y cerrar el juego', () => {
+  const m = require('../../core/model');
+  const now = new Date().toISOString();
+  for (const e of [{ event: 'Died' }, { event: 'LoadGame', Commander: 'X' }, { event: 'Location', StarSystem: 'Y', SystemAddress: 2, Docked: false }, { event: 'CarrierJump', StarSystem: 'Y', SystemAddress: 2 }, { event: 'Shutdown' }, { event: 'Touchdown', Body: 'P', Latitude: 1, Longitude: 1 }]) {
+    const s = m.createState();
+    m.applyEvent(s, { timestamp: now, event: 'SupercruiseExit', Body: 'Stn', BodyType: 'Station' });
+    assert.ok(s.stationRange, 'antes');
+    m.applyEvent(s, { timestamp: now, ...e });
+    assert.strictEqual(s.stationRange, null, e.event);
+  }
+});
+
+test('#63: atraque denegado por distancia solo limpia el aviso si habla de la misma estación', () => {
+  const m = require('../../core/model');
+  const now = new Date().toISOString();
+  const s = m.createState();
+  m.applyEvent(s, { timestamp: now, event: 'SupercruiseExit', Body: 'Alfa Station', BodyType: 'Station' });
+  m.applyEvent(s, { timestamp: now, event: 'DockingDenied', StationName: 'Otra Estacion', Reason: 'Distance' });
+  assert.ok(s.stationRange, 'otra estación: se mantiene');
+  m.applyEvent(s, { timestamp: now, event: 'DockingDenied', StationName: 'Alfa Station', Reason: 'NoSpace' });
+  assert.ok(s.stationRange, 'otro motivo: se mantiene');
+  m.applyEvent(s, { timestamp: now, event: 'DockingDenied', StationName: 'alfa station', Reason: 'Distance' });
+  assert.strictEqual(s.stationRange, null);
+});
+
+test('#63: estación orbital en órbita baja de un planeta (con coordenadas) también da «a distancia de atraque»', () => {
+  const m = require('../../core/model'); const d = require('../../core/derive');
+  const SR = require('../../src/services/status-reader');
+  const s = m.createState();
+  const now = new Date().toISOString();
+  m.applyEvent(s, { timestamp: now, event: 'FSDJump', StarSystem: 'Sol', SystemAddress: 10477373803, StarPos: [0, 0, 0] });
+  m.applyEvent(s, { timestamp: now, event: 'SupercruiseExit', Body: 'Orbital Stn', BodyType: 'Station' });
+  const raw = { Flags: 0x200000, Flags2: 0, Latitude: 10, Longitude: 10, Altitude: 400000, Heading: 0, PlanetRadius: 2440000, BodyName: 'Mercury' };
+  m.applyStatus(s, raw, SR.decode(raw));
+  const v = d.view(s); assert.strictEqual(v.mode.key, 'dockrange'); assert.strictEqual(v.mode.distance, null);
+});
+
+test('#63: histéresis de la distancia de atraque: entra a 7,5 km y no sale hasta 9 km', () => {
+  const m = require('../../core/model'); const d = require('../../core/derive');
+  const SR = require('../../src/services/status-reader');
+  const s = m.createState();
+  m.applyEvent(s, { timestamp: '2026-11-30T16:00:00Z', event: 'FSDJump', StarSystem: 'Sol', SystemAddress: 10477373803, StarPos: [0, 0, 0] });
+  s.exploration.spansh = { address: 10477373803, bodies: [{ name: 'Mercury', bodyId: 3, stations: [{ name: 'Walz Depot', latitude: -50.540871, longitude: -41.765411 }] }] };
+  const walz = { System: 10477373803, Body: 3, Name: 'Walz Depot' };
+  const at = (alt) => { const raw = { Flags: 0x200000, Flags2: 0, Latitude: -50.53, Longitude: -41.76, Altitude: alt, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury', Destination: walz }; m.applyStatus(s, raw, SR.decode(raw)); return d.view(s).mode.key; };
+  const seq = [[8000, 'orbit'], [7400, 'dockrange'], [7600, 'dockrange'], [7400, 'dockrange'], [8900, 'dockrange'], [9200, 'orbit'], [8000, 'orbit'], [7600, 'orbit'], [7400, 'dockrange'], [7700, 'dockrange'], [9500, 'orbit']];
+  for (const [alt, want] of seq) assert.strictEqual(at(alt), want, 'altitud ' + alt);
+  // cambiar de destino no arrastra la histéresis al nuevo
+  s.exploration.spansh.bodies[0].stations.push({ name: 'Otro', latitude: -50.54, longitude: -41.76 });
+  at(7400); // dentro de Walz
+  const raw = { Flags: 0x200000, Flags2: 0, Latitude: -50.53, Longitude: -41.76, Altitude: 8000, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury', Destination: { System: 10477373803, Body: 3, Name: 'Otro' } };
+  m.applyStatus(s, raw, SR.decode(raw)); assert.strictEqual(d.view(s).mode.key, 'orbit');
+});
+
+test('#67: salir del supercrucero a 9 km no activa «a distancia de atraque» (ni el tilt) hasta bajar de 7,5 km', () => {
+  const m = require('../../core/model'); const d = require('../../core/derive');
+  const SR = require('../../src/services/status-reader');
+  const s = m.createState();
+  m.applyEvent(s, { timestamp: '2026-11-30T16:00:00Z', event: 'FSDJump', StarSystem: 'Sol', SystemAddress: 10477373803, StarPos: [0, 0, 0] });
+  s.exploration.spansh = { address: 10477373803, bodies: [{ name: 'Mercury', bodyId: 3, stations: [{ name: 'Walz Depot', latitude: -50.540871, longitude: -41.765411 }] }] };
+  const walz = { System: 10477373803, Body: 3, Name: 'Walz Depot' };
+  const st = (flags, alt) => { const raw = { Flags: flags, Flags2: 0, Latitude: -50.53, Longitude: -41.76, Altitude: alt, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury', Destination: walz }; m.applyStatus(s, raw, SR.decode(raw)); return d.view(s).mode; };
+  const SC = 0x10, LL = 0x200000;
+  // en supercrucero a menos de 7,5 km no se arrastra la histéresis (antes dockNear se guardaba también en supercrucero)
+  assert.notStrictEqual(st(SC | LL, 7000).key, 'dockrange');
+  assert.strictEqual(s.dockNear, null);
+  // te sueltan a 8,8 km: sigue siendo Órbita (antes: dockrange con el límite de 9 km)
+  assert.strictEqual(st(LL, 8800).key, 'orbit');
+  assert.strictEqual(st(LL, 8800).key, 'orbit');
+  // dentro de 7,5 km sí, con distancia conocida (es lo que activa el tilt)
+  const m1 = st(LL, 7400); assert.strictEqual(m1.key, 'dockrange'); assert.ok(m1.distance != null && m1.distance < 7500);
+  // el tilt del botón solo con distancia conocida: la estación orbital (distancia null) no lo activa
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+  assert.ok(/v\.mode\.key === 'dockrange' && v\.mode\.distance != null && !a\.dis \? ' armed in-range'/.test(src));
+  const o = m.createState();
+  m.applyEvent(o, { timestamp: new Date().toISOString(), event: 'SupercruiseExit', StarSystem: 'Sol', Body: 'Coriolis X', BodyType: 'Station' });
+  const raw = { Flags: 0x01000008, Flags2: 0 }; m.applyStatus(o, raw, SR.decode(raw));
+  const mo = d.view(o).mode; assert.strictEqual(mo.key, 'dockrange'); assert.strictEqual(mo.distance, null);
+});
+
+test('#63: sin cuerpo conocido del destino no se da por mismo cuerpo (surfaceNav)', () => {
+  const geo = require('../../core/geo');
+  const S = { latitude: 0, longitude: 0, heading: 0, planetRadius: 1000000, bodyName: 'A 1' };
+  assert.strictEqual(geo.surfaceNav(S, { lat: 0, lon: 1, body: null }), null);
+  assert.strictEqual(geo.surfaceNav(S, { lat: 0, lon: 1 }), null);
+  assert.strictEqual(geo.surfaceNav(S, { lat: 0, lon: 1, body: 'A 1' }).sameBody, true);
+  assert.strictEqual(geo.surfaceNav(S, { lat: 0, lon: 1, body: 'B 2' }).sameBody, false);
+});
+
+/* Decodificador QR mínimo e independiente de core/qr.js (tablas del estándar ISO/IEC 18004, nivel M, modo byte):
+ * lee el formato (con BCH) de las dos copias, quita la máscara, recorre el zigzag, desentrelaza los bloques, comprueba los
+ * síndromes de Reed-Solomon (todos 0) y devuelve el texto. Lanza un Error si algo no cuadra. */
+function qrDecode(q) {
+  const TABLE = { 1: [26, [[1, 26, 16]]], 2: [44, [[1, 44, 28]]], 3: [70, [[1, 70, 44]]], 4: [100, [[2, 50, 32]]], 5: [134, [[2, 67, 43]]], 6: [172, [[4, 43, 27]]], 7: [196, [[4, 49, 31]]], 8: [242, [[2, 60, 38], [2, 61, 39]]], 9: [292, [[3, 58, 36], [2, 59, 37]]], 10: [346, [[4, 69, 43], [1, 70, 44]]] };
+  const ALIGN = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34], 7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50] };
+  const EXP = new Array(512); const LOG = new Array(256); let gx = 1;
+  for (let i = 0; i < 255; i++) { EXP[i] = gx; LOG[gx] = i; gx <<= 1; if (gx & 256) gx ^= 0x11d; }
+  for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+  const mul = (x, y) => (x && y ? EXP[LOG[x] + LOG[y]] : 0);
+  const syndromesZero = (cw, n) => { for (let i = 0; i < n; i++) { let s = 0; for (const c of cw) s = mul(s, EXP[i]) ^ c; if (s) return false; } return true; };
+  const bchFormat = (d) => { let r = d << 10; for (let i = 14; i >= 10; i--) if ((r >> i) & 1) r ^= 0x537 << (i - 10); return ((d << 10) | r) ^ 0x5412; };
+  const bchVersion = (v) => { let r = v << 12; for (let i = 17; i >= 12; i--) if ((r >> i) & 1) r ^= 0x1f25 << (i - 12); return (v << 12) | r; };
+  const { size, modules: m, version: v } = q;
+  if (!TABLE[v] || size !== 17 + 4 * v) throw new Error('tamaño');
+  const g = (x, y) => (m[y][x] ? 1 : 0);
+  const fn = Array.from({ length: size }, () => Array(size).fill(0));
+  const rect = (x0, y0, w, h) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (x >= 0 && y >= 0 && x < size && y < size) fn[y][x] = 1; };
+  rect(0, 0, 9, 9); rect(size - 8, 0, 8, 9); rect(0, size - 8, 9, 8);
+  for (let i = 0; i < size; i++) { fn[6][i] = 1; fn[i][6] = 1; }
+  const al = ALIGN[v]; const lastA = al[al.length - 1];
+  const alignCentres = []; for (const cy of al) for (const cx of al) { if ((cx === 6 && cy === 6) || (cx === 6 && cy === lastA) || (cy === 6 && cx === lastA)) continue; alignCentres.push([cx, cy]); rect(cx - 2, cy - 2, 5, 5); }
+  if (v >= 7) { rect(size - 11, 0, 3, 6); rect(0, size - 11, 6, 3); }
+  for (const [cx, cy] of alignCentres) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (g(cx + dx, cy + dy) !== (Math.max(Math.abs(dx), Math.abs(dy)) === 1 ? 0 : 1)) throw new Error('patrón de alineación');
+  for (const [ox, oy] of [[0, 0], [size - 7, 0], [0, size - 7]]) for (let dy = 0; dy < 7; dy++) for (let dx = 0; dx < 7; dx++) if (g(ox + dx, oy + dy) !== (Math.max(Math.abs(dx - 3), Math.abs(dy - 3)) === 2 ? 0 : 1)) throw new Error('patrón de posición');
+  for (let i = 8; i < size - 8; i++) if (g(i, 6) !== (i % 2 === 0 ? 1 : 0) || g(6, i) !== (i % 2 === 0 ? 1 : 0)) throw new Error('sincronía');
+  if (!g(8, size - 8)) throw new Error('módulo oscuro');
+  const f1 = []; for (let i = 0; i <= 5; i++) f1[i] = g(8, i); f1[6] = g(8, 7); f1[7] = g(8, 8); f1[8] = g(7, 8); for (let i = 9; i < 15; i++) f1[i] = g(14 - i, 8);
+  const f2 = []; for (let i = 0; i < 8; i++) f2[i] = g(size - 1 - i, 8); for (let i = 8; i < 15; i++) f2[i] = g(8, size - 15 + i);
+  const val = (arr) => arr.reduce((s, b, i) => s | (b << i), 0);
+  if (val(f1) !== val(f2)) throw new Error('las dos copias del formato difieren');
+  let mask = -1;
+  for (let ec = 0; ec < 4; ec++) for (let mk = 0; mk < 8; mk++) if (bchFormat((ec << 3) | mk) === val(f1)) { if (ec !== 0) throw new Error('nivel de corrección ' + ec); mask = mk; }
+  if (mask < 0) throw new Error('formato (BCH) no válido');
+  if (v >= 7) {
+    let r1 = 0; let r2 = 0;
+    for (let i = 0; i < 18; i++) { r1 |= g(size - 11 + (i % 3), Math.floor(i / 3)) << i; r2 |= g(Math.floor(i / 3), size - 11 + (i % 3)) << i; }
+    if (r1 !== bchVersion(v) || r2 !== bchVersion(v)) throw new Error('información de versión');
+  }
+  const MASK = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x) => x % 3 === 0, (x, y) => (x + y) % 3 === 0, (x, y) => ((y >> 1) + Math.floor(x / 3)) % 2 === 0, (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0, (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0, (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0][mask];
+  const bits = []; let up = true;
+  for (let col = size - 1; col > 0; col -= 2) {
+    if (col === 6) col--;
+    for (let k = 0; k < size; k++) { const y = up ? size - 1 - k : k; for (const x of [col, col - 1]) { if (!fn[y][x]) bits.push(g(x, y) ^ (MASK(x, y) ? 1 : 0)); } }
+    up = !up;
+  }
+  const [total, groups] = TABLE[v];
+  if (bits.length < total * 8 || bits.length - total * 8 > 7) throw new Error('cantidad de bits ' + bits.length);
+  const cw = []; for (let i = 0; i < total; i++) { let b = 0; for (let j = 0; j < 8; j++) b = (b << 1) | bits[i * 8 + j]; cw.push(b); }
+  const blocks = []; for (const [n, tt, d] of groups) for (let i = 0; i < n; i++) blocks.push({ t: tt, d, data: [], ecc: [] });
+  const maxD = Math.max(...blocks.map((b) => b.d)); let p = 0;
+  for (let i = 0; i < maxD; i++) for (const b of blocks) if (i < b.d) b.data.push(cw[p++]);
+  const ne = blocks[0].t - blocks[0].d;
+  for (let i = 0; i < ne; i++) for (const b of blocks) b.ecc.push(cw[p++]);
+  for (const b of blocks) if (!syndromesZero(b.data.concat(b.ecc), ne)) throw new Error('síndromes de Reed-Solomon distintos de 0');
+  const data = [].concat(...blocks.map((b) => b.data));
+  let bp = 0; const rd = (n) => { let r = 0; for (let i = 0; i < n; i++) { r = (r << 1) | ((data[bp >> 3] >> (7 - (bp & 7))) & 1); bp++; } return r; };
+  if (rd(4) !== 4) throw new Error('modo no es byte');
+  const len = rd(v < 10 ? 8 : 16); const out = []; for (let i = 0; i < len; i++) out.push(rd(8));
+  if (rd(4) !== 0) throw new Error('terminador');
+  while (bp & 7) if (rd(1)) throw new Error('relleno de bits');
+  let pad = 0xec; while (bp < data.length * 8) { if (rd(8) !== pad) throw new Error('bytes de relleno'); pad ^= 0xec ^ 0x11; }
+  return { text: Buffer.from(out).toString('utf8'), mask, version: v };
+}
+
+test('#64: QR de la tablet: se decodifica de verdad (formato BCH, máscara, zigzag, desentrelazado, Reed-Solomon y texto)', () => {
+  const qr = require('../../core/qr');
+  const urls = ['http://192.168.1.50:8742/#pin=12345678', 'http://192.168.1.34:8742/#pin=12345678', 'http://[2a0c:5a80:1234:5678:abcd:ef01:2345:6789]:8742/#pin=12345678',
+    'http://[fe80::1]:8742/#pin=12345678', 'http://mi-pc-con-nombre-largo.local:8742/r/#pin=12345678&x=' + 'abcdefghij'.repeat(12)];
+  for (const url of urls) {
+    const q = qr.encode(url);
+    assert.strictEqual(q.size, q.version * 4 + 17);
+    const r = qrDecode(q);
+    assert.strictEqual(r.text, url); assert.strictEqual(r.mask, q.mask); assert.strictEqual(r.version, q.version);
+    assert.deepStrictEqual(qr.encode(url).modules, q.modules); // determinista
+  }
+  assert.ok(qr.encode(urls[0]).version >= 2 && qr.encode(urls[0]).version <= 4);
+  // el texto con acentos (UTF-8) también vuelve igual
+  assert.strictEqual(qrDecode(qr.encode('Estación Año ñ ✓')).text, 'Estación Año ñ ✓');
+  const svg = qr.svg(urls[0]); const n = qr.encode(urls[0]).size + 8;
+  assert.ok(svg.startsWith('<svg') && svg.includes(`viewBox="0 0 ${n} ${n}"`) && svg.includes('fill="#fff"'));
+});
+
+test('#64: QR: capacidad (modo byte, nivel M) en cada versión, y todas las longitudes 1..213 se decodifican', () => {
+  const qr = require('../../core/qr');
+  for (const [len, ver] of [[14, 1], [15, 2], [26, 2], [27, 3], [42, 3], [43, 4], [62, 4], [213, 10]]) assert.strictEqual(qr.encode('a'.repeat(len)).version, ver, len + ' bytes');
+  assert.throws(() => qr.encode('a'.repeat(214)), /demasiado largo/);
+  assert.throws(() => qr.encode('é'.repeat(107))); // 214 bytes en UTF-8
+  let seed = 12345; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed; };
+  for (let n = 1; n <= 213; n++) {
+    let s = ''; while (s.length < n) s += String.fromCharCode(32 + (rnd() % 95));
+    const q = qr.encode(s); const r = qrDecode(q);
+    assert.strictEqual(r.text, s, 'longitud ' + n); assert.strictEqual(r.mask, q.mask);
+  }
+});
+
+test('#66: IP del QR: la LAN de casa va antes que VPN, máquinas virtuales, Bluetooth y hotspot (listas de interfaces simuladas)', () => {
+  const { rankAddresses } = require('../../core/lan');
+  const I = (address, extra = {}) => ({ address, family: 'IPv4', internal: false, ...extra });
+  const first = (ifaces) => rankAddresses(ifaces).map((x) => x.address);
+  // Windows típico: VPN y máquinas virtuales con prefijo 192.168 o 10 que antes ganaban
+  assert.deepStrictEqual(first({
+    'Radmin VPN': [I('26.10.20.30')], 'OpenVPN TAP-Windows6': [I('10.8.0.2')], 'vEthernet (WSL)': [I('172.20.0.1')], 'VMware Network Adapter VMnet1': [I('192.168.40.1')],
+    'Bluetooth Network Connection': [I('192.168.44.2')], 'Conexión de área local* 10': [I('192.168.137.1')], 'ProtonVPN': [I('10.2.0.2')], 'NordLynx': [I('10.5.0.2')], 'Wi-Fi': [I('192.168.1.34')],
+    Loopback: [I('127.0.0.1', { internal: true })], Auto: [I('169.254.3.4')], v6: [{ address: 'fe80::1', family: 'IPv6', internal: false }],
+  })[0], '192.168.1.34');
+  // la LAN real sigue primero aunque sea 10.x o 172.x, y entre varias reales manda 192.168 > 10 > 172
+  assert.deepStrictEqual(first({ Ethernet: [I('10.0.0.5')], 'Wi-Fi': [I('192.168.1.34')], 'Ethernet 2': [I('172.16.4.4')] }), ['192.168.1.34', '10.0.0.5', '172.16.4.4']);
+  assert.strictEqual(first({ 'Ethernet 3': [I('10.0.0.5')], 'WireGuard tunnel': [I('192.168.9.2')] })[0], '10.0.0.5');
+  assert.strictEqual(first({ Ethernet: [I('192.168.137.1')], 'Wi-Fi': [I('10.0.0.5')] })[0], '10.0.0.5'); // hotspot de Windows
+  assert.strictEqual(first({ Tailscale: [I('100.101.2.3')], Ethernet: [I('172.16.0.9')] })[0], '172.16.0.9'); // 100.64/10
+  assert.strictEqual(first({ 'Local Area Connection': [I('192.168.0.7')], 'Local Area Connection* 3': [I('192.168.0.99')] })[0], '192.168.0.7'); // sin asterisco es una red real
+  // nada se descarta: si solo hay una red «virtual», sigue ofreciéndose
+  assert.deepStrictEqual(first({ 'Radmin VPN': [I('26.10.20.30')] }), ['26.10.20.30']);
+  assert.deepStrictEqual(first({}), []);
+});
+
+test('#31: obras fantasma de Spansh: se quita la que ya tiene su estación; con prefijo sigue en obras aunque lleve meses sin datos; sin prefijo ya está terminada', () => {
+  const sp = require('../../core/spansh');
+  const D = (n, d) => Date.parse(`2026-${n}T00:00:00Z`) + (d || 0);
+  const raw = [
+    { name: 'Orbital Construction Site: Cleopatra Vista', type: 'Space Construction Depot', has_market: true, services: ['Dock', 'Construction Services'] },
+    { name: 'Cleopatra Vista', type: 'Dodec Starport', has_market: true, services: ['Dock', 'Shipyard'] },
+    { name: 'Orbital Construction Site: Iida Vision', type: 'Space Construction Depot', has_market: true, services: ['Construction Services'] },
+    { name: 'Orbital Construction Site: Nueva', type: 'Space Construction Depot', has_market: true, services: ['Construction Services'] },
+    { name: 'Herzfeld Sanctuary', type: null, has_market: true, services: ['Dock', 'Construction Services'] },
+  ];
+  const times = { 'Orbital Construction Site: Cleopatra Vista': D('05-25'), 'Cleopatra Vista': D('11-30'), 'Orbital Construction Site: Iida Vision': D('06-18'), 'Orbital Construction Site: Nueva': D('11-29'), 'Herzfeld Sanctuary': D('06-07') };
+  const y = sp.normalise({ name: 'X', stations: raw }, times);
+  const by = Object.fromEntries(y.stations.map((x) => [x.name, x]));
+  assert.strictEqual(y.stations.filter((x) => /Cleopatra/.test(x.name)).length, 1);
+  assert.strictEqual(by['Cleopatra Vista'].label, 'Dodec');
+  // con prefijo: sigue en obras (parada), solo se avisa de que no hay datos
+  assert.strictEqual(by['Orbital Construction Site: Iida Vision'].label, 'Construcción orbital'); assert.strictEqual(by['Orbital Construction Site: Iida Vision'].staleSince, '2026-06-18');
+  assert.strictEqual(by['Orbital Construction Site: Nueva'].label, 'Construcción orbital'); assert.strictEqual(by['Orbital Construction Site: Nueva'].staleSince, null);
+  // sin prefijo: terminada, aunque Spansh conserve «Construction Services»; sin plataformas inventadas
+  assert.strictEqual(by['Herzfeld Sanctuary'].label, 'Estación orbital'); assert.strictEqual(by['Herzfeld Sanctuary'].pad, null); assert.ok(by['Herzfeld Sanctuary'].guess);
+  // la nave de colonización no es una estación terminada
+  const y3 = sp.normalise({ name: 'X', stations: [{ name: 'System Colonisation Ship', type: null, has_market: true, services: ['Construction Services'] }] }, null);
+  assert.strictEqual(y3.stations[0].label, 'Construcción');
+});
+
+test('#32: HIP 109677 (datos reales de Spansh): las 12 estaciones como en el juego, con los asentamientos en su planeta', () => {
+  const sp = require('../../core/spansh');
+  const T = (d) => ({ t: Date.parse(d) });
+  const surf = (b, d) => ({ ...T(d), body: `HIP 109677 ${b}`, lat: 1, lon: 1 });
+  const CS = ['Dock', 'Market', 'Construction Services'];
+  const raw = [
+    { name: 'Orbital Construction Site: Leder Landing', type: 'Space Construction Depot', has_market: true, medium_pads: 11, small_pads: 3, distance_to_arrival: 750, services: CS },
+    { name: 'Brambilla Terminal', type: 'Coriolis Starport', has_market: true, has_large_pad: true, distance_to_arrival: 8256, services: ['Dock'] },
+    { name: 'Secchi Horizons', type: 'Outpost', medium_pads: 1, distance_to_arrival: 8186, services: ['Dock'] },
+    { name: 'Mazzini Relay', type: 'Outpost', medium_pads: 1, distance_to_arrival: 1287, services: ['Dock'] },
+    { name: 'Fiorilla Point', distance_to_arrival: 317 },
+    { name: 'Brambilla Sanctuary', has_market: true, distance_to_arrival: 317, services: CS },
+    { name: 'Rivera Horizon', type: 'Planetary Port', has_market: true, has_large_pad: true, distance_to_arrival: 317, services: ['Dock'] },
+    { name: 'Margheriti Depot', type: 'Planetary Construction Depot', has_market: true, has_large_pad: true, large_pads: 1, distance_to_arrival: 8495, services: CS },
+    { name: 'Tognazzi Gateway', has_market: true, distance_to_arrival: 8256, services: CS },
+    { name: 'Fermi Gateway', distance_to_arrival: 8256 },
+    { name: 'Parnenzini Horticultural Holdings', type: 'Settlement', has_market: true, has_large_pad: true, distance_to_arrival: 8549, services: ['Dock'] },
+    { name: 'Baruti Defence Installation', type: 'Settlement', has_market: true, medium_pads: 1, distance_to_arrival: 8549, services: ['Dock'] },
+  ];
+  const meta = {
+    'Orbital Construction Site: Leder Landing': T('2026-03-26'), 'Brambilla Terminal': T('2026-12-02'), 'Secchi Horizons': T('2025-10-22'), 'Mazzini Relay': T('2026-12-01'),
+    'Fiorilla Point': surf('A 2', '2026-11-11'), 'Brambilla Sanctuary': surf('A 2', '2025-09-14'), 'Rivera Horizon': surf('A 2', '2026-12-02'),
+    'Margheriti Depot': surf('B 1', '2025-10-22'), 'Tognazzi Gateway': surf('B 1', '2025-08-07'), 'Fermi Gateway': surf('B 1', '2025-08-08'),
+    'Parnenzini Horticultural Holdings': surf('B 2', '2025-08-18'), 'Baruti Defence Installation': surf('B 2', '2025-08-18'),
+  };
+  const y = sp.normalise({ name: 'HIP 109677', id64: 83516920530, stations: raw }, meta);
+  const by = Object.fromEntries(y.stations.map((x) => [x.name.replace(/^.*Site: /, ''), x]));
+  assert.strictEqual(y.stations.length, 12);
+  assert.strictEqual(by['Leder Landing'].label, 'Construcción orbital'); assert.strictEqual(by['Leder Landing'].staleSince, '2026-03-26');
+  for (const n of ['Fiorilla Point', 'Brambilla Sanctuary', 'Margheriti Depot', 'Tognazzi Gateway', 'Fermi Gateway', 'Parnenzini Horticultural Holdings', 'Baruti Defence Installation']) {
+    assert.strictEqual(by[n].label, 'Asentamiento', n); assert.strictEqual(by[n].icon, 'settlement', n);
+  }
+  assert.strictEqual(by['Brambilla Sanctuary'].pad, null); assert.strictEqual(by['Brambilla Sanctuary'].body, 'HIP 109677 A 2');
+  assert.strictEqual(by['Margheriti Depot'].pad, null); // las plataformas eran las de la obra
+  assert.strictEqual(by['Rivera Horizon'].label, 'Puerto planetario');
+  // lo que ve el juego manda: atraque en Rivera, Leder terminada como Coriolis y una estación nueva que Spansh no tiene
+  const now = Date.parse('2026-12-02T18:00:00Z');
+  const z = sp.applyFacts(y.stations, [
+    { name: 'Brambilla Sanctuary', site: false, type: 'OnFootSettlement', pads: { S: 1, M: 0, L: 1 }, t: now },
+    { name: 'Leder Landing', site: false, type: 'Coriolis', t: now },
+    { name: 'Nueva Vista', site: true, surface: false, t: now, dist: 500 },
+    { name: 'Rivera Horizon', site: false, type: 'CraterPort', t: Date.parse('2026-01-01') }, // más viejo que Spansh: no cuenta
+  ]);
+  const zb = Object.fromEntries(z.map((x) => [x.name.replace(/^.*Site: /, ''), x]));
+  assert.strictEqual(zb['Brambilla Sanctuary'].guess, false); assert.strictEqual(zb['Brambilla Sanctuary'].pad, 'L');
+  assert.strictEqual(zb['Leder Landing'].label, 'Coriolis'); assert.strictEqual(zb['Leder Landing'].name, 'Leder Landing'); assert.strictEqual(zb['Leder Landing'].staleSince, null);
+  assert.strictEqual(zb['Nueva Vista'].label, 'Construcción orbital'); assert.strictEqual(zb['Nueva Vista'].name, 'Orbital Construction Site: Nueva Vista');
+  assert.strictEqual(zb['Rivera Horizon'].live, undefined);
+  assert.strictEqual(y.stations.find((x) => /Leder/.test(x.name)).label, 'Construcción orbital'); // no toca la lista de entrada
+});
+
+test('#32: hechos de estaciones desde tu diario y EDDN (atraque, acercamiento y señales del FSS)', () => {
+  const { LiveData } = require('../../core/live');
+  const L = new LiveData();
+  const now = Date.parse('2026-12-02T18:00:00Z');
+  L.journal({ event: 'FSDJump', timestamp: '2026-12-02T17:47:38Z', StarSystem: 'HIP 109677', SystemAddress: 83516920530, StarPos: [1, 2, 3] }, now);
+  const r = L.x.journal({ event: 'Docked', timestamp: '2026-12-02T17:50:00Z', StationName: 'Rivera Horizon', StationType: 'CraterPort', SystemAddress: 83516920530, StarSystem: 'HIP 109677', LandingPads: { Small: 4, Medium: 8, Large: 12 }, DistFromStarLS: 317.5 }, now);
+  assert.deepStrictEqual(r, { stfact: 83516920530 });
+  L.x.journal({ event: 'ApproachSettlement', timestamp: '2026-12-02T17:55:00Z', Name: 'Brambilla Sanctuary', SystemAddress: 83516920530, BodyName: 'HIP 109677 A 2', Latitude: -23, Longitude: -175 }, now);
+  L.x.journal({ event: 'FSSSignalDiscovered', timestamp: '2026-12-02T17:47:40Z', SystemAddress: 83516920530, SignalName: 'Orbital Construction Site: Leder Landing', SignalType: 'StationCoriolis', IsStation: true }, now);
+  L.x.journal({ event: 'FSSSignalDiscovered', timestamp: '2026-12-02T17:47:40Z', SystemAddress: 83516920530, SignalName: 'ABC-12X', SignalType: 'FleetCarrier', IsStation: true }, now);
+  const f = Object.fromEntries(L.x.factsFor(83516920530).map((x) => [x.name, x]));
+  assert.deepStrictEqual(Object.keys(f).sort(), ['Brambilla Sanctuary', 'Leder Landing', 'Rivera Horizon']);
+  assert.strictEqual(f['Rivera Horizon'].type, 'CraterPort'); assert.strictEqual(f['Rivera Horizon'].pads.L, 12); assert.strictEqual(f['Rivera Horizon'].site, false);
+  assert.strictEqual(f['Brambilla Sanctuary'].surface, true); assert.strictEqual(f['Brambilla Sanctuary'].site, false);
+  assert.strictEqual(f['Leder Landing'].site, true); assert.strictEqual(f['Leder Landing'].type, undefined);
+  // EDDN: alguien atraca en Leder ya terminada (más nuevo): deja de ser obra
+  const out = L.x.ingest({ schema: 'journal/1', message: { event: 'Docked', timestamp: '2026-12-02T19:00:00Z', StationName: 'Leder Landing', StationType: 'Coriolis', SystemAddress: 83516920530, StarSystem: 'HIP 109677' } }, now);
+  assert.strictEqual(out.stfact, 83516920530);
+  assert.strictEqual(L.x.factsFor(83516920530).find((x) => x.name === 'Leder Landing').site, false);
+  // un dato más viejo no deshace lo nuevo
+  L.x.ingest({ schema: 'approachsettlement/1', message: { timestamp: '2026-11-01T00:00:00Z', Name: 'Rivera Horizon', SystemAddress: 83516920530, StarSystem: 'HIP 109677', BodyName: 'HIP 109677 A 2', Latitude: 9, Longitude: -82 } }, now);
+  const rv = L.x.factsFor(83516920530).find((x) => x.name === 'Rivera Horizon');
+  assert.strictEqual(rv.type, 'CraterPort'); assert.strictEqual(rv.surface, true);
+  // se guardan
+  const L2 = new LiveData(); L2.load(JSON.parse(JSON.stringify(L)));
+  assert.strictEqual(L2.x.factsFor(83516920530).length, 3);
 });
 
 /* ---------- Datos en vivo (EDDN) ---------- */
@@ -1295,6 +1724,28 @@ test('EDDN · sin EDMC: tu propio atraque en un portanaves, su bartender y tus s
   assert.strictEqual(L.x.signalsNear([1, 0, 0], 10, now)[0].items[0].label, 'RES alta');
 });
 
+test('Órbita: asentamiento fijado en el juego que Spansh no tiene: se reconoce, y las coordenadas llegan de EDDN o de una visita anterior', () => {
+  const m = require('../../core/model'); const d = require('../../core/derive'); const { LiveData } = liveMod();
+  const s = m.createState();
+  m.applyEvent(s, { timestamp: '2026-12-02T14:37:19Z', event: 'FSDJump', StarSystem: 'Pegasi Sector IH-V c2-19', SystemAddress: 5306197152466, StarPos: [0, 0, 0] });
+  const raw = { timestamp: '2026-12-02T14:46:12Z', Flags: 0, Flags2: 0, Latitude: 34.6, Longitude: 79.8, Heading: 115, Altitude: 112389, BodyName: 'Pegasi Sector IH-V c2-19 A 4', PlanetRadius: 2770409, Destination: { System: 5306197152466, Body: 20, Name: 'Ptaszynski Metallurgic Exchange' } };
+  m.applyStatus(s, raw, require('../../src/services/status-reader').decode(raw));
+  let v = d.view(s);
+  assert.strictEqual(v.surfaceNav, null); assert.strictEqual(v.gamePending.name, 'Ptaszynski Metallurgic Exchange');
+  // otro comandante se acercó y lo envió por EDDN
+  const L = new LiveData();
+  L.ingest({ schema: 'approachsettlement/1', header: {}, message: { timestamp: '2026-11-20T10:00:00Z', event: 'ApproachSettlement', Name: 'Ptaszynski Metallurgic Exchange', SystemAddress: 5306197152466, StarSystem: 'Pegasi Sector IH-V c2-19', StarPos: [0, 0, 0], BodyName: 'Pegasi Sector IH-V c2-19 A 4', Latitude: 30.1, Longitude: 70.2 } });
+  const hit = L.x.settlementAt(5306197152466, 'Ptaszynski Metallurgic Exchange');
+  assert.strictEqual(hit.lat, 30.1);
+  s.settlements[hit.name.toLowerCase()] = { ...hit };
+  v = d.view(s);
+  assert.strictEqual(v.navTarget.kind, 'game'); assert.ok(v.surfaceNav.sameBody); assert.strictEqual(v.gamePending, null);
+  // con coordenadas tuyas en otro cuerpo, la brújula sigue en el del juego (que está en este)
+  s.surfaceTarget = { lat: 1, lon: 1, body: 'Otro cuerpo', at: '2026-12-02T15:00:00.000Z' };
+  v = d.view(s);
+  assert.strictEqual(v.navTarget.kind, 'game'); assert.ok(v.navGame && v.navManual);
+});
+
 test('EDDN · Códice y escaneos: especies por sistema con nombres aprendidos del Journal, y datos de la ruta', () => {
   const { LiveData } = liveMod();
   const L = new LiveData();
@@ -1353,6 +1804,858 @@ testAsync('EDDN · ZeroMQ: saludo, READY, suscripción y mensajes troceados (ser
   assert.strictEqual(got[0][0].toString(), 'uno');
   assert.strictEqual(got[1][0].length, 1000);
   assert.deepStrictEqual(got[2].map((x) => x.toString()), ['a', 'b']);
+});
+
+const linksLib = require('../../core/links');
+const FILE_LINK = { id: 'abc1', name: 'Programa', kind: 'file', target: 'C:\\Windows\\System32\\calc.exe', icon: null };
+test('accesos: desde la tablet no se puede crear un acceso de tipo archivo', () => {
+  const r = linksLib.planSave({ id: 'n1', name: 'x', kind: 'file', target: 'C:\\Windows\\System32\\cmd.exe' }, [], { web: true });
+  assert.strictEqual(r.ok, false);
+});
+test('accesos: desde la tablet no se puede modificar un acceso de tipo archivo (ni convertirlo en web)', () => {
+  assert.strictEqual(linksLib.planSave({ id: 'abc1', kind: 'file', target: 'C:\\malo.exe' }, [FILE_LINK], { web: true }).ok, false);
+  assert.strictEqual(linksLib.planSave({ id: 'abc1', kind: 'url', target: 'https://inara.cz' }, [FILE_LINK], { web: true }).ok, false);
+  assert.strictEqual(linksLib.planSave({ id: 'a-b/c1', kind: 'url', target: 'https://inara.cz' }, [FILE_LINK], { web: true }).ok, false, 'el id se sanea y coincide con el existente');
+});
+test('accesos: desde la tablet sí se guardan webs http/https', () => {
+  const r = linksLib.planSave({ id: 'n2', name: 'Inara', kind: 'url', target: 'inara.cz/elite' }, [FILE_LINK], { web: true });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.link.target, 'https://inara.cz/elite');
+  assert.strictEqual(r.link.kind, 'url');
+});
+test('accesos: esquemas que no son http/https se rechazan (también desde el PC)', () => {
+  for (const t of ['javascript:alert(1)', 'file:///C:/Windows/System32/cmd.exe', 'ms-msdt:/id', 'mailto:a@b.c', 'vbscript:x', 'data:text/html,hi', 'ftp://host/x', 'C:\\Windows\\cmd.exe', 'https://a b', 'https://']) {
+    for (const web of [true, false]) assert.strictEqual(linksLib.planSave({ id: 'u1', kind: 'url', target: t }, [], { web }).ok, false, `${t} web=${web}`);
+  }
+  assert.strictEqual(linksLib.cleanUrl('localhost:8080/x'), 'https://localhost:8080/x');
+  assert.strictEqual(linksLib.cleanUrl('HTTP://Example.com'), 'HTTP://Example.com');
+});
+test('accesos: los ids raros se sanean y los iconos no llevan rutas', () => {
+  assert.strictEqual(linksLib.cleanId('../../etc/passwd'), 'etcpasswd');
+  assert.strictEqual(linksLib.cleanId({ a: 1 }), '');
+  assert.strictEqual(linksLib.cleanId('a'.repeat(40)).length, 24);
+  assert.strictEqual(linksLib.cleanId(null), '');
+  assert.strictEqual(linksLib.cleanIcon('..\\..\\x.exe'), null);
+  assert.strictEqual(linksLib.cleanIcon('../abc1.png'), 'abc1.png');
+  const r = linksLib.planSave({ id: '../x', kind: 'url', target: 'https://a.com', icon: '..' }, [], { web: true });
+  assert.strictEqual(r.link.id, 'x'); assert.strictEqual(r.link.icon, null);
+  assert.strictEqual(linksLib.planSave(null, [], { web: true, now: () => 'z9' }).ok, false);
+});
+test('accesos: desde el PC se siguen pudiendo crear y editar archivos y webs', () => {
+  const r = linksLib.planSave({ id: 'p1', name: 'EDMC', kind: 'file', target: 'C:\\Program Files\\EDMC\\EDMarketConnector.exe', icon: 'p1.png' }, [], {});
+  assert.deepStrictEqual(r, { ok: true, link: { id: 'p1', name: 'EDMC', kind: 'file', target: 'C:\\Program Files\\EDMC\\EDMarketConnector.exe', icon: 'p1.png' } });
+  assert.strictEqual(linksLib.planSave({ id: 'abc1', kind: 'file', target: 'D:\\otro.exe' }, [FILE_LINK], {}).ok, true);
+  assert.strictEqual(linksLib.planSave({ id: 'p2', kind: 'file', target: '  ' }, [], {}).ok, false);
+});
+
+/* ---------- PIN de la tablet y portapapeles (seguridad) ---------- */
+const rl = require('../../core/ratelimit');
+
+test('PIN tablet: ocho fallos bloquean a la IP; el PIN correcto tampoco entra hasta que caduca', () => {
+  const l = rl.createLimiter(); const t0 = 1000000;
+  for (let i = 0; i < 7; i++) assert.strictEqual(l.fail('192.168.1.50', t0 + i).ok, true);
+  assert.strictEqual(l.fail('192.168.1.50', t0 + 8).ok, false);
+  const g = l.check('192.168.1.50', t0 + 1000);
+  assert.strictEqual(g.ok, false); assert.strictEqual(g.scope, 'ip');
+  assert.strictEqual(l.check('192.168.1.51', t0 + 1000).ok, true); // otra IP normal no se ve afectada
+  assert.strictEqual(l.check('192.168.1.50', t0 + rl.WINDOW_MS + 1).ok, true); // caduca
+});
+
+test('PIN tablet: «::ffff:» y la misma IPv4 son la misma IP; una IPv6 cuenta por su /64', () => {
+  assert.strictEqual(rl.ipKey('::ffff:192.168.1.5'), rl.ipKey('192.168.1.5'));
+  assert.strictEqual(rl.ipKey('fe80::1:2:3:4'), rl.ipKey('FE80:0:0:0:ffff::9'));
+  assert.notStrictEqual(rl.ipKey('2001:db8:0:1::1'), rl.ipKey('2001:db8:0:2::1'));
+  const l = rl.createLimiter();
+  for (let i = 0; i < 4; i++) l.fail('::ffff:10.0.0.9', 5000);
+  for (let i = 0; i < 4; i++) l.fail('10.0.0.9', 5000);
+  assert.strictEqual(l.check('10.0.0.9', 5001).ok, false);
+  for (let i = 0; i < 8; i++) l.fail(`2001:db8:1:2::${i + 1}`, 5000); // ocho direcciones de la misma red
+  assert.strictEqual(l.check('2001:db8:1:2:aaaa::1', 5001).ok, false);
+});
+
+test('PIN tablet: los intentos durante el bloqueo no lo alargan y un acierto reinicia solo esa IP', () => {
+  const l = rl.createLimiter(); const t0 = 10000;
+  for (let i = 0; i < 8; i++) l.fail('10.0.0.2', t0);
+  const a = l.check('10.0.0.2', t0 + 1000).retryMs;
+  for (let i = 0; i < 50; i++) l.check('10.0.0.2', t0 + 2000);
+  assert.strictEqual(l.check('10.0.0.2', t0 + 1000).retryMs, a);
+  l.fail('10.0.0.3', t0); l.success('10.0.0.3');
+  assert.strictEqual(l._byIp.has(rl.ipKey('10.0.0.3')), false);
+});
+
+test('PIN tablet: límite global con espera creciente aunque cambie la IP', () => {
+  const l = rl.createLimiter(); const t0 = 50000;
+  for (let i = 0; i < rl.GLOBAL_FREE; i++) l.fail(`10.1.${i}.1`, t0); // 20 IPs distintas, ninguna llega a su límite
+  const g1 = l.check('10.9.9.9', t0 + 100);
+  assert.strictEqual(g1.ok, false); assert.strictEqual(g1.scope, 'global');
+  assert.strictEqual(l.check('10.9.9.9', t0 + 3000).ok, true); // 2 s después puede probar otra vez
+  l.fail('10.9.9.9', t0 + 3000);
+  const g2 = l.check('10.9.9.8', t0 + 3100);
+  assert.strictEqual(g2.ok, false); assert.ok(g2.retryMs > 3000, 'la espera se duplica');
+  for (let i = 0; i < 40; i++) l.fail('10.9.9.9', t0 + 3000 + i);
+  assert.ok(l.check('10.9.9.7', t0 + 4000).retryMs <= rl.MAX_WAIT_MS);
+});
+
+test('PIN tablet: el servidor no mira el PIN tras ocho fallos aunque se reconecte, y no lo escribe en el log', () => {
+  const { WebClientServer } = require('../webserver');
+  const logs = []; const sent = [];
+  const srv = new WebClientServer({ getPin: () => '123456', log: (m) => logs.push(m) });
+  const mk = () => ({ sock: {}, ip: '192.168.1.77', authed: false });
+  srv.reply = (c, o) => sent.push(o);
+  for (let i = 0; i < 8; i++) srv.onMessage(mk(), JSON.stringify({ t: 'auth', pin: '99999' + (i % 10) }));
+  const fresh = mk(); // conexión nueva: el contador sigue siendo el de la IP
+  srv.onMessage(fresh, JSON.stringify({ t: 'auth', pin: '123456' }));
+  assert.strictEqual(sent[sent.length - 1].ok, false); assert.strictEqual(sent[sent.length - 1].locked, true);
+  assert.strictEqual(fresh.authed, false);
+  assert.ok(!logs.some((m) => /99999|123456/.test(m)), 'el PIN no va al log');
+  const ok = { sock: {}, ip: '192.168.1.78', authed: false };
+  srv.o.initial = () => []; srv.o.onChange = () => {};
+  srv.onMessage(ok, JSON.stringify({ t: 'auth', pin: '123456' }));
+  assert.strictEqual(ok.authed, true);
+});
+
+/* ---------- PIN de 8 cifras y sesiones de la tablet (core/sessions.js + servidor real) ---------- */
+const sess = require('../../core/sessions');
+
+test('PIN: los nuevos son de 8 cifras; el de 6 de versiones anteriores sigue siendo válido', () => {
+  for (let i = 0; i < 300; i++) assert.ok(/^[0-9]{8}$/.test(sess.newPin()), 'ocho cifras');
+  assert.strictEqual(new Set(Array.from({ length: 50 }, () => sess.newPin())).size > 45, true, 'no se repite');
+  assert.strictEqual(sess.isPin('12345678'), true);
+  assert.strictEqual(sess.isPin('123456'), true); // PIN antiguo guardado en settings.json
+  for (const bad of ['1234567', '123456789', '12345', '', null, undefined, 'abcdefgh', '1234 5678']) assert.strictEqual(sess.isPin(bad), false, String(bad));
+});
+
+test('PIN: comparación correcta con 6 y con 8 cifras, sin romperse con longitudes distintas', () => {
+  assert.strictEqual(sess.pinMatches('12345678', '12345678'), true);
+  assert.strictEqual(sess.pinMatches('12345678', '1234 5678'), true); // cleanPin quita lo que no son cifras
+  assert.strictEqual(sess.pinMatches('123456', '123456'), true);
+  assert.strictEqual(sess.pinMatches('12345678', '123456'), false);
+  assert.strictEqual(sess.pinMatches('123456', '12345678'), false);
+  assert.strictEqual(sess.pinMatches('12345678', '12345679'), false);
+  assert.strictEqual(sess.pinMatches('12345678', ''), false);
+  assert.strictEqual(sess.pinMatches('12345678', undefined), false);
+  assert.strictEqual(sess.pinMatches('', ''), false); // sin PIN configurado nada entra
+  assert.strictEqual(sess.pinMatches('1234', '1234'), false);
+  assert.strictEqual(sess.pinMatches('12345678', '1'.repeat(500)), false);
+  const src = require('fs').readFileSync(require.resolve('../../core/sessions'), 'utf8');
+  assert.ok(/timingSafeEqual\(sha256\(want\), sha256\(/.test(src), 'se comparan hashes de longitud fija en tiempo constante');
+});
+
+test('sesiones: emitir, verificar, renovar, caducar y revocar', () => {
+  const day = 24 * 3600 * 1000; const t0 = 1000000;
+  const s = sess.createSessions({ ttlMs: 30 * day });
+  const a = s.issue(t0);
+  assert.ok(sess.TOKEN_RE.test(a.token), 'token base64url de 32 bytes');
+  assert.notStrictEqual(a.token, a.hash);
+  assert.strictEqual(s.verify(a.token, t0 + 1000), a.hash);
+  assert.strictEqual(s.verify(a.token.slice(0, -1) + (a.token.endsWith('A') ? 'B' : 'A'), t0 + 1000), null); // un carácter distinto
+  for (const bad of ['', 'x', null, undefined, 123, {}, 'a'.repeat(44), '!'.repeat(43)]) assert.strictEqual(s.verify(bad, t0), null);
+  // renovable: usarlo a los 20 días lo deja vivo otros 30
+  assert.strictEqual(s.verify(a.token, t0 + 20 * day), a.hash);
+  assert.strictEqual(s.verify(a.token, t0 + 49 * day), a.hash);
+  // caduca tras 30 días sin usarse
+  assert.strictEqual(s.verify(a.token, t0 + 49 * day + 30 * day + 1), null);
+  assert.strictEqual(s.count(), 0);
+  // revocar una y revocar todas
+  const b = s.issue(t0); const c = s.issue(t0);
+  s.revoke(b.hash); assert.strictEqual(s.verify(b.token, t0), null); assert.strictEqual(s.verify(c.token, t0), c.hash);
+  s.issue(t0); s.revokeAll(); assert.strictEqual(s.count(), 0); assert.strictEqual(s.verify(c.token, t0), null);
+  // tope de tablets: se descartan las más antiguas
+  const m = sess.createSessions({ maxTokens: 3 });
+  const all = [1, 2, 3, 4, 5].map((i) => m.issue(t0 + i));
+  assert.strictEqual(m.count(), 3);
+  assert.strictEqual(m.verify(all[0].token, t0 + 10), null); assert.strictEqual(m.verify(all[4].token, t0 + 10), all[4].hash);
+});
+
+test('sesiones: el archivo solo guarda hashes, se relee y descarta las caducadas', () => {
+  const fs = require('fs'); const os = require('os'); const path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edb-sess-')); const file = path.join(dir, 'web-sessions.json');
+  try {
+    const now = Date.now();
+    const s = sess.createSessions({ file });
+    const a = s.issue(now); const old = s.issue(now - 40 * 24 * 3600 * 1000);
+    const raw = fs.readFileSync(file, 'utf8');
+    assert.ok(!raw.includes(a.token) && !raw.includes(old.token), 'el token no está en el archivo');
+    assert.ok(raw.includes(a.hash), 'sí su SHA-256');
+    assert.strictEqual(a.hash, require('crypto').createHash('sha256').update(a.token).digest('hex'));
+    assert.ok(!fs.existsSync(`${file}.tmp`), 'sin temporales');
+    const again = sess.createSessions({ file }); // otro arranque de la app
+    assert.strictEqual(again.verify(a.token, now), a.hash);
+    assert.strictEqual(again.verify(old.token, now), null); // la caducada no vuelve
+    again.revokeAll();
+    assert.strictEqual(sess.createSessions({ file }).verify(a.token, now), null);
+    fs.writeFileSync(file, '{ esto no es json'); // archivo estropeado: sin sesiones, sin romper
+    assert.strictEqual(sess.createSessions({ file }).count(), 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+/** Cliente WebSocket mínimo para probar el servidor real (mensajes de texto con máscara). */
+function wsClient(port) {
+  const net = require('net'); const crypto = require('crypto');
+  return new Promise((resolve, reject) => {
+    const sock = net.connect(port, '127.0.0.1');
+    let buf = Buffer.alloc(0); let upgraded = false; const inbox = []; let waiter = null; let closed = false;
+    const pump = () => { while (waiter && inbox.length) { const w = waiter; waiter = null; w(inbox.shift()); } };
+    sock.on('connect', () => sock.write(`GET /ws HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nOrigin: http://127.0.0.1:${port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${crypto.randomBytes(16).toString('base64')}\r\nSec-WebSocket-Version: 13\r\n\r\n`));
+    sock.on('error', () => {}); sock.on('close', () => { closed = true; if (waiter) { const w = waiter; waiter = null; w(null); } });
+    sock.on('data', (d) => {
+      buf = Buffer.concat([buf, d]);
+      if (!upgraded) { const i = buf.indexOf('\r\n\r\n'); if (i < 0) return; if (!/^HTTP\/1.1 101/.test(buf.toString('utf8', 0, 12))) { reject(new Error('no hay 101')); return; } buf = buf.subarray(i + 4); upgraded = true; resolve(api); }
+      while (buf.length >= 2) {
+        let len = buf[1] & 0x7f; let off = 2;
+        if (len === 126) { if (buf.length < 4) break; len = buf.readUInt16BE(2); off = 4; } else if (len === 127) break;
+        if (buf.length < off + len) break;
+        const op = buf[0] & 0x0f; const body = buf.subarray(off, off + len); buf = buf.subarray(off + len);
+        if (op === 0x1) { const m = JSON.parse(body.toString('utf8')); if (m.t !== 'hb') inbox.push(m); }
+      }
+      pump();
+    });
+    const api = {
+      send(obj) {
+        const data = Buffer.from(JSON.stringify(obj)); const mask = crypto.randomBytes(4);
+        const head = data.length < 126 ? Buffer.from([0x81, 0x80 | data.length]) : Buffer.from([0x81, 0xfe, data.length >> 8, data.length & 255]);
+        sock.write(Buffer.concat([head, mask, Buffer.from(data.map((b, i) => b ^ mask[i & 3]))]));
+      },
+      next: () => new Promise((res) => { if (inbox.length) res(inbox.shift()); else if (closed) res(null); else { waiter = res; } }),
+      close: () => sock.destroy(),
+    };
+  });
+}
+async function wsAuth(port, payload) { const c = await wsClient(port); c.send({ t: 'auth', ...payload }); const r = await c.next(); return { c, r }; }
+
+testAsync('tablet (servidor real): emparejar con el PIN de 8 cifras, reconectar con el token y cerrar sesión', async () => {
+  const { WebClientServer } = require('../webserver');
+  const fs = require('fs'); const os = require('os'); const path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edb-sess-')); const file = path.join(dir, 'web-sessions.json');
+  const logs = []; const pin = sess.newPin();
+  const sessions = sess.createSessions({ file });
+  const srv = new WebClientServer({ port: 0, getPin: () => pin, sessions, log: (m) => logs.push(m), initial: () => [['ed:update', { hola: 1 }]], handlers: new Map([['ed:ping', () => 'pong']]) });
+  await srv.start(); const port = srv.server.address().port;
+  try {
+    const first = await wsAuth(port, { pin });
+    assert.strictEqual(first.r.ok, true); assert.ok(sess.TOKEN_RE.test(first.r.token), 'recibe un token');
+    const token = first.r.token; first.c.close();
+    const second = await wsAuth(port, { token }); // reconecta sin PIN
+    assert.strictEqual(second.r.ok, true); assert.strictEqual(second.r.token, undefined, 'no se emite otro token');
+    assert.strictEqual((await second.c.next()).ch, 'ed:update'); // y recibe los datos iniciales
+    second.c.send({ t: 'call', id: 7, ch: 'ed:ping', args: [] });
+    const res = await second.c.next(); assert.strictEqual(res.ok, true); assert.strictEqual(res.result, 'pong');
+    assert.ok(!fs.readFileSync(file, 'utf8').includes(token), 'el servidor no guarda el token');
+    // «Cerrar sesión» en la tablet: anula su token
+    second.c.send({ t: 'logout' }); await new Promise((r) => setTimeout(r, 100));
+    const afterLogout = await wsAuth(port, { token }); assert.strictEqual(afterLogout.r.ok, false); assert.strictEqual(afterLogout.r.bad, 'token'); afterLogout.c.close(); second.c.close();
+    // Nuevo PIN = revocar todo: el token de otra tablet deja de valer y la conectada se echa
+    const other = await wsAuth(port, { pin }); const t2 = other.r.token; assert.ok(t2);
+    sessions.revokeAll(); for (const c of [...srv.clients]) srv.drop(c);
+    let last = 1; for (let i = 0; i < 5 && last; i++) last = await other.c.next(); assert.strictEqual(last, null, 'la conexión se cierra');
+    const revoked = await wsAuth(port, { token: t2 }); assert.strictEqual(revoked.r.ok, false); assert.strictEqual(revoked.r.bad, 'token'); revoked.c.close();
+    assert.ok(!logs.some((m) => m.includes(pin) || m.includes(token) || m.includes(t2)), 'ni el PIN ni el token van al registro');
+  } finally { srv.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+testAsync('tablet (servidor real): el PIN de 6 cifras de antes sigue valiendo y se cambia por un token; con 8 cifras no sirven 6', async () => {
+  const { WebClientServer } = require('../webserver');
+  const srv = new WebClientServer({ port: 0, getPin: () => '246810', log: () => {} });
+  await srv.start(); const port = srv.server.address().port;
+  try {
+    const old = await wsAuth(port, { pin: '246810' }); // tablet con el PIN guardado de una versión anterior
+    assert.strictEqual(old.r.ok, true); assert.ok(sess.TOKEN_RE.test(old.r.token), 'recibe token a cambio del PIN antiguo'); old.c.close();
+    const viaToken = await wsAuth(port, { token: old.r.token }); assert.strictEqual(viaToken.r.ok, true); viaToken.c.close();
+    const bad = await wsAuth(port, { pin: '24681' }); assert.strictEqual(bad.r.ok, false); assert.strictEqual(bad.r.bad, 'pin'); bad.c.close();
+    srv.o.getPin = () => '13572468'; // «Nuevo PIN»: ahora de 8 cifras
+    const six = await wsAuth(port, { pin: '246810' }); assert.strictEqual(six.r.ok, false); six.c.close();
+    const eight = await wsAuth(port, { pin: '13572468' }); assert.strictEqual(eight.r.ok, true); eight.c.close();
+  } finally { srv.stop(); }
+});
+
+testAsync('tablet (servidor real): los tokens inválidos o caducados cuentan en el limitador igual que un PIN erróneo', async () => {
+  const { WebClientServer } = require('../webserver');
+  const logs = [];
+  const sessions = sess.createSessions({ ttlMs: 1000 });
+  const srv = new WebClientServer({ port: 0, getPin: () => '97531864', sessions, log: (m) => logs.push(m) });
+  await srv.start(); const port = srv.server.address().port;
+  try {
+    const good = sessions.issue(Date.now() - 5000); // ya caducado
+    const inventado = sess.createSessions().issue().token; // bien formado, pero este servidor no lo conoce
+    const fails = [good.token, inventado, 'basura', good.token, inventado, 'x'.repeat(43), good.token, inventado];
+    for (const [i, token] of fails.entries()) {
+      const r = await wsAuth(port, { token }); assert.strictEqual(r.r.ok, false, `intento ${i}`); assert.strictEqual(r.r.bad, 'token'); r.c.close();
+    }
+    const locked = await wsAuth(port, { pin: '97531864' }); // ni el PIN correcto entra mientras dura el bloqueo
+    assert.strictEqual(locked.r.ok, false); assert.strictEqual(locked.r.locked, true); assert.ok(locked.r.wait > 0); locked.c.close();
+    assert.ok(logs.some((m) => /sesión no válida o caducada/.test(m)));
+    assert.ok(!logs.some((m) => m.includes('97531864') || m.includes(good.token) || m.includes(inventado)), 'ni el PIN ni el token van al registro');
+  } finally { srv.stop(); }
+});
+
+test('portapapeles para la tablet: solo coordenadas, normalizadas; el resto no sale', () => {
+  const geo = require('../../core/geo');
+  assert.strictEqual(geo.coordsOnly('12.345, -67.89'), '12.345, -67.89');
+  assert.strictEqual(geo.coordsOnly('  Lat: -5,5 Lon: 120,25 '), '-5.5, 120.25');
+  assert.strictEqual(geo.coordsOnly('hunter2 12 34'), null);
+  assert.strictEqual(geo.coordsOnly('mi clave es 12 34'), null);
+  assert.strictEqual(geo.coordsOnly('1234567'), null);
+  assert.strictEqual(geo.coordsOnly('1.5 2.5 ' + 'x'.repeat(60)), null);
+  assert.strictEqual(geo.coordsOnly('1.5, 2.5' + ' '.repeat(100) + 'z'), null);
+  assert.strictEqual(geo.coordsOnly(''), null);
+  assert.strictEqual(geo.coordsOnly(null), null);
+});
+
+test('importar build desde la tablet: solo si lo copiado es una build; basura o contraseñas no', () => {
+  const builds = require('../../core/builds');
+  assert.strictEqual(builds.looksLikeBuild('MiContraseñaSecreta!2026'), false);
+  assert.strictEqual(builds.looksLikeBuild(''), false);
+  assert.strictEqual(builds.looksLikeBuild('{"foo":1}'), false);
+  assert.strictEqual(builds.looksLikeBuild(JSON.stringify([{ header: { appName: 'x' }, data: { Ship: 'python', Modules: [{ Slot: 'Armour', Item: 'python_armour_grade1' }] } }])), true);
+});
+
+test('#68: webserver.js no contiene bytes NUL literales (usa la secuencia de escape)', () => {
+  const b = require('fs').readFileSync(require('path').join(__dirname, '..', 'webserver.js'));
+  assert.strictEqual(b.includes(0), false);
+});
+
+test('#69: una bomba zlib o gzip no agota la memoria (EDDN y enlaces de build)', () => {
+  const zlib = require('zlib');
+  const bomb = zlib.deflateSync(Buffer.alloc(8 * 1024 * 1024, 0x20));
+  assert.strictEqual(require('../../core/eddn').decode(bomb), null);
+  const gz = zlib.gzipSync(Buffer.alloc(8 * 1024 * 1024, 0x20)).toString('base64');
+  assert.throws(() => require('../../core/builds').decodeLink('?data=' + encodeURIComponent(gz)));
+});
+
+test('#70: EDDN descarta mensajes con fecha futura y acepta los de ahora', () => {
+  const zlib = require('zlib'); const eddn = require('../../core/eddn');
+  const mk = (ts) => zlib.deflateSync(Buffer.from(JSON.stringify({ $schemaRef: 'https://eddn.edcd.io/schemas/journal/1', header: { gameversion: '4.0.0.1' }, message: { event: 'FSDJump', timestamp: ts, StarSystem: 'X' } })));
+  assert.strictEqual(eddn.decode(mk('2099-01-01T00:00:00Z')), null);
+  assert.ok(eddn.decode(mk(new Date().toISOString())));
+});
+
+test('#71: el límite global del PIN no deja fuera a una tablet con token (solo cuenta la IP)', () => {
+  const { createLimiter } = require('../../core/ratelimit');
+  const lim = createLimiter(); const t = 1000;
+  for (let i = 0; i < 25; i++) lim.fail(`10.0.0.${i + 1}`, t);
+  assert.strictEqual(lim.check('10.0.1.1', t).ok, false); // con PIN, bloqueo global
+  assert.strictEqual(lim.check('10.0.1.1', t, { perIpOnly: true }).ok, true); // con token, no
+  for (let i = 0; i < 8; i++) lim.fail('10.0.1.2', t, { perIpOnly: true });
+  assert.strictEqual(lim.check('10.0.1.2', t, { perIpOnly: true }).ok, false); // pero su IP sí se limita
+});
+
+test('#72: coordenadas con el menos tipográfico («−») conservan el signo', () => {
+  const geo = require('../../core/geo');
+  assert.deepStrictEqual(geo.parseCoords('\u221212.3, 45.6'), { lat: -12.3, lon: 45.6 });
+  assert.deepStrictEqual(geo.parseCoords('12.3, \u221245.6'), { lat: 12.3, lon: -45.6 });
+});
+
+test('#73: ventana guardada con la barra de título fuera de pantalla no se acepta', () => {
+  const { boundsVisible } = require('../../core/windowbounds');
+  const d = [{ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }];
+  assert.strictEqual(boundsVisible({ x: 100, y: -880, width: 800, height: 1000 }, d), false);
+  assert.strictEqual(boundsVisible({ x: 100, y: 50, width: 800, height: 600 }, d), true);
+});
+
+test('#74: shim de la tablet: sin conexión los canales {ok} devuelven {ok:false}, no null', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'web', 'shim.js'), 'utf8');
+  assert.ok(/const lost = \(ch\) =>/.test(src));
+  assert.ok(!/resolve\(null\)/.test(src.replace(/\/\/.*$/gm, '')));
+});
+
+test('#83 shim de la tablet: las llamadas en cola caducan (salvo los ajustes)', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'web', 'shim.js'), 'utf8');
+  assert.ok(/QUEUE_TTL/.test(src) && /DURABLE/.test(src) && src.includes('at: Date.now()'));
+});
+
+test('#82 webserver: el manejador de error de arranque se quita al escuchar', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'webserver.js'), 'utf8');
+  assert.ok(src.includes("srv.removeListener('error', onStartError)"));
+});
+
+test('#89 ed:run exige confirmación en el servidor para las acciones con confirm; el renderer la envía tras armar', () => {
+  const fs = require('fs'); const path = require('path');
+  const actions = require('../../core/actions');
+  assert.ok(actions.ACTIONS.eject.confirm && actions.ACTIONS.srv_eject.confirm);
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  assert.ok(main.includes("confirmed !== true) return { ok: false, error: 'needs-confirm' }"));
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8').includes("'ed:run', id, confirmed === true"));
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app.js'), 'utf8').includes('window.edbubble.run(id, !!a.confirm)'));
+});
+
+test('#90 y #91: el portapapeles nulo no lanza y los accesos ({ok}) sin conexión devuelven {ok:false}', () => {
+  const fs = require('fs'); const path = require('path');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+  assert.strictEqual(app.split("(await window.edbubble.clipboardRead()) || ''").length - 1, 2);
+  const shim = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'web', 'shim.js'), 'utf8');
+  assert.ok(shim.includes("'ed:link-open', 'ed:link-save'"));
+});
+
+test('#97 modelo: LoadGame, Died y Resurrect sueltan el vehículo desplegado', () => {
+  for (const evn of ['LoadGame', 'Died', 'Resurrect']) {
+    const s = model.createState();
+    model.applyEvent(s, ev('LaunchSRV', { SRVType: 'mev_rhino', SRVType_Localised: 'SRV Rhino', PlayerControlled: true }));
+    assert.strictEqual(s.srv.type, 'mev_rhino');
+    model.applyEvent(s, ev(evn, { Commander: 'X' }));
+    assert.strictEqual(s.srv.type, null, evn);
+  }
+});
+
+test('#98 modelo: PowerplayJoin, PowerplayLeave y PowerplayDefect cambian la potencia', () => {
+  const s = model.createState();
+  model.applyEvent(s, ev('Powerplay', { Power: 'Li Yong-Rui', Rank: 20, Merits: 123456 }));
+  model.applyEvent(s, ev('PowerplayDefect', { FromPower: 'Li Yong-Rui', ToPower: 'Zemina Torval' }));
+  assert.deepStrictEqual([s.powerplay.power, s.powerplay.rank, s.powerplay.merits], ['Zemina Torval', 0, 0]);
+  model.applyEvent(s, ev('PowerplayLeave', { Power: 'Zemina Torval' }));
+  assert.deepStrictEqual([s.powerplay.power, s.powerplay.rank, s.powerplay.merits], [null, null, null]);
+  model.applyEvent(s, ev('PowerplayJoin', { Power: 'Felicia Winters' }));
+  assert.strictEqual(s.powerplay.power, 'Felicia Winters');
+});
+
+test('#99 buscador: al bajar de 3 caracteres se invalida la petición en vuelo', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+  assert.ok(src.includes('if (q.length < 3) { ui.search.seq += 1;'));
+});
+
+test('#100 BGS Discord: el reintento reanuda desde la parte que falló (comprobación del código)', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  assert.ok(src.includes('const bgsSend = async (text, label, from = 0)') && src.includes('bgsNet.autoSent'));
+});
+
+test('#101 alertas: «Bajo ataque» solo si te atacan a ti (el caza o la nave nodriza no cuentan)', () => {
+  const mk = (target) => { const s = model.createState(); model.applyEvent(s, { event: 'UnderAttack', timestamp: new Date().toISOString(), ...(target ? { Target: target } : {}) }); return derive.alerts(s).some((a) => a.text === 'Bajo ataque'); };
+  assert.strictEqual(mk('You'), true);
+  assert.strictEqual(mk(undefined), true);
+  assert.strictEqual(mk('Fighter'), false);
+  assert.strictEqual(mk('Mothership'), false);
+});
+
+test('#102 modelo: LaunchVessel de otro (PlayerControlled false) no fija tu vehículo', () => {
+  const s = model.createState();
+  model.applyEvent(s, ev('LaunchVessel', { VesselType: 'lander01', VesselType_Localised: 'Nomad', PlayerControlled: false }));
+  assert.strictEqual(s.srv.type, null);
+  model.applyEvent(s, ev('LaunchVessel', { VesselType: 'lander01', VesselType_Localised: 'Nomad', PlayerControlled: true }));
+  assert.strictEqual(s.srv.type, 'lander01');
+});
+
+testAsync('#103 trazar ruta: si la ruta ya acababa en el destino y no cambia, no se da por confirmada', async () => {
+  const g = fakeGame({ confirm: false });
+  g.state.route = [{ system: 'Aquí' }, { system: 'Sol' }];
+  const r = await plot.plotRoute('Sol', 0, { keys: g.keys, binds: g.kb, getState: () => g.state, clipboard: g.clipboard });
+  assert.strictEqual(r.error, 'not-confirmed');
+});
+
+test('#104 alertas: se ordenan por gravedad (peligro, aviso, información) conservando el orden dentro de cada grupo', () => {
+  const l = [{ level: 'info', text: 'i1' }, { level: 'warn', text: 'w1' }, { level: 'danger', text: 'd1' }, { level: 'warn', text: 'w2' }, { level: 'danger', text: 'd2' }, { level: 'info', kind: 'dock', text: 'dock' }];
+  assert.deepStrictEqual(derive.sortAlerts(l).map((a) => a.text), ['d1', 'd2', 'w1', 'w2', 'dock', 'i1']);
+  const s = model.createState();
+  model.applyEvent(s, { event: 'UnderAttack', timestamp: new Date().toISOString() });
+  s.status.flags = { isOverHeating: true, isLowFuel: true };
+  assert.strictEqual(derive.alerts(s)[0].level, 'danger');
+});
+
+test('#105 ajustes: «A pie» tiene su propio salto automático y hereda el de Vuelo hasta que se toque', () => {
+  const fsx = require('fs'); const pth = require('path');
+  const main = fsx.readFileSync(pth.join(__dirname, '..', 'main.js'), 'utf8');
+  const app = fsx.readFileSync(pth.join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+  assert.ok(main.includes('srv: true, apie: true') && main.includes('p.jump.apie = p.jump.vuelo'));
+  assert.ok(app.includes("key === 'onfoot' ? 'apie'") && app.includes("setRow('jump.apie'"));
+});
+
+test('#106 y #107: barras del plan de colonización con máximo seguro y aviso en el cuerpo si falla el pintado', () => {
+  const app = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+  assert.ok(app.includes('Math.max(1, ...sel.cargo.map((x) => x.t))'));
+  assert.ok(app.includes('No se ha podido pintar esta pantalla'));
+  assert.ok(app.includes('function fitAlerts('));
+});
+
+test('#113 y #114: distancia del carrier por sistema actual, especies sin repetir y paginador de cerca con fitN', () => {
+  const app = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+  assert.ok(app.includes('const key = `${sys}|${here}`;'));
+  assert.ok(app.includes('function shortSpList('));
+  assert.ok(app.includes("fitN('exonear', 7))"));
+  assert.ok(app.includes('ui.exoNearPage = 0;'));
+});
+
+/* ---------- BGS (core/bgs.js) ---------- */
+const bgsT = () => {
+  const bgs = require('../../core/bgs');
+  const s = model.createState();
+  const at = (h, m = 0) => `2026-12-04T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00Z`;
+  const jump = (h, inf = [0.4, 0.3, 0.2], extra = {}) => bgs.apply(s, { timestamp: at(h), event: 'FSDJump', StarSystem: 'Pegasi Sector IH-V c2-28', SystemAddress: 111,
+    SystemFaction: { Name: 'A' }, Factions: [{ Name: 'A', Influence: inf[0], FactionState: 'Boom' }, { Name: 'B', Influence: inf[1], FactionState: 'None' }, { Name: 'C', Influence: inf[2], FactionState: 'War' }, { Name: "Pilots' Federation Local Branch", Influence: 0 }], ...extra });
+  const dock = (h, fac = 'B', type = 'Coriolis') => bgs.apply(s, { timestamp: at(h), event: 'Docked', StarSystem: 'Pegasi Sector IH-V c2-28', SystemAddress: 111, StationFaction: { Name: fac }, StationType: type });
+  return { bgs, s, at, jump, dock };
+};
+
+test('BGS: misión con +++ para la facción y + secundaria; la fallida resta para la que la dio', () => {
+  const { bgs, s, at, jump, dock } = bgsT();
+  jump(10); dock(10);
+  bgs.apply(s, { timestamp: at(10, 5), event: 'MissionAccepted', MissionID: 1, Faction: 'B', TargetFaction: 'C', Name: 'Mission_Delivery' });
+  bgs.apply(s, { timestamp: at(10, 6), event: 'MissionAccepted', MissionID: 2, Faction: 'B', Name: 'Mission_Courier' });
+  bgs.apply(s, { timestamp: at(11), event: 'MissionCompleted', MissionID: 1, Faction: 'B', FactionEffects: [
+    { Faction: 'B', Influence: [{ SystemAddress: 111, Trend: 'UpGood', Influence: '+++' }] },
+    { Faction: '', Influence: [{ SystemAddress: 111, Trend: 'UpGood', Influence: '+' }] }] }); // facción vacía (fallo del juego): la de destino
+  bgs.apply(s, { timestamp: at(12), event: 'MissionFailed', MissionID: 2 });
+  bgs.addTick(s, at(9));
+  const v = bgs.view(s, Date.parse(at(13)));
+  const sys = v.cur.find((x) => x.addr === '111');
+  const B = sys.factions.find((f) => f.name === 'B'); const C = sys.factions.find((f) => f.name === 'C');
+  assert.strictEqual(B.inf, 3); assert.strictEqual(B.lvl[3], 1); assert.strictEqual(B.failed, 1);
+  assert.strictEqual(C.inf2, 1);
+  assert.strictEqual(sys.name, 'Pegasi Sector IH-V c2-28');
+});
+
+
+test('#92 BGS: CapShipBond respeta el límite de 5 min de la zona de conflicto', () => {
+  const { bgs, s, at, jump, dock } = bgsT();
+  jump(10);
+  bgs.apply(s, { timestamp: at(10), event: 'SupercruiseDestinationDrop', Type: '$Warzone_PointRace_Low;' });
+  assert.strictEqual(bgs.apply(s, { timestamp: at(10, 2), event: 'CapShipBond', AwardingFaction: 'A', Reward: 1000 }), true);
+  assert.strictEqual(bgs.apply(s, { timestamp: at(10, 20), event: 'CapShipBond', AwardingFaction: 'A', Reward: 1000 }), false, 'más de 5 min después de la última acción');
+});
+
+test('#93 BGS: un Location en otro sistema no hereda la facción de la estación anterior', () => {
+  const { bgs, s, at, jump, dock } = bgsT();
+  jump(10); dock(10, 'B');
+  assert.strictEqual(bgs.apply(s, { timestamp: at(11), event: 'MarketBuy', TotalCost: 100, Count: 1 }), true);
+  bgs.apply(s, { timestamp: at(12), event: 'Location', StarSystem: 'Otro', SystemAddress: 222, Docked: false });
+  assert.strictEqual(bgs.apply(s, { timestamp: at(12, 5), event: 'MarketBuy', TotalCost: 100, Count: 1 }), false);
+});
+
+test('#94 BGS: una acción con fecha inválida se descarta', () => {
+  const { bgs, s, at, jump, dock } = bgsT();
+  jump(10); dock(10, 'B');
+  assert.strictEqual(bgs.apply(s, { timestamp: 'no-es-fecha', event: 'MarketBuy', TotalCost: 100, Count: 1 }), false);
+});
+
+test('#95 controles: las cámaras 1 a 10 se revisan y tienen nombre', () => {
+  const a = require('../../core/actions');
+  const c = a.checkControls({ binds: {}, otherDevices: new Set() });
+  const it = c.items.find((x) => x.action === 'VanityCameraTen');
+  assert.ok(it && it.label === 'Cámara 10' && it.status === 'unbound');
+  assert.ok(!('UI_Back' in a.BIND_NAMES));
+});
+test('BGS: comercio (beneficio y pérdida), mercado negro, cartografía y exobiología van a la facción de la estación', () => {
+  const { bgs, s, at, jump, dock } = bgsT();
+  jump(10); dock(10, 'A');
+  bgs.apply(s, { timestamp: at(10, 1), event: 'MarketBuy', Type: 'gold', Count: 10, TotalCost: 90000 });
+  bgs.apply(s, { timestamp: at(10, 2), event: 'MarketSell', Type: 'gold', Count: 10, SellPrice: 10000, TotalSale: 100000, AvgPricePaid: 9000 });
+  bgs.apply(s, { timestamp: at(10, 3), event: 'MarketSell', Type: 'tea', Count: 2, TotalSale: 1000, AvgPricePaid: 1000 });
+  bgs.apply(s, { timestamp: at(10, 4), event: 'MarketSell', Type: 'slaves', Count: 1, TotalSale: 5000, AvgPricePaid: 1000, BlackMarket: true });
+  bgs.apply(s, { timestamp: at(10, 5), event: 'MultiSellExplorationData', BaseValue: 1000, Bonus: 500, TotalEarnings: 1200 });
+  bgs.apply(s, { timestamp: at(10, 6), event: 'SellOrganicData', BioData: [{ Value: 1000000, Bonus: 0 }, { Value: 500, Bonus: 500 }] });
+  const A = bgs.view(s, Date.parse(at(11))).cur[0].factions.find((f) => f.name === 'A');
+  assert.strictEqual(A.buy, 90000); assert.strictEqual(A.trade, 10000 - 1000); assert.strictEqual(A.black, 4000);
+  assert.strictEqual(A.carto, 1500); assert.strictEqual(A.exo, 1001000);
+});
+
+test('BGS: recompensas (mitad en portanaves), bonos, rescate y asesinatos con la facción de la nave fijada', () => {
+  const { bgs, s, at, jump, dock } = bgsT();
+  jump(10); dock(10, 'A', 'FleetCarrier');
+  bgs.apply(s, { timestamp: at(10, 1), event: 'RedeemVoucher', Type: 'bounty', Factions: [{ Faction: 'A', Amount: 1000 }, { Faction: 'Otra de fuera', Amount: 50 }] });
+  dock(10, 'A');
+  bgs.apply(s, { timestamp: at(10, 2), event: 'RedeemVoucher', Type: 'CombatBond', Faction: 'C', Amount: 300 });
+  bgs.apply(s, { timestamp: at(10, 3), event: 'SearchAndRescue', Name: 'occupiedcryopod', Count: 3 });
+  bgs.apply(s, { timestamp: at(10, 4), event: 'ShipTargeted', TargetLocked: true, PilotName: '$npc_name_decorate:#name=Bob;', PilotName_Localised: 'Bob', Faction: 'B' });
+  bgs.apply(s, { timestamp: at(10, 5), event: 'CommitCrime', CrimeType: 'murder', Faction: 'A', Victim: 'Bob' });
+  bgs.apply(s, { timestamp: at(10, 6), event: 'CommitCrime', CrimeType: 'onFoot_murder', Faction: 'C', Victim: 'x' });
+  const v = bgs.view(s, Date.parse(at(11)));
+  const F = (n) => v.cur[0].factions.find((f) => f.name === n);
+  assert.strictEqual(F('A').bounty, 500); assert.strictEqual(F('A').sar, 3);
+  assert.strictEqual(F('C').bonds, 300); assert.strictEqual(F('C').murderFoot, 1);
+  assert.strictEqual(F('B').murder, 1);
+  assert.ok(!v.cur[0].factions.some((f) => f.name === 'Otra de fuera'));
+});
+
+test('BGS: misión de guerra sin influencia cuenta como de conflicto', () => {
+  const { bgs, s, at, jump } = bgsT();
+  jump(10);
+  bgs.apply(s, { timestamp: at(10, 1), event: 'MissionAccepted', MissionID: 9, Faction: 'C', Name: 'Mission_Assassinate_Legal_War' });
+  bgs.apply(s, { timestamp: at(10, 2), event: 'MissionCompleted', MissionID: 9, Faction: 'C', FactionEffects: [{ Faction: 'C', Influence: [] }] });
+  assert.strictEqual(bgs.view(s, Date.parse(at(11))).cur[0].factions[0].conflict, 1);
+});
+
+test('BGS: ventanas por tick (actual y anterior) y variación de influencia frente al cambio anterior', () => {
+  const { bgs, s, at, jump, dock } = bgsT();
+  bgs.setTicks(s, [at(5), at(12)]);
+  jump(8, [0.4, 0.3, 0.2]); dock(8, 'B');
+  bgs.apply(s, { timestamp: at(9), event: 'MultiSellExplorationData', TotalEarnings: 100 });
+  jump(13, [0.38, 0.33, 0.2]); dock(13, 'B');
+  bgs.apply(s, { timestamp: at(14), event: 'MultiSellExplorationData', TotalEarnings: 200 });
+  bgs.setMy(s, 'B');
+  const v = bgs.view(s, Date.parse(at(15)));
+  assert.strictEqual(v.cur[0].factions[0].carto, 200);
+  assert.strictEqual(v.prev[0].factions[0].carto, 100);
+  const info = v.systems['111'];
+  const B = info.factions.find((f) => f.name === 'B');
+  assert.ok(Math.abs(B.delta - 0.03) < 1e-9); assert.strictEqual(B.my, true);
+  assert.ok(Math.abs(info.myGap - 0.05) < 1e-9); assert.strictEqual(info.myRank, 2);
+  assert.ok(!info.factions.some((f) => f.name === "Pilots' Federation Local Branch"));
+});
+
+test('BGS: lo grande no viaja con el estado (no enumerable) y el tick de Zoy se lee bien', () => {
+  const { bgs, s, jump } = bgsT();
+  jump(10);
+  assert.ok(!Object.keys(s).includes('_bgs'));
+  assert.ok(!JSON.stringify(s).includes('Pegasi'));
+  assert.strictEqual(bgs.parseGalTick({ lastGalaxyTick: '2026-12-04T14:52:10.123Z' }), '2026-12-04T14:52:10.123Z');
+  assert.strictEqual(bgs.parseGalTick({}), null);
+  assert.strictEqual(bgs.addTick(s, '2026-12-04T14:52:10Z'), true);
+  assert.strictEqual(bgs.addTick(s, '2026-12-04T14:52:40Z'), false); // el mismo tick (menos de un minuto)
+});
+
+test('BGS: informe para Discord sin lo excluido; troceado en mensajes de menos de 2000 caracteres', () => {
+  const { bgs, s, at, jump, dock } = bgsT();
+  bgs.setTicks(s, [at(9)]);
+  jump(10); dock(10, 'A');
+  bgs.apply(s, { timestamp: at(10, 1), event: 'MultiSellExplorationData', TotalEarnings: 4800000 });
+  dock(10, 'B');
+  bgs.apply(s, { timestamp: at(10, 2), event: 'MarketSell', Count: 1, TotalSale: 10, AvgPricePaid: 100 });
+  let txt = bgs.report(bgs.view(s, Date.parse(at(11))), 'cur', { cmdr: 'Adder' });
+  assert.ok(/CMDR Adder/.test(txt)); assert.ok(/\*\*A\*\* \(40 %\): Cartografía 4,8 M CR/.test(txt), txt);
+  assert.ok(/🔴 \*\*B\*\*.*\*Comercio pérdida 90 CR\*/.test(txt), txt);
+  bgs.setExclude(s, ['111|B']);
+  txt = bgs.report(bgs.view(s, Date.parse(at(11))), 'cur');
+  assert.ok(!/\*\*B\*\*/.test(txt));
+  bgs.setExclude(s, ['111']);
+  assert.strictEqual(bgs.report(bgs.view(s, Date.parse(at(11))), 'cur'), '');
+  const parts = bgs.splitDiscord(Array.from({ length: 300 }, (_, i) => `línea ${i} ${'x'.repeat(20)}`).join('\n'));
+  assert.ok(parts.length > 1 && parts.every((p) => p.length <= 1900));
+});
+
+test('BGS: solo se aceptan webhooks de Discord por https', () => {
+  const { isWebhook } = require('../../core/bgs');
+  assert.ok(isWebhook('https://discord.com/api/webhooks/123456789012345678/abcDEF_ghi-jklmnopqrstuvwxyz0123'));
+  assert.ok(isWebhook('https://discordapp.com/api/webhooks/123456789012345678/abcDEF_ghi-jklmnopqrstuvwxyz0123'));
+  assert.ok(!isWebhook('http://discord.com/api/webhooks/123456789012345678/abcDEF_ghi-jklmnopqrstuvwxyz0123'));
+  assert.ok(!isWebhook('https://evil.com/api/webhooks/123456789012345678/abcDEF_ghi-jklmnopqrstuvwxyz0123'));
+  assert.ok(!isWebhook('https://discord.com.evil.com/api/webhooks/1/abc'));
+});
+
+test('BGS: escenarios anotados a mano suman y restan', () => {
+  const { bgs, s, at, jump } = bgsT();
+  bgs.setTicks(s, [at(9)]); jump(10);
+  bgs.setManual(s, [{ at: at(10, 1), addr: 111, name: 'Pegasi Sector IH-V c2-28', f: 'A', k: 'scenario', v: 1 }, { at: at(10, 2), addr: 111, f: 'A', k: 'scenario', v: 1 }, { at: at(10, 3), addr: 111, f: 'A', k: 'scenario', v: -1 }]);
+  assert.strictEqual(bgs.view(s, Date.parse(at(11))).cur[0].factions[0].scenario, 1);
+});
+
+test('BGS: el historial al arrancar recupera las acciones de diarios anteriores', () => {
+  const fs = require('fs'); const os = require('os'); const path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edb-bgs-'));
+  const L = (o) => JSON.stringify(o);
+  const t = new Date(Date.now() - 3600000).toISOString();
+  fs.writeFileSync(path.join(dir, 'Journal.2026-12-03T100000.01.log'), [
+    L({ timestamp: t, event: 'Location', StarSystem: 'Sol', SystemAddress: 10477373803, Docked: true, StationFaction: { Name: 'Mother Gaia' }, StationType: 'Orbis', Factions: [{ Name: 'Mother Gaia', Influence: 0.5, FactionState: 'Boom' }] }),
+    L({ timestamp: t, event: 'ShipTargeted', TargetLocked: true, PilotName_Localised: 'Zed', Faction: 'Mother Gaia' }),
+    L({ timestamp: t, event: 'MultiSellExplorationData', TotalEarnings: 777 }),
+  ].join('\n'));
+  fs.writeFileSync(path.join(dir, 'Journal.2026-12-04T100000.01.log'), '');
+  const { Engine } = require('../../core/engine');
+  const E = new Engine({ folder: dir });
+  E.loadHistory();
+  const v = E.bgsView();
+  const f = v.cur.concat(v.prev).flatMap((x) => x.factions).find((x) => x.name === 'Mother Gaia');
+  assert.ok(f && f.carto === 777);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('BGS: sección junto a Powerplay, canales en la ventana y en la tablet, y el webhook solo desde el PC', () => {
+  const fs = require('fs'); const path = require('path');
+  const rd = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
+  const app = rd('renderer', 'app.js'); const main = rd('main.js'); const pre = rd('preload.js'); const shim = rd('renderer', 'web', 'shim.js');
+  assert.ok(/\{ id: 'powerplay', label: 'Powerplay', built: true \}, \{ id: 'bgs', label: 'BGS', built: true \}/.test(app));
+  assert.ok(/ui\.section === 'bgs' \? screenBgs\(s, v\)/.test(app));
+  assert.ok(/const SECTION_IDS = \[[^\]]*'bgs'/.test(main));
+  for (const ch of ['bgs-tick-refresh', 'bgs-my', 'bgs-exclude', 'bgs-manual', 'bgs-copy', 'bgs-post', 'bgs-webhook-paste', 'bgs-webhook-clear']) {
+    assert.ok(main.includes(`handle('ed:${ch}'`), ch); assert.ok(pre.includes(`'ed:${ch}'`), ch); assert.ok(shim.includes(`c('ed:${ch}')`), ch);
+  }
+  assert.ok(/const WEB_DENY = new Set\(\['ed:bgs-webhook-paste', 'ed:bgs-webhook-clear',/.test(main));
+  assert.ok(/delete p\.bgsWebhook;/.test(main)); // la URL no sale en los ajustes
+});
+
+test('BGS ZC a pie: cuenta al primer bono, sube de tamaño con un bono mayor y caduca a los 5 min', () => {
+  const { bgs, s, at, jump } = bgsT();
+  bgs.setTicks(s, [at(9)]); jump(10);
+  bgs.apply(s, { timestamp: at(10, 1), event: 'ApproachSettlement', Name: 'Hope Camp', SystemAddress: 111 });
+  bgs.apply(s, { timestamp: at(10, 2), event: 'FactionKillBond', Reward: 3000, AwardingFaction: 'C', VictimFaction: 'B' });
+  bgs.apply(s, { timestamp: at(10, 3), event: 'FactionKillBond', Reward: 3000, AwardingFaction: 'C', VictimFaction: 'B' });
+  bgs.apply(s, { timestamp: at(10, 4), event: 'FactionKillBond', Reward: 40000, AwardingFaction: 'C', VictimFaction: 'B' });
+  bgs.apply(s, { timestamp: at(10, 20), event: 'FactionKillBond', Reward: 40000, AwardingFaction: 'C', VictimFaction: 'B' }); // 16 min después: ya no cuenta
+  bgs.apply(s, { timestamp: at(10, 30), event: 'ApproachSettlement', Name: 'Rock Camp', SystemAddress: 111 });
+  bgs.apply(s, { timestamp: at(10, 31), event: 'FactionKillBond', Reward: 20000, AwardingFaction: 'C', VictimFaction: 'B' });
+  const C = bgs.view(s, Date.parse(at(11))).cur[0].factions.find((f) => f.name === 'C');
+  assert.strictEqual(C.gcz, 2); assert.deepStrictEqual(C.gczSize, { l: 0, m: 1, h: 1 });
+  assert.deepStrictEqual(C.settlements, ['Hope Camp', 'Rock Camp']);
+  assert.ok(/ZC a pie 1 alta, 1 media \(Hope Camp, Rock Camp\)/.test(bgs.report(bgs.view(s, Date.parse(at(11))), 'cur')));
+});
+
+test('BGS ZC en el espacio: una por zona, con capitán, operaciones especiales y nave capital; supercrucero la cierra', () => {
+  const { bgs, s, at, jump } = bgsT();
+  bgs.setTicks(s, [at(9)]); jump(10);
+  bgs.apply(s, { timestamp: at(10, 1), event: 'SupercruiseDestinationDrop', Type: '$Warzone_PointRace_High:#index=1;' });
+  bgs.apply(s, { timestamp: at(10, 2), event: 'FactionKillBond', Reward: 80000, AwardingFaction: 'C', VictimFaction: 'B' });
+  bgs.apply(s, { timestamp: at(10, 3), event: 'ShipTargeted', TargetLocked: true, PilotName: '$LUASC_Scenario_Warzone_NPC_WarzoneGeneral_Fed;', Faction: 'B' });
+  bgs.apply(s, { timestamp: at(10, 4), event: 'FactionKillBond', Reward: 80000, AwardingFaction: 'C', VictimFaction: 'B' });
+  bgs.apply(s, { timestamp: at(10, 5), event: 'FactionKillBond', Reward: 80000, AwardingFaction: 'C', VictimFaction: 'B' }); // el capitán solo una vez
+  bgs.apply(s, { timestamp: at(10, 6), event: 'ShipTargeted', TargetLocked: true, PilotName: '$LUASC_Scenario_Warzone_NPC_SpecOps_A;', Faction: 'B' });
+  bgs.apply(s, { timestamp: at(10, 7), event: 'FactionKillBond', Reward: 80000, AwardingFaction: 'C', VictimFaction: 'B' });
+  bgs.apply(s, { timestamp: at(10, 8), event: 'CapShipBond', Reward: 9000000, AwardingFaction: 'C', VictimFaction: 'B' });
+  bgs.apply(s, { timestamp: at(10, 9), event: 'SupercruiseEntry' });
+  bgs.apply(s, { timestamp: at(10, 10), event: 'FactionKillBond', Reward: 80000, AwardingFaction: 'C', VictimFaction: 'B' }); // fuera de la zona
+  bgs.apply(s, { timestamp: at(10, 20), event: 'SupercruiseDestinationDrop', Type: '$Warzone_PointRace_Low:#index=2;' });
+  bgs.apply(s, { timestamp: at(10, 21), event: 'FactionKillBond', Reward: 1000, AwardingFaction: 'C', VictimFaction: 'B' });
+  bgs.apply(s, { timestamp: at(10, 22), event: 'FactionKillBond', Reward: 500, AwardingFaction: 'C', VictimFaction: '$faction_Thargoid;' });
+  const v = bgs.view(s, Date.parse(at(11)));
+  const C = v.cur[0].factions.find((f) => f.name === 'C');
+  assert.strictEqual(C.scz, 2); assert.deepStrictEqual(C.sczSize, { l: 1, m: 0, h: 1 });
+  assert.deepStrictEqual(C.czObj, { capt: 1, specops: 1, prop: 0, cs: 1 });
+  assert.ok(/ZC en el espacio 1 alta, 1 baja \(capitán, ala de operaciones especiales, nave capital\)/.test(bgs.report(v, 'cur')), bgs.report(v, 'cur'));
+});
+
+test('BGS historial: hasta 10 ticks, el más nuevo primero; tramo de más de 30 h marcado y el primero aproximado', () => {
+  const { histWindows } = require('../../core/bgs');
+  const H = (h) => Date.parse('2026-12-04T00:00:00Z') + h * 3600000;
+  const iso = (h) => new Date(H(h)).toISOString();
+  const w = histWindows([iso(-72), iso(-24), iso(0)], H(5));
+  assert.strictEqual(w.length, 4);
+  assert.strictEqual(w[0].from, H(0)); assert.strictEqual(w[0].to, Infinity);
+  assert.deepStrictEqual([w[1].from, w[1].to, w[1].gap], [H(-24), H(0), false]);
+  assert.deepStrictEqual([w[2].from, w[2].to, w[2].gap], [H(-72), H(-24), true]);
+  assert.ok(w[3].approx && w[3].to === H(-72));
+  const many = histWindows(Array.from({ length: 20 }, (_, i) => iso(-24 * i)), H(1));
+  assert.strictEqual(many.length, 10);
+  assert.strictEqual(histWindows([], H(0))[0].noTick, true);
+});
+
+test('BGS historial: informe de un tick antiguo por su número', () => {
+  const { bgs, s, at, jump, dock } = bgsT();
+  bgs.setTicks(s, ['2026-12-02T10:00:00Z', '2026-12-03T10:00:00Z', at(10)]);
+  bgs.apply(s, { timestamp: '2026-12-02T12:00:00Z', event: 'FSDJump', StarSystem: 'Pegasi Sector IH-V c2-28', SystemAddress: 111, Factions: [{ Name: 'A', Influence: 0.5 }] });
+  bgs.apply(s, { timestamp: '2026-12-02T12:01:00Z', event: 'Docked', StarSystem: 'Pegasi Sector IH-V c2-28', SystemAddress: 111, StationFaction: { Name: 'A' }, StationType: 'Orbis' });
+  bgs.apply(s, { timestamp: '2026-12-02T12:02:00Z', event: 'MultiSellExplorationData', TotalEarnings: 2000000 });
+  const v = bgs.view(s, Date.parse(at(11)));
+  assert.strictEqual(v.wins[2].n, 1); assert.strictEqual(v.wins[0].n, 0);
+  const txt = bgs.report(v, 2);
+  assert.ok(/tick 02\/12 10:00 UTC → 03\/12 10:00 UTC/.test(txt), txt); assert.ok(/Cartografía 2 M CR/.test(txt), txt);
+  assert.strictEqual(bgs.report(v, 0), '');
+});
+
+test('BGS: envío automático a Discord con su ajuste, una vez por tick', () => {
+  const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  assert.ok(/key === 'bgsAuto'\) return bool\(value\)/.test(main));
+  assert.ok(/settings\.bgsAutoLast && settings\.bgsAutoLast\.tick === t/.test(main));
+  assert.ok(/if \(settings\.bgsAuto\) bgsNet\.autoPending = t;/.test(main));
+});
+
+test('BGS: informe solo de tu facción (aunque esté quitada del informe general)', () => {
+  const { bgs, s, at, jump, dock } = bgsT();
+  bgs.setTicks(s, [at(9)]); jump(10);
+  dock(10, 'A'); bgs.apply(s, { timestamp: at(10, 1), event: 'MultiSellExplorationData', TotalEarnings: 1000000 });
+  dock(10, 'B'); bgs.apply(s, { timestamp: at(10, 2), event: 'MultiSellExplorationData', TotalEarnings: 2000000 });
+  bgs.setExclude(s, ['111|B']);
+  const v = bgs.view(s, Date.parse(at(11)));
+  const txt = bgs.report(v, 'cur', { only: 'B', cmdr: 'Adder' });
+  assert.ok(/\*\*BGS · desde el tick .* · B · CMDR Adder/.test(txt), txt);
+  assert.ok(/\*\*B\*\*.*Cartografía 2 M CR/.test(txt)); assert.ok(!/\*\*A\*\*/.test(txt));
+  assert.strictEqual(bgs.report(v, 'cur', { only: 'C' }), '');
+  const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  assert.ok(/const only = opts && opts\.mine \? engine\.state\.bgs\.my : null;/.test(main));
+});
+
+testAsync('#117 webserver: arrancar dos veces seguidas no deja un segundo servidor, y parar durante el arranque no deja uno suelto', async () => {
+  const { WebClientServer } = require('../webserver');
+  const net = require('net');
+  const free = await new Promise((res) => { const t = net.createServer(); t.listen(0, () => { const pt = t.address().port; t.close(() => res(pt)); }); });
+  const canConnect = (pt) => new Promise((res) => { const c = net.connect(pt, '127.0.0.1'); c.on('connect', () => { c.destroy(); res(true); }); c.on('error', () => res(false)); });
+  const a = new WebClientServer({ port: free, getPin: () => '12345678', log: () => {} });
+  const p1 = a.start(); const p2 = a.start();
+  assert.strictEqual(p1, p2, 'la segunda llamada espera a la primera');
+  const st = await p1;
+  assert.strictEqual(st.running, true); assert.strictEqual(st.error, null);
+  assert.ok(a.server && await canConnect(free));
+  a.stop();
+  assert.strictEqual(await canConnect(free), false);
+  // stop() mientras arranca: el servidor se cierra al terminar y no queda ninguno escuchando
+  const b = new WebClientServer({ port: free, getPin: () => '12345678', log: () => {} });
+  const pb = b.start(); b.stop();
+  const sb = await pb;
+  assert.strictEqual(sb.running, false); assert.strictEqual(b.server, null);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.strictEqual(await canConnect(free), false, 'el puerto queda libre');
+  // y se puede volver a arrancar
+  const sb2 = await b.start(); assert.strictEqual(sb2.running, true); b.stop();
+});
+
+testAsync('#118 webserver: una conexión sin autenticar se cierra a los 30 s y no admite mensajes grandes', async () => {
+  const { WebClientServer } = require('../webserver');
+  const srv = new WebClientServer({ port: 0, getPin: () => '12345678', log: () => {} });
+  await srv.start(); const port = srv.server.address().port;
+  try {
+    const c = await wsClient(port);
+    await new Promise((r) => setTimeout(r, 50));
+    const cl = [...srv.clients][0]; assert.ok(cl && !cl.authed);
+    srv.heartbeat(); assert.strictEqual(srv.clients.size, 1, 'recién conectada: sigue');
+    cl.since -= 31000; cl.seen = Date.now(); // aunque conteste a los ping
+    srv.heartbeat();
+    assert.strictEqual(srv.clients.size, 0);
+    let last = 1; for (let i = 0; i < 5 && last; i++) last = await c.next(); assert.strictEqual(last, null, 'el servidor cierra');
+    const big = await wsClient(port);
+    big.send({ t: 'call', id: 1, ch: 'x', args: ['a'.repeat(3000)] });
+    let l2 = 1; for (let i = 0; i < 5 && l2; i++) l2 = await big.next(); assert.strictEqual(l2, null, 'mensaje grande sin autenticar: se echa');
+    const ok = await wsClient(port); ok.send({ t: 'auth', pin: '00000000' }); assert.strictEqual((await ok.next()).bad, 'pin'); ok.close();
+  } finally { srv.stop(); }
+});
+
+test('#119 acciones: ids como «constructor» o «toString» no son acciones', () => {
+  const actions = require('../../core/actions');
+  for (const id of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 7, null]) {
+    assert.strictEqual(actions.getAction(id), null, String(id));
+    assert.deepStrictEqual(actions.build(id, {}), { error: 'unknown-action' });
+  }
+  assert.ok(actions.getAction('gear'));
+  const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  assert.ok(main.includes('actions.getAction(String(id))') && !main.includes('actions.ACTIONS[String(id)]'));
+});
+
+testAsync('#120 trazar ruta: si se cancela a mitad, el mapa se cierra; si el juego pierde el foco, no se pulsa nada más', async () => {
+  const g = fakeGame(); let cancel = false;
+  const r = await plot.plotRoute('Sol', 0, { keys: g.keys, binds: g.kb, getState: () => g.state, clipboard: g.clipboard, onStep: (t) => { if (t.startsWith('Buscando')) cancel = true; }, isCancelled: () => cancel });
+  assert.strictEqual(r.error, 'cancelled');
+  assert.strictEqual(g.state.status.guiFocus, 'NoFocus', 'el mapa no se queda abierto');
+  const g2 = fakeGame({ loseFocusAt: 2 });
+  const r2 = await plot.plotRoute('Sol', 0, { keys: g2.keys, binds: g2.kb, getState: () => g2.state, clipboard: g2.clipboard });
+  assert.strictEqual(r2.error, 'focus-lost');
+  assert.strictEqual(g2.state.status.guiFocus, 'GalaxyMap', 'sin foco no se envían teclas');
+});
+
+test('#121 instalador: todo lo que core/ y app/ cargan de src/ y definitions/ está en la lista de stage.js', () => {
+  const fs = require('fs'); const path = require('path');
+  const repo = path.join(__dirname, '..', '..');
+  const stageSrc = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'stage.js'), 'utf8');
+  const staged = new Set();
+  for (const m of stageSrc.matchAll(/for \(const f of \[([^\]]*)\]\) copy\(`([^`$]*)\$\{f\}([^`]*)`\)/g)) for (const n of m[1].match(/'([^']+)'/g) || []) staged.add(m[2] + n.slice(1, -1) + m[3]);
+  for (const m of stageSrc.matchAll(/copy\('([^']+)'\)/g)) staged.add(m[1]);
+  assert.ok(staged.has('core') && staged.has('src/services/status-reader.js'), 'se lee la lista de stage.js');
+  const inStage = (rel) => [...staged].some((x) => rel === x || rel.startsWith(`${x}/`));
+  const resolveReq = (from, spec) => {
+    const base = path.resolve(path.dirname(from), spec);
+    for (const c of [base, `${base}.js`, `${base}.json`, path.join(base, 'index.js')]) if (fs.existsSync(c) && fs.statSync(c).isFile()) return c;
+    return null;
+  };
+  const queue = [];
+  for (const f of fs.readdirSync(path.join(repo, 'core'))) if (f.endsWith('.js')) queue.push(path.join(repo, 'core', f));
+  for (const f of ['main.js', 'preload.js', 'webserver.js']) queue.push(path.join(repo, 'app', f));
+  const seen = new Set(); const missing = [];
+  while (queue.length) {
+    const f = queue.pop();
+    if (seen.has(f) || !f.endsWith('.js')) continue;
+    seen.add(f);
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/require\(\s*['"](\.[^'"]*)['"]\s*\)/g)) {
+      const t = resolveReq(f, m[1]); if (!t) continue;
+      const rel = path.relative(repo, t).split(path.sep).join('/');
+      if (!/^(src|definitions)\//.test(rel) && !/^app\/(?!node_modules)/.test(rel) && !rel.startsWith('core/')) continue;
+      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver)\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
+      if (!inStage(rel)) missing.push(`${path.relative(repo, f).split(path.sep).join('/')} -> ${rel}`);
+      queue.push(t);
+    }
+  }
+  assert.deepStrictEqual(missing, [], `faltan en scripts/stage.js: ${missing.join(' | ')}`);
 });
 
 (async () => {

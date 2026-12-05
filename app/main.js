@@ -33,6 +33,8 @@ const webAuth = require('../core/sessions'); // PIN de 8 cifras y sesiones de la
 const handlers = new Map();
 function handle(ch, fn) { handlers.set(ch, fn); ipcMain.handle(ch, fn); }
 let persistSettings = () => {}; // guarda settings.json (se asigna al arrancar)
+let bgsStatus = () => null; // BGS: estado del tick de Zoy y del webhook (se asigna al arrancar)
+let bgsAutoPost = async () => {}; // BGS: envío automático a Discord al cambiar de tick (se asigna al arrancar)
 let web = null; // servidor del cliente web (solo si está activado en Ajustes)
 function broadcast(ch, data) {
   if (win && !win.isDestroyed()) win.webContents.send(ch, data);
@@ -85,14 +87,15 @@ function defaultBounds() {
 // Ajustes del comandante (settings.json en la carpeta de datos de la app)
 const DEFAULT_PREFS = {
   autoJump: true,
-  jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true, srv: true }, // a qué secciones salta solo
+  jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true, srv: true, apie: true }, // a qué secciones salta solo
   startSection: 'puente', lastSection: 'puente', // al abrir: Puente o la última sección vista
   alerts: { dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true }, // avisos opcionales en la cabecera
   eddn: { enabled: true, radius: 40 }, // datos en vivo de EDDN: activado y radio (al) de las ofertas de colonización
   fullscreen: false,
-  skin: 'aura', // aspecto de la ventana: aura = Start Blue (por defecto), bridge, holo, industrial, phosphor, amethyst, neon, nave
+  skin: 'aura', // aspecto de la ventana: aura = Start Blue (por defecto), bridge, holo, industrial, phosphor, amethyst, neon, nave = Scify Blue, nave-amber / nave-green / nave-violet / nave-silver = Scify en otros colores, nave-imperial / nave-nebula / nave-emerald / nave-elite = Scify de tres colores
   rigMin: 75, // guía de taladros: distancia mínima entre taladros (m)
   web: { enabled: false }, // cliente web para tablet (servidor en la red local, con PIN)
+  bgsAuto: false, // BGS: enviar a Discord el informe de cada tick al terminar (necesita el webhook)
 };
 let settings = {};
 function prefs() {
@@ -101,22 +104,25 @@ function prefs() {
   p.alerts = { ...DEFAULT_PREFS.alerts, ...(settings.alerts || {}) };
   p.eddn = { ...DEFAULT_PREFS.eddn, ...(settings.eddn || {}) };
   p.web = { ...DEFAULT_PREFS.web, ...(settings.web || {}) };
+  if (!settings.jump || settings.jump.apie === undefined) p.jump.apie = p.jump.vuelo; // A pie salía antes con el ajuste de Vuelo: se conserva hasta que se toque
   if (p.skin === 'graphite') p.skin = 'neon'; // Grafito se sustituyó por Neón (2026-11-30)
   delete p.ppTracked; delete p.skull; delete p.bindsFile; delete p.eddnWatch; delete p.eddnCarriers; delete p.webPin; delete p.webPort; // datos internos, no son ajustes de la ventana
+  delete p.bgsWebhook; delete p.bgsMy; delete p.bgsExclude; delete p.bgsAutoLast; // BGS: van en el snapshot (view.bgs); la URL del webhook nunca sale del proceso principal
   return p;
 }
-const SECTION_IDS = ['puente', 'vuelo', 'orbita', 'combate', 'exploracion', 'exobiologia', 'comercio', 'equipo', 'mineria', 'apie', 'ingenieros', 'navegacion', 'colonizacion', 'estacion', 'powerplay', 'ajustes', 'controles', 'srv', 'cmdr', 'carrier', 'camara', 'utilidades'];
+const SECTION_IDS = ['puente', 'vuelo', 'orbita', 'combate', 'exploracion', 'exobiologia', 'comercio', 'equipo', 'mineria', 'apie', 'ingenieros', 'navegacion', 'colonizacion', 'estacion', 'powerplay', 'bgs', 'ajustes', 'controles', 'srv', 'cmdr', 'carrier', 'camara', 'utilidades'];
 /** Valida un ajuste que llega de la ventana; devuelve el valor limpio o undefined. */
 function cleanPref(key, value) {
   const bool = (x) => (typeof x === 'boolean' ? x : undefined);
-  if (key === 'autoJump' || key === 'fullscreen') return bool(value);
+  if (key === 'autoJump' || key === 'fullscreen' || key === 'bgsAuto') return bool(value);
   if (key === 'startSection') return ['puente', 'ultima'].includes(value) ? value : undefined;
   if (key === 'lastSection') return SECTION_IDS.includes(value) ? value : undefined;
-  if (key === 'skin') return ['aura', 'bridge', 'holo', 'industrial', 'phosphor', 'amethyst', 'neon', 'nave'].includes(value) ? value : undefined;
+  if (key === 'skin') return ['aura', 'bridge', 'holo', 'industrial', 'phosphor', 'amethyst', 'neon', 'nave', 'nave-amber', 'nave-green', 'nave-violet', 'nave-silver', 'nave-imperial', 'nave-nebula', 'nave-emerald', 'nave-elite'].includes(value) ? value : undefined;
   if (key === 'rigMin') return Number.isFinite(value) && value >= 30 && value <= 200 ? Math.round(value) : undefined;
   const [group, sub] = String(key).split('.');
-  if (group === 'jump' && sub in DEFAULT_PREFS.jump) return bool(value);
-  if (group === 'alerts' && sub in DEFAULT_PREFS.alerts) return bool(value);
+  const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // 'in' aceptaba claves heredadas como 'toString'
+  if (group === 'jump' && own(DEFAULT_PREFS.jump, sub)) return bool(value);
+  if (group === 'alerts' && own(DEFAULT_PREFS.alerts, sub)) return bool(value);
   if (key === 'eddn.enabled') return bool(value);
   if (key === 'web.enabled') return bool(value);
   if (key === 'eddn.radius') { const n = Number(value); return Number.isFinite(n) && n >= 10 && n <= 500 ? Math.round(n) : undefined; }
@@ -305,10 +311,11 @@ function wishFor(st) {
   let list = [];
   try { list = JSON.parse(fs.readFileSync(buildsFile, 'utf8')); } catch (e) { list = []; }
   const fleet = st.fleet || {};
-  const owned = new Set([...Object.keys(fleet), ...(((st.cmdr.extra || {}).fleet) || []).map((x) => String(x.type || '').toLowerCase())]);
+  const { fleetOfType, fleetTypes } = require('../core/model');
+  const owned = new Set([...fleetTypes(fleet), ...(((st.cmdr.extra || {}).fleet) || []).map((x) => String(x.type || '').toLowerCase())]);
   const mods = new Map(); const ships = new Map();
   for (const b of Array.isArray(list) ? list : []) {
-    const f = fleet[b.ship];
+    const f = fleetOfType(fleet, b.ship);
     for (const it of b.wish || []) {
       if ((it.kind !== 'buy' && it.kind !== 'add') || !it.item) continue;
       const h = f && (f.modules || []).find((m) => m.slot && String(m.slot).toLowerCase() === String(it.slot).toLowerCase());
@@ -462,9 +469,10 @@ function decorateLive(snap) {
     }
   } catch (e) { logLine(`[eddn] asentamiento: ${e.message}`); }
   if (!snap.view.baseAlerts) snap.view.baseAlerts = snap.view.alerts;
+  if (snap.view.bgs) snap.view.bgs.net = bgsStatus(); // BGS: estado del tick y si hay webhook (sin la URL)
   try {
     snap.view.live = liveViewFor(snap);
-    snap.view.alerts = [...snap.view.baseAlerts, ...liveAlerts(snap.view.live)];
+    snap.view.alerts = require('../core/derive').sortAlerts([...snap.view.baseAlerts, ...liveAlerts(snap.view.live)]);
   } catch (e) { logLine(`[eddn] vista: ${e.message}`); }
   return snap;
 }
@@ -505,6 +513,7 @@ function eddnApply() {
     const dev = /^([^:]+):(\d+)$/.exec(process.env.ED_BUBBLE_EDDN || '');
     eddn = new EddnReceiver(dev ? { host: dev[1], port: Number(dev[2]) } : {});
     eddn.on('message', onEddnMessage);
+    eddn.on('consumer-error', (e) => logLine(`[eddn] error al procesar un mensaje: ${e && e.stack ? e.stack : e}`));
     eddn.on('status', (st) => { if (st.error) logLine(`[eddn] ${st.error}`); liveCache.key = null; pushLive(); });
     eddn.start();
     logLine('[eddn] receptor activado');
@@ -547,7 +556,11 @@ async function lookHere(snap) {
     const sa = y && y.id64 != null ? y.id64 : snap.state.location.systemAddress ?? null;
     hereInfo = y ? { system: y.name, id64: sa, stations: y.stations, at: Date.now() } : { system: name, id64: sa, stations: [], at: Date.now() };
     spanshOk(`here:${name}`);
-  } catch (e) { hereInfo = { system: name, error: e.message }; hereName = null; spanshFail(`here:${name}`, `sistema ${name}`, e); }
+  } catch (e) {
+    spanshFail(`here:${name}`, `sistema ${name}`, e);
+    if (hereName !== name) return; // respuesta de un sistema que ya no es el actual: no pisa el estado del nuevo
+    hereInfo = { system: name, error: e.message }; hereName = null;
+  }
   broadcast('ed:here', hereView());
 }
 
@@ -615,6 +628,7 @@ async function lookExplore(snap) {
     engine.setSpanshSystem(addr, d && Array.isArray(d.bodies) ? d.bodies : null);
     spanshOk(`explore:${addr}`);
   } catch (e) {
+    if (exploreLooked !== addr) return; // ya estás en otro sistema: este fallo no es de ahora
     if (/ 404/.test(e.message)) engine.setSpanshSystem(addr, null);
     else { engine.setSpanshSystem(addr, null, e.message); exploreLooked = null; spanshFail(`explore:${addr}`, 'volcado para Exploración', e); }
   }
@@ -798,7 +812,7 @@ function watchControls() {
 
 /* ---------- Cliente web para tablet ---------- */
 // Canales que la tablet no puede usar: abren diálogos o ventanas en el PC, o tocan el propio servidor
-const WEB_DENY = new Set(['ed:binds-import', 'ed:link-pick-file', 'ed:link-pick-icon', 'ed:display-move', 'ed:open-data', 'ed:binds-folder', 'ed:web-newpin', 'ed:web-qr-url']);
+const WEB_DENY = new Set(['ed:bgs-webhook-paste', 'ed:bgs-webhook-clear', 'ed:binds-import', 'ed:link-pick-file', 'ed:link-pick-icon', 'ed:display-move', 'ed:open-data', 'ed:binds-folder', 'ed:web-newpin', 'ed:web-qr-url']);
 // PIN: los nuevos son de 8 cifras; uno de 6 ya guardado sigue valiendo hasta que se pida «Nuevo PIN»
 function webPin() {
   if (!webAuth.isPin(settings.webPin)) { settings.webPin = webAuth.newPin(); persistSettings(); }
@@ -829,9 +843,14 @@ function broadcastWeb() {
   if (web) web.send('ed:web', webInfo({ web: true }));
 }
 /** Arranca o para el servidor de la tablet según Ajustes. */
+let webClosing = null; // el servidor anterior aún arrancando que se está cerrando (su puerto sigue ocupado hasta entonces)
 async function webApply() {
   const on = !!(settings.web && settings.web.enabled);
-  if (!on) { if (web) { web.stop(); web = null; } broadcastWeb(); return; }
+  if (!on) {
+    if (web) { const w = web; web = null; const pending = w.starting; w.stop(); if (pending) webClosing = pending.then(() => {}, () => {}); }
+    broadcastWeb(); return;
+  }
+  if (webClosing) { await webClosing; webClosing = null; }
   if (!web) {
     webPin();
     web = new WebClientServer({
@@ -1093,13 +1112,15 @@ app.whenReady().then(() => {
     const st = (last || engine.snapshot()).state;
     const L = st.location;
     if (!L.docked || !L.station) return { ok: false, error: 'Atraca en una estación para calcular desde ella' };
-    const cargo = Number(q && q.cargo) || st.ship.cargoCapacity;
-    const range = Number(q && q.range) || st.ship.maxJumpRange;
-    const capital = Number(q && q.capital) || st.cmdr.credits || 0;
+    // entradas acotadas (llegan de la ventana o de la tablet)
+    const lim = (v, min, max, def) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(max, Math.max(min, n)) : def; };
+    const cargo = lim(q && q.cargo, 1, 5000, st.ship.cargoCapacity);
+    const range = lim(q && q.range, 1, 500, st.ship.maxJumpRange);
+    const capital = lim(q && q.capital, 0, 1e12, st.cmdr.credits || 0);
     if (!cargo) return { ok: false, error: 'Tu nave no tiene bodega' };
     if (!range) return { ok: false, error: 'Aún no sé el alcance de salto de tu nave' };
     try {
-      const hops = await spansh.tradeRoute({ system: L.system, station: L.station, capital, cargo, range: Math.floor(range * 10) / 10, hops: Number(q && q.hops) || 4, largePad: shipPad(st) === 'L', planetary: !(q && q.noPlanetary) });
+      const hops = await spansh.tradeRoute({ system: L.system, station: L.station, capital, cargo, range: Math.floor(range * 10) / 10, hops: Math.floor(lim(q && q.hops, 1, 10, 4)), largePad: shipPad(st) === 'L', planetary: !(q && q.noPlanetary) });
       if (!hops.length) return { ok: false, error: 'Spansh no encontró ninguna ruta con beneficio' };
       const r = { at: new Date().toISOString(), params: { cargo, range, capital, pad: shipPad(st) }, hops };
       engine.setTradeRoute(r);
@@ -1109,6 +1130,7 @@ app.whenReady().then(() => {
   });
   handle('ed:trade-route-clear', () => { engine.setTradeRoute(null); try { fs.unlinkSync(TRADE_FILE); } catch (e) { /* no había */ } return true; });
   engine.on('warning', (msg) => { console.warn('[engine]', msg); logLine(`[motor] ${msg}`); });
+  engine.tailer.on('listener-error', ({ event, error }) => logLine(`[journal] error al procesar ${event || 'evento sin nombre'}: ${error && error.stack ? error.stack : error}`));
   // Datos en vivo (EDDN): lo guardado, los sistemas vigilados y tus propios saltos
   liveFile = path.join(app.getPath('userData'), 'eddn-live.json');
   try { live.load(JSON.parse(fs.readFileSync(liveFile, 'utf8'))); } catch (e) { /* aún no hay */ }
@@ -1133,6 +1155,147 @@ app.whenReady().then(() => {
     if (S && S.ppState) engine.addRemoteControl({ timestamp: S.at, StarSystem: W.name, ControllingPower: S.power, Powers: S.powers, PowerplayState: S.ppState, PowerplayStateControlProgress: S.progress, PowerplayStateReinforcement: S.reinf, PowerplayStateUndermining: S.underm }, S.src);
   }
   if (process.env.ED_BUBBLE_OFFLINE !== '1') eddnApply();
+  // ---------- BGS (core/bgs.js): tick de CMDR Zoy, tu facción, lo excluido, escenarios a mano e informe para Discord ----------
+  const bgsLib = require('../core/bgs');
+  const BGS_TICKS_FILE = path.join(app.getPath('userData'), 'bgs-ticks.json');
+  const BGS_MANUAL_FILE = path.join(app.getPath('userData'), 'bgs-manual.json');
+  const bgsNet = { fetchedAt: null, error: null, busy: false, postedAt: 0, posting: false, autoPending: null, autoTries: 0, autoError: null };
+  const bgsBackoff = createBackoff({ log: (m) => logLine(m.replace('[spansh]', '[bgs]')) });
+  bgsStatus = () => ({ fetchedAt: bgsNet.fetchedAt, error: bgsNet.error, webhook: bgsLib.isWebhook(settings.bgsWebhook), auto: !!settings.bgsAuto, autoLast: settings.bgsAutoLast || null, autoError: bgsNet.autoError || null });
+  engine.setBgsTicks(readJson(BGS_TICKS_FILE) || []);
+  let bgsManual = readJson(BGS_MANUAL_FILE) || [];
+  engine.setBgsManual(bgsManual);
+  if (settings.bgsMy) engine.setBgsMy(settings.bgsMy);
+  if (Array.isArray(settings.bgsExclude)) engine.setBgsExclude(settings.bgsExclude);
+  // Tick de la galaxia: detector de CMDR Zoy (el mismo que usa BGS-Tally); cada 10 min, con espera creciente si falla
+  const bgsTick = async () => {
+    if (process.env.ED_BUBBLE_OFFLINE === '1' || bgsNet.busy || bgsBackoff.wait('bgs-tick')) return;
+    bgsNet.busy = true;
+    try {
+      const r = await net.fetch('http://tick.infomancer.uk/galtick.json', { signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const t = bgsLib.parseGalTick(await r.json());
+      if (!t) throw new Error('respuesta sin tick');
+      bgsBackoff.ok('bgs-tick');
+      bgsNet.fetchedAt = new Date().toISOString(); bgsNet.error = null;
+      if (engine.addBgsTick(t)) {
+        try { fs.writeFileSync(BGS_TICKS_FILE, JSON.stringify(engine.state.bgs.ticks)); } catch (e) { /* no se guarda */ }
+        logLine(`[bgs] tick nuevo: ${t}`);
+        if (settings.bgsAuto) bgsNet.autoPending = t; // informe del tick que acaba de terminar
+      } else engine.changed();
+      if (bgsNet.autoPending) bgsAutoPost();
+    } catch (e) {
+      bgsNet.error = e.message; bgsBackoff.fail('bgs-tick', 'tick de BGS', e); engine.changed();
+    } finally { bgsNet.busy = false; }
+  };
+  setTimeout(bgsTick, 5000);
+  setInterval(bgsTick, 10 * 60000);
+  handle('ed:bgs-tick-refresh', () => { bgsBackoff.ok('bgs-tick'); bgsTick(); return true; });
+  handle('ed:bgs-my', (_e, name) => {
+    settings.bgsMy = name ? String(name).slice(0, 120) : null;
+    if (!settings.bgsMy) delete settings.bgsMy;
+    engine.setBgsMy(settings.bgsMy || null); persistSettings();
+    return true;
+  });
+  // Excluir del informe un sistema («dirección») o una facción de un sistema («dirección|facción»)
+  handle('ed:bgs-exclude', (_e, k) => {
+    const id = String(k || '').slice(0, 160); if (!id) return false;
+    const list = Array.isArray(settings.bgsExclude) ? settings.bgsExclude.slice() : [];
+    const i = list.indexOf(id);
+    if (i >= 0) list.splice(i, 1); else list.push(id);
+    settings.bgsExclude = list.slice(-200); engine.setBgsExclude(settings.bgsExclude); persistSettings();
+    return true;
+  });
+  // Escenarios de instalación espacial (el juego no los registra): +1 / −1 a mano
+  handle('ed:bgs-manual', (_e, q) => {
+    const addr = q && q.addr != null ? String(q.addr).slice(0, 30) : null; const f = q && q.faction ? String(q.faction).slice(0, 120) : null;
+    const d = Number(q && q.d) < 0 ? -1 : 1;
+    if (!addr || !f) return false;
+    const since = Date.now() - 30 * 86400000;
+    bgsManual = bgsManual.filter((a) => Date.parse(a.at) >= since).slice(-500);
+    // −1 solo deshace lo anotado en este tick (nunca deja el total en negativo)
+    const T = engine.state.bgs.ticks; const from = T.length ? Date.parse(T[T.length - 1]) : Date.now() - 86400000;
+    if (d < 0 && bgsManual.filter((a) => a.addr === addr && a.f === f && Date.parse(a.at) >= from).reduce((s, a) => s + a.v, 0) <= 0) return false;
+    bgsManual.push({ at: new Date().toISOString(), addr, name: q.name ? String(q.name).slice(0, 120) : null, f, k: 'scenario', v: d });
+    try { fs.writeFileSync(BGS_MANUAL_FILE, JSON.stringify(bgsManual)); } catch (e) { logLine(`[bgs] no se guardó lo anotado: ${e.message}`); }
+    engine.setBgsManual(bgsManual);
+    return true;
+  });
+  const bgsReport = (which, only = null) => {
+    const st = engine.snapshot().state;
+    const w = which === 'prev' || which === 'cur' ? which : Math.max(0, Math.min(bgsLib.MAX_WINS - 1, Math.floor(Number(which)) || 0)); // 'cur', 'prev' o el número del tick del historial
+    return bgsLib.report(engine.bgsView(), w, { cmdr: st.cmdr && st.cmdr.name, only });
+  };
+  // Copia el informe al portapapeles del PC (también desde la tablet: se pega luego en el PC)
+  handle('ed:bgs-copy', async (_e, which) => {
+    const text = bgsReport(which);
+    if (!text) return { ok: false, error: 'No hay actividad que contar en este tick.' };
+    await clipboard.writeText(text);
+    return { ok: true };
+  });
+  // Webhook de Discord: solo se guarda desde el PC (pegando la URL), nunca viaja a la ventana ni a la tablet
+  handle('ed:bgs-webhook-paste', async () => {
+    const url = String((await clipboard.readText()) || '').trim();
+    if (!bgsLib.isWebhook(url)) return { ok: false, error: 'En el portapapeles no hay una URL de webhook de Discord (https://discord.com/api/webhooks/…). En Discord: Ajustes del canal › Integraciones › Webhooks › Copiar URL.' };
+    settings.bgsWebhook = url; persistSettings(); engine.changed();
+    return { ok: true };
+  });
+  handle('ed:bgs-webhook-clear', () => { delete settings.bgsWebhook; persistSettings(); engine.changed(); return true; });
+  // Envía un texto al webhook (troceado); lo usan el botón y el envío automático
+  // from: primera parte que falta por enviar (un reintento no repite las que ya salieron). Si falla, devuelve `sent` (partes ya enviadas)
+  const bgsSend = async (text, label, from = 0) => {
+    const url = settings.bgsWebhook;
+    if (!bgsLib.isWebhook(url)) return { ok: false, error: 'Configura el webhook de Discord (pantalla BGS, en el PC).' };
+    if (bgsNet.posting) return { ok: false, error: 'Ya se está enviando.' };
+    const parts = bgsLib.splitDiscord(text);
+    bgsNet.posting = true;
+    let sent = Math.min(from, parts.length);
+    try {
+      for (let i = sent; i < parts.length; i += 1) {
+        if (i > sent) await new Promise((r) => setTimeout(r, 1200)); // límite de Discord: pocos mensajes seguidos por webhook
+        const r = await net.fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'ED BUBBLE · BGS', content: parts[i], allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(15000) });
+        if (!r.ok) throw new Error(r.status === 404 ? 'el webhook ya no existe (404)' : r.status === 429 ? 'Discord pide esperar (429)' : `HTTP ${r.status}`);
+        sent = i + 1;
+      }
+      bgsNet.postedAt = Date.now();
+      logLine(`[bgs] ${label} enviado a Discord (${parts.length} mensaje${parts.length === 1 ? '' : 's'})`);
+      return { ok: true, parts: parts.length };
+    } catch (e) {
+      logLine(`[bgs] Discord (${label}): ${e.message}`);
+      return { ok: false, error: `No se pudo enviar: ${e.message}`, sent };
+    } finally { bgsNet.posting = false; }
+  };
+  // opts.mine: solo tu facción (la marcada como «Mi facción»)
+  handle('ed:bgs-post', async (_e, which, opts) => {
+    if (!bgsLib.isWebhook(settings.bgsWebhook)) return { ok: false, error: 'Configura el webhook de Discord (pantalla BGS, en el PC).' };
+    if (Date.now() - bgsNet.postedAt < 15000) return { ok: false, error: 'Espera unos segundos antes de volver a enviar.' };
+    const only = opts && opts.mine ? engine.state.bgs.my : null;
+    if (opts && opts.mine && !only) return { ok: false, error: 'Primero marca tu facción («Marcar como mi facción»).' };
+    const text = bgsReport(which, only);
+    if (!text) return { ok: false, error: only ? `${only} no tiene actividad tuya en este tick.` : 'No hay actividad que contar en este tick.' };
+    return bgsSend(text, only ? 'informe de tu facción' : 'informe');
+  });
+  // Envío automático: al llegar un tick nuevo, el informe del tick que acaba de terminar (una sola vez por tick;
+  // si Discord falla, se reintenta en las siguientes consultas del tick, hasta 6 veces)
+  bgsAutoPost = async () => {
+    const t = bgsNet.autoPending;
+    if (!t || bgsNet.posting) return;
+    if (!settings.bgsAuto || !bgsLib.isWebhook(settings.bgsWebhook) || (settings.bgsAutoLast && settings.bgsAutoLast.tick === t)) { bgsNet.autoPending = null; return; }
+    const v = engine.bgsView();
+    const i = (v.wins || []).findIndex((w) => w.to != null && Math.abs(w.to - Date.parse(t)) < 60000);
+    // en un reintento se reutiliza el mismo texto y se sigue por la parte que faltó (si no, se repetirían mensajes ya enviados)
+    if (bgsNet.autoFor !== t) { bgsNet.autoFor = t; bgsNet.autoText = null; bgsNet.autoSent = 0; }
+    const text = bgsNet.autoText || (i > 0 ? bgsLib.report(v, i, { cmdr: (engine.state.cmdr || {}).name }) : '');
+    bgsNet.autoText = text || null;
+    const done = (r) => { bgsNet.autoPending = null; bgsNet.autoTries = 0; bgsNet.autoText = null; bgsNet.autoSent = 0; settings.bgsAutoLast = { tick: t, at: new Date().toISOString(), sent: r }; persistSettings(); engine.changed(); };
+    if (!text) { done(false); return; } // sin actividad en ese tick: no se envía nada
+    const r = await bgsSend(text, 'informe automático', bgsNet.autoSent || 0);
+    if (!r.ok && r.sent) bgsNet.autoSent = r.sent;
+    if (r.ok) { bgsNet.autoError = null; done(true); return; }
+    bgsNet.autoError = r.error; bgsNet.autoTries = (bgsNet.autoTries || 0) + 1;
+    if (bgsNet.autoTries >= 6) { logLine('[bgs] envío automático abandonado tras 6 intentos'); bgsNet.autoPending = null; bgsNet.autoTries = 0; bgsNet.autoText = null; bgsNet.autoSent = 0; }
+    engine.changed();
+  };
   // El renderer no muestra errores de estas listas: al llegar al límite se avisa con un cuadro y no se guarda nada
   const LIST_MAX = 30;
   const listFull = (what) => {
@@ -1180,8 +1343,11 @@ app.whenReady().then(() => {
   handle('ed:web-newpin', () => { delete settings.webPin; webPin(); getWebSessions().revokeAll(); for (const c of web ? [...web.clients] : []) web.drop(c); logLine('[tablet] PIN nuevo: sesiones de las tablets cerradas'); broadcastWeb(); return webInfo(); });
   ipcMain.on('ed:log', (_e, msg) => { console.warn('[ventana]', msg); logLine(`[ventana] ${msg}`); });
   handle('ed:controls', () => controlsInfo());
-  handle('ed:run', async (_e, id) => {
+  handle('ed:run', async (_e, id, confirmed) => {
     if (plotting) return { ok: false, error: 'plot-busy' };
+    // las acciones destructivas (expulsar la carga) exigen la confirmación en el propio servidor: la tablet también llega aquí
+    const act = actions.getAction(String(id));
+    if (act && act.confirm && confirmed !== true) return { ok: false, error: 'needs-confirm' };
     const built = actions.build(String(id), controls.binds);
     if (built.error) return { ok: false, error: built.error, action: built.action };
     const res = await keys.run(built.ops);
@@ -1292,7 +1458,9 @@ app.whenReady().then(() => {
     try {
       // Spansh solo entiende los nombres en inglés: se traduce desde el símbolo interno
       const commodity = commodities.englishName(q && q.symbol) || String((q && q.commodity) || '').slice(0, 80);
-      const list = await spansh.markets({ commodity, reference: here, minSupply: Number(q && q.minSupply) || 1, largePad: !!(q && q.largePad) });
+      // varias a la vez (Comercio › Dónde comprar): estaciones que venden todas
+      const many = q && Array.isArray(q.symbols) && q.symbols.length > 1 ? q.symbols.slice(0, 5).map((x, i) => commodities.englishName(x) || String((q.names && q.names[i]) || '').slice(0, 80)).filter(Boolean) : null;
+      const list = await spansh.markets({ commodity, commodities: many, reference: here, minSupply: Number(q && q.minSupply) || 1, largePad: !!(q && q.largePad) });
       return { ok: true, list, reference: here };
     } catch (e) { return { ok: false, error: e.message }; }
   });
@@ -1304,21 +1472,28 @@ app.whenReady().then(() => {
     if (plotting) return { ok: false, error: 'plot-busy' };
     plotting = { cancelled: false, target };
     plotStatus({ running: true, target, text: 'Preparando' });
-    const res = await plotRoute(target, Number(distance) || 0, {
-      keys,
-      binds: controls.binds,
-      getState: () => (last || engine.snapshot()).state,
-      clipboard,
-      onStep: (text) => plotStatus({ running: true, target, text }),
-      isCancelled: () => plotting.cancelled,
-    });
-    plotting = null;
+    const job = plotting;
+    let res;
+    try {
+      res = await plotRoute(target, Number(distance) || 0, {
+        keys,
+        binds: controls.binds,
+        getState: () => (last || engine.snapshot()).state,
+        clipboard,
+        onStep: (text) => plotStatus({ running: true, target, text }),
+        isCancelled: () => job.cancelled,
+      });
+    } catch (e) {
+      res = { ok: false, error: e.message || 'plot-failed' }; // si algo falla fuera de plotRoute no se queda «ocupado» para siempre
+    } finally {
+      plotting = null;
+    }
     plotStatus({ running: false, target, ...res });
     if (!res.ok) { console.warn('[ruta]', target, res); logLine(`[ruta] ${target} ${JSON.stringify(res)}`); }
     return res;
   });
   // Ajustes guardados (sistema de Powerplay seguido, …)
-  const saveSettings = () => { try { fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2)); } catch (e) { logLine(`[ajustes] ${e.message}`); } };
+  const saveSettings = () => { try { fs.writeFileSync(`${SETTINGS_FILE}.tmp`, JSON.stringify(settings, null, 2)); fs.renameSync(`${SETTINGS_FILE}.tmp`, SETTINGS_FILE); } catch (e) { logLine(`[ajustes] ${e.message}`); } };
   persistSettings = saveSettings;
   if (settings.ppTracked) engine.setTrackedSystem(settings.ppTracked);
   handle('ed:pp-track', (_e, name) => {
@@ -1338,6 +1513,7 @@ app.whenReady().then(() => {
     if (key === 'fullscreen' && win && !win.isDestroyed()) win.setFullScreen(v);
     if (group === 'eddn') eddnApply();
     if (group === 'web') webApply();
+    if (key === 'bgsAuto' && engine) engine.changed();
     return prefs();
   });
   // Pantallas conectadas: para mover la ventana a otra
@@ -1399,7 +1575,7 @@ app.whenReady().then(() => {
     try {
       const b = builds.parse(text);
       const st = engine.snapshot().state;
-      const mine = (st.fleet || {})[b.ship];
+      const mine = require('../core/model').fleetOfType(st.fleet, b.ship);
       const wish = builds.diff(b, mine ? mine.modules : []);
       const item = { id: `b${Date.now().toString(36)}`, at: new Date().toISOString(), ...b, against: mine ? { name: mine.name, ident: mine.ident } : null, wish };
       const list = readBuilds(); list.unshift(item); writeBuilds(list.slice(0, 50));
@@ -1446,7 +1622,7 @@ app.whenReady().then(() => {
   handle('ed:skull-disconnect', () => { delete settings.skull; saveSettings(); skull.sites = null; skull.sitesStatus = ''; sendSkull(); return true; });
   handle('ed:rig', (_e, op) => {
     const pos = minePos((last || engine.snapshot()).state);
-    if (op === 'add' && pos) { if (rigs.body !== pos.body) rigs = { body: pos.body, list: [] }; rigs.list.push({ lat: pos.lat, lon: pos.lon, t: Date.now() }); }
+    if (op === 'add' && pos) { if (rigs.body !== pos.body) rigs = { body: pos.body, list: [] }; rigs.list.push({ lat: pos.lat, lon: pos.lon, t: Date.now() }); if (rigs.list.length > 50) rigs.list.shift(); }
     else if (op === 'undo') rigs.list.pop();
     else if (op === 'clear') rigs.list = [];
     if (last) { last.view.mine = mineView(last); broadcast('ed:update', last); }
@@ -1470,7 +1646,7 @@ app.whenReady().then(() => {
     const c = geo.parseCoords(String(text || '').slice(0, 200));
     if (!c) return { ok: false, error: 'No entiendo esas coordenadas. Ejemplo: 12.345, -67.89' };
     const st = (last || engine.snapshot()).state;
-    const t = { ...c, body: st.status.bodyName || st.location.body || null, at: new Date().toISOString() };
+    const t = { ...c, body: st.status.bodyName || null, at: new Date().toISOString() };
     engine.setSurfaceTarget(t);
     try { fs.writeFileSync(TARGET_FILE, JSON.stringify(t)); } catch (e) { /* no se guarda */ }
     return { ok: true, target: t };

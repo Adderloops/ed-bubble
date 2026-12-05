@@ -7,6 +7,14 @@ module.exports = function registerMissionsHandlers(router, ctx) {
 
   const refreshActiveCount = () => state.set(defs.states.activeCount.id, session.activeMissionIds.size);
 
+  // Al cargar la partida, el evento Missions lista las misiones activas (las aceptadas en sesiones anteriores)
+  router.on('Missions', (e) => {
+    // el evento lista todas las activas: sustituye al conjunto en vez de sumar
+    session.activeMissionIds.clear();
+    for (const m of Array.isArray(e.Active) ? e.Active : []) if (m && m.MissionID != null) session.activeMissionIds.add(m.MissionID);
+    refreshActiveCount();
+  });
+
   router.on('MissionAccepted', (e) => {
     session.activeMissionIds.add(e.MissionID);
     state.set(defs.states.lastAccepted.id, e.Name_Localised || e.Name);

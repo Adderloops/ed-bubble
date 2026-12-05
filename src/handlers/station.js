@@ -17,7 +17,7 @@ module.exports = function registerStationHandlers(router, ctx) {
   });
 
   router.on('EngineerCraft', (e) => {
-    state.pulse(defs.states.lastBlueprintApplied.id, `${e.Blueprint_Localised || e.Blueprint} (${t('grade')} ${e.Level})`, '', 8000);
+    state.pulse(defs.states.lastBlueprintApplied.id, `${e.BlueprintName_Localised || e.Blueprint_Localised || e.BlueprintName || e.Blueprint || '?'} (${t('grade')} ${e.Level})`, '', 8000);
   });
 
   router.on('CommunityGoal', (e) => {
