@@ -65,3 +65,9 @@ html.web button { cursor: default; }
   }
   #edbw.edbw-on { z-index: 99999; }
 }
+
+/* Botones de la cabecera (Ajustes, Audio) con tamaño de dedo: el escenario se reduce con la pantalla (1920 px de ancho -> ~1280 en una tablet)
+   y a esa escala un botón de 36 px quedaba en ~24 px, muy difícil de acertar. Además se amplía la zona táctil por encima y por los lados. */
+html.web .hdr .bt { height: 56px; padding: 0 30px; font-size: 17px; position: relative; }
+html.web .hdr .bt::after { content: ''; position: absolute; inset: -10px -8px; }
+html.web .hdr { gap: 16px; }

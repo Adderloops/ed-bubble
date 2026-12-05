@@ -14,7 +14,7 @@ Requisitos: Android 7.0 o superior. La tablet y el PC en la misma red.
 
 ### Opción A · GitHub Actions (sin instalar nada)
 
-1. La receta ya está en el repo: `.github/workflows/android-apk.yml`. Se lanza sola cada vez que cambia `android/`.
+1. La receta está en `android/android-apk.yml`. Para que GitHub la use, cópiala a `.github/workflows/android-apk.yml` en la raíz del repositorio (hoy esa carpeta no existe); una vez allí se lanza sola cada vez que cambia `android/`.
 2. En GitHub: **Actions › APK Android › Run workflow**.
 3. Al terminar, descarga el artefacto **ED-BUBBLE-tablet-apk** (un zip con `ED-BUBBLE-tablet.apk`).
 4. Con una etiqueta `apk-v0.1.0` la APK se publica además en Releases (prerelease).
@@ -44,7 +44,7 @@ Guarda `edbubble.jks` fuera del repo (está en `.gitignore`): sin él no se pued
 
 1. Copia la APK a la tablet (cable, Drive, Discord…) y ábrela.
 2. Android pedirá permitir *instalar apps desconocidas* para esa app (Archivos, Chrome…): acéptalo solo para eso.
-3. Abre **ED BUBBLE**, deja que encuentre el PC y escribe el PIN de 8 cifras de Ajustes › Pantalla › Tablet (un PIN de 6 cifras de una versión anterior también vale hasta que generes uno nuevo con *Nuevo PIN*). Solo hace falta la primera vez: después la app reconecta con la sesión.
+3. Abre **ED BUBBLE**, deja que encuentre el PC y escribe el PIN de 8 cifras de Ajustes › Pantalla › Tablet. Solo hace falta la primera vez: después la app reconecta con la sesión.
 
 ## Cómo encaja con ED BUBBLE
 

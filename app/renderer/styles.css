@@ -1113,3 +1113,48 @@ body[data-skin="nave"][data-tint="elite"] .planet-orb { background: radial-gradi
 @keyframes edb-padflow { from { transform: translateY(0); } to { transform: translateY(-22px); } }
 .pad-flow-svg .pad-flow { animation: edb-padflow 1.2s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .pad-flow-svg .pad-flow { animation: none; } }
+
+/* Brújula Scify «Escaneo cuántico» (solo skins Nave/Scify): color secundario por variante y animaciones */
+body[data-skin="nave"] { --cq2: #a45bf6; }
+body[data-skin="nave"][data-tint="amber"] { --cq2: #ffc38f; }
+body[data-skin="nave"][data-tint="green"] { --cq2: #2fd2c9; }
+body[data-skin="nave"][data-tint="violet"] { --cq2: #49c7e8; }
+body[data-skin="nave"][data-tint="silver"] { --cq2: #c1c8cd; }
+body[data-skin="nave"][data-tint="imperial"] { --cq2: #6f8fe0; }
+body[data-skin="nave"][data-tint="nebula"] { --cq2: #8a7be0; }
+body[data-skin="nave"][data-tint="emerald"] { --cq2: #34c08d; }
+body[data-skin="nave"][data-tint="elite"] { --cq2: #8fa6bd; }
+@keyframes cqspinr { to { transform: rotate(-360deg); } }
+@keyframes cqping { 0%, 55% { r: 30px; opacity: 0; } 60% { opacity: .9; } 100% { r: 140px; opacity: 0; } }
+@keyframes cqpulse { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+@keyframes cqadv { 0% { transform: translateY(34px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-8px); opacity: 0; } }
+.cq-o { transform-origin: 160px 160px; }
+.cq-sp60 { animation: fwspin 60s linear infinite; } .cq-sp20 { animation: fwspin 20s linear infinite; } .cq-sp9 { animation: fwspin 9s linear infinite; }
+.cq-sp30r { animation: cqspinr 30s linear infinite; } .cq-sp14r { animation: cqspinr 14s linear infinite; }
+.cq-sweep { animation: fwspin 4s linear infinite; pointer-events: none; }
+.cq-ping { animation: cqping 4s ease-out infinite; stroke: var(--nv-hi, #8fe8ff); }
+.cq-pulse { animation: cqpulse 2.2s ease-in-out infinite; }
+.cq-chev { animation: cqadv 1.6s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .cq-o, .cq-sweep, .cq-ping, .cq-pulse, .cq-chev { animation: none; } }
+
+/* ---- landing pad (padFlowSvg) ---- */
+
+.pf-amber .pf-flow{stroke:#ffd04a}.pf-amber .pf-col{stroke:#ffdf8a}.pf-amber .pf-pl{fill:#ffb020}
+.pf-flow{stroke:#5fd0ff;stroke-width:1.6;animation:pf-flow 1.8s linear infinite}@keyframes pf-flow{to{transform:translateY(24px)}}
+.pf-col{stroke:#8fdcff;stroke-width:1.6;animation:pf-col 3.2s ease-in-out infinite;opacity:.15}@keyframes pf-col{0%,100%{opacity:.12}40%{opacity:.95}}
+.pf-sweep{opacity:0;animation:pf-sweep 3.6s ease-in infinite}@keyframes pf-sweep{0%{transform:translateY(380px);opacity:0}15%{opacity:.4}100%{transform:translateY(80px);opacity:0}}
+.pf-sweepf{opacity:0;animation:pf-sf 3.6s linear infinite}@keyframes pf-sf{0%{transform:translateY(0);opacity:.35}100%{transform:translateY(-150px);opacity:0}}
+.pf-top{animation:pf-top 1.4s linear infinite}@keyframes pf-top{to{stroke-dashoffset:-34}}
+.pf-pl{fill:#4aa8ff;opacity:0;animation:pf-pl 4s ease-in-out infinite}@keyframes pf-pl{0%,100%{opacity:0}50%{opacity:.22}}
+.pf-sq{animation:pf-sq 1.5s infinite;opacity:.2}@keyframes pf-sq{0%,100%{opacity:.2}25%{opacity:1}55%{opacity:.2}}
+.pf-ch{animation:pf-sq 1.4s infinite;opacity:.2}
+.pf-spin{animation:pf-spin 6s linear infinite}@keyframes pf-spin{to{stroke-dashoffset:-220}}
+.pf-spin2{animation:pf-spin 5s linear infinite reverse}
+.pf-pulse{animation:pf-pulse 2.2s ease-in-out infinite}@keyframes pf-pulse{50%{opacity:.4}}
+.pf-ping{transform-box:fill-box;transform-origin:center;animation:pf-ping 2.4s ease-out infinite}@keyframes pf-ping{0%{transform:scale(1);opacity:.9}100%{transform:scale(2.4);opacity:0}}
+.pf-pt{animation:pf-pt 5s linear infinite;opacity:0}@keyframes pf-pt{0%{transform:translateY(0);opacity:0}15%{opacity:.9}100%{transform:translateY(-90px);opacity:0}}
+.pf-bl{animation:pf-bl 1.2s steps(2) infinite}@keyframes pf-bl{50%{opacity:.15}}
+.pf-num{animation:pf-fl 4s infinite}@keyframes pf-fl{0%,92%,100%{opacity:1}94%{opacity:.6}96%{opacity:1}98%{opacity:.75}}
+.pf-scan{opacity:.5;animation:pf-scan 2.8s linear infinite}@keyframes pf-scan{from{transform:translateY(0)}to{transform:translateY(92px)}}
+@keyframes pf-bob{50%{transform:translate(0px,-6px)}}
+

@@ -561,8 +561,8 @@ function screenVuelo(s, v) {
       ${showDiagram ? `${dockingSvg(dock.pad, 430, v.dockPadHour, v.dockPad && v.dockPad.depth)}
         ${v.dockPad && v.dockPad.depth != null ? `<span class="eb amber">${['Junto a la entrada', 'Cerca de la entrada', 'A media profundidad', 'Hacia el fondo', 'Al fondo'][v.dockPad.depth]} · plataforma ${({ S: 'pequeña', M: 'mediana', L: 'grande' })[v.dockPad.size]}</span>` : ''}
         <div style="display:flex;justify-content:space-between;width:430px"><span class="eb" style="color:#ff6b6b">● Luz roja</span><span class="eb dim">Vista al entrar</span><span class="eb" style="color:#3be37a">Luz verde ●</span></div>`
-      : /outpost/i.test(dock.stationType || '') && !/crater/i.test(dock.stationType || '') ? `${padFlowSvg(dock.pad, 430)}
-        <span class="eb amber">Plataforma ${String(Number(dock.pad) || 0).padStart(2, '0')} · al aire libre: busca el holograma naranja</span>`
+      : dock.stationType !== 'AsteroidBase' ? `${padFlowSvg(dock.pad, 430, PAD_BLUE_TYPES.has(dock.stationType) ? 'blue' : 'amber')}
+        <span class="eb amber">Plataforma ${String(Number(dock.pad) || 0).padStart(2, '0')} · busca el holograma naranja</span>`
       : `<div class="empty" style="flex-direction:column;gap:10px"><span class="eb">Plataforma</span><span class="num amber" style="font-size:120px;line-height:1">${String(Number(dock.pad) || 0).padStart(2, '0')}</span><span style="font-size:14px">${dock.stationType === 'AsteroidBase' ? 'Aún no sé dónde está esta plataforma en las bases en asteroide: dime a qué hora la ves al entrar y la añado.' : 'Sin esquema para este tipo de estación.'}</span></div>`}
     </section>` : '';
   const approachCard = hereCard(s);
@@ -1430,6 +1430,81 @@ function compassSvg(nav, size) {
 }
 
 
+/** Brújula Scify («Escaneo cuántico»): solo para las skins de la familia Nave/Scify. Los bucles usan phase() para no reiniciarse en cada render. */
+function compassSvgScify(nav, size) {
+  const C = 160; const hd = nav.heading || 0;
+  const rel = nav.relative; const on = rel != null && Math.abs(rel) <= 8;
+  const nd = on ? 'var(--cyan)' : '#f0a443';
+  const ph = (ms, off) => `animation-delay:-${(((Date.now() % ms) / 1000) + (off || 0)).toFixed(2)}s`;
+  const arc = (r, a1, a2) => {
+    const p = (a) => [C + r * Math.sin((a * Math.PI) / 180), C - r * Math.cos((a * Math.PI) / 180)];
+    const [x1, y1] = p(a1); const [x2, y2] = p(a2);
+    return `M${x1.toFixed(1)} ${y1.toFixed(1)} A${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  };
+  const wedge = (r, deg) => `M${C} ${C} L${C} ${C - r} A${r} ${r} 0 0 1 ${(C + r * Math.sin((deg * Math.PI) / 180)).toFixed(1)} ${(C - r * Math.cos((deg * Math.PI) / 180)).toFixed(1)} Z`;
+  const wavy = (r, k, amp) => {
+    let d = '';
+    for (let i = 0; i <= 360; i += 3) { const a = (i * Math.PI) / 180; const rr = r + amp * Math.sin(k * a); d += `${i ? 'L' : 'M'}${(C + rr * Math.sin(a)).toFixed(1)} ${(C - rr * Math.cos(a)).toFixed(1)}`; }
+    return d + 'Z';
+  };
+  const ticks = Array.from({ length: 72 }, (_, i) => {
+    const a = i * 5; const major = a % 30 === 0; const mid = a % 10 === 0;
+    const len = major ? 16 : mid ? 9 : 4;
+    return `<line x1="${C}" y1="${C - 126}" x2="${C}" y2="${C - 126 + len}" stroke="${major ? '#9fc2e0' : mid ? '#3d6488' : '#25405e'}" stroke-width="${major ? 2.2 : 1.2}" transform="rotate(${a} ${C} ${C})"/>`;
+  }).join('');
+  const label = (txt, a, col) => `<text x="${C}" y="${C - 96}" text-anchor="middle" dominant-baseline="middle" font-family="Rajdhani" font-weight="700" font-size="17" fill="${col}" transform="rotate(${a} ${C} ${C}) rotate(${-a + hd} ${C} ${C - 96})">${txt}</text>`;
+  // segmentos exteriores: más cuanto más cerca del destino (a 50 m o menos, todos)
+  const dist = nav.distance;
+  const nseg = dist == null ? 0 : dist <= 50 ? 12 : Math.max(1, Math.min(12, Math.round(12 * (1 - (Math.log10(dist) - 1.7) / 3.6))));
+  const segs = Array.from({ length: 12 }, (_, k) => `<path d="${arc(156, k * 30 + 4, k * 30 + 26)}" fill="none" stroke="var(--cyan)" stroke-width="5" opacity="${k < nseg ? 0.95 : 0.22}"/>`).join('');
+  // señal: barras a los lados, más cuanto mejor alineado
+  const lit = rel == null ? 0 : Math.round(5 * (1 - Math.abs(rel) / 180) + 0.4);
+  const sigCol = lit >= 4 ? 'var(--cyan)' : lit >= 2 ? '#f0a443' : '#ff6b6b';
+  const bars = Array.from({ length: 5 }, (_, i) => `<rect x="0" y="${-10 - i * 7}" width="${10 + i * 4}" height="4" fill="${sigCol}" opacity="${i < lit ? 1 : 0.2}"/>`).join('');
+  const chev = (k) => `<path class="cq-chev" style="${ph(1600, k * 0.533)}" d="M${C - 9} ${C + 22} l9 -8 l9 8"/>`;
+  return `<svg viewBox="0 0 320 320" width="${size}" height="${size}" style="display:block;flex:none;overflow:visible">
+    <defs>
+      <filter id="qglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <radialGradient id="qbg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#0c2038"/><stop offset="1" stop-color="#050d18"/></radialGradient>
+      <linearGradient id="qswp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--cyan)" stop-opacity="0"/><stop offset="1" style="stop-color:var(--cyan)" stop-opacity=".32"/></linearGradient>
+    </defs>
+    <g class="cq-o cq-sp60" style="${ph(60000)}" opacity=".9">${segs}</g>
+    <g class="cq-o cq-sp30r" style="${ph(30000)}"><path d="${arc(148, 20, 110)}" fill="none" style="stroke:var(--cq2)" stroke-width="3" opacity=".8" filter="url(#qglow)"/><path d="${arc(148, 200, 290)}" fill="none" style="stroke:var(--cq2)" stroke-width="3" opacity=".8" filter="url(#qglow)"/></g>
+    <circle cx="${C}" cy="${C}" r="140" fill="url(#qbg)" stroke="#1f3a5a"/>
+    <g class="cq-o cq-sp14r" style="${ph(14000)}"><circle cx="${C}" cy="${C}" r="128" fill="none" stroke="var(--cyan)" stroke-width="1.4" stroke-dasharray="14 5 2 5" opacity=".8"/></g>
+    <g class="cq-o cq-sp9" style="${ph(9000)}"><circle cx="${C}" cy="${C}" r="104" fill="none" style="stroke:var(--cq2)" stroke-width="1.2" stroke-dasharray="30 8" opacity=".8"/></g>
+    <g style="mix-blend-mode:screen" filter="url(#qglow)"><g class="cq-o cq-sp20" style="${ph(20000)}"><path d="${wavy(118, 12, 4)}" fill="none" stroke="var(--cyan)" stroke-width="1.6" opacity=".85"/></g><g class="cq-o cq-sp14r" style="${ph(14000)}"><path d="${wavy(118, 9, 4)}" fill="none" style="stroke:var(--cq2)" stroke-width="1.6" opacity=".9"/></g></g>
+    <g class="cq-o cq-sweep" style="${ph(4000)}"><path d="${wedge(136, 60)}" fill="url(#qswp)"/></g>
+    <circle class="cq-ping" style="${ph(4000)}" cx="${C}" cy="${C}" r="30" fill="none" stroke-width="2" filter="url(#qglow)"/>
+    <circle cx="${C}" cy="${C}" r="70" fill="none" stroke="#2b5379" stroke-width="1"/>
+    <g transform="rotate(${-hd} ${C} ${C})">
+      ${ticks}${label('N', 0, '#ff6b6b')}${label('E', 90, '#cfe3f5')}${label('S', 180, '#cfe3f5')}${label('O', 270, '#cfe3f5')}
+      <g transform="rotate(${nav.bearing} ${C} ${C})" filter="url(#qglow)">
+        <path d="M${C - 18} ${C - 152} h36 l-7 10 h-22 z" fill="#f0a443"/>
+        <path d="M${C - 10} ${C - 140} h20 l-10 17 z" fill="#f0a443" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>
+        <circle cx="${C}" cy="${C - 129}" r="2.4" fill="#fff"/>
+        <path d="M${C - 32} ${C - 146} h-7 v13 M${C + 32} ${C - 146} h7 v13" fill="none" stroke="#f0a443" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path class="cq-pulse" style="${ph(2200)}" d="M${C - 24} ${C - 156} h48" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>
+        <line x1="${C}" y1="${C - 120}" x2="${C}" y2="${C - 100}" stroke="#f0a443" stroke-width="1.2" stroke-dasharray="2 3" opacity=".8"/>
+      </g>
+    </g>
+    <path d="M${C} ${C - 132} l-9 -14 h18 z" fill="#cfe3f5" filter="url(#qglow)"/>
+    ${rel != null ? `<g class="cq-pulse" style="${ph(2200)}"><g transform="rotate(${rel} ${C} ${C})"><g filter="url(#qglow)" style="color:${nd}">
+      <line x1="${C}" y1="${C - 152}" x2="${C}" y2="${C - 76}" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 5" opacity=".7"/>
+      <path d="M${C} ${C - 74} L${C + 25} ${C - 20} L${C + 12} ${C - 14} L${C + 14} ${C + 36} L${C} ${C + 24} L${C - 14} ${C + 36} L${C - 12} ${C - 14} L${C - 25} ${C - 20} Z" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M${C} ${C - 74} L${C + 25} ${C - 20} L${C + 12} ${C - 14} L${C + 14} ${C + 36} L${C} ${C + 24} Z" fill="currentColor" fill-opacity=".6"/>
+      <path d="M${C} ${C - 74} L${C - 25} ${C - 20} L${C - 12} ${C - 14} L${C - 14} ${C + 36} L${C} ${C + 24} Z" fill="currentColor" fill-opacity=".32"/>
+      <path d="M${C - 36} ${C - 4} l-9 11 v18 l9 -9 z M${C + 36} ${C - 4} l9 11 v18 l-9 -9 z" fill="currentColor" fill-opacity=".75"/>
+      <line x1="${C}" y1="${C - 64}" x2="${C}" y2="${C + 16}" stroke="#fff" stroke-opacity=".85" stroke-width="1.4"/>
+      <path d="M${C} ${C - 74} l6 16 h-12 z" fill="#fff" fill-opacity=".92"/>
+      <g fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${chev(0)}${chev(1)}${chev(2)}</g>
+      <circle cx="${C}" cy="${C}" r="8" fill="#08121f" stroke="currentColor" stroke-width="2"/><circle cx="${C}" cy="${C}" r="3" fill="currentColor"/>
+    </g></g></g>` : ''}
+    <g transform="translate(-20,${C + 10})">${bars}</g><g transform="translate(${C * 2 + 20},${C + 10}) scale(-1,1)">${bars}</g>
+  </svg>`;
+}
+
+
 /* ---------- Fondo de la brújula: el planeta en el que estás (skin Nave) ----------
  * Se dibuja en un canvas propio que sobrevive a cada repintado (se vuelve a meter en .orb-bg).
  * Textura procedural por tipo de planeta (rocoso, hielo, agua, tipo Tierra, gigante gaseoso, caliente),
@@ -1573,7 +1648,7 @@ function compassBlock(s, nav) {
   const box = (label, value, cls) => `<div class="chamf"><div style="padding:8px 10px;display:flex;flex-direction:column;gap:2px"><span class="eb" style="font-size:10px">${label}</span><span class="num ${cls || ''}" style="font-size:20px">${value}</span></div></div>`;
   return `<div class="orb-wrap" style="display:flex;flex-direction:column;align-items:center;gap:12px;min-height:0;flex:1;justify-content:center;position:relative">
       <div class="orb-bg" aria-hidden="true"></div>
-      ${compassSvg(nav, 370)}
+      ${document.body.dataset.skin === 'nave' ? compassSvgScify(nav, 370) : compassSvg(nav, 370)}
       <div style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px;width:100%">
         <div class="chamf amber"><div style="padding:12px 14px;display:flex;flex-direction:column;gap:6px;height:100%">
           <span class="eb">Distancia</span>
@@ -4312,58 +4387,136 @@ function arrivedCard(s) {
 
 /* ---------- esquema de atraque (SVG) ---------- */
 /**
- * Puesto orbital (plataformas S y M al aire libre): la plataforma en perspectiva, con el holograma naranja
+ * Puesto orbital y resto de plataformas sin esquema propio (puertos y puestos planetarios, estación de superficie, asentamiento, meganave, fleet carrier…): la plataforma en perspectiva, con el holograma naranja
  * y las líneas amarillas que suben por sus paredes, como las pinta el juego al acercarte.
  * El desfase de la animación sigue el reloj para que no se reinicie cada vez que se repinta la pantalla.
  */
-function padFlowSvg(padNum, width) {
-  const W = 430; const H = 330; // el número va dentro del holograma, encima de la pared del fondo
+/* azul: plataformas de construcción y meganaves; amarilla: el resto de plataformas sin esquema propio */
+const PAD_BLUE_TYPES = new Set(['SpaceConstructionDepot', 'PlanetaryConstructionDepot', 'MegaShip']);
+function padFlowSvgBase(padNum, width) {
+  const W = 560, H = 480;
   const n = String(Number(padNum) || 0).padStart(2, '0');
-  // la plataforma: trapecio (cerca abajo, lejos arriba)
-  const bl = [40, 300]; const br = [390, 300]; const tl = [128, 120]; const tr = [302, 120];
-  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  const rails = [0.2, 0.4, 0.6, 0.8].map((t) => { const a = lerp(bl, br, t); const b = lerp(tl, tr, t); return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`; }).join('');
-  const cross = [0.25, 0.5, 0.75].map((t) => { const a = lerp(bl, tl, t); const b = lerp(br, tr, t); return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`; }).join('');
-  // líneas amarillas en las paredes del holograma: bandas paralelas al borde del suelo que suben en bucle
-  const STEP = 22;
-  const band = (p, q) => { let d = ''; for (let k = -10; k <= 1; k++) d += `M${p[0]},${p[1] + k * STEP} L${q[0]},${q[1] + k * STEP} `; return d; };
-  const delay = -((Date.now() % 1200) / 1000);
-  const pad = `${bl.join(',')} ${br.join(',')} ${tr.join(',')} ${tl.join(',')}`;
-  const wallL = `${bl.join(',')} ${tl.join(',')} ${tl[0]},${tl[1] - 105} ${bl[0]},${bl[1] - 200}`;
-  const wallR = `${br.join(',')} ${tr.join(',')} ${tr[0]},${tr[1] - 105} ${br[0]},${br[1] - 200}`;
-  const wallB = `${tl.join(',')} ${tr.join(',')} ${tr[0]},${tr[1] - 105} ${tl[0]},${tl[1] - 105}`;
-  return `<svg class="pad-flow-svg" viewBox="0 0 ${W} ${H}" width="${width}" height="${Math.round(width * H / W)}" role="img" aria-label="Plataforma ${n} de un puesto orbital">
-    <defs>
-      <linearGradient id="pf-floor" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff9a1a" stop-opacity=".42"/><stop offset="1" stop-color="#ff9a1a" stop-opacity=".12"/></linearGradient>
-      <linearGradient id="pf-wall" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffa63a" stop-opacity=".34"/><stop offset="1" stop-color="#ffa63a" stop-opacity="0"/></linearGradient>
-      <clipPath id="pf-cl"><polygon points="${wallL}"/></clipPath>
-      <clipPath id="pf-cr"><polygon points="${wallR}"/></clipPath>
-      <clipPath id="pf-cb"><polygon points="${wallB}"/></clipPath>
-      <linearGradient id="pf-fadeg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-      <mask id="pf-fade" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect x="0" y="${tl[1] - 110}" width="${W}" height="${bl[1] - tl[1] + 112}" fill="url(#pf-fadeg)"/></mask>
-      <filter id="pf-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-    </defs>
-    <!-- paredes del holograma -->
-    <polygon points="${wallL}" fill="url(#pf-wall)"/>
-    <polygon points="${wallR}" fill="url(#pf-wall)"/>
-    <polygon points="${wallB}" fill="url(#pf-wall)" opacity=".7"/>
-    <!-- suelo -->
-    <polygon points="${pad}" fill="url(#pf-floor)" stroke="#ffb347" stroke-width="2.5" filter="url(#pf-glow)"/>
-    <g stroke="#ffcf7a" stroke-opacity=".38" stroke-width="1.2">${rails}${cross}</g>
-    <!-- líneas que suben por las paredes (se desvanecen arriba) -->
-    <g mask="url(#pf-fade)" fill="none" stroke="#ffe14a" stroke-width="2.4" stroke-linecap="round" filter="url(#pf-glow)">
-      <g clip-path="url(#pf-cl)"><path class="pad-flow" style="animation-delay:${delay}s" d="${band(bl, tl)}"/></g>
-      <g clip-path="url(#pf-cr)"><path class="pad-flow" style="animation-delay:${delay}s" d="${band(br, tr)}"/></g>
-      <g clip-path="url(#pf-cb)" opacity=".8"><path class="pad-flow" style="animation-delay:${delay}s" d="${band(tl, tr)}"/></g>
+  const bl = [50, 372], br = [510, 372], tl = [170, 178], tr = [390, 178];
+  const HN = 250, HF = 118; // alto de pared cerca / lejos
+  const L = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const fp = (u, v) => L(L(bl, br, u), L(tl, tr, u), v); // suelo: u izq-der, v cerca-lejos
+  const pts = (...p) => p.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ');
+  const CU = .08, CV = .13; // esquinas cortadas (en u y v del suelo)
+  const hAt = (v) => HN + (HF - HN) * v;
+  const O = [[0, 0], [1, 0], [1, 1 - CV], [1 - CU, 1], [CU, 1], [0, 1 - CV]]; // contorno del suelo
+  const OP = O.map(([u, v]) => fp(u, v));
+  const floor = pts(...OP);
+  const ins = .035; const inset = pts(...O.map(([u, v]) => fp(.5 + (u - .5) * (1 - ins * 2), .5 + (v - .5) * (1 - ins * 2.4))));
+  // tramos de pared: todos salvo el borde cercano (abierto)
+  const SEG = []; for (let i = 1; i < O.length; i++) { const A = O[i], B = O[(i + 1) % O.length]; SEG.push({ a: fp(A[0], A[1]), b: fp(B[0], B[1]), ha: hAt(A[1]), hb: hAt(B[1]) }); }
+  const segPoly = (g) => pts(g.a, g.b, [g.b[0], g.b[1] - g.hb], [g.a[0], g.a[1] - g.ha]);
+  const wallsAll = SEG.map((g) => `<polygon points="${segPoly(g)}"/>`).join('');
+  const ck = Date.now() % 4000 / 1000;
+  const d = (k) => `animation-delay:${(-(ck + k)).toFixed(2)}s`;
+  // columnas de datos en las paredes (líneas verticales que parpadean desfasadas)
+  const cols = (a, b, ha, hb, count) => { let s = ''; for (let i = 1; i < count; i++) { const t = i / count; const p = L(a, b, t); const h = ha + (hb - ha) * t; s += `<line class="pf-col" style="${d(i * 0.37)}" x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${p[0].toFixed(1)}" y2="${(p[1] - h * (0.45 + (i % 4) * 0.14)).toFixed(1)}"/>`; } return s; };
+  const bands = (p, q, step, rows) => { let s = ''; for (let k = -rows; k <= 1; k++) s += `M${p[0]},${p[1] + k * step} L${q[0]},${q[1] + k * step} `; return s; };
+  // líneas de suelo
+  let grid = '';
+  for (let i = 1; i < 10; i++) { const a = fp(i / 10, 0), b = fp(i / 10, 1); grid += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`; }
+  for (let j = 1; j < 8; j++) { const a = fp(0, (j / 8) ** 1.0), b = fp(1, j / 8); grid += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`; }
+  // placas de suelo iluminadas al azar
+  let plates = '';
+  for (let i = 0; i < 18; i++) { const u = ((i * 7) % 10) / 10, v = ((i * 5) % 8) / 8; const a = fp(u, v), b = fp(u + .1, v), c = fp(u + .1, v + .125), e = fp(u, v + .125); plates += `<polygon class="pf-pl" style="${d(i * 0.53)}" points="${pts(a, b, c, e)}"/>`; }
+  // luces de pista a ambos lados
+  let lights = '';
+  for (let i = 1; i <= 7; i++) { const v = .02 + i / 8 * .96; const a = fp(.02, v), b = fp(.98, v); const r = 4.2 - 2.2 * v; lights += `<circle class="pf-sq" style="${d(i * .17)}" cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="${r.toFixed(1)}"/><circle class="pf-sq" style="${d(i * .17)}" cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="${r.toFixed(1)}"/>`; }
+  // franjas de peligro en el borde cercano
+  let hz = '';
+  for (let i = 0; i < 12; i++) { const u0 = CU + .01 + i * .0545, u1 = u0 + .027; hz += `<polygon points="${pts(fp(u0, .0), fp(u1, .0), fp(u1 + .012, .045), fp(u0 + .012, .045))}"/>`; }
+  // elipses del suelo (anillos)
+  const C = fp(.5, .46); const el = (rx, extra) => `<ellipse cx="${C[0].toFixed(1)}" cy="${C[1].toFixed(1)}" rx="${rx}" ry="${(rx * .27).toFixed(1)}" ${extra}/>`;
+  // chevrons guía (hacia el fondo)
+  let chev = '';
+  for (let i = 0; i < 4; i++) { const v = .08 + i * .095; const c = fp(.5, v); const s = 1 - i * .14; const w = 34 * s, hh = 9 * s; chev += `<path class="pf-ch" style="${d(i * .28)}" d="M${(c[0] - w).toFixed(1)},${(c[1] + hh).toFixed(1)} L${c[0].toFixed(1)},${(c[1] - hh * 1.2).toFixed(1)} L${(c[0] + w).toFixed(1)},${(c[1] + hh).toFixed(1)} L${(c[0] + w).toFixed(1)},${(c[1] + hh * 2.2).toFixed(1)} L${c[0].toFixed(1)},${(c[1] - hh * 0.0).toFixed(1)} L${(c[0] - w).toFixed(1)},${(c[1] + hh * 2.2).toFixed(1)}Z"/>`; }
+  // marcas de graduación del aro exterior
+  let ticks = ''; for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; const r1 = 150, r2 = i % 4 === 0 ? 138 : 143; ticks += `<line x1="${(C[0] + Math.cos(a) * r1).toFixed(1)}" y1="${(C[1] + Math.sin(a) * r1 * .27).toFixed(1)}" x2="${(C[0] + Math.cos(a) * r2).toFixed(1)}" y2="${(C[1] + Math.sin(a) * r2 * .27).toFixed(1)}"/>`; }
+  // partículas
+  let parts = ''; for (let i = 0; i < 46; i++) { const x = 60 + (i * 83) % 440, y = 120 + (i * 47) % 250, r = .8 + (i % 3) * .55; parts += `<circle class="pf-pt" style="animation-delay:${(-(i * 0.29 % 5)).toFixed(2)}s" cx="${x}" cy="${y}" r="${r}"/>`; }
+  // pilares laterales
+  const pylon = (x, flip) => { const s = flip ? -1 : 1; return `<g transform="translate(${x},360)"><polygon points="0,0 ${24 * s},-14 ${24 * s},-62 0,-52" fill="#0b1b3d" stroke="#3b7cff" stroke-width="1.2"/><polygon points="0,0 ${-16 * s},10 ${-16 * s},-40 0,-52" fill="#08142e" stroke="#2c5bd0" stroke-width="1"/><rect class="pf-bl" style="${d(flip ? .5 : 0)}" x="${flip ? -1 : -1}" y="-44" width="3" height="30" fill="#ffa63a"/><circle class="pf-bl" style="${d(flip ? 1 : .4)}" cx="${12 * s}" cy="-56" r="3" fill="#ff7a1a"/><line x1="${4 * s}" y1="-24" x2="${20 * s}" y2="-30" stroke="#5fd0ff" stroke-opacity=".7"/><line x1="${4 * s}" y1="-34" x2="${20 * s}" y2="-40" stroke="#5fd0ff" stroke-opacity=".5"/></g>`; };
+  const hx = (cx, cy, rr) => { let p = ''; for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i + Math.PI / 6; p += `${(cx + Math.cos(a) * rr).toFixed(1)},${(cy + Math.sin(a) * rr).toFixed(1)} `; } return p; };
+  return `<svg class="pad-flow-svg" viewBox="0 -50 ${W} ${H}" width="${width}" height="${Math.round(width * H / W)}" role="img" aria-label="Plataforma ${n}">
+  <defs>
+    <radialGradient id="pf-bg" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#103a8c" stop-opacity=".55"/><stop offset="1" stop-color="#020617" stop-opacity="0"/></radialGradient>
+    <linearGradient id="pf-w" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#2e8bff" stop-opacity=".5"/><stop offset=".7" stop-color="#2e6bff" stop-opacity=".12"/><stop offset="1" stop-color="#2e6bff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="pf-f" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#1a3566"/><stop offset="1" stop-color="#0a1736"/></linearGradient>
+    <linearGradient id="pf-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7af0ff" stop-opacity="0"/><stop offset=".5" stop-color="#7af0ff" stop-opacity=".45"/><stop offset="1" stop-color="#7af0ff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="pf-cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7af0ff" stop-opacity=".35"/><stop offset="1" stop-color="#7af0ff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="pf-fade" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".75" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="pf-mk" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect x="0" y="40" width="${W}" height="340" fill="url(#pf-fade)"/></mask>
+    ${SEG.map((g, i) => `<clipPath id="pf-s${i}"><polygon points="${segPoly(g)}"/></clipPath>`).join('')}<clipPath id="pf-sall">${wallsAll}</clipPath><clipPath id="pf-cf"><polygon points="${floor}"/></clipPath>
+    <filter id="pf-g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="pf-g2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+  <rect y="-50" width="${W}" height="${H}" fill="url(#pf-bg)"/>
+  <!-- paredes (con las esquinas cortadas) -->
+  ${SEG.map((g, i) => `<polygon points="${segPoly(g)}" fill="url(#pf-w)"/>`).join('')}
+  <g mask="url(#pf-mk)" fill="none" stroke-linecap="round">
+    ${SEG.map((g, i) => { const n = Math.max(3, Math.round(Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]) / 28)); return `<g clip-path="url(#pf-s${i})"><g>${cols(g.a, g.b, g.ha, g.hb, n)}</g><path class="pf-flow" d="${bands(g.a, g.b, 24, 12)}"/></g>`; }).join('')}
+  </g>
+  <g clip-path="url(#pf-sall)"><rect class="pf-sweep" x="0" y="0" width="${W}" height="14" fill="#7af0ff"/></g>
+  <g fill="none" stroke="#4aa8ff" stroke-width="1.6" filter="url(#pf-g)">
+    <polyline points="${pts(...SEG.map((g) => [g.a[0], g.a[1] - g.ha]), [SEG[SEG.length - 1].b[0], SEG[SEG.length - 1].b[1] - SEG[SEG.length - 1].hb])}" stroke-opacity=".85"/>
+    ${[...SEG.map((g) => [g.a, g.ha]), [SEG[SEG.length - 1].b, SEG[SEG.length - 1].hb]].map(([p, h]) => `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${p[0].toFixed(1)}" y2="${(p[1] - h).toFixed(1)}"/>`).join('')}
+  </g>
+  <polyline class="pf-top" points="${pts(...SEG.map((g) => [g.a[0], g.a[1] - g.ha]), [SEG[SEG.length - 1].b[0], SEG[SEG.length - 1].b[1] - SEG[SEG.length - 1].hb])}" fill="none" stroke="#bfefff" stroke-width="3" stroke-dasharray="26 8" filter="url(#pf-g)"/>
+  <!-- suelo -->
+  <polygon points="${floor}" fill="url(#pf-f)" stroke="#4aa8ff" stroke-width="2.4" filter="url(#pf-g)"/>
+  <g clip-path="url(#pf-cf)">${plates}<g stroke="#5f9fff" stroke-opacity=".28" stroke-width="1">${grid}</g>
+    <polygon points="${inset}" fill="none" stroke="#7fc4ff" stroke-opacity=".5" stroke-width="1.4"/>
+    <polygon class="pf-sweepf" points="${pts(fp(0, 0), fp(1, 0), fp(1, .12), fp(0, .12))}" fill="#7af0ff"/>
+  </g>
+  <g fill="#ffcf3a" fill-opacity=".85" clip-path="url(#pf-cf)">${hz}</g>
+  <!-- marcas centrales -->
+  ${el(150, 'fill="none" stroke="#5fd0ff" stroke-opacity=".35" stroke-width="1"')}
+  <g stroke="#9fe3ff" stroke-opacity=".7" stroke-width="1.2">${ticks}</g>
+  ${el(120, 'fill="none" stroke="#5fd0ff" stroke-width="1.8" filter="url(#pf-g)"')}
+  ${el(96, 'fill="none" stroke="#c0392b" stroke-width="5" stroke-dasharray="70 40" class="pf-spin" filter="url(#pf-g)"')}
+  ${el(70, 'fill="none" stroke="#ffb347" stroke-width="1.6" stroke-dasharray="3 7" class="pf-spin2"')}
+  ${el(46, 'fill="rgba(255,150,30,.10)" stroke="#ff9a1a" stroke-width="1.6" class="pf-pulse" filter="url(#pf-g)"')}
+  ${el(46, 'fill="none" stroke="#ffb347" stroke-width="2" class="pf-ping"')}
+  <g stroke="#cfeeff" stroke-width="1.6" stroke-linecap="round"><line x1="${C[0] - 14}" y1="${C[1]}" x2="${C[0] + 14}" y2="${C[1]}"/><line x1="${C[0]}" y1="${C[1] - 9}" x2="${C[0]}" y2="${C[1] + 9}"/></g>
+  <g fill="#ffa63a" filter="url(#pf-g)">${chev}</g>
+  <g fill="#ffb347" filter="url(#pf-g)">${lights}</g>
+  <!-- pilares -->
+  ${pylon(44, false)}${pylon(516, true)}
+  <!-- partículas -->
+  <g fill="#9fe3ff">${parts}</g>
+  <!-- número por encima de las paredes, separado y sin marco -->
+  <polygon points="${pts([236, 24], [324, 24], [tr[0] - 10, tl[1] - HF - 4], [tl[0] + 10, tl[1] - HF - 4])}" fill="url(#pf-cone)" class="pf-pulse"/>
+  <g filter="url(#pf-g)">
+    <text x="280" y="-58" text-anchor="middle" font-size="11" letter-spacing="9" fill="#8fdcff" font-weight="600">PLATAFORMA</text>
+    <g stroke="#4de6ff" stroke-width="1.6" fill="none">
+      <path d="M150,-14 H214 L226,-26 H238"/><path d="M410,-14 H346 L334,-26 H322"/>
+      <path d="M170,-6 H196" stroke-opacity=".55"/><path d="M390,-6 H364" stroke-opacity=".55"/>
+      <path d="M236,22 H324"/><path d="M252,28 H308" stroke-opacity=".5"/>
     </g>
-    <!-- aristas verticales -->
-    <g stroke="#ffb347" stroke-opacity=".75" stroke-width="1.6">
-      <line x1="${bl[0]}" y1="${bl[1]}" x2="${bl[0]}" y2="${bl[1] - 200}"/><line x1="${br[0]}" y1="${br[1]}" x2="${br[0]}" y2="${br[1] - 200}"/>
-      <line x1="${tl[0]}" y1="${tl[1]}" x2="${tl[0]}" y2="${tl[1] - 105}"/><line x1="${tr[0]}" y1="${tr[1]}" x2="${tr[0]}" y2="${tr[1] - 105}"/>
-    </g>
-    <!-- número de plataforma, como el holograma del juego -->
-    <text x="215" y="${tl[1] - 22}" text-anchor="middle" font-family="var(--fnum, monospace)" font-size="74" font-weight="700" fill="#e6ff3a" stroke="#9dd400" stroke-width="1" filter="url(#pf-glow)">${n}</text>
-  </svg>`;
+    <g fill="#4de6ff"><rect class="pf-bl" x="140" y="-18" width="6" height="8"/><rect class="pf-bl" style="${d(.4)}" x="130" y="-18" width="6" height="8"/><rect class="pf-bl" x="414" y="-18" width="6" height="8"/><rect class="pf-bl" style="${d(.4)}" x="424" y="-18" width="6" height="8"/><path class="pf-sq" d="M244,-8 l8,-8 v16z"/><path class="pf-sq" style="${d(.5)}" d="M316,-8 l-8,-8 v16z"/></g>
+  </g>
+  <text class="pf-num" x="280" y="16" text-anchor="middle" font-size="68" font-weight="700" fill="#79f1ff" stroke="#e8ffff" stroke-opacity=".6" stroke-width="1.2" paint-order="stroke" filter="url(#pf-g)" font-family="var(--fnum, 'Share Tech Mono', monospace)" letter-spacing="4">${n}</text>
+</svg>`;
+}
+
+/* Variante 'blue' (plataformas de construcción y meganaves) o 'amber' (todo lo demás): los colores se invierten. */
+const PAD_AMBER_MAP = {
+  '#4aa8ff': '#ffb020', '#2e7bff': '#e69500', '#2e6bff': '#e69500', '#2e8bff': '#ffb020', '#5fd0ff': '#ffd04a', '#5f9fff': '#ffc247', '#7fc4ff': '#ffd98a',
+  '#8fdcff': '#ffdf8a', '#7af0ff': '#ffe27a', '#79f1ff': '#ffd54a', '#9fe3ff': '#ffe6a0', '#bfefff': '#fff0c0', '#bfffff': '#fff3c4', '#cfeeff': '#fff3c4',
+  '#e8ffff': '#fffbe6', '#4de6ff': '#ffc93a', '#3b7cff': '#d99200', '#2c5bd0': '#a87000', '#103a8c': '#7a5200', '#1a3566': '#2e2208', '#0a1736': '#140e04',
+  '#0b1b3d': '#241a06', '#08142e': '#1a1204', '#041a33': '#241a06', '#020617': '#0a0600',
+  '#ffa63a': '#4aa8ff', '#ffb347': '#5fd0ff', '#ff9a1a': '#2e8bff', '#ff7a1a': '#2e6bff', '#ffcf3a': '#5fd0ff', '#ffd9a0': '#cfeeff', '#ffcf7a': '#9fe3ff',
+  'rgba(255,150,30,.10)': 'rgba(74,168,255,.10)'
+};
+function padFlowSvg(padNum, width, theme) {
+  const svg = padFlowSvgBase(padNum, width);
+  if (theme !== 'amber') return svg;
+  return svg.replace('class="pad-flow-svg"', 'class="pad-flow-svg pf-amber"').replace(/id="pf-/g, 'id="pa-').replace(/url\(#pf-/g, 'url(#pa-')
+    .replace(/#[0-9a-fA-F]{6}\b|rgba\(255,150,30,\.10\)/g, (m) => PAD_AMBER_MAP[m.toLowerCase()] || m);
 }
 
 function dockingSvg(padNum, width, hour, depth) {
@@ -4568,7 +4721,7 @@ function screenAjustes(s, v) {
         <span style="display:flex;flex-direction:column;gap:2px;align-items:center"><span class="eb" style="font-size:10px">PIN</span><span class="num amber" style="font-size:24px;letter-spacing:.1em;white-space:nowrap">${esc(W.pin || '——')}</span></span>
         <span style="display:flex;flex-direction:column;gap:6px;margin-right:8px">${W.qr ? '<button type="button" class="tab small" data-webqr="1" title="Enseña un código QR: la tablet lo lee con la cámara y entra sin escribir la dirección ni el PIN">Código QR</button>' : ''}<button type="button" class="tab small" data-webpin="1" title="Crea un PIN nuevo de 8 cifras y cierra la sesión de todas las tablets (tendrán que escribirlo de nuevo)">Nuevo PIN</button></span>
       </div>
-      <span class="soft" style="font-size:12px">Nuevo PIN cierra la sesión en todas las tablets. ${W.pin && W.pin.length < 8 ? 'Tu PIN es de 6 cifras (de una versión anterior) y sigue valiendo: pulsa Nuevo PIN para uno de 8. ' : ''}La conexión no va cifrada (http): úsala solo en tu wifi de confianza o por una VPN.</span>` : ''}`;
+      <span class="soft" style="font-size:12px">Nuevo PIN cierra la sesión en todas las tablets. La conexión no va cifrada (http): úsala solo en tu wifi de confianza o por una VPN.</span>` : ''}`;
   const L0 = isWeb && window.edbubble.webLocal ? window.edbubble.webLocal() : null;
   const tabletScreens = `
     <section class="pn card">

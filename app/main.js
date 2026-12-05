@@ -8,6 +8,7 @@
  */
 
 const { app, BrowserWindow, ipcMain, screen, clipboard, shell, net, dialog } = require('electron');
+if (process.platform === 'win32') app.setAppUserModelId('com.adder.edbubble'); // la barra de tareas agrupa y muestra el icono propio, también en desarrollo
 const path = require('path');
 const fs = require('fs');
 const { Engine } = require('../core/engine');
@@ -813,9 +814,9 @@ function watchControls() {
 /* ---------- Cliente web para tablet ---------- */
 // Canales que la tablet no puede usar: abren diálogos o ventanas en el PC, o tocan el propio servidor
 const WEB_DENY = new Set(['ed:bgs-webhook-paste', 'ed:bgs-webhook-clear', 'ed:binds-import', 'ed:link-pick-file', 'ed:link-pick-icon', 'ed:display-move', 'ed:open-data', 'ed:binds-folder', 'ed:web-newpin', 'ed:web-qr-url']);
-// PIN: los nuevos son de 8 cifras; uno de 6 ya guardado sigue valiendo hasta que se pida «Nuevo PIN»
+// PIN: siempre de 8 cifras; si en los ajustes hay uno de 6 (versiones anteriores) se cambia por uno de 8 (las tablets ya emparejadas siguen entrando con su token)
 function webPin() {
-  if (!webAuth.isPin(settings.webPin)) { settings.webPin = webAuth.newPin(); persistSettings(); }
+  if (!/^\d{8}$/.test(String(settings.webPin || ''))) { settings.webPin = webAuth.newPin(); persistSettings(); }
   return settings.webPin;
 }
 // Sesiones de las tablets (solo los hashes de los tokens, en web-sessions.json de la carpeta de datos)
@@ -877,6 +878,7 @@ function createWindow() {
     minWidth: 960, minHeight: 540,
     backgroundColor: '#04080f',
     title: 'ED BUBBLE',
+    icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
