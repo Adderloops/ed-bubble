@@ -44,7 +44,7 @@ Guarda `edbubble.jks` fuera del repo (está en `.gitignore`): sin él no se pued
 
 1. Copia la APK a la tablet (cable, Drive, Discord…) y ábrela.
 2. Android pedirá permitir *instalar apps desconocidas* para esa app (Archivos, Chrome…): acéptalo solo para eso.
-3. Abre **ED BUBBLE**, deja que encuentre el PC y escribe el PIN de 8 cifras de Ajustes › Pantalla › Tablet (un PIN de 6 cifras de una versión anterior también vale hasta que generes uno nuevo con *Nuevo PIN*). Solo hace falta la primera vez: después la app reconecta con la sesión.
+3. Abre **ED BUBBLE**, deja que encuentre el PC y escribe el PIN de 8 cifras de Ajustes › Pantalla › Tablet. Solo hace falta la primera vez: después la app reconecta con la sesión.
 
 ## Cómo encaja con ED BUBBLE
 

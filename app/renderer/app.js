@@ -4568,7 +4568,7 @@ function screenAjustes(s, v) {
         <span style="display:flex;flex-direction:column;gap:2px;align-items:center"><span class="eb" style="font-size:10px">PIN</span><span class="num amber" style="font-size:24px;letter-spacing:.1em;white-space:nowrap">${esc(W.pin || '——')}</span></span>
         <span style="display:flex;flex-direction:column;gap:6px;margin-right:8px">${W.qr ? '<button type="button" class="tab small" data-webqr="1" title="Enseña un código QR: la tablet lo lee con la cámara y entra sin escribir la dirección ni el PIN">Código QR</button>' : ''}<button type="button" class="tab small" data-webpin="1" title="Crea un PIN nuevo de 8 cifras y cierra la sesión de todas las tablets (tendrán que escribirlo de nuevo)">Nuevo PIN</button></span>
       </div>
-      <span class="soft" style="font-size:12px">Nuevo PIN cierra la sesión en todas las tablets. ${W.pin && W.pin.length < 8 ? 'Tu PIN es de 6 cifras (de una versión anterior) y sigue valiendo: pulsa Nuevo PIN para uno de 8. ' : ''}La conexión no va cifrada (http): úsala solo en tu wifi de confianza o por una VPN.</span>` : ''}`;
+      <span class="soft" style="font-size:12px">Nuevo PIN cierra la sesión en todas las tablets. La conexión no va cifrada (http): úsala solo en tu wifi de confianza o por una VPN.</span>` : ''}`;
   const L0 = isWeb && window.edbubble.webLocal ? window.edbubble.webLocal() : null;
   const tabletScreens = `
     <section class="pn card">
