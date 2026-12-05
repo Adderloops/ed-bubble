@@ -8,6 +8,7 @@
  */
 
 const { app, BrowserWindow, ipcMain, screen, clipboard, shell, net, dialog } = require('electron');
+if (process.platform === 'win32') app.setAppUserModelId('com.adder.edbubble'); // la barra de tareas agrupa y muestra el icono propio, también en desarrollo
 const path = require('path');
 const fs = require('fs');
 const { Engine } = require('../core/engine');
@@ -877,7 +878,7 @@ function createWindow() {
     minWidth: 960, minHeight: 540,
     backgroundColor: '#04080f',
     title: 'ED BUBBLE',
-    icon: path.join(__dirname, 'build', 'icon.png'),
+    icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
