@@ -1,0 +1,66 @@
+# Compila el instalador de Windows de ED BUBBLE (app/) en Linux, con el mismo proceso que `npm run dist`,
+# y lo adjunta a la release. Se lanza solo al publicar una release, o a mano (Actions › Instalador Windows ›
+# Run workflow) escribiendo la etiqueta de una release que ya exista (p. ej. v0.7.0-beta.7).
+# Sin etiqueta solo deja el .exe como artefacto del run. El instalador no va firmado.
+name: Instalador Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Etiqueta de una release existente (p. ej. v0.7.0-beta.7) a la que adjuntar el .exe. Vacío = solo artefacto.'
+        required: false
+        default: ''
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  exe:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.release_tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Pruebas
+        run: npm test
+
+      - name: Dependencias
+        working-directory: app
+        run: npm ci --no-audit --no-fund
+
+      - name: Empaquetar (win-unpacked)
+        working-directory: app
+        run: |
+          node scripts/stage.js
+          npx electron-builder --win --x64 --dir
+
+      # make-installer.js usa el NSIS de la caché de electron-builder: esta orden lo descarga
+      # (el propio electron-builder falla después con nuestro script NSIS; no importa).
+      - name: Descargar NSIS
+        working-directory: app
+        run: npx electron-builder --win nsis --x64 --prepackaged dist/release/win-unpacked --config.directories.output=/tmp/nsisout || true
+
+      - name: Instalador
+        working-directory: app
+        run: node scripts/make-installer.js
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ED-BUBBLE-Setup
+          path: app/dist/release/ED-BUBBLE-Setup-*.exe
+
+      - name: Adjuntar a la release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" app/dist/release/ED-BUBBLE-Setup-*.exe --clobber --repo "$GITHUB_REPOSITORY"
