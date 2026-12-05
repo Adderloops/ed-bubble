@@ -877,6 +877,7 @@ function createWindow() {
     minWidth: 960, minHeight: 540,
     backgroundColor: '#04080f',
     title: 'ED BUBBLE',
+    icon: path.join(__dirname, 'build', 'icon.png'),
     show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
