@@ -561,8 +561,8 @@ function screenVuelo(s, v) {
       ${showDiagram ? `${dockingSvg(dock.pad, 430, v.dockPadHour, v.dockPad && v.dockPad.depth)}
         ${v.dockPad && v.dockPad.depth != null ? `<span class="eb amber">${['Junto a la entrada', 'Cerca de la entrada', 'A media profundidad', 'Hacia el fondo', 'Al fondo'][v.dockPad.depth]} · plataforma ${({ S: 'pequeña', M: 'mediana', L: 'grande' })[v.dockPad.size]}</span>` : ''}
         <div style="display:flex;justify-content:space-between;width:430px"><span class="eb" style="color:#ff6b6b">● Luz roja</span><span class="eb dim">Vista al entrar</span><span class="eb" style="color:#3be37a">Luz verde ●</span></div>`
-      : /outpost/i.test(dock.stationType || '') && !/crater/i.test(dock.stationType || '') ? `${padFlowSvg(dock.pad, 430)}
-        <span class="eb amber">Plataforma ${String(Number(dock.pad) || 0).padStart(2, '0')} · al aire libre: busca el holograma naranja</span>`
+      : dock.stationType !== 'AsteroidBase' ? `${padFlowSvg(dock.pad, 430)}
+        <span class="eb amber">Plataforma ${String(Number(dock.pad) || 0).padStart(2, '0')} · busca el holograma naranja</span>`
       : `<div class="empty" style="flex-direction:column;gap:10px"><span class="eb">Plataforma</span><span class="num amber" style="font-size:120px;line-height:1">${String(Number(dock.pad) || 0).padStart(2, '0')}</span><span style="font-size:14px">${dock.stationType === 'AsteroidBase' ? 'Aún no sé dónde está esta plataforma en las bases en asteroide: dime a qué hora la ves al entrar y la añado.' : 'Sin esquema para este tipo de estación.'}</span></div>`}
     </section>` : '';
   const approachCard = hereCard(s);
@@ -4312,7 +4312,7 @@ function arrivedCard(s) {
 
 /* ---------- esquema de atraque (SVG) ---------- */
 /**
- * Puesto orbital (plataformas S y M al aire libre): la plataforma en perspectiva, con el holograma naranja
+ * Puesto orbital y resto de plataformas sin esquema propio (puertos y puestos planetarios, estación de superficie, asentamiento, meganave, fleet carrier…): la plataforma en perspectiva, con el holograma naranja
  * y las líneas amarillas que suben por sus paredes, como las pinta el juego al acercarte.
  * El desfase de la animación sigue el reloj para que no se reinicie cada vez que se repinta la pantalla.
  */
