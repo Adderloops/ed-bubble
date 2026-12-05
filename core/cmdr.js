@@ -136,6 +136,7 @@ function view(state) {
   const X = state.cmdr.extra || create();
   const ranks = X.ranks ? Object.keys(RANKS).filter((k) => X.ranks[k] != null).map((k) => ({
     kind: k, label: RANK_LABEL[k], rank: X.ranks[k], name: rankName(k, X.ranks[k]),
+    top: X.ranks[k] >= RANKS[k].length - 1, // Élite (o Rey / Almirante): por número de rango, no por el texto
     next: X.ranks[k] + 1 < (['Empire', 'Federation'].includes(k) ? RANKS[k].length : RANKS[k].length + 5) ? rankName(k, X.ranks[k] + 1) : null,
     progress: X.progress && X.progress[k] != null ? X.progress[k] : null,
   })) : [];

@@ -234,6 +234,17 @@ class Engine extends EventEmitter {
   /** Valores de especies biológicas aprendidos de Spansh o guardados. */
   learnBioValues(map) { if (require('./exploration').learnBioValues(this.state, map)) this.changed(); }
 
+  /** Coordenadas de un sitio de superficie de este sistema que la app sabe por otra vía (EDDN, sesiones anteriores). */
+  addSettlement(x) {
+    if (!x || !x.name || x.lat == null) return;
+    const k = String(x.name).toLowerCase();
+    if (!this.state.settlements) this.state.settlements = {};
+    const p = this.state.settlements[k];
+    if (p && p.lat === x.lat && p.lon === x.lon) return;
+    this.state.settlements[k] = { name: x.name, body: x.body || null, lat: x.lat, lon: x.lon, marketId: null, src: x.src || null };
+    this.changed();
+  }
+
   /** Fija (o quita, con null) las coordenadas de destino en un planeta. */
   setSurfaceTarget(t) { this.state.surfaceTarget = t || null; this.changed(); }
 

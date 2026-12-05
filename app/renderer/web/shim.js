@@ -5,16 +5,21 @@
  * WebSocket con la app de Windows. Lo carga solo la página servida por app/webserver.js;
  * la ventana de Electron no lo usa.
  *
- * Además: pantalla de PIN, reconexión automática, ajustes propios de cada tablet (skin,
+ * Además: pantalla de PIN (8 cifras; la tablet guarda un token de sesión, no el PIN), reconexión automática, ajustes propios de cada tablet (skin,
  * pantalla completa, última sección…), mantener la pantalla encendida y vibración al pulsar.
  */
 (function edbubbleWeb() {
   const VERSION = 1;
-  const LS = { pin: 'edb.web.pin', prefs: 'edb.web.prefs' };
+  // token = sesión que emite el PC tras acertar el PIN; pin = el que guardaban versiones anteriores (se cambia por un token y se borra)
+  const LS = { token: 'edb.web.token', pin: 'edb.web.pin', prefs: 'edb.web.prefs' };
+  const PIN_LENS = [6, 8]; // 8 cifras; 6 solo para el PIN de versiones anteriores que aún no se ha cambiado
   // Ajustes que guarda cada tablet (no cambian los del PC)
   const LOCAL_KEYS = ['skin', 'lastSection', 'startSection', 'fullscreen', 'keepAwake', 'haptics'];
   const LOCAL_DEFAULTS = { fullscreen: true, keepAwake: true, haptics: true };
   // Si no hay conexión, estas llamadas no se guardan para luego: una tecla pulsada tarde es peor que ninguna
+  // Canales cuya respuesta es { ok, ... }: sin conexión devuelven { ok:false } (si no, la pantalla lanza TypeError y se queda «cargando»)
+  const OK_CH = new Set(['ed:run', 'ed:plot', 'ed:neutron-plot', 'ed:target-set', 'ed:markets', 'ed:suggest', 'ed:system', 'ed:trade-sell', 'ed:trade-route', 'ed:buy-search']);
+  const lost = (ch) => (OK_CH.has(ch) ? { ok: false, error: 'Sin conexión con el PC' } : null);
   const NO_QUEUE = new Set(['ed:run', 'ed:plot', 'ed:neutron-plot', 'ed:rig', 'ed:target-set']);
   // Dentro de la app de Android (android/): pantalla completa y encendida las pone la app
   const APP = (() => { try { return window.EDBubbleAndroid && window.EDBubbleAndroid.isApp() ? window.EDBubbleAndroid : null; } catch (e) { return null; } })();
@@ -30,12 +35,15 @@
   let ws = null;
   let state = 'connecting'; // connecting | pin | locked | ready | lost
   let authed = false;
+  let everReady = false; // ya se conectó alguna vez: si se corta, es «Conexión perdida», no la primera conexión
   let nextId = 1;
   let retry = 0;
   let retryTimer = null;
   let lastMsg = 0;
   let remotePrefs = null;
   let pinError = '';
+  let pendingPin = ''; // PIN recién escrito: solo en memoria hasta que el PC lo acepte
+  let authTimer = null;
   const pending = new Map(); // id → { resolve, reject }
   const queue = []; // llamadas hechas antes de conectar
   const listeners = new Map(); // canal → [callbacks]
@@ -45,25 +53,35 @@
   function connect() {
     clearTimeout(retryTimer); retryTimer = null;
     if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
-    setState(authed ? 'lost' : 'connecting');
+    setState(everReady ? 'lost' : 'connecting');
     let sock;
     try { sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`); } catch (e) { scheduleRetry(); return; }
     ws = sock;
     sock.onopen = () => {
       lastMsg = Date.now(); retry = 0;
-      const pin = store.get(LS.pin, '');
-      if (pin) sendRaw({ t: 'auth', pin }); else setState('pin');
+      sendAuth();
     };
     sock.onmessage = (ev) => { lastMsg = Date.now(); onMessage(ev.data); };
     sock.onclose = () => {
       if (ws !== sock) return;
       ws = null; authed = false;
-      for (const [, p] of pending) p.resolve(null); // lo que estaba en camino se da por perdido
+      for (const [, p] of pending) p.resolve(lost(p.ch)); // lo que estaba en camino se da por perdido
       pending.clear();
-      if (state !== 'pin' && state !== 'locked') setState(remotePrefs ? 'lost' : 'connecting');
+      if (state !== 'pin' && state !== 'locked') setState(everReady ? 'lost' : 'connecting');
       scheduleRetry();
     };
     sock.onerror = () => { /* llega también onclose */ };
+  }
+
+  /** Se identifica ante el PC: PIN recién escrito, si no el token guardado y, si no, el PIN antiguo guardado (una vez). */
+  function sendAuth() {
+    clearTimeout(authTimer); authTimer = null;
+    const token = store.get(LS.token, '');
+    const oldPin = store.get(LS.pin, '');
+    if (pendingPin) { sendRaw({ t: 'auth', pin: pendingPin }); pendingPin = ''; }
+    else if (token) sendRaw({ t: 'auth', token });
+    else if (oldPin) sendRaw({ t: 'auth', pin: String(oldPin) });
+    else setState('pin');
   }
 
   function scheduleRetry() {
@@ -79,22 +97,28 @@
     if (m.t === 'hb') return;
     if (m.t === 'auth') {
       if (m.ok) {
-        authed = true; pinError = '';
+        authed = true; everReady = true; pinError = '';
+        if (m.token) store.set(LS.token, m.token); // sesión nueva: a partir de ahora se reconecta con ella
+        store.set(LS.pin, null); // el PIN ya no se guarda en la tablet
         setState('ready');
         while (queue.length) { const q = queue.shift(); sendCall(q.ch, q.args, q.resolve, q.reject); }
         // Ajustes del PC al día (por si cambiaron mientras la tablet no estaba)
         call('ed:settings', []).then((p) => { if (p) remotePrefs = p; });
       } else {
-        store.set(LS.pin, null);
-        pinError = m.locked ? 'Demasiados intentos. Espera unos minutos.' : 'PIN incorrecto';
+        // «bad» solo viene si el PC llegó a comprobar lo enviado; si estaba bloqueando, el token guardado se conserva
+        const kept = !!(m.locked && !m.bad && store.get(LS.token, ''));
+        if (m.bad === 'token') store.set(LS.token, null);
+        if (!kept) store.set(LS.pin, null);
+        pinError = m.locked ? (m.wait > 0 && m.wait < 90 ? `Demasiados intentos. Espera ${m.wait} s.` : 'Demasiados intentos. Espera unos minutos.') : m.bad === 'token' ? 'La sesión ha caducado. Escribe el PIN otra vez' : 'PIN incorrecto';
         setState(m.locked ? 'locked' : 'pin');
+        if (kept) authTimer = setTimeout(() => { if (ws && ws.readyState === 1 && !authed) sendAuth(); }, Math.min(Math.max(m.wait || 30, 1), 600) * 1000 + 500);
       }
       return;
     }
     if (m.t === 'res') {
       const p = pending.get(m.id); if (!p) return;
       pending.delete(m.id);
-      if (m.ok) p.resolve(m.result); else if (m.error === 'auth') p.resolve(null); else p.reject(new Error(m.error));
+      if (m.ok) p.resolve(m.result); else if (m.error === 'auth') p.resolve(lost(p.ch)); else p.reject(new Error(m.error));
       return;
     }
     if (m.t === 'ev') {
@@ -104,14 +128,14 @@
 
   function sendCall(ch, args, resolve, reject) {
     const id = nextId++;
-    pending.set(id, { resolve, reject });
-    if (!sendRaw({ t: 'call', id, ch, args })) { pending.delete(id); resolve(null); }
+    pending.set(id, { resolve, reject, ch });
+    if (!sendRaw({ t: 'call', id, ch, args })) { pending.delete(id); resolve(lost(ch)); }
   }
 
   function call(ch, args) {
     return new Promise((resolve, reject) => {
       if (authed && ws && ws.readyState === 1) { sendCall(ch, args, resolve, reject); return; }
-      if (NO_QUEUE.has(ch)) { flash(); resolve(null); return; }
+      if (NO_QUEUE.has(ch)) { flash(); resolve(lost(ch)); return; }
       queue.push({ ch, args, resolve, reject });
     });
   }
@@ -228,11 +252,11 @@
       </div>`;
       return;
     }
-    const dots = Array.from({ length: 6 }, (_, i) => `<span class="edbw-dot${i < pinBuf.length ? ' on' : ''}"></span>`).join('');
-    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'].map((k) => `<button type="button" class="edbw-key${k === 'ok' ? ' ok' : k === 'del' ? ' del' : ''}" data-k="${k}"${k === 'ok' && pinBuf.length < 6 ? ' disabled' : ''}>${k === 'del' ? 'Borrar' : k === 'ok' ? 'Entrar' : k}</button>`).join('');
+    const dots = Array.from({ length: 8 }, (_, i) => `<span class="edbw-dot${i < pinBuf.length ? ' on' : ''}"></span>`).join('');
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'].map((k) => `<button type="button" class="edbw-key${k === 'ok' ? ' ok' : k === 'del' ? ' del' : ''}" data-k="${k}"${k === 'ok' && !PIN_LENS.includes(pinBuf.length) ? ' disabled' : ''}>${k === 'del' ? 'Borrar' : k === 'ok' ? 'Entrar' : k}</button>`).join('');
     layer.innerHTML = `<div class="edbw-box">
       <div class="edbw-brand">ED BUBBLE <span>· Tablet</span></div>
-      <div class="edbw-msg">Escribe el PIN que aparece en el PC</div>
+      <div class="edbw-msg">Escribe el PIN de 8 cifras que aparece en el PC</div>
       <div class="edbw-sub">Ajustes › Pantalla › Tablet</div>
       <div class="edbw-dots">${dots}</div>
       <div class="edbw-err">${pinError}</div>
@@ -248,17 +272,22 @@
     if (local.haptics) buzz(10);
     press(b.dataset.k);
   }
+  /** Envía el PIN escrito. No se guarda: si el PC lo acepta, devuelve un token y es lo único que se queda. */
+  function submitPin() {
+    if (!PIN_LENS.includes(pinBuf.length)) return;
+    pendingPin = pinBuf; pinBuf = ''; pinError = '';
+    if (local.fullscreen) fullscreen(true);
+    setState('connecting');
+    if (ws && ws.readyState === 1) sendAuth(); else connect();
+  }
   function press(k) {
     if (k === 'pc') { if (APP) APP.changeServer(); return; }
     if (state === 'locked') { pinError = 'Demasiados intentos. Espera unos minutos.'; }
     if (k === 'del') pinBuf = pinBuf.slice(0, -1);
     else if (k === 'ok') {
-      if (pinBuf.length !== 6) return;
-      store.set(LS.pin, pinBuf); pinBuf = ''; pinError = '';
-      if (local.fullscreen) fullscreen(true);
-      if (ws && ws.readyState === 1) { sendRaw({ t: 'auth', pin: store.get(LS.pin, '') }); setState('connecting'); } else { setState('connecting'); connect(); }
+      submitPin();
       return;
-    } else if (pinBuf.length < 6) { pinBuf += k; pinError = ''; }
+    } else if (pinBuf.length < 8) { pinBuf += k; pinError = ''; if (pinBuf.length === 8) { submitPin(); return; } }
     paint();
   }
 
@@ -340,8 +369,17 @@
     // Solo en la tablet
     webLocal: () => ({ ...local, app: !!APP, fullscreenNow: fsOn(), fullscreenAvailable: !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), host: location.host }),
     webChangePc: () => { if (APP) APP.changeServer(); },
-    webForget: () => { store.set(LS.pin, null); authed = false; if (ws) ws.close(); setState('pin'); },
+    // Cierra la sesión de esta tablet: el PC borra su token y aquí se olvida todo (hay que escribir el PIN otra vez)
+    webForget: () => { sendRaw({ t: 'logout' }); store.set(LS.token, null); store.set(LS.pin, null); pendingPin = ''; authed = false; if (ws) ws.close(); setState('pin'); },
   };
+
+  // Abierta desde el QR del PC: el PIN viene en la dirección (…/#pin=12345678). Se usa una vez y se quita de la barra.
+  (() => {
+    const m = /(?:^#|&)pin=(\d{6}|\d{8})(?:&|$)/.exec(location.hash || '');
+    if (!m) return;
+    pendingPin = m[1];
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* sin historial: da igual */ }
+  })();
 
   paint();
   connect();

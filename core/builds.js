@@ -107,7 +107,7 @@ function decodeLink(text) {
   if (!m) return null;
   const b64 = decodeURIComponent(m[1]).replace(/-/g, '+').replace(/_/g, '/');
   const buf = Buffer.from(b64, 'base64');
-  const raw = buf[0] === 0x1f && buf[1] === 0x8b ? zlib.gunzipSync(buf) : buf;
+  const raw = buf[0] === 0x1f && buf[1] === 0x8b ? zlib.gunzipSync(buf, { maxOutputLength: 4 * 1024 * 1024 }) : buf;
   return JSON.parse(raw.toString('utf8'));
 }
 
@@ -160,6 +160,14 @@ function parse(text) {
   };
 }
 
+/**
+ * Para la tablet: ¿lo copiado en el PC es de verdad una build? Devuelve el texto solo si se puede leer
+ * como build; si no, null (nunca se devuelve el contenido bruto de otro tipo de portapapeles).
+ */
+function looksLikeBuild(text) {
+  try { parse(text); return true; } catch (e) { return false; }
+}
+
 /* ---------- Lista de deseos ---------- */
 
 /**
@@ -202,4 +210,4 @@ function moduleInfo(item) {
   return { name: m.n, cls: m.cl, rating: m.r, mount: m.m || null, base: (m.s && m.s.cost) || null, ship: m.sh || null };
 }
 
-module.exports = { slotsFor, layout, exportUrl, toSlef, parse, diff, itemDone, moduleInfo, decodeLink, groupOf, STANDARD };
+module.exports = { slotsFor, layout, exportUrl, toSlef, parse, looksLikeBuild, diff, itemDone, moduleInfo, decodeLink, groupOf, STANDARD };

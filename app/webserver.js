@@ -8,8 +8,11 @@
  * `window.edbubble` que preload.js, así que app.js funciona igual en el PC y en la tablet.
  *
  * Sin dependencias: HTTP de Node y un WebSocket mínimo (RFC 6455: texto, ping/pong, cierre).
- * Seguridad: hay que escribir un PIN de 6 cifras (Ajustes del PC) antes de poder llamar a nada;
- * solo se aceptan WebSocket de la propia página (Origin) y se bloquea la IP tras muchos fallos.
+ * Seguridad: hay que escribir un PIN de 8 cifras (Ajustes del PC; el de 6 de versiones anteriores
+ * sigue valiendo hasta cambiarlo) antes de poder llamar a nada. Tras acertarlo la tablet recibe un token
+ * de sesión y lo usa para reconectar (el PIN ya no se guarda ni se reenvía). Solo se aceptan WebSocket de
+ * la propia página (Origin) y se bloquea la IP tras muchos fallos (de PIN o de token).
+ * El tráfico va en HTTP/WS sin cifrar: pensado para la wifi de casa (ver app/README.md).
  */
 
 const http = require('http');
@@ -18,6 +21,9 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { createLimiter } = require('../core/ratelimit'); // límite de intentos del PIN: por IP y global
+const { createSessions, pinMatches, cleanPin } = require('../core/sessions'); // PIN de 8 cifras y tokens de sesión
+const { rankAddresses } = require('../core/lan'); // qué direcciones del PC ofrecer a la tablet
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_MSG = 1024 * 1024; // mensajes de la tablet: como mucho 1 MB
@@ -25,8 +31,7 @@ const UPDATE_MS = 200; // como mucho 5 snapshots por segundo a cada tablet
 const BACKLOG = 2 * 1024 * 1024; // si la tablet va atrasada más de 2 MB, se salta snapshots
 const PING_MS = 15000;
 const DEAD_MS = 45000;
-const FAIL_MAX = 8; // PIN mal escrito 8 veces…
-const FAIL_WINDOW = 10 * 60 * 1000; // …en 10 minutos: esa IP espera
+const MAX_SOCKETS_PER_IP = 16; // conexiones abiertas a la vez desde una misma IP (la tablet usa 1)
 // Búsqueda en la red: la app de Android envía este texto por UDP (difusión) al puerto del servidor
 // y cada PC con ED BUBBLE contesta con su nombre, puerto y versión. No lleva datos del juego ni el PIN.
 const DISCOVER_ASK = 'EDBUBBLE?';
@@ -37,20 +42,8 @@ const MIME = {
   '.ttf': 'font/ttf', '.mp4': 'video/mp4', '.webm': 'video/webm',
 };
 
-/** Direcciones IPv4 de la red local del PC (las privadas primero). */
-function lanAddresses() {
-  const out = [];
-  for (const [name, list] of Object.entries(os.networkInterfaces())) {
-    for (const a of list || []) {
-      if (a.family !== 'IPv4' && a.family !== 4) continue;
-      if (a.internal || a.address.startsWith('169.254.')) continue;
-      out.push({ name, address: a.address });
-    }
-  }
-  const rank = (ip) => (/^192\.168\./.test(ip) ? 0 : /^10\./.test(ip) ? 1 : /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ? 2 : 3);
-  const virt = (n) => (/vethernet|virtual|vmware|vbox|hyper-v|wsl|docker|loopback|tailscale|zerotier|hamachi/i.test(n) ? 1 : 0);
-  return out.sort((a, b) => virt(a.name) - virt(b.name) || rank(a.address) - rank(b.address));
-}
+/** Direcciones IPv4 de la red local del PC (la wifi o el cable de casa primero; ver core/lan.js). */
+function lanAddresses() { return rankAddresses(os.networkInterfaces()); }
 
 /** Prepara index.html para el navegador: viewport, manifiesto, estilos táctiles y el shim antes de app.js. */
 function webIndex(html) {
@@ -95,6 +88,7 @@ class WebClientServer {
    * @param {Set<string>} [o.deny] canales que la tablet no puede usar (abren diálogos en el PC…)
    * @param {Set<string>} [o.denySettings] ajustes que la tablet no puede cambiar
    * @param {() => string} o.getPin PIN actual
+   * @param {object} [o.sessions] sesiones de las tablets (core/sessions.js); sin ellas, en memoria
    * @param {() => Array<[string, any]>} [o.initial] eventos que recibe una tablet al conectarse
    * @param {(msg: string) => void} [o.log]
    * @param {() => void} [o.onChange] cambia el número de tablets conectadas
@@ -105,7 +99,8 @@ class WebClientServer {
     this.clients = new Set();
     this.server = null;
     this.error = null;
-    this.fails = new Map(); // ip → [instantes de fallo]
+    this.sessions = this.o.sessions || createSessions();
+    this.limiter = createLimiter(); // el contador está en la IP, no en la conexión: reconectar no lo reinicia
     this.pingTimer = null;
     this.indexCache = null;
     this.udp = null;
@@ -143,6 +138,7 @@ class WebClientServer {
     this.clients.clear();
     if (this.udp) { try { this.udp.close(); } catch (e) { /* ya cerrado */ } this.udp = null; }
     if (this.server) { this.server.close(); this.server = null; this.o.log('[tablet] cliente web parado'); }
+    this.sessions.flush();
     if (had) this.o.onChange();
   }
 
@@ -182,10 +178,20 @@ class WebClientServer {
 
   /* ---------- HTTP ---------- */
 
+  /** Cualquier fallo al servir (ruta mal codificada, byte nulo…) responde 400/500 en vez de tumbar el proceso. */
   onHttp(req, res) {
+    try { this.handleHttp(req, res); } catch (e) {
+      this.o.log(`[tablet] HTTP ${String(req && req.url).slice(0, 80)}: ${e.message}`);
+      try { if (!res.headersSent) res.writeHead(400); res.end(); } catch (e2) { /* conexión cerrada */ }
+    }
+  }
+
+  handleHttp(req, res) {
     let url;
     try { url = new URL(req.url, 'http://x'); } catch (e) { res.writeHead(400); res.end(); return; }
-    const p = decodeURIComponent(url.pathname);
+    let p;
+    try { p = decodeURIComponent(url.pathname); } catch (e) { res.writeHead(400); res.end(); return; }
+    if (p.includes('\u0000')) { res.writeHead(400); res.end(); return; }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
     if (p === '/' || p === '/index.html') { res.writeHead(302, { Location: '/r/' }); res.end(); return; }
     if (p === '/r/' || p === '/r/index.html') {
@@ -225,10 +231,12 @@ class WebClientServer {
     // Solo la propia página: otra web abierta en la tablet no puede conectarse a ED BUBBLE
     const origin = req.headers.origin;
     if (origin) { let oh = ''; try { oh = new URL(origin).host; } catch (e) { /* inválido */ } if (oh !== req.headers.host) { bad('403 Forbidden'); return; } }
+    const ip = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+    if ([...this.clients].filter((x) => x.ip === ip).length >= MAX_SOCKETS_PER_IP) { bad('429 Too Many Requests'); return; }
     const accept = crypto.createHash('sha1').update(key + WS_GUID).digest('base64');
     sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
     sock.setNoDelay(true);
-    const c = { sock, ip: (req.socket.remoteAddress || '').replace(/^::ffff:/, ''), ua: String(req.headers['user-agent'] || '').slice(0, 160), authed: false, buf: head && head.length ? Buffer.from(head) : Buffer.alloc(0), frag: [], seen: Date.now(), since: Date.now(), upd: null, updAt: 0, updTimer: null };
+    const c = { sock, ip, ua: String(req.headers['user-agent'] || '').slice(0, 160), authed: false, buf: head && head.length ? Buffer.from(head) : Buffer.alloc(0), frag: [], seen: Date.now(), since: Date.now(), upd: null, updAt: 0, updTimer: null };
     this.clients.add(c);
     sock.on('data', (d) => { c.buf = c.buf.length ? Buffer.concat([c.buf, d]) : d; c.seen = Date.now(); this.parse(c); });
     const gone = () => this.drop(c);
@@ -240,6 +248,7 @@ class WebClientServer {
     if (!this.clients.has(c)) return;
     this.clients.delete(c);
     clearTimeout(c.updTimer);
+    if (c.tokenHash) this.sessions.touch(c.tokenHash, Date.now()); // la sesión cuenta como usada hasta ahora
     try { c.sock.destroy(); } catch (e) { /* ya cerrada */ }
     if (c.authed) { this.o.log(`[tablet] desconectada ${c.ip}`); this.o.onChange(); }
   }
@@ -291,15 +300,8 @@ class WebClientServer {
     for (const c of [...this.clients]) {
       if (now - c.seen > DEAD_MS) { this.drop(c); continue; } // tablet dormida o fuera de la wifi
       this.raw(c, frame(0x9, ''));
-      if (c.authed) this.write(c, '{"t":"hb"}');
+      if (c.authed) { this.write(c, '{"t":"hb"}'); if (c.tokenHash) this.sessions.touch(c.tokenHash, now); }
     }
-  }
-
-  failCount(ip) {
-    const now = Date.now();
-    const list = (this.fails.get(ip) || []).filter((t) => now - t < FAIL_WINDOW);
-    this.fails.set(ip, list);
-    return list.length;
   }
 
   onMessage(c, text) {
@@ -307,25 +309,34 @@ class WebClientServer {
     try { m = JSON.parse(text); } catch (e) { return; }
     if (!m || typeof m !== 'object') return;
     if (m.t === 'auth') {
-      if (this.failCount(c.ip) >= FAIL_MAX) { this.reply(c, { t: 'auth', ok: false, locked: true }); return; }
-      const want = Buffer.from(String(this.o.getPin() || ''));
-      const got = Buffer.from(String(m.pin || '').replace(/\D/g, '').slice(0, 12));
-      const ok = want.length >= 4 && got.length === want.length && crypto.timingSafeEqual(want, got);
+      const byToken = m.token !== undefined && m.token !== null && m.token !== '';
+      const lim = { perIpOnly: byToken }; // con token no vale el bloqueo global (solo frena el PIN)
+      const gate = this.limiter.check(c.ip, Date.now(), lim);
+      if (!gate.ok) { this.reply(c, { t: 'auth', ok: false, locked: true, wait: Math.ceil(gate.retryMs / 1000) }); return; }
+      // Con token (lo normal) o con PIN (primer emparejamiento, o una tablet de una versión anterior que
+      // aún guarda el PIN: se acepta y se cambia por un token). Ambos cuentan en el limitador si fallan.
+      let hash = null; let ok = false;
+      if (byToken) { hash = this.sessions.verify(m.token, Date.now()); ok = !!hash; } else ok = pinMatches(this.o.getPin(), cleanPin(m.pin));
       if (!ok) {
-        this.fails.get(c.ip).push(Date.now());
-        this.o.log(`[tablet] PIN incorrecto desde ${c.ip}`);
-        this.reply(c, { t: 'auth', ok: false, locked: this.failCount(c.ip) >= FAIL_MAX });
+        const after = this.limiter.fail(c.ip, Date.now(), lim);
+        this.o.log(`[tablet] ${byToken ? 'sesión no válida o caducada' : 'PIN incorrecto'} desde ${c.ip}${after.ok ? '' : ` · bloqueada ${Math.ceil(after.retryMs / 1000)} s (${after.scope})`}`); // nunca el PIN ni el token
+        this.reply(c, { t: 'auth', ok: false, bad: byToken ? 'token' : 'pin', locked: !after.ok, wait: after.ok ? 0 : Math.ceil(after.retryMs / 1000) });
         return;
       }
-      this.fails.delete(c.ip);
+      this.limiter.success(c.ip);
+      let token;
+      if (!byToken) { const s = this.sessions.issue(Date.now()); token = s.token; hash = s.hash; }
+      if (c.tokenHash && c.tokenHash !== hash) this.sessions.revoke(c.tokenHash); // esta conexión cambia de sesión
+      c.tokenHash = hash;
       const first = !c.authed;
       c.authed = true;
-      this.reply(c, { t: 'auth', ok: true, version: this.o.version || null });
+      this.reply(c, { t: 'auth', ok: true, version: this.o.version || null, token });
       for (const [ch, data] of this.o.initial() || []) { if (data !== undefined && data !== null) this.reply(c, { t: 'ev', ch, data }); }
       if (first) { this.o.log(`[tablet] conectada ${c.ip}`); this.o.onChange(); }
       return;
     }
     if (!c.authed) { if (m.t === 'call') this.reply(c, { t: 'res', id: m.id, ok: false, error: 'auth' }); return; }
+    if (m.t === 'logout') { if (c.tokenHash) { this.sessions.revoke(c.tokenHash); c.tokenHash = null; this.o.log('[tablet] sesión cerrada desde ' + c.ip); } return; } // «Olvidar el PIN» en la tablet
     if (m.t === 'log') { this.o.log(`[tablet ${c.ip}] ${String(m.msg).slice(0, 4000)}`); return; }
     if (m.t !== 'call') return;
     const ch = String(m.ch || '');

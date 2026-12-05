@@ -22,7 +22,7 @@ function median(xs) {
 function fuelModel(state) {
   const ship = state.ship.type;
   const p = POWER[state.ship.fsdSize] || 2.45;
-  const samples = (state.jumpFuel || []).filter((j) => j.ship === ship && (j.fsd == null || j.fsd === state.ship.fsdSize)).slice(-15);
+  const samples = (state.jumpFuel || []).filter((j) => j.ship === ship && (j.fsd == null || j.fsd === state.ship.fsdSize) && j.dist > 0 && j.fuel > 0).slice(-15);
   if (samples.length < 2) return null;
   const k = median(samples.map((j) => j.fuel / j.dist ** p));
   return { k, p, samples: samples.length, perJump: (d) => k * d ** p * MARGIN };

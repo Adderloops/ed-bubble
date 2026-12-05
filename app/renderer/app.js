@@ -86,16 +86,16 @@ function applySkin() {
 }
 /** ¿Se salta solo a la sección de esta situación? */
 function jumpAllowed(key) {
-  const g = key === 'approach' ? 'approach' : key === 'docked' ? 'docked' : key === 'docked-depot' ? 'depot' : key === 'orbit' || key === 'landed' ? 'orbita' : key === 'rhino' || key === 'mining' ? 'mineria' : key === 'combat' ? 'combate' : key === 'explore' ? 'exploracion' : key === 'exobio' || key === 'exobio-srv' ? 'exobiologia' : key === 'docked-market' ? 'comercio' : key === 'srv' ? 'srv' : 'vuelo';
+  const g = key === 'approach' || key === 'dockrange' ? 'approach' : key === 'docked' ? 'docked' : key === 'docked-depot' ? 'depot' : key === 'orbit' || key === 'landed' ? 'orbita' : key === 'rhino' || key === 'mining' ? 'mineria' : key === 'combat' ? 'combate' : key === 'explore' ? 'exploracion' : key === 'exobio' || key === 'exobio-srv' ? 'exobiologia' : key === 'docked-market' ? 'comercio' : key === 'srv' ? 'srv' : 'vuelo';
   return ui.prefs.jump[g] !== false;
 }
-/** Abre una sección (y la recuerda para la próxima vez). */
-function goSection(id) {
+/** Abre una sección. La recuerda para la próxima vez solo si la elige el usuario (no en saltos automáticos) y no es «ajustes». */
+function goSection(id, auto = false) {
   if (ui.section === id) return;
   if (id === 'ajustes') ui.prevSection = ui.section;
   ui.section = id;
   if (id === 'ajustes') loadSettingsInfo();
-  if (window.edbubble && window.edbubble.setSetting) window.edbubble.setSetting('lastSection', id);
+  if (!auto && id !== 'ajustes' && window.edbubble && window.edbubble.setSetting) window.edbubble.setSetting('lastSection', id);
 }
 function loadSettingsInfo() {
   if (!window.edbubble || !window.edbubble.displays) return;
@@ -304,6 +304,7 @@ function screenPuente(s, v) {
 
 /* ---------- ruta trazada compacta (Vuelo) ---------- */
 function routeCard(r, perPage) {
+  perPage = fitN('route', perPage);
   const head = `<div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Ruta trazada</span>`;
   if (!r.legs.length) {
     return `<div class="in" style="flex:1;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:0">${head}</div>
@@ -369,10 +370,10 @@ function controlsPanel() {
   if (!k.problems.length) {
     body = `<div class="empty" style="flex-direction:column;gap:6px"><span class="va cyan" style="font-size:18px">Todo listo</span><span style="font-size:14px">Todas las acciones que usa ED BUBBLE tienen tecla de teclado.</span></div>`;
   } else {
-    const pages = Math.ceil(k.problems.length / CTL_PAGE);
+    const _pg_ctl = fitN('ctl', CTL_PAGE, '[data-ctlpage]'); const pages = Math.ceil(k.problems.length / _pg_ctl);
     ui.ctlPage = Math.min(ui.ctlPage || 0, pages - 1);
     const sorted = k.problems.slice().sort((a, b) => CTL_ORDER[a.status] - CTL_ORDER[b.status]);
-    const rows = sorted.slice(ui.ctlPage * CTL_PAGE, ui.ctlPage * CTL_PAGE + CTL_PAGE).map((p) => {
+    const rows = sorted.slice(ui.ctlPage * _pg_ctl, ui.ctlPage * _pg_ctl + _pg_ctl).map((p) => {
       const [txt, cls] = CTL_STATUS[p.status] || [p.status, 'yellow'];
       const sub = p.status === 'shared' ? `${esc(p.key)} · también ${esc(p.with.join(', '))}` : p.status === 'unsupported' ? esc(p.key) : esc(p.groups.join(' · '));
       return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--inline)">
@@ -430,6 +431,7 @@ function nowText(s, v) {
     case 'docked': return `En ${st || 'una estación'} · ${clean(s.location.system) || ''}`;
     case 'supercruise': return s.destination.name ? `Hacia ${clean(s.destination.name)}` : `En ${clean(s.location.system) || ''}`;
     case 'approach': return `Atraque concedido en ${clean(s.docking.station)} · plataforma ${s.docking.pad}`;
+    case 'dockrange': return v.mode.distance != null ? `${clean(v.mode.target) || 'Destino'} a ${nf(v.mode.distance / 1000, 1)} km · pide atraque` : `${clean(v.mode.target) || 'Estación'} · distancia desconocida · pide atraque si te deja`;
     case 'jump': return `Saltando a ${s.fsdTarget.name || '…'}`;
     case 'landed': return `En ${clean(s.location.body) || 'superficie'}`;
     default: return clean(s.location.body) || clean(s.location.system) || '';
@@ -513,10 +515,11 @@ function screenVuelo(s, v) {
   const fl = s.status.flags || {};
   const f = v.fuel;
   const docking = s.docking.active;
-  const showDiagram = docking && (DIAGRAM_TYPES.has(s.docking.stationType) || /dodec/i.test(s.docking.stationType || ''));
+  // esquema en los tipos con mapa o regla, y en cualquier otro (bases en asteroide…) si esa plataforma está comprobada
+  const showDiagram = docking && (DIAGRAM_TYPES.has(s.docking.stationType) || /dodec/i.test(s.docking.stationType || '') || (v.dockPad && v.dockPad.source === 'comprobada'));
   const inds = INDICATORS.map(([l, k, w]) => `<span class="chip ${fl[k] ? (w ? 'warnon' : 'on') : ''}"><span class="dot ${fl[k] ? (w ? 'warn' : 'on') : ''}"></span>${l}</span>`).join('');
   const toggles = TOGGLES.map(([l, k, id]) => { const a = actAttrs(id); return `<button type="button" class="ctl ${fl[k] ? 'on' : ''}${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${toggleHex(id)}<span class="ctl-lb" style="display:flex;align-items:center;gap:8px"><span class="dot ${fl[k] ? 'on' : ''}"></span>${l}</span>${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
-  const actions = ACTIONS.map(([l, id]) => { const a = actAttrs(id); return `<button type="button" class="act${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${l}${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
+  const actions = ACTIONS.map(([l, id]) => { const a = actAttrs(id); const hot = id === 'dock' && v.mode.key === 'dockrange' && v.mode.distance != null && !a.dis ? ' armed in-range' : ''; /* a distancia de atraque CONOCIDA (puerto de superficie a <= 7,5 km): amarillo y se mueve (tilt); en estaciones orbitales no se sabe la distancia y no se anima; el retraso negativo sigue el compás aunque se repinte */ return `<button type="button" class="act${a.cls || ''}${hot}"${hot ? ` style="animation-delay:-${(Date.now() % 1800) / 1000}s"` : ''} data-act="${id}" ${a.dis} title="${esc(a.title)}">${l}${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
   const dock = s.docking;
   const dockCard = docking ? `
     <section class="pn card" style="flex:1;min-height:0;align-items:center">
@@ -525,7 +528,9 @@ function screenVuelo(s, v) {
       ${showDiagram ? `${dockingSvg(dock.pad, 430, v.dockPadHour, v.dockPad && v.dockPad.depth)}
         ${v.dockPad && v.dockPad.depth != null ? `<span class="eb amber">${['Junto a la entrada', 'Cerca de la entrada', 'A media profundidad', 'Hacia el fondo', 'Al fondo'][v.dockPad.depth]} · plataforma ${({ S: 'pequeña', M: 'mediana', L: 'grande' })[v.dockPad.size]}</span>` : ''}
         <div style="display:flex;justify-content:space-between;width:430px"><span class="eb" style="color:#ff6b6b">● Luz roja</span><span class="eb dim">Vista al entrar</span><span class="eb" style="color:#3be37a">Luz verde ●</span></div>`
-      : `<div class="empty" style="flex-direction:column;gap:10px"><span class="eb">Plataforma</span><span class="num amber" style="font-size:120px;line-height:1">${String(Number(dock.pad) || 0).padStart(2, '0')}</span><span style="font-size:14px">Sin esquema para este tipo de estación.</span></div>`}
+      : /outpost/i.test(dock.stationType || '') && !/crater/i.test(dock.stationType || '') ? `${padFlowSvg(dock.pad, 430)}
+        <span class="eb amber">Plataforma ${String(Number(dock.pad) || 0).padStart(2, '0')} · al aire libre: busca el holograma naranja</span>`
+      : `<div class="empty" style="flex-direction:column;gap:10px"><span class="eb">Plataforma</span><span class="num amber" style="font-size:120px;line-height:1">${String(Number(dock.pad) || 0).padStart(2, '0')}</span><span style="font-size:14px">${dock.stationType === 'AsteroidBase' ? 'Aún no sé dónde está esta plataforma en las bases en asteroide: dime a qué hora la ves al entrar y la añado.' : 'Sin esquema para este tipo de estación.'}</span></div>`}
     </section>` : '';
   const approachCard = hereCard(s);
 
@@ -658,14 +663,14 @@ function screenNavegacion(s, v) {
       <span class="ti nowrap" style="font-size:30px">${esc(sys || '—')}</span>
       <span class="soft nowrap" style="font-size:15px">${esc(where)}</span>
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">
-        ${stat('Estrella', esc(or(L.starClass)))}${stat('Combustible', scTxt, scCls)}${stat('Población', nf(L.population))}${stat('Seguridad', esc(tr(L.security)))}
+        ${stat('Estrella', or(L.starClass))}${stat('Combustible', scTxt, scCls)}${stat('Población', nf(L.population))}${stat('Seguridad', tr(L.security))}
       </div>
       <div class="kv" style="font-size:15px">
-        <span class="eb" style="font-size:10px">Alianza</span><span>${tr(L.allegiance)}</span>
+        <span class="eb" style="font-size:10px">Alianza</span><span>${esc(tr(L.allegiance))}</span>
         <span class="eb" style="font-size:10px">Gobierno</span><span>${esc(tr(L.government))}</span>
         <span class="eb" style="font-size:10px">Economía</span><span>${esc(tr(L.economy))}${L.secondEconomy ? ' / ' + esc(tr(L.secondEconomy)) : ''}</span>
-        <span class="eb" style="font-size:10px">Facción</span><span class="nowrap">${esc(or(L.faction))} · ${tr(L.factionState)}</span>
-        <span class="eb" style="font-size:10px">Powerplay</span><span class="amber">${tr(L.powerplayState)}${L.controllingPower ? ' · ' + esc(L.controllingPower) : ''}</span>
+        <span class="eb" style="font-size:10px">Facción</span><span class="nowrap">${esc(or(L.faction))} · ${esc(tr(L.factionState))}</span>
+        <span class="eb" style="font-size:10px">Powerplay</span><span class="amber">${esc(tr(L.powerplayState))}${L.controllingPower ? ' · ' + esc(L.controllingPower) : ''}</span>
       </div>
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">
         <button type="button" class="nav-btn" data-copy="1" ${sys ? '' : 'disabled'}>Copiar nombre</button>${linkBtn('inara', 'Inara')}${linkBtn('spansh', 'Spansh')}${linkBtn('edsm', 'EDSM')}
@@ -700,7 +705,7 @@ function screenNavegacion(s, v) {
       }
       return `<span class="eb" style="color:${l.scoopable === false ? 'var(--amber)' : l.scoopable ? 'var(--cyan)' : 'var(--dim)'}">${l.scoopable === false ? 'No recogible' : l.scoopable ? 'Recogible' : 'Desconocida'}</span>`;
     };
-    const per = fp && !fp.ok ? 10 : NAV_PAGE;
+    const per = fitN('nav', fp && !fp.ok ? 10 : NAV_PAGE);
     const pages = Math.ceil(r.legs.length / per);
     ui.navPage = Math.min(ui.navPage || 0, pages - 1);
     let acc = 0; const cum = r.legs.map((l) => { acc += l.here ? 0 : (l.distance || 0); return acc; });
@@ -800,6 +805,19 @@ function depotByName(name) {
  * Icono de una estación. Las que están en construcción llevan el icono de lo que se construye (si es tuya y se
  * puede deducir) en color ámbar con borde discontinuo, para distinguirlas de las terminadas.
  */
+/** Nota bajo el nombre de una estación: obra parada, tipo sin confirmar o visto en el juego. */
+function stNote(st) {
+  if (st.staleSince) return ` · sin datos desde ${esc(st.staleSince.slice(5, 7))}/${esc(st.staleSince.slice(0, 4))}`;
+  if (st.guess && !st.live) return ' · sin confirmar';
+  return '';
+}
+function stTip(st) {
+  const t = st.staleSince ? `Sigue en obras en el juego (lleva el prefijo «Construction Site»), pero Spansh no tiene datos desde el ${st.staleSince}: obra parada o abandonada, o nadie con EDMC ha pasado por allí.`
+    : st.guess && !st.live ? `Spansh no sabe el tipo exacto${st.body ? ` (está en ${st.body})` : ''}. Se confirma en cuanto tú o alguien con EDMC atraque o se acerque.`
+    : st.live ? 'Corregido con lo que ha visto el juego (tu diario o EDDN).' : '';
+  return t ? ` title="${esc(t)}"` : '';
+}
+
 function stationImg(icon, opts, size) {
   let building = /^Construcción|ConstructionDepot|Construction/i.test(`${opts.label || ''} ${opts.type || ''} ${opts.name || ''}`);
   let title = opts.label || '';
@@ -811,7 +829,7 @@ function stationImg(icon, opts, size) {
   }
   else {
     // terminada y tuya: el icono de lo que se construyó (Spansh aún no sabe el tipo exacto)
-    const d = /^Estación (de superficie|orbital)$/.test(opts.label || '') ? depotByName(opts.name) : null;
+    const d = /^(Estación (de superficie|orbital)|Asentamiento)$/.test(opts.label || '') ? depotByName(opts.name) : null;
     if (d && d.build) { icon = d.build.icon; title = d.build.name; }
   }
   if (!icon) return '';
@@ -872,15 +890,15 @@ function systemDetail(s) {
 
   const stats = `
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">
-      ${stat('Estrella', esc(or(y.starClass)), scoop === false ? 'amber' : scoop ? 'cyan' : '')}${stat('Combustible', scoop == null ? '—' : scoop ? 'Recogible' : 'No recogible', scoop === false ? 'amber' : scoop ? 'cyan' : 'dim')}${stat('Población', nf(y.population))}${stat('Seguridad', esc(tr(y.security)))}
-      ${stat('Alianza', esc(tr(y.allegiance)))}${stat('Gobierno', esc(tr(y.government)))}${stat('Economía', esc(tr(y.economy)))}${stat('Economía 2.ª', esc(tr(y.secondEconomy)))}
+      ${stat('Estrella', or(y.starClass), scoop === false ? 'amber' : scoop ? 'cyan' : '')}${stat('Combustible', scoop == null ? '—' : scoop ? 'Recogible' : 'No recogible', scoop === false ? 'amber' : scoop ? 'cyan' : 'dim')}${stat('Población', nf(y.population))}${stat('Seguridad', tr(y.security))}
+      ${stat('Alianza', tr(y.allegiance))}${stat('Gobierno', tr(y.government))}${stat('Economía', tr(y.economy))}${stat('Economía 2.ª', tr(y.secondEconomy))}
     </div>
     <div class="in" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><span class="eb">Powerplay</span><span class="amber nowrap" style="font-size:16px">${pp}${conflict}</span></div>`;
 
   const tabs = [['stations', `Estaciones · ${ui.sysKinds.length || ui.sysLarge ? `${y.stations.filter((st) => (!ui.sysKinds.length || ui.sysKinds.includes(st.label)) && (!ui.sysLarge || st.pad === 'L')).length}/` : ''}${y.stations.length}`], ['factions', `Facciones · ${y.factions.length}`], ['bodies', `Cuerpos · ${y.bodyCount}`]];
   const { bar, shown, filtering } = stationFilter(y.stations, 'sys');
   const filterBar = ui.sysTab === 'stations' && y.stations.length > 1 ? bar : '';
-  const per = { stations: 7, factions: 9, bodies: 11 }[ui.sysTab];
+  const per = fitN(`sys_${ui.sysTab}`, { stations: 7, factions: 9, bodies: 11 }[ui.sysTab], '[data-pager="sys"]');
   const items = ui.sysTab === 'stations' ? shown : ui.sysTab === 'factions' ? y.factions : y.bodies;
   const pages = Math.max(1, Math.ceil(items.length / per));
   ui.sysPage = Math.min(ui.sysPage, pages - 1);
@@ -893,7 +911,7 @@ function systemDetail(s) {
       const chip = (on, t) => (on ? `<span class="svc">${t}</span>` : '');
       return `<div class="in row" style="grid-template-columns:64px minmax(0,1fr) 64px 110px 250px;height:64px">
         <span style="display:flex;justify-content:center">${stationImg(st.icon, { label: st.label, type: st.type, name: st.name }, 48) || '<span class="starc unk">?</span>'}</span>
-        <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:17px">${esc(siteName(st.name))}</span><span class="eb nowrap" style="font-size:10px">${esc(st.label)}${st.faction ? ` · ${esc(st.faction)}` : ''}</span></span>
+        <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:17px">${esc(siteName(st.name))}</span><span class="eb nowrap" style="font-size:10px"${stTip(st)}>${esc(st.label)}${stNote(st)}${st.faction ? ` · ${esc(st.faction)}` : ''}</span></span>
         <span class="pad pad-${st.pad || 'x'}">${st.pad || '?'}</span>
         <span class="num" style="text-align:right">${ls(st.distance)}</span>
         <span style="display:flex;gap:4px;justify-content:flex-end;padding-right:10px;flex-wrap:nowrap">${chip(sv.market, 'Mercado')}${chip(sv.shipyard, 'Astillero')}${chip(sv.outfitting, 'Equipam.')}</span>
@@ -936,7 +954,7 @@ function screenColPlan(s, v) {
   if (!ui.colCosts && window.edbubble && window.edbubble.colCosts) { ui.colCosts = 'loading'; window.edbubble.colCosts().then((r) => { ui.colCosts = r; render(); }).catch(() => { ui.colCosts = null; }); }
   const all = Array.isArray(ui.colCosts) ? ui.colCosts : [];
   const list = all.filter((b) => ui.planLoc === 'all' || b.location === ui.planLoc);
-  const pages = Math.max(1, Math.ceil(list.length / PLAN_PAGE));
+  const _pg_plan = fitN('plan', PLAN_PAGE); const pages = Math.max(1, Math.ceil(list.length / _pg_plan));
   ui.planPage = Math.min(ui.planPage, pages - 1);
   const cap = c.capacity || 0;
   const sel = list.find((b) => b.key === ui.planSel) || list[0];
@@ -947,7 +965,7 @@ function screenColPlan(s, v) {
         ${c.depots.length ? '<button type="button" class="tab small" data-colmode="obras">‹ Mis construcciones</button>' : ''}</span>
       </div>
     </section>`;
-  const rows = list.slice(ui.planPage * PLAN_PAGE, (ui.planPage + 1) * PLAN_PAGE).map((b) => `<button type="button" class="in plan-row ${sel && b.key === sel.key ? 'sel' : ''}" data-plansel="${esc(b.key)}">
+  const rows = list.slice(ui.planPage * _pg_plan, (ui.planPage + 1) * _pg_plan).map((b) => `<button type="button" class="in plan-row ${sel && b.key === sel.key ? 'sel' : ''}" data-plansel="${esc(b.key)}">
       <span style="display:flex;flex-direction:column;min-width:0;text-align:left"><span class="va nowrap" style="font-size:16px">${esc(b.name)}</span><span class="eb dim" style="font-size:10px">${esc(LOC_ES[b.location] || b.location)} · nivel ${b.tier}</span></span>
       <span class="num soft" style="text-align:right">${nf(b.total)} t</span>
       <span class="num cyan" style="text-align:right">${cap ? `≈ ${nf(Math.ceil(b.total / cap))}` : '—'}</span>
@@ -1004,9 +1022,9 @@ function screenColObras(s, v) {
       </div>
     </section>`;
 
-  const pages = Math.max(1, Math.ceil(d.resources.length / COL_PAGE));
+  const _pg_col = fitN('col', COL_PAGE); const pages = Math.max(1, Math.ceil(d.resources.length / _pg_col));
   ui.colPage = Math.min(ui.colPage || 0, pages - 1);
-  const rows = d.resources.slice(ui.colPage * COL_PAGE, (ui.colPage + 1) * COL_PAGE).map((r) => {
+  const rows = d.resources.slice(ui.colPage * _pg_col, (ui.colPage + 1) * _pg_col).map((r) => {
     const done = r.remaining === 0;
     const carry = r.aboard > 0 && !done;
     const sel = ui.colSel === r.key;
@@ -1093,7 +1111,7 @@ function ppWatchBody(s, v) {
     return `<div class="empty" style="flex-direction:column;gap:10px;padding:16px 0"><span class="va" style="font-size:19px;color:var(--soft)">Sin sistemas vigilados</span>
       <span style="font-size:14px;max-width:720px;text-align:center;line-height:1.4">Vigila tus sistemas (los de tu colonia o los de tu flota) y la app anotará cada cambio de influencia, estado de las facciones, facción que controla y Powerplay: con lo que envían otros comandantes por EDDN, con tus propios saltos y, para empezar, con los datos de Spansh.</span>${adds}</div>`;
   }
-  const per = 4; const pages = Math.max(1, Math.ceil(L.watch.length / per));
+  const per = fitN('watch', 4); const pages = Math.max(1, Math.ceil(L.watch.length / per));
   ui.watchPage = Math.min(ui.watchPage || 0, pages - 1);
   if (!ui.watchSel || !L.watch.some((w) => w.name === ui.watchSel)) ui.watchSel = L.watch[0].name;
   const seen = (L.seen && L.seen.bgs) || 0;
@@ -1116,7 +1134,7 @@ function ppWatchBody(s, v) {
     lines.push({ head: true, text: `${String(u.at || '').slice(8, 10)}/${String(u.at || '').slice(5, 7)} ${hhmm(u.at)} UTC · ${SRC_ES[u.src] || u.src}${u.from === 'spansh' ? ' · frente a Spansh' : ''}`, fresh: u.rx > seen && u.src !== 'spansh' });
     for (const it of u.items) lines.push({ level: it.level, text: it.text });
   }
-  const lper = 14; const lpages = Math.max(1, Math.ceil(lines.length / lper));
+  const lper = fitN('watchlog', 14); const lpages = Math.max(1, Math.ceil(lines.length / lper));
   ui.watchLogPage = Math.min(ui.watchLogPage || 0, lpages - 1);
   const log = lines.length
     ? lines.slice(ui.watchLogPage * lper, (ui.watchLogPage + 1) * lper).map((x) => (x.head
@@ -1155,7 +1173,7 @@ function livePanel(s, d, c, v) {
   if (!list.length) {
     return `${head(sub)}${chips}<div class="empty" style="flex-direction:column;gap:8px"><span style="font-size:14px;line-height:1.4;text-align:center">Aún no ha llegado ningún mercado cercano con lo que falta. Aparecen cuando un comandante atraca con EDMC (u otra herramienta) en una estación a menos de ${nf(L.radius)} al y la oferta tiene menos de 3 días.</span><span class="soft" style="font-size:13px">Mientras tanto, la pestaña Comprar busca en Spansh.</span></div>`;
   }
-  const per = 6; const pages = Math.max(1, Math.ceil(list.length / per));
+  const per = fitN('live', 6); const pages = Math.max(1, Math.ceil(list.length / per));
   ui.livePage = Math.min(ui.livePage || 0, pages - 1);
   const rows = list.slice(ui.livePage * per, (ui.livePage + 1) * per).map((o) => {
     const i = list.indexOf(o); const r = need.get(o.key);
@@ -1230,10 +1248,10 @@ function buyPanel(s, d, c) {
   if (ui.mk.error) return `${head}<div class="empty"><span class="red">${esc(ui.mk.error)}</span></div>`;
   const list = ui.mk.list.filter((m) => (f.surface || !m.planetary) && (f.carriers || !m.carrier));
   if (!list.length) return `${head}<div class="empty" style="font-size:14px">Ninguna estación cercana con ese stock. Prueba a quitar filtros.</div>`;
-  const pages = Math.ceil(list.length / MK_PAGE);
+  const _pg_mk = fitN('mk', MK_PAGE); const pages = Math.ceil(list.length / _pg_mk);
   ui.mk.page = Math.min(ui.mk.page, pages - 1);
   const cap = c.capacity || 0;
-  const rows = list.slice(ui.mk.page * MK_PAGE, (ui.mk.page + 1) * MK_PAGE).map((m) => {
+  const rows = list.slice(ui.mk.page * _pg_mk, (ui.mk.page + 1) * _pg_mk).map((m) => {
     const i = list.indexOf(m);
     const age = daysAgo(m.updatedAt);
     const on = ui.mk.pick === i;
@@ -1314,14 +1332,14 @@ function bodyGravity(s) {
 }
 const fmtGravity = (s) => { const g = bodyGravity(s); return g == null ? '—' : `${nf(g, g < 1 ? 2 : 1)} g`; };
 
-function coordControls(s) {
-  const t = s.surfaceTarget;
+function coordControls(s, inputOnly) {
+  const t = inputOnly ? null : s.surfaceTarget;
   const msg = ui.coordMsg && Date.now() - ui.coordMsg.at < 5000 ? `<span class="eb ${ui.coordMsg.ok ? 'cyan' : 'red'}">${esc(ui.coordMsg.text)}</span>` : '';
   if (t) {
     const other = t.body && s.status.bodyName && t.body !== s.status.bodyName;
     return `<div class="in" style="padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border-color:#5a4524">
         <span style="display:flex;flex-direction:column;min-width:0"><span class="num amber" style="font-size:18px">${nf(t.lat, 4)} · ${nf(t.lon, 4)}</span><span class="eb nowrap" style="font-size:10px">${t.body ? esc(clean(t.body)) : 'Cuerpo sin indicar'}${other ? ' · <span class="red">estás en otro cuerpo</span>' : ''}</span></span>
-        <button type="button" class="nav-btn" style="width:110px" data-coord="clear">Quitar</button>
+        <span style="display:flex;gap:6px"><button type="button" class="nav-btn" style="width:120px" data-coord="pasteset" title="Fija como destino las coordenadas que tengas copiadas">Pegar nuevas</button><button type="button" class="nav-btn" style="width:96px" data-coord="clear">Quitar</button></span>
       </div>${msg}`;
   }
   return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 96px 96px;gap:8px">
@@ -1378,6 +1396,135 @@ function compassSvg(nav, size) {
   </svg>`;
 }
 
+
+/* ---------- Fondo de la brújula: el planeta en el que estás (skin Nave) ----------
+ * Se dibuja en un canvas propio que sobrevive a cada repintado (se vuelve a meter en .orb-bg).
+ * Textura procedural por tipo de planeta (rocoso, hielo, agua, tipo Tierra, gigante gaseoso, caliente),
+ * con la semilla del nombre del cuerpo para que cada uno sea siempre igual, y un horizonte curvo que gira despacio.
+ */
+/* Paletas por clase de planeta [oscuro, medio, claro], sacadas de los renders del juego de la guía visual de
+ * exploración (CMDR Fru, actualizada por CMDR Angr): solo los colores, no las imágenes. */
+const PLANET_PAL = {"gg_ammonia":[["#422211","#62371e","#9e6e59"],["#432812","#5a361a","#a68f7e"],["#494026","#635634","#837146"],["#4e3a23","#694e2f","#926d3f"],["#2a2313","#35301d","#4d462d"],["#5e4f2f","#7e6c42","#aba79a"],["#7b4c2c","#9f683f","#b1794c"]],"gg_water":[["#41301c","#756851","#b5afa2"],["#382213","#5a3f2a","#a1816c"],["#4a3a33","#695653","#927f81"],["#391f0f","#462614","#542f1a"],["#361d0c","#432612","#573520"],["#745238","#9c7250","#c7a68b"],["#371e13","#4a382f","#90898c"],["#2f221e","#3f312b","#8b7c82"],["#3b281d","#645449","#97877f"]],"gg1":[["#6f4e2f","#906942","#b3895c"],["#724e2c","#91683f","#a67c50"],["#4b2d1b","#6b452c","#8e6241"],["#7e4f3c","#a66f58","#c89073"],["#433131","#896c57","#bf9e7e"],["#4e3a2b","#684f3c","#a59a93"],["#3d1f46","#502a5d","#60336b"],["#563634","#8e5e51","#b08071"],["#1d143e","#241950","#766989"],["#241541","#372257","#4f346e"],["#81674c","#a38665","#baada1"],["#463e39","#5c524c","#887e79"],["#2a2041","#342852","#433663"],["#693b4e","#864e67","#985c75"],["#4a2a43","#6a3e60","#b37a8a"],["#24193d","#2f2258","#6b6083"],["#3d2c31","#644c46","#a6846b"],["#664e3f","#96775a","#bea28b"],["#3e324c","#524466","#9d898b"],["#4f4254","#62536a","#6e5e73"],["#6c5641","#a08363","#b9ab9c"],["#4e4039","#8f7c7a","#c9bbbb"],["#573921","#765130","#b5987d"]],"gg2":[["#665a53","#867770","#a09087"],["#8c7b6e","#b3a193","#cbbaab"],["#666772","#8c8e9a","#a3a4af"],["#867c7e","#a89d9f","#c3b8ba"],["#5d524f","#837570","#b2a5a2"],["#7a6e79","#9b8f9b","#b2a6b2"],["#757784","#9395a3","#a7a9b6"],["#71727d","#9597a3","#aaabb7"]],"gg3":[["#13143b","#1b1d54","#8a809f"],["#281f1d","#3b2c27","#856c63"],["#231f21","#2c282c","#a5918b"],["#17152e","#765654","#b68576"],["#25171e","#2c1c23","#998799"],["#472834","#634657","#877189"],["#202333","#3d3e4c","#9b9ba7"],["#1d1d2d","#25243d","#2b2b4e"],["#141743","#171c52","#202666"],["#111737","#151c47","#4f547f"]],"gg4":[["#443737","#9d9a9e","#b3b2b6"],["#320f15","#391319","#ad92a9"],["#2b1319","#452a30","#9a727c"],["#271718","#291819","#2e1e1f"],["#221820","#2e272e","#92848d"],["#342420","#54423c","#9b8b81"],["#311114","#371619","#9d7f82"]],"gg5":[["#57494b","#736265","#9e888e"],["#5c4d4f","#786669","#ad9cab"],["#4e4143","#6f5e61","#a596a4"],["#4b3e41","#736265","#ad9ead"],["#5a4b4d","#786568","#ac9bab"]],"gg_watergiant":[["#36261b","#453326","#543d31"],["#17102f","#151236","#252251"]],"gg_helium":[["#a2826d","#c1a28b","#d3b59e"],["#391d0e","#442211","#512a17"],["#171936","#1c1f40","#272845"],["#74543a","#916c4e","#b8926c"],["#4b2e1b","#5e3e26","#906e51"],["#4a3420","#674f35","#ada099"],["#5d402b","#785439","#9f7a59"]],"hmc":[["#2a2323","#3f3331","#51423f"],["#444843","#4d4d47","#5a5952"],["#372e2c","#463a39","#574c4b"],["#5e5249","#8b614e","#9c705e"],["#33343e","#46444a","#79767c"],["#463831","#62534e","#9d9090"],["#a88964","#cdb089","#e0d0c1"],["#633b20","#875633","#bb916d"],["#433227","#5c4233","#7c6152"],["#7a4c51","#9b6062","#9f7e96"],["#403c4e","#62596e","#8c839b"],["#674f33","#8b6c42","#9e7f59"],["#9a7850","#c7a671","#debf87"],["#474a43","#555449","#616055"],["#3a3b38","#504a47","#6c6562"],["#5d3215","#74411b","#7f4922"],["#3e4159","#4e4e66","#5e5c74"],["#525a5b","#676c6f","#72777a"],["#745230","#9f7546","#b88e58"],["#62516a","#7f627c","#896c87"],["#574846","#654f4c","#6c5855"],["#424243","#484749","#525051"],["#43424b","#acaeb7","#fbfcfd"],["#241e1a","#2c241f","#332c26"],["#583426","#9d664b","#cf9f82"],["#5c402f","#997053","#c89f7f"],["#6b4a2c","#ab7f52","#d0a87e"],["#4e372d","#966a55","#ca9f87"],["#562e27","#a35e4d","#d89e8f"],["#583028","#a7614f","#d99f91"],["#855e38","#b2885c","#d1ab81"],["#755139","#a77c5f","#cba382"],["#372821","#644837","#857978"],["#774631","#b1795c","#d3a385"],["#3b231a","#684031","#91919c"],["#734d3b","#a77a62","#cea48b"],["#8c4b3b","#bc7765","#dda497"],["#32241e","#574035","#767172"],["#894738","#ba7361","#dca395"],["#392523","#5b3832","#675d5e"]],"water":[["#1d2a42","#2a3a58","#384766"],["#131d2d","#1d2738","#cdced4"],["#414959","#5f677c","#a7a6b2"],["#26314f","#33426b","#4b5984"],["#333e4a","#394554","#434e5e"],["#313840","#404952","#5a626a"],["#2c394d","#42526b","#6e7e97"],["#4f4a51","#5c5961","#858182"],["#303662","#353b6a","#3d4173"],["#212631","#313845","#464855"]],"metalrich":[["#542e24","#9f5e45","#cb957b"],["#4d382c","#957059","#caa389"],["#292c38","#737784","#f1f5fc"],["#3c312a","#63554a","#908177"],["#3b1513","#5d1f1d","#914e4c"],["#79412d","#b16e53","#d0987d"],["#6d4d39","#a98066","#cea78d"],["#312722","#5b3f2e","#82848b"],["#2e201f","#57352a","#8a8990"],["#1c1b25","#1f1f2a","#22222e"]],"earth":[["#2b3f4c","#364957","#6e7986"],["#294253","#395063","#6c7e90"],["#46656d","#52707b","#5e7d89"],["#2b3b40","#3f494b","#6e7173"],["#233c52","#314961","#77889d"]],"ammonia":[["#3f3131","#504043","#74656c"],["#533927","#674c3a","#967d6e"],["#4d3527","#5f483c","#8e786f"]],"icy":[["#988e85","#b3a9a0","#c2b8ae"],["#736057","#887366","#958072"],["#806668","#a68588","#b89596"],["#845263","#a36c83","#b07991"],["#855469","#b6809a","#ca92ad"],["#86576c","#b77f99","#ca92ad"]],"rocky":[["#575d73","#767891","#8889a2"],["#ab9383","#ceb9a8","#dcc9b8"],["#58575b","#818186","#b1afb8"],["#904d17","#c9842f","#e7b566"],["#322829","#774922","#9a989d"]]};
+function planetPalette(cls, name) {
+  const k = String(cls || '').toLowerCase();
+  const key = /water based life/.test(k) ? 'gg_water' : /ammonia based life/.test(k) ? 'gg_ammonia' : /class v\b/.test(k) ? 'gg5' : /class iv/.test(k) ? 'gg4'
+    : /class iii/.test(k) ? 'gg3' : /class ii\b/.test(k) ? 'gg2' : /class i\b/.test(k) ? 'gg1' : /water giant/.test(k) ? 'gg_watergiant' : /helium/.test(k) ? 'gg_helium'
+      : /gas giant/.test(k) ? 'gg1' : /water world/.test(k) ? 'water' : /earth/.test(k) ? 'earth' : /ammonia/.test(k) ? 'ammonia' : /icy|ice/.test(k) ? 'icy'
+        : /high metal/.test(k) ? 'hmc' : /metal.rich/.test(k) ? 'metalrich' : /rocky/.test(k) ? 'rocky' : null;
+  const list = key && PLANET_PAL[key];
+  if (!list || !list.length) return null;
+  return list[planetSeed(name || cls) % list.length];
+}
+const planetBg = { canvas: null, key: null, tex: null, map: null, w: 0, h: 0, t0: performance.now(), raf: 0, last: 0 };
+function planetSeed(str) { let h = 2166136261; for (const c of String(str)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function planetNoise(seed) {
+  // ruido de valor 2D en una rejilla que se repite en horizontal (para que la textura cierre al dar la vuelta)
+  const N = 64; const g = new Float32Array(N * N); let x = seed || 1;
+  for (let i = 0; i < g.length; i += 1) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; g[i] = ((x >>> 0) % 10000) / 10000; }
+  const sm = (t) => t * t * (3 - 2 * t);
+  const at = (i, j) => g[(((j % N) + N) % N) * N + (((i % N) + N) % N)];
+  const v = (u, w, f) => { const X = u * f; const Y = w * f; const i = Math.floor(X); const j = Math.floor(Y); const fx = sm(X - i); const fy = sm(Y - j);
+    const p = Math.round(f); const a = at(i % p, j); const b = at((i + 1) % p, j); const c = at(i % p, j + 1); const d = at((i + 1) % p, j + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
+  return (u, w, oct = 5) => { let s = 0; let amp = 0.5; let f = 4; for (let o = 0; o < oct; o += 1) { s += amp * v(u, w, f); amp *= 0.5; f *= 2; } return s; };
+}
+function hexRgb(h) { const n = parseInt(String(h).replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function mixRgb(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+function planetTexture(P) {
+  const W = 512; const H = 256; const tex = new Uint8ClampedArray(W * H * 3);
+  const seed = planetSeed(P.key); const n = planetNoise(seed); const n2 = planetNoise(seed ^ 0x9e3779b9);
+  const base = hexRgb(P.col);
+  const dark = P.pal ? hexRgb(P.pal[0]) : mixRgb(base, [0, 0, 0], 0.55); const light = P.pal ? hexRgb(P.pal[2]) : mixRgb(base, [255, 255, 255], 0.35);
+  const kinds = String(P.kind);
+  // cráteres para los rocosos y helados
+  const craters = [];
+  if (/rock|ice/.test(kinds)) { let x = seed; for (let i = 0; i < 90; i += 1) { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; const u = (x % 1000) / 1000; x = (Math.imul(x, 1664525) + 1013904223) >>> 0; const w = 0.12 + ((x % 1000) / 1000) * 0.76; x = (Math.imul(x, 1664525) + 1013904223) >>> 0; craters.push([u, w, 0.006 + ((x % 1000) / 1000) ** 3 * 0.05]); } }
+  for (let y = 0; y < H; y += 1) {
+    const w = y / H;
+    for (let xx = 0; xx < W; xx += 1) {
+      const u = xx / W; let c;
+      if (/gas/.test(kinds)) {
+        const band = Math.sin((w * 18 + n(u, w, 3) * 2.2) * Math.PI) * 0.5 + 0.5;
+        const swirl = n2(u * 2, w, 4);
+        c = mixRgb(mixRgb(dark, light, band), base, 0.35 + swirl * 0.3);
+      } else if (/earth/.test(kinds)) {
+        const h = n(u, w, 6);
+        c = h > 0.52 ? mixRgb([58, 110, 52], [150, 130, 90], Math.min(1, (h - 0.52) * 5)) : mixRgb(mixRgb(dark, [18, 50, 110], 0.4), mixRgb(base, [40, 100, 170], 0.4), h / 0.52);
+        if (w < 0.08 || w > 0.92) c = mixRgb(c, [235, 242, 248], 0.85);
+        const cl = n2(u * 2, w * 2, 5); if (cl > 0.55) c = mixRgb(c, [245, 248, 252], Math.min(0.85, (cl - 0.55) * 4));
+      } else if (/water/.test(kinds)) {
+        const h = n(u, w, 5); c = mixRgb(dark, light, h);
+        const cl = n2(u * 2 + w, w * 3, 5); if (cl > 0.5) c = mixRgb(c, [240, 245, 250], Math.min(0.8, (cl - 0.5) * 3));
+      } else if (/ice/.test(kinds)) {
+        const h = n(u, w, 6); const ridge = 1 - Math.abs(n2(u, w, 5) * 2 - 1);
+        c = mixRgb(mixRgb(dark, light, h), [255, 255, 255], 0.25); if (ridge > 0.86) c = mixRgb(c, [90, 130, 160], (ridge - 0.86) * 4);
+      } else {
+        const h = n(u, w, 6); c = mixRgb(dark, light, Math.min(1, h * 1.15));
+        const m = n2(u * 3, w * 3, 3); if (m > 0.62) c = mixRgb(c, dark, 0.4);
+      }
+      for (const [cu, cw, r] of craters) {
+        let du = Math.abs(u - cu); if (du > 0.5) du = 1 - du; du *= 2; const dw = w - cw; const d = Math.sqrt(du * du + dw * dw) / r;
+        if (d < 1.15) c = d < 0.85 ? mixRgb(c, dark, 0.35) : mixRgb(c, light, 0.45);
+      }
+      const i = (y * W + xx) * 3; tex[i] = c[0]; tex[i + 1] = c[1]; tex[i + 2] = c[2];
+    }
+  }
+  return { data: tex, W, H };
+}
+function planetMap(w, h) {
+  // horizonte: un planeta grande cuyo borde queda al 42 % de la altura (detrás de la brújula), inclinado para ver su cara
+  const R = w * 0.95; const cx = w * 0.5; const cy = h * 0.42 + R; const tilt = -0.75;
+  const ct = Math.cos(tilt); const st = Math.sin(tilt);
+  const L = [-0.45, -0.55, 0.7]; const ln = Math.hypot(...L); L[0] /= ln; L[1] /= ln; L[2] /= ln;
+  const m = { lon: new Float32Array(w * h), lat: new Float32Array(w * h), shade: new Float32Array(w * h), rim: new Float32Array(w * h) };
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const k = y * w + x; const dx = (x - cx) / R; const dy = (y - cy) / R; const d2 = dx * dx + dy * dy;
+    if (d2 > 1) { const out = Math.sqrt(d2) - 1; m.shade[k] = -1; m.rim[k] = Math.max(0, 1 - out * 60); continue; }
+    const nz = Math.sqrt(1 - d2);
+    const ny = dy * ct - nz * st; const nz2 = dy * st + nz * ct; // girar el planeta para ver más superficie
+    m.lat[k] = Math.asin(Math.max(-1, Math.min(1, -ny))); m.lon[k] = Math.atan2(dx, nz2);
+    m.shade[k] = Math.max(0.06, dx * L[0] + dy * L[1] + nz * L[2]);
+    m.rim[k] = Math.pow(1 - nz, 3);
+  }
+  return m;
+}
+function planetDraw(now) {
+  const B = planetBg; const cv = B.canvas; if (!cv || !cv.isConnected || !B.tex) return;
+  const ctx = cv.getContext('2d'); const { w, h, map: M, tex: T, P } = B;
+  const img = ctx.createImageData(w, h); const o = img.data;
+  const spin = ((now - B.t0) / 1000) * 0.012; // radianes por segundo: una vuelta cada ~9 min
+  const atm = P.atmo ? hexRgb('#8fe8ff') : hexRgb('#39d5ff');
+  for (let k = 0; k < w * h; k += 1) {
+    const sh = M.shade[k]; const p = k * 4;
+    if (sh < 0) { const r = M.rim[k] * (P.atmo ? 0.9 : 0.5); o[p] = atm[0]; o[p + 1] = atm[1]; o[p + 2] = atm[2]; o[p + 3] = r * 255; continue; }
+    let u = (M.lon[k] + spin) / (2 * Math.PI); u -= Math.floor(u);
+    const v = 0.5 - M.lat[k] / Math.PI;
+    const ti = (Math.min(T.H - 1, Math.floor(v * T.H)) * T.W + Math.floor(u * T.W)) * 3;
+    const rim = M.rim[k] * (P.atmo ? 0.75 : 0.35);
+    o[p] = T.data[ti] * sh * (1 - rim) + atm[0] * rim; o[p + 1] = T.data[ti + 1] * sh * (1 - rim) + atm[1] * rim; o[p + 2] = T.data[ti + 2] * sh * (1 - rim) + atm[2] * rim; o[p + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function planetLoop(now) {
+  const B = planetBg; B.raf = 0;
+  if (!B.canvas || !B.canvas.isConnected) return; // fuera de Órbita: se para
+  if (now - B.last > 66) { B.last = now; planetDraw(now); } // ~15 imágenes por segundo bastan para un giro tan lento
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) B.raf = requestAnimationFrame(planetLoop);
+}
+function planetBgAttach() {
+  const host = document.querySelector('.orb-bg');
+  const P = ui.orbPlanet;
+  if (!host || !P || getComputedStyle(host).display === 'none') return;
+  const B = planetBg;
+  if (!B.canvas) { B.canvas = document.createElement('canvas'); B.canvas.className = 'orb-planet'; }
+  if (B.canvas.parentNode !== host) host.appendChild(B.canvas);
+  // resolución baja (se escala con suavizado): el horizonte no necesita más y así va ligero
+  const r = host.getBoundingClientRect(); const w = Math.max(160, Math.round(r.width / 2)); const h = Math.max(120, Math.round(r.height / 2));
+  if (w !== B.w || h !== B.h) { B.w = w; B.h = h; B.canvas.width = w; B.canvas.height = h; B.map = planetMap(w, h); }
+  if (B.key !== P.key) { B.key = P.key; B.P = P; B.tex = planetTexture(P); }
+  if (!B.raf) { planetDraw(performance.now()); B.raf = requestAnimationFrame(planetLoop); }
+}
+
 function compassBlock(s, nav) {
   if (!nav.sameBody) return '<div class="in empty" style="flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">El destino está en otro cuerpo</span><span style="font-size:14px">La brújula aparecerá al acercarte al cuerpo donde lo fijaste.</span></div>';
   const rel = nav.relative;
@@ -1406,8 +1553,18 @@ async function coordAction(kind) {
   if (kind === 'paste') {
     let text = '';
     try { text = await window.edbubble.clipboardRead(); } catch (e) { reportError('pegar', e.message); }
-    if (!text.trim()) { say(false, 'El portapapeles está vacío o no tiene texto'); return; }
+    if (!text.trim()) { say(false, document.documentElement.classList.contains('web') ? 'En el portapapeles del PC no hay unas coordenadas. Copia en el PC algo como 12.345, -67.89 (o Lat: 12.3 Lon: 45.6) y vuelve a pulsar.' : 'El portapapeles está vacío o no tiene texto'); return; }
     ui.coordText = text.trim(); render(); return;
+  }
+  if (kind === 'pasteset') {
+    // cambiar de destino de una vez con lo copiado (p. ej. mientras vas a otro sitio)
+    let text = '';
+    try { text = await window.edbubble.clipboardRead(); } catch (e) { reportError('pegar', e.message); }
+    if (!text.trim()) { say(false, document.documentElement.classList.contains('web') ? 'En el portapapeles del PC no hay unas coordenadas. Copia en el PC algo como 12.345, -67.89 (o Lat: 12.3 Lon: 45.6) y vuelve a pulsar.' : 'El portapapeles está vacío o no tiene texto'); return; }
+    const r = await window.edbubble.targetSet(text.trim());
+    if (r.ok) ui.coordText = '';
+    say(r.ok, r.ok ? 'Destino cambiado' : r.error);
+    return;
   }
   if (kind === 'clear') { await window.edbubble.targetClear(); ui.coordText = ''; say(true, 'Destino quitado'); return; }
   const r = await window.edbubble.targetSet(ui.coordText);
@@ -1415,7 +1572,7 @@ async function coordAction(kind) {
 }
 
 /* Filtro de estaciones por tipo con iconos (Navegación y Vuelo). scope: 'sys' | 'here' */
-const KIND_ORDER = ['Coriolis', 'Orbis', 'Ocellus', 'Dodec', 'Base en asteroide', 'Puesto orbital', 'Puerto planetario', 'Puesto planetario', 'Asentamiento', 'Construcción orbital', 'Construcción en superficie', 'Meganave', 'Portanaves bastión', 'Fleet carrier'];
+const KIND_ORDER = ['Coriolis', 'Orbis', 'Ocellus', 'Dodec', 'Base en asteroide', 'Puesto orbital', 'Puerto planetario', 'Puesto planetario', 'Asentamiento', 'Estación orbital', 'Estación de superficie', 'Probablemente terminada', 'Construcción orbital', 'Construcción en superficie', 'Construcción', 'Meganave', 'Portanaves bastión', 'Fleet carrier'];
 function stationFilter(list, scope, compact) {
   const K = scope === 'here' ? 'hereKinds' : 'sysKinds'; const Lk = scope === 'here' ? 'hereLarge' : 'sysLarge';
   const kinds = [];
@@ -1439,7 +1596,7 @@ function stationFilter(list, scope, compact) {
 }
 
 /* ---------- Vuelo: estaciones y portanaves del sistema actual (Spansh) ---------- */
-const HERE_PAGE = 6;
+const HERE_PAGE = 10; // las filas se encogen si falta altura (antes eran 6 y sobraba media tarjeta)
 function hereCard(s) {
   const h = ui.here;
   const sys = clean(s.location.system);
@@ -1454,9 +1611,9 @@ function hereCard(s) {
   else if (!list.length) body = `<div class="empty">${filtering ? 'Ninguna con este filtro.' : 'Spansh no tiene estaciones en este sistema.'}</div>`;
   else {
     body = list.slice(ui.herePage * HERE_PAGE, (ui.herePage + 1) * HERE_PAGE).map((st) => `
-      <div class="in st-row" style="display:grid;grid-template-columns:40px minmax(0,1fr) auto 34px;gap:10px;align-items:center;padding:6px 10px;height:58px${st.bastion ? ';border-color:#5a4524' : ''}">
+      <div class="in st-row" style="display:grid;grid-template-columns:40px minmax(0,1fr) auto 34px;gap:10px;align-items:center;padding:2px 10px;min-height:0;overflow:hidden;line-height:1.15${st.bastion ? ';border-color:#5a4524' : ''}">
         ${stationImg(st.icon, { label: st.label, type: st.type, name: st.name }, 38) || '<span></span>'}
-        <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:16px">${esc(siteName(st.name))}</span><span class="eb nowrap ${st.bastion ? 'amber' : 'dim'}" style="font-size:10px">${esc(st.label)}${st.bastion && st.faction ? ` · ${esc(st.faction)}` : ''}</span></span>
+        <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:16px">${esc(siteName(st.name))}</span><span class="eb nowrap ${st.bastion ? 'amber' : 'dim'}" style="font-size:10px"${stTip(st)}>${esc(st.label)}${stNote(st)}${st.bastion && st.faction ? ` · ${esc(st.faction)}` : ''}</span></span>
         <span class="num soft" style="font-size:14px">${st.distance != null ? `${nf(st.distance, 0)} ls` : '—'}</span>
         <span class="pad pad-${st.pad || 'x'}">${st.pad || '?'}</span>
       </div>`).join('');
@@ -1466,7 +1623,7 @@ function hereCard(s) {
     <section class="pn card" style="flex:1;min-height:0;overflow:hidden">
       <div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><span class="ti nowrap" style="font-size:16px">En este sistema${fresh ? ` <span class="eb dim">· ${filtering ? `${list.length}/` : ''}${all.length}</span>` : ''}</span>${pager}</div>
       ${fresh && all.length > 1 ? bar : ''}
-      <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${body}</div>
+      ${list.length && fresh ? `<div style="display:grid;grid-template-rows:repeat(${HERE_PAGE},minmax(0,58px));gap:4px;flex:1 1 0;min-height:0">${body}</div>` : `<div style="display:flex;flex-direction:column;gap:4px;min-height:0">${body}</div>`}
       ${fresh && list.some((x) => x.carrier && !x.bastion) ? '<span class="soft" style="font-size:12px;margin-top:auto">Según Spansh: los portanaves de jugadores pueden haberse movido.</span>' : ''}
     </section>`;
 }
@@ -1513,10 +1670,21 @@ function screenOrbita(s, v) {
     : '';
   const left = `
     <section class="pn card" style="min-height:0;overflow:hidden">
-      <div style="display:flex;justify-content:space-between;gap:10px"><span class="ti nowrap" style="font-size:16px">Destino en superficie</span><span class="eb dim">${v.navTarget && v.navTarget.kind === 'game' ? 'Destino del juego' : s.surfaceTarget ? 'Destino fijado' : 'Pega o escribe unas coordenadas'}</span></div>
-      ${v.navTarget && v.navTarget.kind === 'game' ? `<div class="in" style="padding:8px 12px;display:flex;flex-direction:column;gap:2px;border-color:var(--cyandim)"><span class="va nowrap cyan" style="font-size:17px">${esc(siteName(v.navTarget.name) || v.navTarget.name)}</span><span class="eb dim nowrap" style="font-size:10px">${esc(clean(v.navTarget.body) || '')} · lo tienes fijado en el juego${s.surfaceTarget ? ' · tus coordenadas vuelven al quitarlo' : ''}</span></div>` : coordControls(s)}
+      ${(() => {
+        // destino del juego y tus coordenadas a la vez: se ven los dos y eliges a cuál apunta la brújula
+        const G = v.navGame; const M = v.navManual;
+        const key = `${G ? G.name : ''}|${s.surfaceTarget ? `${s.surfaceTarget.lat},${s.surfaceTarget.lon}` : ''}`;
+        if (ui.navPickKey !== key) { ui.navPickKey = key; ui.navPick = null; }
+        const pick = G && M ? (ui.navPick || (v.navTarget && v.navTarget.kind) || 'game') : G ? 'game' : 'manual';
+        ui.navNow = pick === 'game' ? (G && G.nav) : (M ? M.nav : v.surfaceNav);
+        const gameBox = G ? `<button type="button" class="in" data-navpick="game" style="all:unset;box-sizing:border-box;cursor:pointer;padding:8px 12px;display:flex;flex-direction:column;gap:2px;border:1px solid ${pick === 'game' ? 'var(--cyan)' : 'var(--line, #1f3a5a)'};background:rgba(6,20,34,.6)"><span class="va nowrap cyan" style="font-size:17px">${esc(siteName(G.name) || G.name)}</span><span class="eb dim nowrap" style="font-size:10px">${esc(clean(G.body) || '')} · fijado en el juego${M ? (pick === 'game' ? ' · la brújula apunta aquí' : ' · pulsa para apuntar aquí') : ''}</span></button>` : '';
+        const pend = !G && v.gamePending ? `<div class="in" style="padding:8px 12px;display:flex;flex-direction:column;gap:2px;border-color:#5a4524"><span class="va nowrap amber" style="font-size:17px">${esc(siteName(v.gamePending.name) || v.gamePending.name)}</span><span class="eb dim" style="font-size:10px;line-height:1.4">Fijado en el juego, pero aún sin coordenadas: Spansh no lo tiene. Aparecen al acercarte (el juego las da al aproximarte) o en cuanto otro comandante lo envíe por EDDN.${M ? '' : ' Si las tienes, pégalas abajo.'}</span></div>` : '';
+        const manualPick = G && M ? `<span class="eb ${pick === 'manual' ? 'amber' : 'dim'} nowrap" style="font-size:10px;cursor:pointer" data-navpick="manual">${pick === 'manual' ? 'La brújula apunta a tus coordenadas' : 'Pulsa aquí para apuntar a tus coordenadas'}</span>` : '';
+        return `<div style="display:flex;justify-content:space-between;gap:10px"><span class="ti nowrap" style="font-size:16px">Destino en superficie</span><span class="eb dim">${G && M ? 'Juego y coordenadas' : G || v.gamePending ? 'Destino del juego' : s.surfaceTarget ? 'Destino fijado' : 'Pega o escribe unas coordenadas'}</span></div>
+      ${gameBox}${pend}${coordControls(s)}${manualPick}`;
+      })()}
       ${approachStats}
-      ${v.surfaceNav ? compassBlock(s, v.surfaceNav) : near ? '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin destino fijado</span><span style="font-size:14px">Fija unas coordenadas o una especie de la lista de exobiología y aparecerá la brújula.</span></div>' : '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Lejos de un planeta</span><span style="font-size:14px">La brújula funciona al entrar en la órbita del cuerpo (vuelo orbital, planeo o en superficie).</span></div>'}
+      ${ui.navNow ? compassBlock(s, ui.navNow) : near ? '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin destino fijado</span><span style="font-size:14px">Fija unas coordenadas o una especie de la lista de exobiología y aparecerá la brújula.</span></div>' : '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Lejos de un planeta</span><span style="font-size:14px">La brújula funciona al entrar en la órbita del cuerpo (vuelo orbital, planeo o en superficie).</span></div>'}
     </section>`;
 
   if (!b) {
@@ -1546,7 +1714,12 @@ function screenOrbita(s, v) {
     if (/metal.rich/.test(k)) return ['#6a5a52', 'rock'];
     if (/rocky/.test(k)) return ['#8c8478', 'rock'];
     return ['#6f8ea3', 'rock']; };
-  const [pcol, pkind] = planetLook(jb.planetClass || sp.subtype);
+  const [pcol0, pkind] = planetLook(jb.planetClass || sp.subtype);
+  // colores reales de cada clase (guía visual de exploración de CMDR Fru / CMDR Angr), elegidos por el nombre del cuerpo
+  const ppal = planetPalette(jb.planetClass || sp.subtype, b && b.name);
+  const pcol = ppal ? ppal[1] : pcol0;
+  // fondo de la brújula (skin Nave): este planeta, con su color, su tipo y si tiene atmósfera
+  ui.orbPlanet = { key: `${b && b.name}|${pcol}|${pkind}`, col: pcol, pal: ppal, kind: pkind, atmo: !!(atmo && !/^no atmo|^none|^$/i.test(String(atmo))) };
   const bodyCard = `
     <section class="pn card has-orb">
       <span class="planet-orb ${pkind}" style="--pc:${pcol}" aria-hidden="true"></span>
@@ -1585,7 +1758,7 @@ function screenOrbita(s, v) {
     ...(genuses.length || scanned.length || species.length || b.bio === 0 ? [] : predGroups.map((x) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px">${esc(x.species)}</span><span class="eb dim nowrap" style="font-size:10px">${esc(x.variants.join(', '))}</span></span><span class="eb ${x.unsure ? 'amber' : 'cyan'}" style="font-size:10px" title="${x.unsure ? 'Faltan datos del cuerpo (por ejemplo, la composición de la atmósfera): escanéalo para afinar' : ''}">${x.unsure ? 'Posible ?' : 'Posible'}</span></div>`)),
     ...(genuses.length || scanned.length ? [] : species.map((x) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px">${esc(x.species)}</span><span class="eb dim" style="font-size:10px">${fmtCr(x.value)} · ${x.count} conocida${x.count === 1 ? '' : 's'}</span></span>${x.lat != null ? `<button type="button" class="tab small" data-spot="${x.lat},${x.lon}" title="Fijar como destino la primera posición conocida">Fijar</button>` : '<span></span>'}</div>`)),
   ];
-  const BIO_PAGE = 4;
+  const BIO_PAGE = fitN('bio', 4);
   const bioPages = Math.max(1, Math.ceil(bioRows.length / BIO_PAGE));
   ui.bioPage = Math.min(ui.bioPage, bioPages - 1);
   const bioPager = bioPages > 1 ? `<span style="display:flex;align-items:center;gap:6px"><button type="button" class="pg" data-pager="bio" data-d="-1" ${ui.bioPage === 0 ? 'disabled' : ''}>‹</button><span class="num soft" style="font-size:13px">${ui.bioPage + 1}/${bioPages}</span><button type="button" class="pg" data-pager="bio" data-d="1" ${ui.bioPage >= bioPages - 1 ? 'disabled' : ''}>›</button></span>` : '';
@@ -1694,9 +1867,9 @@ function modsPanel(l, mods) {
       </div>`).join('')}</div>`;
   }
   const avail = m.list.filter((x) => !x.installed);
-  const pages = Math.max(1, Math.ceil(avail.length / MOD_PAGE));
+  const _pg_mod = fitN('mod', MOD_PAGE); const pages = Math.max(1, Math.ceil(avail.length / _pg_mod));
   ui.modPage = Math.min(ui.modPage, pages - 1);
-  const rows = avail.slice(ui.modPage * MOD_PAGE, (ui.modPage + 1) * MOD_PAGE).map((x) => {
+  const rows = avail.slice(ui.modPage * _pg_mod, (ui.modPage + 1) * _pg_mod).map((x) => {
     const eng = x.engineers.find((e) => e.access === 'yes');
     const state = x.installed ? ['dim', 'Montada'] : x.ready ? ['cyan', 'Listo'] : ['amber', `Faltan ${x.missing}`];
     return `<button type="button" class="in modrow" data-modopen="${esc(x.id)}" style="display:flex;flex-direction:column;gap:2px;padding:7px 12px;text-align:left">
@@ -1755,7 +1928,7 @@ function screenApie(s, v) {
   if (!src) lock = '<div class="empty">El juego aún no ha guardado tu taquilla (ShipLocker.json).</div>';
   else {
     const list = src[ui.lockTab] || [];
-    const per = 10; const pages = Math.max(1, Math.ceil(list.length / per));
+    const per = fitN('lock', 10); const pages = Math.max(1, Math.ceil(list.length / per));
     ui.lockPage = Math.min(ui.lockPage, pages - 1);
     lock = `
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${LOCK_TABS.map(([k, t]) => `<button type="button" class="tab small ${ui.lockTab === k ? 'on' : ''}" data-locktab="${k}" style="white-space:nowrap;min-width:0" title="${(src[k] || []).reduce((a, x) => a + x.count, 0)} en total">${t}</button>`).join('')}</div>
@@ -1879,9 +2052,9 @@ function mineSurface(s, v) {
     sitesBody = '<div class="empty">Buscando los sitios de la flota…</div>';
   } else {
     const list = ui.mineZone != null ? mv.sites.filter((x) => x.zone === ui.mineZone) : mv.sites;
-    const pages = Math.max(1, Math.ceil(list.length / SKULL_PAGE));
+    const _pg_sites = fitN('sites', SKULL_PAGE); const pages = Math.max(1, Math.ceil(list.length / _pg_sites));
     ui.sitesPage = Math.min(ui.sitesPage, pages - 1);
-    sitesBody = list.length ? list.slice(ui.sitesPage * SKULL_PAGE, (ui.sitesPage + 1) * SKULL_PAGE).map((x) => `
+    sitesBody = list.length ? list.slice(ui.sitesPage * _pg_sites, (ui.sitesPage + 1) * _pg_sites).map((x) => `
       <div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 12px;${x.usable ? '' : 'opacity:.55'}">
         <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:16px">${esc(x.mineral || x.type || '?')}${x.rigs ? ` ×${x.rigs}` : ''}</span><span class="eb dim nowrap" style="font-size:10px">${x.depleted ? 'Agotado' : x.notWorth ? 'No rentable' : x.zone != null ? `Zona ${x.zone}` : ''}${x.dist != null ? ` · ${turnText(x.rel)}` : ''}</span></span>
         <span class="num" style="font-size:16px">${x.dist != null ? `${fmtDist(x.dist)} ${turnArrow(x.rel)}` : '—'}</span>
@@ -1900,7 +2073,7 @@ function mineShip(s) {
   const m = s.mining || {};
   const p = (m.prospects || [])[0];
   const pros = p ? `
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${stat('Contenido', esc(p.content || '—'), /high|alto/i.test(p.content || '') ? 'cyan' : '')}${stat('Queda', p.remaining != null ? `${nf(p.remaining, 0)} %` : '—')}</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${stat('Contenido', p.content || '—', /high|alto/i.test(p.content || '') ? 'cyan' : '')}${stat('Queda', p.remaining != null ? `${nf(p.remaining, 0)} %` : '—')}</div>
       ${p.motherlode ? `<div class="in" style="padding:10px 12px;border-color:var(--amber)"><span class="eb amber">Núcleo de</span> <span class="va" style="font-size:18px">${esc(p.motherlode)}</span></div>` : ''}
       <div style="display:flex;flex-direction:column;gap:6px">${p.materials.slice(0, 5).map((x) => `<div style="display:grid;grid-template-columns:140px minmax(0,1fr) 60px;gap:10px;align-items:center"><span class="va nowrap">${esc(x.name)}</span><span class="bar"><span style="width:${Math.min(100, x.pct)}%;background:var(--cyan)"></span></span><span class="num" style="text-align:right">${nf(x.pct, 1)} %</span></div>`).join('')}</div>`
     : '<div class="empty" style="flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin prospecciones</span><span style="font-size:14px">Lanza un dron prospector a un asteroide.</span></div>';
@@ -1916,9 +2089,9 @@ function mineShip(s) {
       <div style="display:flex;flex-direction:column;gap:4px">${refined.slice(0, 5).map((x) => `<div class="in" style="display:flex;justify-content:space-between;padding:8px 12px"><span class="va">${esc(x.name)}</span><span class="num">${nf(x.tonnes)} t</span></div>`).join('') || '<span class="soft" style="font-size:14px">Aún no has refinado nada desde el despegue.</span>'}</div>
       <span class="eb dim" style="font-size:10px;margin-top:auto">Desde el último despegue${m.cracked ? ` · ${m.cracked} núcleos abiertos` : ''}${m.since ? ` · ${fmtDur(hours * 3600)}` : ''}</span>`;
   const list = m.prospects || [];
-  const pages = Math.max(1, Math.ceil(list.length / 6));
+  const prPer = fitN('prosp', 6); const pages = Math.max(1, Math.ceil(list.length / prPer));
   ui.prospPage = Math.min(ui.prospPage, pages - 1);
-  const hist = list.length ? list.slice(ui.prospPage * 6, (ui.prospPage + 1) * 6).map((x, i) => {
+  const hist = list.length ? list.slice(ui.prospPage * prPer, (ui.prospPage + 1) * prPer).map((x, i) => {
     const best = x.materials[0];
     return `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 12px">
       <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px">${best ? `${esc(best.name)} ${nf(best.pct, 1)} %` : '—'}${x.motherlode ? ` · <span class="amber">núcleo de ${esc(x.motherlode)}</span>` : ''}</span><span class="eb dim" style="font-size:10px">${esc(x.content || '')}${x.materials.length > 1 ? ` · ${x.materials.slice(1, 3).map((y) => `${esc(y.name)} ${nf(y.pct, 0)} %`).join(' · ')}` : ''}</span></span>
@@ -2040,7 +2213,7 @@ function ppKnownSystems(s, p) {
   for (const [name, list] of Object.entries(s.powerplay.conflicts || {})) {
     if (s.powerplay.systems && s.powerplay.systems[name]) continue;
     const x = list[list.length - 1]; const mine = x.powers.find((q) => q.power === p.pilot.power); const lead = mine || x.powers[0];
-    out.push({ name, at: x.at, label: `Adquisición · ${lead ? `${mine ? 'tú' : esc(String(lead.power).split(' ').pop())} ${nf(lead.progress * 100, 1)} %` : '—'}` });
+    out.push({ name, at: x.at, label: `Adquisición · ${lead ? `${mine ? 'tú' : String(lead.power).split(' ').pop()} ${nf(lead.progress * 100, 1)} %` : '—'}` });
   }
   return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
@@ -2132,7 +2305,7 @@ function ppTabsCard(s, v, p, y) {
       <span class="note">${power ? (myEthos.length ? `${esc(power)} tiene aquí la ética ${myEthos.map((k) => PP_ETHOS[k]).join(' y ')}: esas actividades dan un 50 % más de méritos (estimado).` : `${esc(power)} no tiene ética con bonificación en este tipo de sistema.`) : 'No estás jurado a ninguna potencia.'} ${esc(D.no)} Datos de la guía de Powerplay 2.0 de Inara (orientativos).</span>`;
   } else {
     right = `<span class="eb">Desde el corte del jueves · ≈ PC = méritos ÷ 4 (exploración ÷ 6)</span>`;
-    const per = 6; const list = p.cycle || [];
+    const per = fitN('ppmine', 6); const list = p.cycle || [];
     const pages = Math.max(1, Math.ceil(list.length / per)); ui.ppMinePage = Math.min(ui.ppMinePage || 0, pages - 1);
     const rows = list.slice(ui.ppMinePage * per, (ui.ppMinePage + 1) * per).map((b) => `<div class="in row" style="grid-template-columns:minmax(0,1fr) 140px 140px 150px;height:36px">
       <span class="va nowrap" style="padding-left:12px">${esc(b.system || '—')}</span>
@@ -2181,7 +2354,7 @@ function cbPager(key, page, pages) {
   return pages > 1 ? `<span style="display:flex;align-items:center;gap:8px"><button type="button" class="pg" data-cbpg="${key}" data-d="-1" ${page === 0 ? 'disabled' : ''}>‹</button><span class="num soft" style="font-size:13px">${page + 1}/${pages}</span><button type="button" class="pg" data-cbpg="${key}" data-d="1" ${page >= pages - 1 ? 'disabled' : ''}>›</button></span>` : '';
 }
 function cbPage(key, list) {
-  const per = CB_PER[key]; const pages = Math.max(1, Math.ceil(list.length / per));
+  const per = fitN(`cb_${key}`, CB_PER[key], `[data-cbpg="${key}"]`); const pages = Math.max(1, Math.ceil(list.length / per));
   const k = `cb_${key}`; ui[k] = Math.min(ui[k] || 0, pages - 1);
   return { items: list.slice(ui[k] * per, ui[k] * per + per), pager: cbPager(key, ui[k], pages) };
 }
@@ -2303,7 +2476,7 @@ function screenCmdr(s, v) {
 
   const rk = C.ranks.length ? C.ranks.map((r) => `<div class="in" style="display:flex;flex-direction:column;gap:5px;padding:9px 12px;min-width:0">
       <span style="display:flex;justify-content:space-between;gap:8px"><span class="eb">${r.label}</span><span class="num soft" style="font-size:12px">${r.progress != null ? `${nf(r.progress)} %` : ''}</span></span>
-      <span class="va nowrap ${/^Élite|Rey|Almirante/.test(r.name || '') ? 'amber' : ''}" style="font-size:19px">${esc(r.name || '—')}</span>
+      <span class="va nowrap ${r.top ? 'amber' : ''}" style="font-size:19px">${esc(r.name || '—')}</span>
       <span class="bar" style="height:6px"><span style="width:${r.progress || 0}%;background:var(--amber)"></span></span>
       <span class="soft nowrap" style="font-size:12px">${r.next ? `Siguiente: ${esc(r.next)}` : 'Rango máximo'}</span>
     </div>`).join('') : '<div class="empty" style="grid-column:1/-1">Los rangos aparecen al iniciar el juego (evento Rank).</div>';
@@ -2334,7 +2507,7 @@ function screenCmdr(s, v) {
   }
 
   // Flota
-  const per = 9; const F = C.fleet;
+  const per = fitN('cmdrfleet', 9); const F = C.fleet;
   const pages = Math.max(1, Math.ceil(F.length / per)); ui.cmdrFleetPage = Math.min(ui.cmdrFleetPage || 0, pages - 1);
   const rows = F.slice(ui.cmdrFleetPage * per, (ui.cmdrFleetPage + 1) * per).map((x) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 12px;${x.current ? 'border-color:var(--amber);border-left:3px solid var(--amber)' : ''}">
       <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:16px">${esc(x.name || shipName(x.type, x.typeName))}${x.current ? ' <span class="eb amber" style="font-size:10px">· pilotando</span>' : ''}</span>
@@ -2384,7 +2557,7 @@ function screenCarrierOthers(s, v, hasOwn) {
   if (!L || !L.enabled) return `<section class="pn card">${top}<div class="empty" style="flex-direction:column;gap:10px"><span style="font-size:14px">Los datos en vivo están desactivados.</span><button type="button" class="tab small" data-goto="ajustes">Activar en Ajustes</button></div>${hasOwn ? '' : '<span class="note">No veo ningún fleet carrier tuyo: si tienes uno, aparece al iniciar el juego (evento CarrierLocation).</span>'}</section>`;
   const C = L.carriers;
   // seguidos
-  const fper = 11; const fpages = Math.max(1, Math.ceil(C.followed.length / fper)); ui.fcFolPage = Math.min(ui.fcFolPage || 0, fpages - 1);
+  const fper = fitN('fcfol', 11); const fpages = Math.max(1, Math.ceil(C.followed.length / fper)); ui.fcFolPage = Math.min(ui.fcFolPage || 0, fpages - 1);
   const followed = `<section class="pn card" style="min-height:0;overflow:hidden">
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Los que sigues</span>${pager2('fcfol', ui.fcFolPage, fpages)}</div>
       <div style="display:flex;gap:6px"><input id="fc-follow" class="search" type="text" spellcheck="false" autocomplete="off" maxlength="7" placeholder="Indicativo (XXX-XXX)" value="${esc(ui.fcFollowText || '')}" style="flex:1;height:36px;font-size:15px"><button type="button" class="tab small" data-fcfollowadd="1" ${/^[A-Za-z0-9]{3}-[A-Za-z0-9]{3}$/.test(ui.fcFollowText || '') ? '' : 'disabled'} title="Escribe el indicativo de un portanaves (p. ej. el de tu flota o un amigo)">Seguir</button></div>
@@ -2400,7 +2573,7 @@ function screenCarrierOthers(s, v, hasOwn) {
       ${C.destName ? `<span class="ti" style="font-size:16px;margin-top:8px">En tu destino · ${esc(C.destName)}</span><div style="display:flex;flex-direction:column;gap:4px">${list(C.dest, 'Ningún portanaves visto allí en los últimos dos días.')}</div>` : ''}
     </section>`;
   // bartenders
-  const bper = 9; const bpages = Math.max(1, Math.ceil(L.bars.length / bper)); ui.fcBarPage = Math.min(ui.fcBarPage || 0, bpages - 1);
+  const bper = fitN('fcbar', 9); const bpages = Math.max(1, Math.ceil(L.bars.length / bper)); ui.fcBarPage = Math.min(ui.fcBarPage || 0, bpages - 1);
   const bars = `<section class="pn card" style="min-height:0;overflow:hidden">
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Bartenders cerca</span>${pager2('fcbar', ui.fcBarPage, bpages)}</div>
       <span class="eb dim">${L.wantMats.length ? `Te faltan ${nf(L.wantMats.length)} materiales para las mejoras de tu equipo` : 'Equipo sin mejoras pendientes alcanzables'} · menos de 100 al</span>
@@ -2484,7 +2657,7 @@ function screenCarrier(s, v) {
       <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px;${c.active ? '' : 'color:var(--soft)'}">${esc(c.label)}</span>${c.name ? `<span class="soft nowrap" style="font-size:12px">${esc(c.name)}</span>` : ''}</span>
       <span class="eb ${c.active ? (c.enabled ? 'cyan' : 'yellow') : 'dim'}" style="font-size:10px">${c.active ? (c.enabled ? 'Activo' : 'En pausa') : 'No instalado'}</span>
     </div>`).join('') : '<div class="empty" style="font-size:14px">Abre la gestión del carrier para ver los servicios.</div>';
-  const per = 5; const LG = F.log;
+  const per = fitN('fclog', 5); const LG = F.log;
   const lpages = Math.max(1, Math.ceil(LG.length / per)); ui.fcLogPage = Math.min(ui.fcLogPage || 0, lpages - 1);
   const logRows = LG.slice(ui.fcLogPage * per, (ui.fcLogPage + 1) * per).map((x) => `<div style="display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;font-size:13px"><span class="num soft">${String(x.at).slice(5, 10)} ${hhmm(x.at)}</span><span class="nowrap">${esc(x.text)}</span></div>`).join('');
   const right = `<aside style="display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0">
@@ -2547,7 +2720,11 @@ function screenCamara(s, v) {
 
 /* ---------- Utilidades: accesos directos, calculadoras, relojes y enlaces rápidos ---------- */
 const LINK_PAGE = 18;
-function loadLinks() { ui.linksLoading = true; window.edbubble.links().then((l) => { ui.links = l || []; ui.linksLoading = false; render(); }); }
+/** Cargas por IPC que fallan: se reintentan con espera (5 s, 10 s, 20 s) y se abandonan tras 3 fallos, para no repetirlas en cada render. */
+const loadFail = {};
+function loadBlocked(key) { const f = loadFail[key]; return !!f && (f.n >= 3 || Date.now() < f.until); }
+function loadFailed(key) { const f = loadFail[key] || { n: 0 }; f.n += 1; f.until = Date.now() + 5000 * 2 ** (f.n - 1); loadFail[key] = f; }
+function loadLinks() { ui.linksLoading = true; window.edbubble.links().then((l) => { ui.links = l || []; ui.linksLoading = false; delete loadFail.links; render(); }).catch(() => { ui.linksLoading = false; loadFailed('links'); }); }
 function linkTile(l, edit) {
   const ico = l.iconData ? `<img src="${l.iconData}" alt="" style="width:56px;height:56px;object-fit:contain">` : `<span class="ti" style="width:56px;height:56px;display:flex;align-items:center;justify-content:center;font-size:30px;border:1px solid var(--line2);border-radius:4px">${esc((l.name || '?').slice(0, 1).toUpperCase())}</span>`;
   return `<button type="button" class="in" data-linkid="${esc(l.id)}" title="${esc(l.target)}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;min-width:0;cursor:pointer;${edit ? 'border-style:dashed;border-color:var(--amber)' : ''}${ui.linkEdit && ui.linkEdit.id === l.id ? ';background:#2a1c0c' : ''}">
@@ -2656,7 +2833,7 @@ async function calcDistance(s) {
   render();
 }
 function screenUtilidades(s, v) {
-  if (!ui.links && !ui.linksLoading) loadLinks();
+  if (!ui.links && !ui.linksLoading && !loadBlocked('links')) loadLinks();
   const list = ui.links || []; const edit = !!ui.linkEditMode;
   const all = edit ? [...list, { id: '__add', add: true }] : list;
   const pages = Math.max(1, Math.ceil(all.length / LINK_PAGE)); ui.linkPage = Math.min(ui.linkPage || 0, pages - 1);
@@ -2711,7 +2888,7 @@ async function utilClick(b) {
 
 /* ---------- Comercio: mercado de la estación, bodega, Powerplay, sesión y ruta de comercio ---------- */
 const PP_KIND = { reinforcement: ['Refuerzo', 'Sistema de tu potencia'], undermining: ['Socavar', 'Sistema de otra potencia'], acquisition: ['Adquisición', 'Sin potencia que lo controle'] };
-const TRADE_PAGE = 9;
+const TRADE_PAGE = 12; // las listas del mercado traen como mucho 12: caben en una página (las filas se encogen si hace falta)
 const fmtPct = (x) => (x == null || !isFinite(x) ? '—' : `${x >= 0 ? '+' : ''}${nf(x * 100, 0)} %`);
 const ageIso = (iso) => { const t = Date.parse(iso || ''); if (!t) return ''; const h = (Date.now() - t) / 3600000; return h < 1 ? 'hace <1 h' : h < 48 ? `hace ${nf(h, 0)} h` : `hace ${nf(h / 24, 0)} días`; };
 
@@ -2721,42 +2898,39 @@ function screenComercio(s, v) {
   // ---- mercado: pestañas
   const tabs = [['cargo', 'Tu bodega', T.cargo.length], ['cheap', 'Barato para comprar', M ? M.cheap.length : 0], ['demand', 'Mucha demanda', M ? M.demand.length : 0]];
   if (M && T.pp.kind === 'undermining') tabs.push(['ppcheap', 'Para socavar', M.cheapPP.length]);
-  const tab = tabs.some(([k]) => k === ui.trTab) ? ui.trTab : 'cargo';
+  // sin mercado (has despegado o saltado) solo queda «Tu bodega», aunque estuvieras en otra pestaña
+  const tab = M && tabs.some(([k]) => k === ui.trTab) ? ui.trTab : 'cargo';
   let rows = [];
   if (tab === 'cargo') {
     rows = T.cargo.map((c) => {
       const margin = c.paid > 0 && c.sell != null ? c.sell / c.paid - 1 : null;
       const why = c.merit && c.merit.why ? c.merit.why : '';
       const sub = [c.mined ? `Minado en ${c.mined.system || '?'}` : c.stolen ? 'Robado' : c.mission ? 'De misión' : '', c.merit && c.merit.ok ? `Méritos: ${why}` : c.merit && c.merit.ok === null ? why : ''].filter(Boolean).join(' · ');
-      return `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) 56px 96px 108px 64px auto;gap:10px;align-items:center;padding:6px 12px;${c.merit && c.merit.ok ? 'border-left:3px solid var(--cyan)' : ''}">
-        <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px">${esc(c.name)}</span><span class="nowrap ${c.merit && c.merit.ok ? 'cyan' : 'soft'}" style="font-size:11px" title="${esc(why)}">${esc(sub)}</span></span>
+      // columnas compactas: el nombre necesita sitio (la columna de Mercado es más estrecha)
+      return `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) 56px 150px 136px;gap:10px;align-items:center;padding:2px 12px;min-height:0;overflow:hidden;line-height:1.12;${c.merit && c.merit.ok ? 'border-left:3px solid var(--cyan)' : ''}">
+        <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px" title="${esc(c.name)}">${esc(c.name)}</span><span class="nowrap ${c.merit && c.merit.ok ? 'cyan' : 'soft'}" style="font-size:11px" title="${esc(why)}">${esc(sub)}</span></span>
         <span class="num" style="font-size:15px;text-align:right">${nf(c.count)} t</span>
-        <span style="display:flex;flex-direction:column;align-items:flex-end"><span class="eb dim" style="font-size:9px">Pagaste</span><span class="num" style="font-size:14px">${c.paid != null ? fmtCr(Math.round(c.paid)) : c.mined ? 'minado' : '—'}</span></span>
-        <span style="display:flex;flex-direction:column;align-items:flex-end"><span class="eb dim" style="font-size:9px">Aquí${c.total ? ` · ${fmtCr(c.total)}` : ''}</span><span class="num" style="font-size:14px">${c.sell ? fmtCr(c.sell) : '—'}</span></span>
-        <span class="num ${margin == null ? 'soft' : margin >= 0.4 ? 'cyan' : margin < 0 ? 'red' : ''}" style="font-size:14px;text-align:right">${fmtPct(margin)}</span>
-        <button type="button" class="tab small" data-trwhere="${esc(c.key)}" data-trname="${esc(c.name)}" data-trmin="${Math.round(Math.max(c.sell || 0, c.paid || 0))}">Dónde vender</button>
+        <span style="display:flex;flex-direction:column;align-items:flex-end;min-width:0"><span class="num nowrap" style="font-size:14px" title="${c.total ? `Todo: ${esc(fmtCr(c.total))}` : ''}">${c.sell ? `Aquí ${fmtCr(c.sell)}` : 'Aquí —'}</span><span class="nowrap soft" style="font-size:11px">pagaste ${c.paid != null ? fmtCr(Math.round(c.paid)) : c.mined ? 'minado' : '—'}${margin != null ? ` · <span class="${margin >= 0.4 ? 'cyan' : margin < 0 ? 'red' : ''}">${fmtPct(margin)}</span>` : ''}</span></span>
+        <button type="button" class="tab small" style="white-space:nowrap" data-trwhere="${esc(c.key)}" data-trname="${esc(c.name)}" data-trmin="${Math.round(Math.max(c.sell || 0, c.paid || 0))}">Dónde vender</button>
       </div>`;
     });
   } else {
     const list = tab === 'cheap' ? M.cheap : tab === 'demand' ? M.demand : M.cheapPP;
-    rows = list.map((i) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1.3fr) 110px 110px 110px 100px auto;gap:10px;align-items:center;padding:6px 12px">
-      <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px">${esc(i.name)}</span><span class="soft nowrap" style="font-size:11px">${esc(i.category || '')}</span></span>
-      <span style="display:flex;flex-direction:column;align-items:flex-end"><span class="eb dim" style="font-size:9px">${tab === 'demand' ? 'Te pagan' : 'Compra'}</span><span class="num" style="font-size:14px">${fmtCr(tab === 'demand' ? i.sell : i.buy)}</span></span>
-      <span style="display:flex;flex-direction:column;align-items:flex-end"><span class="eb dim" style="font-size:9px">Media galaxia</span><span class="num soft" style="font-size:14px">${fmtCr(i.mean)}</span></span>
-      <span class="num ${tab === 'demand' ? 'cyan' : 'cyan'}" style="font-size:15px;text-align:right">${tab === 'demand' ? fmtPct(i.over) : tab === 'cheap' ? fmtPct(-i.off) : ''}</span>
+    rows = list.map((i) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) 150px 96px 136px;gap:10px;align-items:center;padding:2px 12px;min-height:0;overflow:hidden;line-height:1.12">
+      <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px" title="${esc(i.name)}">${esc(i.name)}</span><span class="soft nowrap" style="font-size:11px">${esc(i.category || '')}</span></span>
+      <span style="display:flex;flex-direction:column;align-items:flex-end;min-width:0"><span class="nowrap" style="font-size:14px"><span class="eb dim" style="font-size:9px">${tab === 'demand' ? 'Te pagan' : 'Compra'}</span> <span class="num">${fmtCr(tab === 'demand' ? i.sell : i.buy)}</span></span><span class="nowrap soft" style="font-size:11px">media ${fmtCr(i.mean)} · <span class="cyan">${tab === 'demand' ? fmtPct(i.over) : tab === 'cheap' ? fmtPct(-i.off) : ''}</span></span></span>
       <span style="display:flex;flex-direction:column;align-items:flex-end"><span class="eb dim" style="font-size:9px">${tab === 'demand' ? 'Demanda' : 'Existencias'}</span><span class="num" style="font-size:14px">${nf(tab === 'demand' ? i.demand : i.stock)}</span></span>
-      ${tab === 'demand' ? '<span></span>' : `<button type="button" class="tab small" data-trwhere="${esc(i.key)}" data-trname="${esc(i.name)}" data-trmin="${Math.round(i.buy * 1.4)}" title="Dónde venderlo con al menos un 40 % de margen">Dónde vender</button>`}
+      ${tab === 'demand' ? '<span></span>' : `<button type="button" class="tab small" style="white-space:nowrap" data-trwhere="${esc(i.key)}" data-trname="${esc(i.name)}" data-trmin="${Math.round(i.buy * 1.4)}" title="Dónde venderlo con al menos un 40 % de margen">Dónde vender</button>`}
     </div>`);
   }
   const pages = Math.max(1, Math.ceil(rows.length / TRADE_PAGE)); ui.trPage = Math.min(ui.trPage || 0, pages - 1);
   const empty = tab === 'cargo' ? 'La bodega está vacía.' : 'Nada destacable en este mercado.';
   const head = M ? `${esc(M.station || T.station || '')} · ${nf(M.count)} mercancías · ${ageIso(M.at)}` : T.docked ? 'Abre el mercado de mercancías en el juego para ver sus precios' : 'Atraca y abre el mercado para ver precios';
   const left = `<section class="pn card" style="min-height:0;overflow:hidden">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="ti nowrap" style="font-size:16px">Mercado</span><span class="eb ${M ? 'dim' : 'amber'} nowrap">${head}</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="ti nowrap" style="font-size:16px;cursor:help" title="«Pagaste»: precio medio de tus compras (diarios de los últimos 45 días). Margen sobre lo que pagaste. «Barato»: al menos un 15 % por debajo de la media de la galaxia; «Mucha demanda»: al menos un 10 % por encima.">Mercado <span class="soft" style="font-size:13px">ⓘ</span></span><span class="eb ${M ? 'dim' : 'amber'} nowrap">${head}</span></div>
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${stat('En la bodega', `${nf(T.cargo.reduce((n, c) => n + c.count, 0))} t`)}${stat('Valor aquí', M ? fmtCr(T.cargoValue) : '—', T.cargoValue ? 'cyan' : '')}${stat('Ganancia si vendes aquí', M ? fmtCr(T.cargo.reduce((n, c) => n + (c.profit || 0), 0)) : '—')}${stat('Dan méritos aquí', T.pp.kind ? nf(T.pp.meritCount) : '—', T.pp.meritCount ? 'cyan' : '')}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="display:flex;gap:6px">${tabs.map(([k, t, n]) => `<button type="button" class="tab small ${tab === k ? 'on' : ''}" data-trtab="${k}" ${k !== 'cargo' && !M ? 'disabled' : ''}>${t} · ${n}</button>`).join('')}</span>${pager2('trade', ui.trPage, pages)}</div>
-    <div style="display:flex;flex-direction:column;gap:4px">${rows.slice(ui.trPage * TRADE_PAGE, (ui.trPage + 1) * TRADE_PAGE).join('') || `<div class="empty">${empty}</div>`}</div>
-    <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">«Pagaste»: precio medio de tus compras (diarios de los últimos 45 días). Margen sobre lo que pagaste. «Barato»: al menos un 15 % por debajo de la media de la galaxia; «Mucha demanda»: al menos un 10 % por encima.</span>
+    ${rows.length ? `<div class="tr-rows" style="display:grid;grid-template-rows:repeat(${TRADE_PAGE},minmax(0,50px));gap:4px;flex:1 1 0;min-height:0">${rows.slice(ui.trPage * TRADE_PAGE, (ui.trPage + 1) * TRADE_PAGE).join('')}</div>` : `<div class="empty">${empty}</div>`}
   </section>`;
 
   // ---- Powerplay y sesión
@@ -2767,7 +2941,7 @@ function screenComercio(s, v) {
     : P.kind === 'acquisition' ? 'Solo cuentan los minerales minados en un sistema fortificado (a 20 al) o bastión (a 30 al) de tu potencia.'
     : P.power ? 'Este sistema no es de ninguna potencia: aquí el comercio no da méritos.' : 'Júrate a una potencia para ganar méritos comerciando.';
   const S = T.session;
-  const mid = `<div style="display:flex;flex-direction:column;gap:12px;min-height:0">
+  const mid = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-height:0">
     <section class="pn card" style="min-height:0">
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Powerplay</span>${P.power ? `<span class="eb dim nowrap">${esc(P.power)}</span>` : ''}</div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${stat('Este sistema', kind ? kind[0] : '—', P.kind === 'reinforcement' ? 'cyan' : P.kind === 'undermining' ? 'amber' : '')}${stat('Estado', P.state || '—')}</div>
@@ -2782,23 +2956,40 @@ function screenComercio(s, v) {
       <span class="soft" style="font-size:12px;margin-top:auto">Desde que iniciaste el juego. Ganancia = venta − lo que pagaste (dato del juego).</span>
     </section>
   </div>`;
-  return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 400px 460px;gap:12px;min-height:0;height:100%">${left}${mid}${ui.trWhere ? tradeWhereCard(s, v) : ui.trSide === 'buy' ? tradeBuyCard(s, v) : tradeRouteCard(s, v)}</div>`;
+  // Mercado arriba y Powerplay y Sesión debajo, en paralelo; a la derecha, comprar, vender o ruta (con sitio para las distancias)
+  return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 920px;gap:12px;min-height:0;height:100%"><div style="display:grid;grid-template-rows:minmax(0,1fr) auto;gap:12px;min-height:0">${left}${mid}</div>${ui.trWhere ? tradeWhereCard(s, v) : ui.trSide === 'buy' ? tradeBuyCard(s, v) : tradeRouteCard(s, v)}</div>`;
+}
+
+/* Filas de estaciones de Comercio (comprar y vender): columnas propias para la distancia al sistema y la de llegada. */
+const TR_COLS = 'grid-template-columns:minmax(0,1fr) 78px 92px 34px 96px 112px 156px;gap:10px;align-items:center';
+function trHead(qty) {
+  return `<div class="eb dim" style="display:grid;${TR_COLS};padding:0 10px;font-size:10px"><span>Estación</span><span style="text-align:right">Distancia</span><span style="text-align:right">Llegada</span><span style="text-align:center">Pad</span><span style="text-align:right">Precio</span><span style="text-align:right">${qty}</span><span></span></div>`;
+}
+function trRow(x, price, qty, btns, extra) {
+  const far = x.ls != null && x.ls >= 5000;
+  const kind = x.carrier ? 'carrier' : x.planetary ? 'superficie' : '';
+  const sub = [esc(x.system), kind, extra || '', ageIso(x.updatedAt)].filter(Boolean).join(' · ');
+  return `<div class="in" style="display:grid;${TR_COLS};padding:6px 10px">
+    <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px">${esc(x.station)}</span><span class="soft nowrap" style="font-size:11px">${sub}</span></span>
+    <span class="num" style="text-align:right;font-size:15px">${x.distance != null ? `${nf(x.distance, 1)} al` : '—'}</span>
+    <span class="num ${far ? 'amber' : ''}" style="text-align:right;font-size:15px"${far ? ' title="Lejos de la estrella de llegada: varios minutos de supercrucero"' : ''}>${x.ls != null ? `${nf(x.ls)} ls` : '—'}</span>
+    <span class="num" style="text-align:center;font-size:15px">${esc(x.pad || '?')}</span>
+    <span class="num cyan" style="text-align:right;font-size:15px">${price}</span>
+    <span class="num soft" style="text-align:right;font-size:13px">${qty}</span>
+    ${btns}
+  </div>`;
 }
 
 function tradeWhereCard(s, v) {
   const W = ui.trWhere;
   const list = (W.list || []).slice().sort((a, b) => (b.sell || 0) - (a.sell || 0));
-  const pages = Math.max(1, Math.ceil(list.length / 7)); ui.trWherePage = Math.min(ui.trWherePage || 0, pages - 1);
-  const rows = list.slice(ui.trWherePage * 7, ui.trWherePage * 7 + 7).map((x) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 10px">
-    <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.station)}</span><span class="soft nowrap" style="font-size:11px">${esc(x.system)} · ${nf(x.distance, 1)} al · ${x.ls != null ? `${nf(x.ls)} ls · ` : ''}${x.pad || '?'}${x.power ? ` · ${esc(x.powerState || '')}` : ''} · ${ageIso(x.updatedAt)}</span></span>
-    <span style="display:flex;flex-direction:column;align-items:flex-end"><span class="num cyan" style="font-size:15px">${fmtCr(x.sell)}</span><span class="soft" style="font-size:11px">demanda ${nf(x.demand)}</span></span>
-    ${trRowBtns(x, { comm: W.name, action: 'Vender' })}
-  </div>`).join('');
+  const _pg_trwhere = fitN('trwhere', BUY_PAGE); const pages = Math.max(1, Math.ceil(list.length / _pg_trwhere)); ui.trWherePage = Math.min(ui.trWherePage || 0, pages - 1);
+  const rows = list.slice(ui.trWherePage * _pg_trwhere, (ui.trWherePage + 1) * _pg_trwhere).map((x) => trRow(x, fmtCr(x.sell), nf(x.demand), trRowBtns(x, { comm: W.name, action: 'Vender' }), x.power ? esc(x.powerState || '') : '')).join('');
   return `<section class="pn card" style="min-height:0;overflow:hidden">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="ti nowrap" style="font-size:16px">Dónde vender · ${esc(W.name)}</span><button type="button" class="tab small" data-trwhereclose="1">Volver</button></div>
     <div style="display:flex;gap:6px"><button type="button" class="tab small ${W.merits ? '' : 'on'}" data-trmerits="0">Mejor precio</button><button type="button" class="tab small ${W.merits ? 'on' : ''}" data-trmerits="1" ${v.trade.pp.power ? '' : 'disabled'}>Para méritos${v.trade.pp.power ? ` (${esc(v.trade.pp.power)})` : ''}</button></div>
     <span class="soft" style="font-size:12px">${W.merits ? `Sistemas de refuerzo de tu potencia que pagan al menos ${fmtCr(W.min)} (40 % sobre lo que pagaste)` : `Estaciones que pagan al menos ${fmtCr(W.min)}`}, de la más cara a la más barata.</span>
-    ${W.busy ? '<div class="empty">Buscando en Spansh…</div>' : W.error ? `<div class="empty red">${esc(W.error)}</div>` : rows ? `<div style="display:flex;flex-direction:column;gap:4px">${rows}</div><span style="display:flex;justify-content:flex-end">${pager2('trwhere', ui.trWherePage, pages)}</span>` : '<div class="empty">Nadie compra esto cerca a ese precio.</div>'}
+    ${W.busy ? '<div class="empty">Buscando en Spansh…</div>' : W.error ? `<div class="empty red">${esc(W.error)}</div>` : rows ? `<div style="display:flex;flex-direction:column;gap:4px">${trHead('Demanda')}${rows}</div><span style="display:flex;justify-content:flex-end">${pager2('trwhere', ui.trWherePage, pages)}</span>` : '<div class="empty">Nadie compra esto cerca a ese precio.</div>'}
     <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">Precios de Spansh (los sube quien juega con EDMC u otras herramientas): fíjate en la antigüedad. Sin portanaves; plataforma según tu nave.</span>
   </section>`;
 }
@@ -2866,7 +3057,7 @@ function commodityMatches(q, n = 8) {
   const score = (c) => { const a = foldText(c.es); const b = foldText(c.en); return a.startsWith(f) || b.startsWith(f) ? 0 : a.includes(f) || b.includes(f) ? 1 : 9; };
   return ui.comList.map((c) => [score(c), c]).filter(([k]) => k < 9).sort((x, y) => x[0] - y[0] || (x[1].es || x[1].en).localeCompare(y[1].es || y[1].en)).slice(0, n).map(([, c]) => c);
 }
-const BUY_PAGE = 7;
+const BUY_PAGE = 12;
 function buyQuery(s) {
   const B = ui.trBuy;
   const large = B.large != null ? B.large : LARGE_SHIPS.has(String(s.ship.type || '').toLowerCase());
@@ -2884,7 +3075,7 @@ async function loadBuy(q) {
 }
 function tradeBuyCard(s, v) {
   const B = ui.trBuy;
-  if (!ui.comList && !ui.comListLoading) { ui.comListLoading = true; window.edbubble.commodityList().then((l) => { ui.comList = l || []; render(); }); }
+  if (!ui.comList && !ui.comListLoading && !loadBlocked('comList')) { ui.comListLoading = true; window.edbubble.commodityList().then((l) => { ui.comList = l || []; ui.comListLoading = false; delete loadFail.comList; render(); }).catch(() => { ui.comListLoading = false; loadFailed('comList'); }); }
   const label = (c) => c.es || c.en;
   const typing = B.q.trim() && (!B.sel || foldText(B.q) !== foldText(label(B.sel)));
   const input = `<input id="tr-buy" class="search" type="text" spellcheck="false" autocomplete="off" placeholder="Mercancía (ej. Torio o Thorium)…" value="${esc(B.q)}">`;
@@ -2904,13 +3095,9 @@ function tradeBuyCard(s, v) {
     else if (B.res.error) list = `<div class="empty red">${esc(B.res.error)}</div>`;
     else {
       const all = B.res.list.filter((m) => (B.surface || !m.planetary) && (B.carriers || !m.carrier));
-      const pages = Math.max(1, Math.ceil(all.length / BUY_PAGE)); ui.trBuyPage = Math.min(ui.trBuyPage || 0, pages - 1);
-      const rows = all.slice(ui.trBuyPage * BUY_PAGE, (ui.trBuyPage + 1) * BUY_PAGE).map((x) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 10px">
-        <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.station)}</span><span class="soft nowrap" style="font-size:11px">${esc(x.system)} · ${nf(x.distance, 1)} al · ${x.ls != null ? `${nf(x.ls)} ls · ` : ''}${x.pad || '?'}${x.carrier ? ' · carrier' : x.planetary ? ' · superficie' : ''} · ${ageIso(x.updatedAt)}</span></span>
-        <span style="display:flex;flex-direction:column;align-items:flex-end"><span class="num cyan" style="font-size:15px">${x.price ? fmtCr(x.price) : '—'}</span><span class="soft" style="font-size:11px">stock ${nf(x.supply)}</span></span>
-        ${trRowBtns(x, { price: x.price, supply: x.supply, comm: label(B.sel) })}
-      </div>`).join('');
-      list = rows ? `<div style="display:flex;flex-direction:column;gap:4px">${rows}</div><span style="display:flex;justify-content:flex-end">${pager2('trbuy', ui.trBuyPage, pages)}</span>` : '<div class="empty" style="font-size:14px">Ninguna estación cercana la vende con estos filtros. Prueba a quitar alguno.</div>';
+      const _pg_trbuy = fitN('trbuy', BUY_PAGE); const pages = Math.max(1, Math.ceil(all.length / _pg_trbuy)); ui.trBuyPage = Math.min(ui.trBuyPage || 0, pages - 1);
+      const rows = all.slice(ui.trBuyPage * _pg_trbuy, (ui.trBuyPage + 1) * _pg_trbuy).map((x) => trRow(x, x.price ? fmtCr(x.price) : '—', nf(x.supply), trRowBtns(x, { price: x.price, supply: x.supply, comm: label(B.sel) }))).join('');
+      list = rows ? `<div style="display:flex;flex-direction:column;gap:4px">${trHead('Stock')}${rows}</div><span style="display:flex;justify-content:flex-end">${pager2('trbuy', ui.trBuyPage, pages)}</span>` : '<div class="empty" style="font-size:14px">Ninguna estación cercana la vende con estos filtros. Prueba a quitar alguno.</div>';
     }
     body = `<span class="ti nowrap" style="font-size:20px">${esc(label(B.sel))}${B.sel.es && B.sel.es !== B.sel.en ? ` <span class="soft" style="font-size:13px">${esc(B.sel.en)}</span>` : ''}</span>${chips}${list}`;
   }
@@ -3052,7 +3239,7 @@ function screenExobiologia(s, v) {
     }
     if (!genuses.length && !scans.length) for (const x of groups) { const val = bioValue(s, x.species); rows.push({ v: val || 0, html: `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:15px">${esc(x.species)}</span><span class="eb dim nowrap" style="font-size:10px">${esc(x.variants.join(', '))}</span></span><span class="num" style="font-size:14px">${fmtCrShortM(val)}</span><span class="eb ${x.unsure ? 'amber' : 'cyan'}" style="font-size:10px">${x.unsure ? 'Posible ?' : 'Posible'}</span></div>` }); }
     rows.sort((a, c) => c.v - a.v);
-    const pages = Math.max(1, Math.ceil(rows.length / EXO_BODY_PAGE)); ui.exoBodyPage = Math.min(ui.exoBodyPage || 0, pages - 1);
+    const _pg_exobody = fitN('exobody', EXO_BODY_PAGE); const pages = Math.max(1, Math.ceil(rows.length / _pg_exobody)); ui.exoBodyPage = Math.min(ui.exoBodyPage || 0, pages - 1);
     // ubicaciones conocidas de otros comandantes (Spansh): la más cercana a ti de cada especie
     const known = (sp.species || []).map((x) => {
       const pts = x.points && x.points.length ? x.points : x.lat != null ? [{ lat: x.lat, lon: x.lon }] : [];
@@ -3060,8 +3247,8 @@ function screenExobiologia(s, v) {
       if (E.pos && E.radius) for (const p of pts) { const d = haversine(E.pos, p, E.radius); if (bd == null || d < bd) { bd = d; best = p; } }
       return { ...x, best, bd };
     }).filter((x) => x.best);
-    const kpages = Math.max(1, Math.ceil(known.length / 3)); ui.exoKnownPage = Math.min(ui.exoKnownPage || 0, kpages - 1);
-    const krows = known.slice(ui.exoKnownPage * 3, ui.exoKnownPage * 3 + 3).map((x) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.species)}</span><span class="eb dim nowrap" style="font-size:10px">${fmtCr(x.value)} · ${x.count} conocida${x.count === 1 ? '' : 's'}${x.bd != null ? ` · la más cercana a ${fmtM(x.bd)}` : ''}</span></span><span></span><button type="button" class="tab small" data-spot="${x.best.lat},${x.best.lon}" title="Fijar como destino la ubicación más cercana a ti">Fijar</button></div>`).join('');
+    const kPer = fitN('exoknown', 3); const kpages = Math.max(1, Math.ceil(known.length / kPer)); ui.exoKnownPage = Math.min(ui.exoKnownPage || 0, kpages - 1);
+    const krows = known.slice(ui.exoKnownPage * kPer, ui.exoKnownPage * kPer + kPer).map((x) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.species)}</span><span class="eb dim nowrap" style="font-size:10px">${fmtCr(x.value)} · ${x.count} conocida${x.count === 1 ? '' : 's'}${x.bd != null ? ` · la más cercana a ${fmtM(x.bd)}` : ''}</span></span><span></span><button type="button" class="tab small" data-spot="${x.best.lat},${x.best.lon}" title="Fijar como destino la ubicación más cercana a ti">Fijar</button></div>`).join('');
     const sysN = clean(X.system.name || s.location.system) || '';
     const others = X.bodies.filter((y) => y.bio > 0 && y.name !== b.name).map((y) => shortBodyName(y.name, sysN));
     const nav = v.surfaceNav && v.surfaceNav.sameBody ? v.surfaceNav : null;
@@ -3070,7 +3257,7 @@ function screenExobiologia(s, v) {
     mid = `<section class="pn card" style="min-height:0;overflow:hidden">
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti nowrap" style="font-size:16px">Este cuerpo</span>${pager2('exobody', ui.exoBodyPage, pages)}</div>
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Señales biológicas', b.bio != null ? nf(b.bio) : '—', b.bio ? 'cyan' : '')}${stat('Analizadas', `${scans.filter((x) => x.step >= 3).length}${b.bio ? ` / ${b.bio}` : ''}`)}${stat('Primera pisada', xb && xb.wasFootfalled != null ? (xb.wasFootfalled ? 'No' : 'Sí · ×5') : '—', firstFoot ? 'cyan' : '')}</div>
-      <div style="display:flex;flex-direction:column;gap:4px">${rows.slice(ui.exoBodyPage * EXO_BODY_PAGE, (ui.exoBodyPage + 1) * EXO_BODY_PAGE).map((r) => r.html).join('') || `<span class="soft" style="font-size:14px">${b.bio ? 'Escanea el cuerpo con el DSS (sondas) para ver los géneros.' : b.bio === 0 ? `Este cuerpo no tiene señales biológicas.${others.length ? ` En este sistema las hay en ${others.map(esc).join(', ')}.` : ''}` : 'Sin señales biológicas conocidas.'}</span>`}</div>
+      <div style="display:flex;flex-direction:column;gap:4px">${rows.slice(ui.exoBodyPage * _pg_exobody, (ui.exoBodyPage + 1) * _pg_exobody).map((r) => r.html).join('') || `<span class="soft" style="font-size:14px">${b.bio ? 'Escanea el cuerpo con el DSS (sondas) para ver los géneros.' : b.bio === 0 ? `Este cuerpo no tiene señales biológicas.${others.length ? ` En este sistema las hay en ${others.map(esc).join(', ')}.` : ''}` : 'Sin señales biológicas conocidas.'}</span>`}</div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><span class="eb">Ubicaciones de otros comandantes · Spansh</span>${pager2('exoknown', ui.exoKnownPage, kpages)}</div>
       <div style="display:flex;flex-direction:column;gap:4px">${krows || '<span class="soft" style="font-size:13px">Nadie ha subido ubicaciones de plantas de este cuerpo.</span>'}</div>
       ${navLine}
@@ -3080,9 +3267,9 @@ function screenExobiologia(s, v) {
 
   // ---- este sistema y lo que llevas
   const bioBodies = X.bodies.filter((y) => y.bio > 0).sort((a, c) => c.bio - a.bio || (a.distLs ?? 1e12) - (c.distLs ?? 1e12));
-  const spages = Math.max(1, Math.ceil(bioBodies.length / 6)); ui.exoSysPage = Math.min(ui.exoSysPage || 0, spages - 1);
+  const sPer = fitN('exosys', 6); const spages = Math.max(1, Math.ceil(bioBodies.length / sPer)); ui.exoSysPage = Math.min(ui.exoSysPage || 0, spages - 1);
   const sysName = clean(X.system.name || s.location.system) || '';
-  const srows = bioBodies.slice(ui.exoSysPage * 6, ui.exoSysPage * 6 + 6).map((y) => {
+  const srows = bioBodies.slice(ui.exoSysPage * sPer, ui.exoSysPage * sPer + sPer).map((y) => {
     const done = Object.values((s.bio || {})[y.id] || {}).filter((x) => x.step >= 3).length;
     const gens = (y.genuses || []).map((g) => genusName(g)).join(' · ');
     const est = bioEstimate(s, y.predSpecies, y.bio);
@@ -3107,7 +3294,7 @@ function exoNearList(v) {
   const L = v.live;
   if (!L || !L.enabled) return '<span class="soft" style="font-size:13px">Los datos en vivo están desactivados (Ajustes).</span>';
   const list = L.codexNear || [];
-  const per = 7; const pages = Math.max(1, Math.ceil(list.length / per)); ui.exoNearPage = Math.min(ui.exoNearPage || 0, pages - 1);
+  const per = fitN('exonear', 7); const pages = Math.max(1, Math.ceil(list.length / per)); ui.exoNearPage = Math.min(ui.exoNearPage || 0, pages - 1);
   const rows = list.slice(ui.exoNearPage * per, (ui.exoNearPage + 1) * per).map((x) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 10px">
       <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.name)}${x.count > 1 ? ` <span class="soft" style="font-size:11px">×${nf(x.count)}</span>` : ''}</span><span class="eb dim nowrap" style="font-size:10px">${esc(x.body || x.system)} · ${nf(x.dist, 1)} al · ${liveAgo(x.t)}</span></span>
       ${trRowBtns({ system: x.system, distance: x.dist }, { label: 'Exobiología' })}</div>`).join('');
@@ -3146,11 +3333,11 @@ function screenExploracion(s, v) {
   const tabs = [['all', 'Todos', X.bodies.length], ['interest', 'De interés', X.bodies.filter((b) => b.interest || b.bio).length], ['todo', 'Sin escanear', X.bodies.filter((b) => !b.scanned).length]];
   const tab = tabs.some(([k]) => k === ui.xTab) ? ui.xTab : 'all';
   const list = tab === 'interest' ? X.bodies.filter((b) => b.interest || b.bio).sort((a, b) => (b.valueMapped || b.value || 0) - (a.valueMapped || a.value || 0)) : tab === 'todo' ? X.bodies.filter((b) => !b.scanned) : X.bodies;
-  const pages = Math.max(1, Math.ceil(list.length / X_BODY_PAGE));
+  const _pg_xbody = fitN('xbody', X_BODY_PAGE); const pages = Math.max(1, Math.ceil(list.length / _pg_xbody));
   ui.xBodyPage = Math.min(ui.xBodyPage || 0, pages - 1);
   const spChip = { ok: '<span class="eb dim">En Spansh</span>', missing: '<span class="eb amber">Nadie lo ha subido a Spansh</span>', error: '<span class="eb red">Spansh no responde</span>', pending: '' }[X.spansh] || '';
   const badge = (txt, cls) => `<span class="eb ${cls || 'dim'}" style="font-size:9px">${txt}</span>`;
-  const rows = list.slice(ui.xBodyPage * X_BODY_PAGE, (ui.xBodyPage + 1) * X_BODY_PAGE).map((b) => {
+  const rows = list.slice(ui.xBodyPage * _pg_xbody, (ui.xBodyPage + 1) * _pg_xbody).map((b) => {
     const type = b.kind === 'star' ? starLabel(b.starType) : b.kind === 'planet' ? tr(b.cls) : 'Cuerpo';
     const tags = [
       b.scanned ? (b.first ? badge('Primer descubrimiento', 'cyan') : b.wasDiscovered ? badge('Ya descubierto') : '') : badge('Sin escanear', 'amber'),
@@ -3180,10 +3367,10 @@ function screenExploracion(s, v) {
 
   // datos sin vender
   const U = X.unsold;
-  const cpages = Math.max(1, Math.ceil(U.carto.systems.length / 6)); ui.xCartoPage = Math.min(ui.xCartoPage || 0, cpages - 1);
-  const bpages = Math.max(1, Math.ceil(U.bio.list.length / 4)); ui.xBioPage = Math.min(ui.xBioPage || 0, bpages - 1);
-  const cartoRows = U.carto.systems.slice(ui.xCartoPage * 6, ui.xCartoPage * 6 + 6).map((x) => `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.name || '—')}</span><span class="soft" style="font-size:11px">${nf(x.bodies)} cuerpos${x.first ? ` · ${nf(x.first)} primeros` : ''}${x.mapped ? ` · ${nf(x.mapped)} cartografiados` : ''}</span></span><span class="num" style="font-size:14px">${fmtCr(x.value)}</span></div>`).join('') || '<span class="soft" style="font-size:13px">Nada pendiente de vender.</span>';
-  const bioRows = U.bio.list.slice(ui.xBioPage * 4, ui.xBioPage * 4 + 4).map((x) => `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.name)}</span><span class="soft nowrap" style="font-size:11px">${esc([x.variant, x.bodyName || x.systemName].filter(Boolean).join(' · '))}</span></span><span class="num ${x.value ? '' : 'soft'}" style="font-size:14px" title="${x.value ? 'Valor base; si eres el primero en ese cuerpo, el juego paga hasta 5 veces más' : 'Aún no sé su valor: sale al venderla o si Spansh la conoce'}">${x.value ? fmtCr(x.value) : '¿?'}</span></div>`).join('') || '<span class="soft" style="font-size:13px">Ninguna muestra pendiente de vender.</span>';
+  const cPer = fitN('xcarto', 6); const cpages = Math.max(1, Math.ceil(U.carto.systems.length / cPer)); ui.xCartoPage = Math.min(ui.xCartoPage || 0, cpages - 1);
+  const bPer = fitN('xbio', 4); const bpages = Math.max(1, Math.ceil(U.bio.list.length / bPer)); ui.xBioPage = Math.min(ui.xBioPage || 0, bpages - 1);
+  const cartoRows = U.carto.systems.slice(ui.xCartoPage * cPer, ui.xCartoPage * cPer + cPer).map((x) => `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.name || '—')}</span><span class="soft" style="font-size:11px">${nf(x.bodies)} cuerpos${x.first ? ` · ${nf(x.first)} primeros` : ''}${x.mapped ? ` · ${nf(x.mapped)} cartografiados` : ''}</span></span><span class="num" style="font-size:14px">${fmtCr(x.value)}</span></div>`).join('') || '<span class="soft" style="font-size:13px">Nada pendiente de vender.</span>';
+  const bioRows = U.bio.list.slice(ui.xBioPage * bPer, ui.xBioPage * bPer + bPer).map((x) => `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.name)}</span><span class="soft nowrap" style="font-size:11px">${esc([x.variant, x.bodyName || x.systemName].filter(Boolean).join(' · '))}</span></span><span class="num ${x.value ? '' : 'soft'}" style="font-size:14px" title="${x.value ? 'Valor base; si eres el primero en ese cuerpo, el juego paga hasta 5 veces más' : 'Aún no sé su valor: sale al venderla o si Spansh la conoce'}">${x.value ? fmtCr(x.value) : '¿?'}</span></div>`).join('') || '<span class="soft" style="font-size:13px">Ninguna muestra pendiente de vender.</span>';
   const ls = X.lastSale;
   const mid = `<section class="pn card" style="min-height:0;overflow:hidden">
     <span class="ti" style="font-size:16px">Datos sin vender</span>
@@ -3216,8 +3403,8 @@ function neutronCard(s, v) {
     </section>`;
   }
   const rest = N.jumps.slice(N.at + 1);
-  const pages = Math.max(1, Math.ceil(Math.max(0, rest.length - 1) / 6)); ui.xNrPage = Math.min(ui.xNrPage || 0, pages - 1);
-  const up = rest.slice(1).slice(ui.xNrPage * 6, ui.xNrPage * 6 + 6).map((j) => `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 10px"><span class="va nowrap" style="font-size:14px">${esc(j.system)}</span><span style="display:flex;gap:6px;align-items:center">${j.neutron ? '<span class="eb cyan" style="font-size:9px">Neutrones</span>' : ''}<span class="num soft" style="font-size:13px">${nf(j.jumps)} saltos</span></span></div>`).join('');
+  const nPer = fitN('xnr', 6); const pages = Math.max(1, Math.ceil(Math.max(0, rest.length - 1) / nPer)); ui.xNrPage = Math.min(ui.xNrPage || 0, pages - 1);
+  const up = rest.slice(1).slice(ui.xNrPage * nPer, ui.xNrPage * nPer + nPer).map((j) => `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 10px"><span class="va nowrap" style="font-size:14px">${esc(j.system)}</span><span style="display:flex;gap:6px;align-items:center">${j.neutron ? '<span class="eb cyan" style="font-size:9px">Neutrones</span>' : ''}<span class="num soft" style="font-size:13px">${nf(j.jumps)} saltos</span></span></div>`).join('');
   const nx = N.next;
   const next = N.arrived ? '<div class="in" style="padding:14px;display:flex;flex-direction:column;gap:4px"><span class="eb cyan">Has llegado</span><span class="va" style="font-size:20px">' + esc(N.to) + '</span></div>'
     : nx ? `<div class="in" style="padding:12px 14px;display:flex;flex-direction:column;gap:6px;border-color:var(--amber)">
@@ -3437,7 +3624,7 @@ function screenEstacion(s, v) {
       ${cg.length ? cg.slice(0, 2).map((g) => `<div class="in" style="padding:10px 12px;display:flex;flex-direction:column;gap:4px">
           <span class="va" style="font-size:16px">${esc(g.title)}</span>
           <span class="eb" style="font-size:10px">${esc(siteName(g.station) || '')} · ${esc(g.system || '')}</span>
-          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:4px">${stat('Nivel', esc(g.tier || '—'))}${stat('Tu aporte', nf(g.contribution))}${stat('Tu posición', g.band != null ? `top ${g.band} %` : '—', 'cyan')}</div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:4px">${stat('Nivel', g.tier || '—')}${stat('Tu aporte', nf(g.contribution))}${stat('Tu posición', g.band != null ? `top ${g.band} %` : '—', 'cyan')}</div>
         </div>`).join('') : '<span class="soft" style="font-size:14px">No participas en ningún objetivo comunitario activo.</span>'}
     </section>`;
   // Ingenieros de naves (Horizons, ID 300xxx, grados 1-5) y de equipo a pie (Odyssey, ID 400xxx, sin grados)
@@ -3474,9 +3661,9 @@ const PAD = { 1: 'S', 2: 'M', 3: 'L' };
 const CORE_SLOTS = [['PowerPlant', 'Planta de energía'], ['MainEngines', 'Propulsores'], ['FrameShiftDrive', 'Motor FSD'], ['LifeSupport', 'Soporte vital'], ['PowerDistributor', 'Distribuidor'], ['Radar', 'Sensores'], ['FuelTank', 'Tanque de combustible'], ['Armour', 'Blindaje']];
 const HP_SIZE = { Huge: 'enorme', Large: 'grande', Medium: 'mediano', Small: 'pequeño' };
 function loadShipData() {
-  if (ui.shipData || !window.edbubble || !window.edbubble.shipData) return;
+  if (ui.shipData || !window.edbubble || !window.edbubble.shipData || loadBlocked('shipData')) return;
   ui.shipData = 'loading';
-  window.edbubble.shipData().then((r) => { ui.shipData = r; render(); }).catch(() => { ui.shipData = null; });
+  window.edbubble.shipData().then((r) => { ui.shipData = r; delete loadFail.shipData; render(); }).catch(() => { ui.shipData = null; loadFailed('shipData'); });
   loadRecipes();
 }
 const modNameEs = (D, n) => D.es[String(n).toLowerCase().replace(/[^a-z0-9]/g, '')] || n;
@@ -3526,19 +3713,20 @@ function screenEquipo(s, v) {
     : `<span style="margin-left:auto;display:flex;gap:8px;align-items:center"><button type="button" class="tab small on" data-bimport="1" title="${IMPORT_TIP}">Importar build</button></span>`;
   const msg = ui.eqMsg ? `<span class="eb ${ui.eqMsg.ok ? 'cyan' : 'red'}" style="font-size:11px">${esc(ui.eqMsg.text)}</span>` : '';
   const tabs = `<section class="pn card" style="gap:8px"><div style="display:flex;gap:8px;align-items:center">${[['mine', 'Tu nave'], ['builds', `Builds${nB ? ` · ${nB}` : ''}`], ['wish', `Lista de deseos${v.live && v.live.wishUnseen ? ` · ${v.live.wishUnseen} en vivo` : ''}`]].map(([k, t]) => `<button type="button" class="tab ${tab === k ? 'on' : ''}" data-eqtab="${k}">${t}</button>`).join('')}${right}</div>${msg}</section>`;
-  if (!D) return `<div style="display:flex;flex-direction:column;gap:12px;height:100%">${tabs}<section class="pn card"><div class="empty">Cargando datos de naves…</div></section></div>`;
+  if (!D) return `<div style="display:flex;flex-direction:column;gap:12px;height:100%">${tabs}<section class="pn card"><div class="empty">${loadFail.shipData && loadFail.shipData.n >= 3 ? 'No se pudieron cargar los datos de naves.' : 'Cargando datos de naves…'}</div></section></div>`;
   const body = tab === 'builds' ? eqBuilds(s, D) : tab === 'wish' ? eqWish(s, D) : eqMine(s, v, D);
   return `<div style="display:flex;flex-direction:column;gap:12px;min-height:0;height:100%">${tabs}${body}</div>`;
 }
 function loadBuilds() {
-  if (ui.builds || ui.buildsLoading || !window.edbubble || !window.edbubble.builds) return;
+  if (ui.builds || ui.buildsLoading || !window.edbubble || !window.edbubble.builds || loadBlocked('builds')) return;
   ui.buildsLoading = true;
-  window.edbubble.builds().then((b) => { ui.builds = b || []; ui.buildsLoading = false; render(); }).catch(() => { ui.builds = []; ui.buildsLoading = false; });
+  window.edbubble.builds().then((b) => { ui.builds = b || []; ui.buildsLoading = false; delete loadFail.builds; render(); }).catch(() => { ui.buildsLoading = false; loadFailed('builds'); });
 }
 function bdPager(key, page, pages) {
   return pages > 1 ? `<span style="display:flex;align-items:center;gap:6px"><button type="button" class="pg" data-bdpg="${key}" data-d="-1" ${page === 0 ? 'disabled' : ''}>‹</button><span class="num soft" style="font-size:13px">${page + 1}/${pages}</span><button type="button" class="pg" data-bdpg="${key}" data-d="1" ${page >= pages - 1 ? 'disabled' : ''}>›</button></span>` : '';
 }
 function bdPage(key, list, per) {
+  per = fitN(`bd_${key}`, per, `[data-bdpg="${key}"]`);
   const pages = Math.max(1, Math.ceil(list.length / per)); const k = `bd_${key}`;
   ui[k] = Math.min(ui[k] || 0, pages - 1);
   return { items: list.slice(ui[k] * per, ui[k] * per + per), pager: bdPager(key, ui[k], pages) };
@@ -3711,9 +3899,9 @@ function engStatus(e, kind) {
   return ['dim', 'Sin datos'];
 }
 function loadRecipes() {
-  if (ui.recipes || !window.edbubble || !window.edbubble.recipes) return;
+  if (ui.recipes || !window.edbubble || !window.edbubble.recipes || loadBlocked('recipes')) return;
   ui.recipes = 'loading';
-  window.edbubble.recipes().then((r) => { ui.recipes = r; render(); }).catch(() => { ui.recipes = null; });
+  window.edbubble.recipes().then((r) => { ui.recipes = r; delete loadFail.recipes; render(); }).catch(() => { ui.recipes = null; loadFailed('recipes'); });
 }
 const matHave = (k, n, have, R) => ((R.mats[k] || {}).untracked ? true : ((have && have[k]) || 0) >= n);
 const MAT_TYPE_ES = { Raw: 'elemento', Manufactured: 'fabricado', Encoded: 'codificado' };
@@ -3741,7 +3929,7 @@ function recipePanel(s, e, module) {
   let body;
   let expPager = '';
   if (ui.engExp) {
-    const EXP_PAGE = 4;
+    const EXP_PAGE = fitN('engexp', 4);
     const pages = Math.max(1, Math.ceil(mr.sp.length / EXP_PAGE));
     ui.engExpPage = Math.min(ui.engExpPage || 0, pages - 1);
     expPager = pager2('engexp', ui.engExpPage, pages);
@@ -3858,7 +4046,7 @@ function arrivedCard(s) {
         <span style="display:flex;flex-direction:column;min-width:0"><span class="ti nowrap" style="font-size:28px">${esc(siteName(f.station))}</span><span class="eb">${esc(f.label || '')} · ${esc(f.system)}</span></span>
       </div>
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
-        ${stat('Distancia', f.ls != null ? `${nf(f.ls, 0)} ls` : '—', 'cyan')}${stat('Plataforma', f.pad || '?', f.pad === 'L' ? 'amber' : '')}${stat(f.action || 'Comprar', esc(f.commodity || '—'))}
+        ${stat('Distancia', f.ls != null ? `${nf(f.ls, 0)} ls` : '—', 'cyan')}${stat('Plataforma', f.pad || '?', f.pad === 'L' ? 'amber' : '')}${stat(f.action || 'Comprar', f.commodity || '—')}
       </div>
       ${f.supply != null ? `<span class="eb soft">Stock ${nf(f.supply)} t · ${nf(f.price)} cr/t</span>` : ''}
       <span class="eb dim">Selecciónala en el panel izquierdo › Navegación</span>
@@ -3866,6 +4054,61 @@ function arrivedCard(s) {
 }
 
 /* ---------- esquema de atraque (SVG) ---------- */
+/**
+ * Puesto orbital (plataformas S y M al aire libre): la plataforma en perspectiva, con el holograma naranja
+ * y las líneas amarillas que suben por sus paredes, como las pinta el juego al acercarte.
+ * El desfase de la animación sigue el reloj para que no se reinicie cada vez que se repinta la pantalla.
+ */
+function padFlowSvg(padNum, width) {
+  const W = 430; const H = 330; // el número va dentro del holograma, encima de la pared del fondo
+  const n = String(Number(padNum) || 0).padStart(2, '0');
+  // la plataforma: trapecio (cerca abajo, lejos arriba)
+  const bl = [40, 300]; const br = [390, 300]; const tl = [128, 120]; const tr = [302, 120];
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const rails = [0.2, 0.4, 0.6, 0.8].map((t) => { const a = lerp(bl, br, t); const b = lerp(tl, tr, t); return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`; }).join('');
+  const cross = [0.25, 0.5, 0.75].map((t) => { const a = lerp(bl, tl, t); const b = lerp(br, tr, t); return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`; }).join('');
+  // líneas amarillas en las paredes del holograma: bandas paralelas al borde del suelo que suben en bucle
+  const STEP = 22;
+  const band = (p, q) => { let d = ''; for (let k = -10; k <= 1; k++) d += `M${p[0]},${p[1] + k * STEP} L${q[0]},${q[1] + k * STEP} `; return d; };
+  const delay = -((Date.now() % 1200) / 1000);
+  const pad = `${bl.join(',')} ${br.join(',')} ${tr.join(',')} ${tl.join(',')}`;
+  const wallL = `${bl.join(',')} ${tl.join(',')} ${tl[0]},${tl[1] - 105} ${bl[0]},${bl[1] - 200}`;
+  const wallR = `${br.join(',')} ${tr.join(',')} ${tr[0]},${tr[1] - 105} ${br[0]},${br[1] - 200}`;
+  const wallB = `${tl.join(',')} ${tr.join(',')} ${tr[0]},${tr[1] - 105} ${tl[0]},${tl[1] - 105}`;
+  return `<svg class="pad-flow-svg" viewBox="0 0 ${W} ${H}" width="${width}" height="${Math.round(width * H / W)}" role="img" aria-label="Plataforma ${n} de un puesto orbital">
+    <defs>
+      <linearGradient id="pf-floor" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff9a1a" stop-opacity=".42"/><stop offset="1" stop-color="#ff9a1a" stop-opacity=".12"/></linearGradient>
+      <linearGradient id="pf-wall" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffa63a" stop-opacity=".34"/><stop offset="1" stop-color="#ffa63a" stop-opacity="0"/></linearGradient>
+      <clipPath id="pf-cl"><polygon points="${wallL}"/></clipPath>
+      <clipPath id="pf-cr"><polygon points="${wallR}"/></clipPath>
+      <clipPath id="pf-cb"><polygon points="${wallB}"/></clipPath>
+      <linearGradient id="pf-fadeg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <mask id="pf-fade" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect x="0" y="${tl[1] - 110}" width="${W}" height="${bl[1] - tl[1] + 112}" fill="url(#pf-fadeg)"/></mask>
+      <filter id="pf-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <!-- paredes del holograma -->
+    <polygon points="${wallL}" fill="url(#pf-wall)"/>
+    <polygon points="${wallR}" fill="url(#pf-wall)"/>
+    <polygon points="${wallB}" fill="url(#pf-wall)" opacity=".7"/>
+    <!-- suelo -->
+    <polygon points="${pad}" fill="url(#pf-floor)" stroke="#ffb347" stroke-width="2.5" filter="url(#pf-glow)"/>
+    <g stroke="#ffcf7a" stroke-opacity=".38" stroke-width="1.2">${rails}${cross}</g>
+    <!-- líneas que suben por las paredes (se desvanecen arriba) -->
+    <g mask="url(#pf-fade)" fill="none" stroke="#ffe14a" stroke-width="2.4" stroke-linecap="round" filter="url(#pf-glow)">
+      <g clip-path="url(#pf-cl)"><path class="pad-flow" style="animation-delay:${delay}s" d="${band(bl, tl)}"/></g>
+      <g clip-path="url(#pf-cr)"><path class="pad-flow" style="animation-delay:${delay}s" d="${band(br, tr)}"/></g>
+      <g clip-path="url(#pf-cb)" opacity=".8"><path class="pad-flow" style="animation-delay:${delay}s" d="${band(tl, tr)}"/></g>
+    </g>
+    <!-- aristas verticales -->
+    <g stroke="#ffb347" stroke-opacity=".75" stroke-width="1.6">
+      <line x1="${bl[0]}" y1="${bl[1]}" x2="${bl[0]}" y2="${bl[1] - 200}"/><line x1="${br[0]}" y1="${br[1]}" x2="${br[0]}" y2="${br[1] - 200}"/>
+      <line x1="${tl[0]}" y1="${tl[1]}" x2="${tl[0]}" y2="${tl[1] - 105}"/><line x1="${tr[0]}" y1="${tr[1]}" x2="${tr[0]}" y2="${tr[1] - 105}"/>
+    </g>
+    <!-- número de plataforma, como el holograma del juego -->
+    <text x="215" y="${tl[1] - 22}" text-anchor="middle" font-family="var(--fnum, monospace)" font-size="74" font-weight="700" fill="#e6ff3a" stroke="#9dd400" stroke-width="1" filter="url(#pf-glow)">${n}</text>
+  </svg>`;
+}
+
 function dockingSvg(padNum, width, hour, depth) {
   const pad = Number(padNum) || 0;
   const hot = hour != null ? hour % 12 : -1; // hora de la plataforma (core/pads.js)
@@ -3980,9 +4223,9 @@ function screenControles(s, v) {
   let list = '';
   if (k) {
     const items = k.items.slice().sort((a, b) => CTL_ORDER[a.status] - CTL_ORDER[b.status] || a.label.localeCompare(b.label));
-    const pages = Math.max(1, Math.ceil(items.length / BINDS_PAGE));
+    const _pg_binds = fitN('binds', BINDS_PAGE); const pages = Math.max(1, Math.ceil(items.length / _pg_binds));
     ui.bindsPage = Math.min(ui.bindsPage || 0, pages - 1);
-    const rows = items.slice(ui.bindsPage * BINDS_PAGE, (ui.bindsPage + 1) * BINDS_PAGE).map((it) => {
+    const rows = items.slice(ui.bindsPage * _pg_binds, (ui.bindsPage + 1) * _pg_binds).map((it) => {
       const [txt, cls] = CTL_STATUS[it.status] || [it.status, 'yellow'];
       return `<div class="in row" style="grid-template-columns:minmax(0,1fr) 170px 170px 160px;height:46px">
         <span style="display:flex;flex-direction:column;min-width:0;padding-left:12px"><span class="nowrap" style="font-size:16px">${esc(it.label)}</span>${it.status === 'shared' ? `<span class="eb dim nowrap" style="font-size:10px;letter-spacing:.06em">También: ${esc(it.with.join(', '))}</span>` : ''}</span>
@@ -4041,7 +4284,7 @@ function screenAjustes(s, v) {
       ${setRow('jump.exobiologia', 'Exobiología', 'Sacas el escáner genético o vas en la Nomad', p.jump.exobiologia !== false, off)}
       ${setRow('jump.srv', 'SRV', 'Bajas en un SRV (sin minería ni exobiología)', p.jump.srv !== false, off)}
       ${setRow('jump.exploracion', 'Exploración', 'Abres el escáner FSS o lanzas sondas DSS', p.jump.exploracion !== false, off)}
-      ${setRow('jump.approach', 'Vuelo · plataformas', 'Te conceden el atraque', p.jump.approach, off)}
+      ${setRow('jump.approach', 'Vuelo · atraque', 'Sales del supercrucero junto a una estación, llegas a 7,5 km del puerto o asentamiento fijado, o te conceden el atraque', p.jump.approach, off)}
       ${setRow('jump.docked', 'Estación', 'Atracas en una estación', p.jump.docked, off)}
       ${setRow('jump.comercio', 'Comercio', 'Abres el mercado de mercancías', p.jump.comercio !== false, off)}
       ${setRow('jump.depot', 'Colonización', 'Atracas en una construcción', p.jump.depot, off)}
@@ -4056,17 +4299,18 @@ function screenAjustes(s, v) {
       </div>`; })();
   // Tablet: el PC enseña la dirección y el PIN; la tablet, sus propios ajustes de pantalla
   const W = ui.web; const webOn = !!(p.web && p.web.enabled);
-  const webSub = !webOn ? 'Usa ED BUBBLE con el dedo desde el navegador de una tablet o un móvil'
+  const webSub = !webOn ? 'Usa ED BUBBLE con el dedo desde el navegador de una tablet o un móvil (solo en tu wifi de confianza)'
     : !W ? 'Arrancando…' : W.error ? esc(W.error) : !W.running ? 'Arrancando…'
     : W.clients.length ? `${W.clients.length === 1 ? 'Una tablet conectada' : `${W.clients.length} tablets conectadas`} (${esc(W.clients.map((c) => c.ip).join(', '))})` : 'Esperando a la tablet: abre la dirección en su navegador';
   const webBlock = isWeb ? '' : `
       <span class="eb" style="margin-top:4px">Tablet</span>
       ${setRow('web.enabled', 'Cliente web para tablet', webSub, webOn)}
-      ${webOn && W && W.running ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center" class="in" >
-        <span style="display:flex;flex-direction:column;gap:2px;min-width:0;padding:6px 0 6px 12px"><span class="eb" style="font-size:10px">Dirección en el navegador de la tablet</span><span class="num cyan nowrap" style="font-size:20px">${esc((W.urls[0] || `http://localhost:${W.port}`).replace(/^http:\/\//, ''))}</span>${W.urls.length > 1 ? `<span class="soft nowrap" style="font-size:12px" title="${esc(W.urls.slice(1).join('\n'))}">o ${esc(W.urls.slice(1, 3).map((u) => u.replace(/^http:\/\//, '')).join(' · '))}</span>` : ''}</span>
-        <span style="display:flex;flex-direction:column;gap:2px;align-items:center"><span class="eb" style="font-size:10px">PIN</span><span class="num amber" style="font-size:26px;letter-spacing:.12em">${esc(W.pin || '——')}</span></span>
-        <button type="button" class="tab small" data-webpin="1" style="margin-right:8px" title="Crea otro PIN y desconecta las tablets (tendrán que escribirlo de nuevo)">Nuevo PIN</button>
-      </div>` : ''}`;
+      ${webOn && W && W.running ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:4px 0" class="in" >
+        <span style="display:flex;flex-direction:column;gap:2px;min-width:0;padding:6px 0 6px 12px"><span class="eb" style="font-size:10px">Dirección en el navegador de la tablet</span><span class="num cyan nowrap" style="font-size:20px">${esc((W.qrUrl || W.urls[0] || `http://localhost:${W.port}`).replace('http://', ''))}</span>${W.urls.length > 1 ? `<span style="display:flex;flex-wrap:wrap;gap:4px;align-items:center"><span class="soft" style="font-size:12px">Otras direcciones (pulsa una para usarla en el QR):</span>${W.urls.filter((u) => u !== (W.qrUrl || W.urls[0])).slice(0, 4).map((u) => `<button type="button" class="tab small" data-webqrurl="${esc(u)}" title="Genera el QR con esta dirección (por si la primera es de una VPN o una red virtual)">${esc(u.replace('http://', ''))}</button>`).join('')}</span>` : ''}</span>
+        <span style="display:flex;flex-direction:column;gap:2px;align-items:center"><span class="eb" style="font-size:10px">PIN</span><span class="num amber" style="font-size:24px;letter-spacing:.1em;white-space:nowrap">${esc(W.pin || '——')}</span></span>
+        <span style="display:flex;flex-direction:column;gap:6px;margin-right:8px">${W.qr ? '<button type="button" class="tab small" data-webqr="1" title="Enseña un código QR: la tablet lo lee con la cámara y entra sin escribir la dirección ni el PIN">Código QR</button>' : ''}<button type="button" class="tab small" data-webpin="1" title="Crea un PIN nuevo de 8 cifras y cierra la sesión de todas las tablets (tendrán que escribirlo de nuevo)">Nuevo PIN</button></span>
+      </div>
+      <span class="soft" style="font-size:12px">Nuevo PIN cierra la sesión en todas las tablets. ${W.pin && W.pin.length < 8 ? 'Tu PIN es de 6 cifras (de una versión anterior) y sigue valiendo: pulsa Nuevo PIN para uno de 8. ' : ''}La conexión no va cifrada (http): úsala solo en tu wifi de confianza o por una VPN.</span>` : ''}`;
   const L0 = isWeb && window.edbubble.webLocal ? window.edbubble.webLocal() : null;
   const tabletScreens = `
     <section class="pn card">
@@ -4077,7 +4321,7 @@ function screenAjustes(s, v) {
       ${setRow('haptics', 'Vibrar al pulsar', 'Al tocar un botón que envía una tecla al juego', p.haptics !== false)}
       <span class="eb" style="margin-top:4px">Aspecto (skin) en esta tablet</span>
       ${skinPick}
-      <span style="display:flex;gap:8px">${L0 && L0.app ? '<button type="button" class="tab small" data-webpc="1" title="Buscar ED BUBBLE en otro PC de la wifi">Cambiar de PC</button>' : ''}<button type="button" class="tab small" data-webforget="1" title="La tablet pedirá otra vez el PIN">Olvidar el PIN</button></span>
+      <span style="display:flex;gap:8px">${L0 && L0.app ? '<button type="button" class="tab small" data-webpc="1" title="Buscar ED BUBBLE en otro PC de la wifi">Cambiar de PC</button>' : ''}<button type="button" class="tab small" data-webforget="1" title="Cierra la sesión de esta tablet: pedirá el PIN otra vez">Cerrar sesión</button></span>
     </section>`;
   const screens = isWeb ? tabletScreens : `
     <section class="pn card">
@@ -4132,7 +4376,7 @@ function screenAjustes(s, v) {
   // Teclas pendientes: acciones de ED BUBBLE que no se pueden pulsar con tu preset
   const PSTAT = { unbound: 'Sin asignar', hotas: 'Solo en el mando: falta tecla de teclado', unsupported: 'La app no puede pulsar esa tecla', shared: 'Tecla repetida' };
   const probs = (c.check && c.check.problems) || [];
-  const per = 7; const kpages = Math.max(1, Math.ceil(probs.length / per)); ui.keysPage = Math.min(ui.keysPage || 0, kpages - 1);
+  const per = fitN('keys', 7); const kpages = Math.max(1, Math.ceil(probs.length / per)); ui.keysPage = Math.min(ui.keysPage || 0, kpages - 1);
   const keys = `
     <section class="pn card" style="min-height:0;overflow:hidden">
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Teclas pendientes de asignar</span>${pager2('keys', ui.keysPage, kpages)}</div>
@@ -4164,11 +4408,24 @@ function screenAjustes(s, v) {
       }).join('')}</div>
     </section>`;
   const col = (x) => `<div style="display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0">${x}</div>`;
-  return `<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,0.9fr);gap:12px;min-height:0;height:100%">${col(jump + about)}${col(screens + start)}${col(eddnCard + keys.replace('<section class="pn card" style="min-height:0;overflow:hidden">', '<section class="pn card" style="min-height:0;overflow:hidden;flex:1">'))}</div>`;
+  // QR de la tablet, grande y encima de todo; se cierra con un clic (lleva el PIN: no se queda a la vista)
+  // tamaño del QR: un número entero de píxeles por módulo (sin escalar a fracciones, que los lectores no aguantan), y que quepa en la ventana
+  const qrN = W && W.qr ? Number((W.qr.match(/viewBox="0 0 ([0-9]+)/) || [])[1]) || 41 : 41;
+  const qrPx = Math.max(1, Math.floor(Math.max(180, Math.min(380, window.innerHeight - 260)) / qrN)) * qrN;
+  const qrOverlay = !isWeb && ui.webQr && W && W.qr ? `<div class="web-qr-layer" data-webqr="0" style="position:fixed;inset:0;z-index:50;display:flex;overflow-y:auto;background:rgba(2,8,14,.82);cursor:pointer">
+      <div class="pn card" style="display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 30px;max-width:560px;margin:auto">
+        <span class="ti" style="font-size:18px">Conecta la tablet</span>
+        <img class="web-qr" src="data:image/svg+xml;utf8,${encodeURIComponent(W.qr)}" alt="Código QR para abrir ED BUBBLE en la tablet" width="${qrPx}" height="${qrPx}" style="width:${qrPx}px;height:${qrPx}px;border-radius:6px;image-rendering:pixelated;flex:none">
+        <span class="num cyan nowrap" style="font-size:15px">${esc((W.qrUrl || '').replace('http://', ''))}</span>
+        <span class="soft" style="font-size:15px;line-height:1.4;text-align:center">Escanéalo con la cámara de la tablet o del móvil: abre ED BUBBLE en su navegador y entra sin escribir el PIN. Lleva el PIN dentro: no lo enseñes en un directo ni en capturas.</span>
+        <span class="eb dim" style="font-size:11px">Clic para cerrar</span>
+      </div>
+    </div>` : '';
+  return `${qrOverlay}<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,0.9fr);gap:12px;min-height:0;height:100%">${col(jump + about)}${col(screens + start)}${col(eddnCard + keys.replace('<section class="pn card" style="min-height:0;overflow:hidden">', '<section class="pn card" style="min-height:0;overflow:hidden;flex:1">'))}</div>`;
 }
 
 function render() {
-  try { renderNow(); } catch (e) {
+  try { renderNow(); planetBgAttach(); } catch (e) {
     reportError(`render(${ui.section})`, e);
     const a = $('hdr-alerts');
     if (a) a.innerHTML = `<span class="eb">Alertas</span><span class="alert danger" title="${esc(String(e && e.message))}">Error al pintar ${esc(ui.section)} · ver ed-bubble.log</span>`;
@@ -4196,7 +4453,7 @@ function renderNow() {
   ui.wasWish = vwi; ui.wasFc = vfc;
   const typing = document.activeElement && document.activeElement.tagName === 'INPUT' && !!document.activeElement.id;
   if (ui.autoJump && v.mode.key !== ui.lastModeKey && !typing) {
-    if (!ui.pinned && ui.lastModeKey !== null && BUILT.has(v.mode.section) && v.mode.section !== ui.section && ui.section !== 'ajustes' && jumpAllowed(v.mode.key)) goSection(v.mode.section);
+    if (!ui.pinned && ui.lastModeKey !== null && BUILT.has(v.mode.section) && v.mode.section !== ui.section && ui.section !== 'ajustes' && jumpAllowed(v.mode.key)) goSection(v.mode.section, true);
     ui.lastModeKey = v.mode.key;
   }
   // diagnóstico: qué veía la app al conceder un atraque
@@ -4208,8 +4465,94 @@ function renderNow() {
   const typingId = typing ? document.activeElement.id : null;
   const sel = typing ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
   if (document.activeElement && document.activeElement.id === 'skin-select') return; // no cerrar el desplegable de skins mientras está abierto
-  $('screen').innerHTML = ui.section === 'vuelo' ? screenVuelo(s, v) : ui.section === 'orbita' ? screenOrbita(s, v) : ui.section === 'mineria' ? screenMineria(s, v) : ui.section === 'apie' ? screenApie(s, v) : ui.section === 'navegacion' ? screenNavegacion(s, v) : ui.section === 'colonizacion' ? screenColonizacion(s, v) : ui.section === 'estacion' ? screenEstacion(s, v) : ui.section === 'powerplay' ? screenPowerplay(s, v) : ui.section === 'ajustes' ? screenAjustes(s, v) : ui.section === 'controles' ? screenControles(s, v) : ui.section === 'equipo' ? screenEquipo(s, v) : ui.section === 'ingenieros' ? screenIngenieros(s, v) : ui.section === 'combate' ? screenCombate(s, v) : ui.section === 'exploracion' ? screenExploracion(s, v) : ui.section === 'exobiologia' ? screenExobiologia(s, v) : ui.section === 'comercio' ? screenComercio(s, v) : ui.section === 'srv' ? screenSrv(s, v) : ui.section === 'cmdr' ? screenCmdr(s, v) : ui.section === 'carrier' ? screenCarrier(s, v) : ui.section === 'camara' ? screenCamara(s, v) : ui.section === 'utilidades' ? screenUtilidades(s, v) : screenPuente(s, v);
+  ui.fitUsed = {};
+  $('screen').innerHTML = screenHtml(s, v);
+  fitScreen(s, v);
   if (sel) { const el = $(typingId); if (el) { el.focus(); el.setSelectionRange(sel[0], sel[1]); } }
+}
+
+function screenHtml(s, v) {
+  return ui.section === 'vuelo' ? screenVuelo(s, v) : ui.section === 'orbita' ? screenOrbita(s, v) : ui.section === 'mineria' ? screenMineria(s, v) : ui.section === 'apie' ? screenApie(s, v) : ui.section === 'navegacion' ? screenNavegacion(s, v) : ui.section === 'colonizacion' ? screenColonizacion(s, v) : ui.section === 'estacion' ? screenEstacion(s, v) : ui.section === 'powerplay' ? screenPowerplay(s, v) : ui.section === 'ajustes' ? screenAjustes(s, v) : ui.section === 'controles' ? screenControles(s, v) : ui.section === 'equipo' ? screenEquipo(s, v) : ui.section === 'ingenieros' ? screenIngenieros(s, v) : ui.section === 'combate' ? screenCombate(s, v) : ui.section === 'exploracion' ? screenExploracion(s, v) : ui.section === 'exobiologia' ? screenExobiologia(s, v) : ui.section === 'comercio' ? screenComercio(s, v) : ui.section === 'srv' ? screenSrv(s, v) : ui.section === 'cmdr' ? screenCmdr(s, v) : ui.section === 'carrier' ? screenCarrier(s, v) : ui.section === 'camara' ? screenCamara(s, v) : ui.section === 'utilidades' ? screenUtilidades(s, v) : screenPuente(s, v);
+}
+
+/* ---------- Listas paginadas que llenan su panel ----------
+ * Cada lista paginada pide su tamaño de página con fitN(clave, por defecto). Después de pintar se mide
+ * cuánto sitio libre queda debajo de la lista en su panel y, si caben más filas, se repinta con más
+ * (y con menos si el panel se desborda). Así la primera página enseña todo lo que cabe. */
+ui.fit = {}; ui.fitUsed = {}; ui.fitSel = {};
+function fitN(key, def, sel) {
+  const n = ui.fit[key] || def;
+  ui.fitUsed[key] = n;
+  ui.fitSel[key] = sel || `[data-mpager="${key}"],[data-pager="${key}"]`;
+  return n;
+}
+function fitScreen(s, v) {
+  if (ui.fitBusy) return;
+  ui.fitBusy = true;
+  try {
+    for (let i = 0; i < 3; i++) {
+      if (!fitPass()) break;
+      ui.fitUsed = {};
+      $('screen').innerHTML = screenHtml(s, v);
+    }
+  } catch (e) { /* medir nunca debe romper la pantalla */ } finally { ui.fitBusy = false; }
+}
+function fitPass() {
+  const stage = $('stage');
+  const k = stage ? stage.getBoundingClientRect().width / 1920 || 1 : 1;
+  const R = (el) => { const r = el.getBoundingClientRect(); return { top: r.top / k, bottom: r.bottom / k, h: r.height / k }; };
+  let changed = false;
+  for (const [key, used] of Object.entries(ui.fitUsed)) {
+    const P = document.querySelector(`#screen :is(${ui.fitSel[key]})`);
+    if (!P) continue; // una sola página: ya cabe todo
+    const card = P.closest('.card') || P.closest('section');
+    if (!card) continue;
+    const L = fitFindList(card, P, used, R);
+    if (!L) continue; // página incompleta o lista no reconocible: se deja como está
+    const gap = parseFloat(getComputedStyle(L.el).rowGap) || 0;
+    const rowH = Math.max(...L.rows.map((r) => R(r).h));
+    if (!(rowH > 4)) continue;
+    // sitio libre debajo de la lista dentro del panel
+    const cs = getComputedStyle(card);
+    const inner = R(card).bottom - parseFloat(cs.paddingBottom || 0) - parseFloat(cs.borderBottomWidth || 0);
+    const lb = R(L.el).bottom;
+    let below = 0;
+    for (let el = L.el; el && el !== card; el = el.parentElement) {
+      const pg = parseFloat(getComputedStyle(el.parentElement).rowGap) || 0;
+      for (let sib = el.nextElementSibling; sib; sib = sib.nextElementSibling) {
+        const r = R(sib);
+        if (r.h > 0 && r.top >= lb - 1) below += r.h + pg;
+      }
+    }
+    const free = inner - lb - below;
+    let n = used;
+    // más filas si sobra sitio; menos solo si la propia lista se sale del panel (no por otro contenido)
+    if (free >= rowH + gap) n = used + Math.floor((free + 1) / (rowH + gap));
+    else if (lb > inner + 1) n = Math.max(1, used - Math.ceil((lb - inner) / (rowH + gap)));
+    if (n !== used) { ui.fit[key] = n; changed = true; }
+  }
+  return changed;
+}
+/** La lista de una clave: el bloque más cercano a su paginador con exactamente `used` filas parecidas, una debajo de otra. */
+function fitFindList(card, P, used, R) {
+  const pr = R(P);
+  let best = null; let bestD = Infinity;
+  for (const el of card.querySelectorAll('*')) {
+    if (el.children.length < Math.max(2, used) || el.children.length > used + 1 || el.contains(P) || P.contains(el)) continue;
+    const kids = [...el.children];
+    const sig = (c) => `${c.tagName}.${(c.classList[0] || '')}`;
+    const count = {}; for (const c of kids) count[sig(c)] = (count[sig(c)] || 0) + 1;
+    const [top, num] = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+    if (num !== used) continue;
+    const rows = kids.filter((c) => sig(c) === top);
+    let ok = true;
+    for (let i = 1; i < rows.length && ok; i++) ok = R(rows[i]).top >= R(rows[i - 1]).bottom - 1;
+    if (!ok) continue;
+    const r = R(el);
+    const d = pr.top >= r.bottom ? pr.top - r.bottom : r.top >= pr.bottom ? r.top - pr.bottom : 0;
+    if (d < bestD) { bestD = d; best = { el, rows }; }
+  }
+  return best;
 }
 
 function fit() {
@@ -4451,6 +4794,8 @@ document.addEventListener('pointerdown', (ev) => {
   if (skullBtn) { ev.preventDefault(); skullAction(skullBtn.dataset.skull); return; }
   const spot = ev.target.closest('button[data-spot]');
   if (spot) { ev.preventDefault(); ui.coordText = spot.dataset.spot.replace(',', ', '); coordAction('set'); return; }
+  const npk = ev.target.closest('[data-navpick]');
+  if (npk) { ev.preventDefault(); ui.navPick = npk.dataset.navpick; render(); return; }
   const co = ev.target.closest('button[data-coord]');
   if (co) { ev.preventDefault(); coordAction(co.dataset.coord); return; }
   const go = ev.target.closest('[data-goto]');
@@ -4614,13 +4959,17 @@ document.addEventListener('pointerdown', (ev) => {
   const dm = ev.target.closest('button[data-display]');
   if (dm && !dm.disabled) { ev.preventDefault(); window.edbubble.moveToDisplay(Number(dm.dataset.display)).then((d) => { ui.displays = d; render(); }); return; }
   if (ev.target.closest('button[data-opendata]')) { ev.preventDefault(); window.edbubble.openData(); return; }
+  const wu = ev.target.closest('button[data-webqrurl]');
+  if (wu) { ev.preventDefault(); window.edbubble.webQrUrl(wu.dataset.webqrurl).then((w) => { ui.web = w; ui.webQr = true; render(); }); return; }
+  const wq = ev.target.closest('[data-webqr]');
+  if (wq) { ev.preventDefault(); ui.webQr = wq.dataset.webqr === '1'; render(); return; }
   if (ev.target.closest('button[data-webpin]')) { ev.preventDefault(); window.edbubble.webNewPin().then((w) => { ui.web = w; render(); }); return; }
   if (ev.target.closest('button[data-webpc]')) { ev.preventDefault(); window.edbubble.webChangePc(); return; }
   if (ev.target.closest('button[data-webforget]')) { ev.preventDefault(); window.edbubble.webForget(); return; }
   const pg = ev.target.closest('button[data-ctlpage]');
   if (pg && !pg.disabled) { ev.preventDefault(); ui.ctlPage = Math.max(0, (ui.ctlPage || 0) + Number(pg.dataset.ctlpage)); render(); }
 });
-window.addEventListener('resize', fit);
+window.addEventListener('resize', () => { fit(); ui.fit = {}; render(); });
 setInterval(() => { $('hdr-clock').textContent = `${new Date().toISOString().slice(11, 16)} UTC`; }, 1000);
 
 fit();

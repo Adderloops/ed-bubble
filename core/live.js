@@ -230,7 +230,7 @@ class LiveData {
   /** Tu propio Journal: tus saltos también cuentan (aunque no uses EDMC). */
   journal(e, now = Date.now()) {
     if (e && e.StarSystem && e.StarPos) this.addCoords(e.StarSystem, e.StarPos);
-    if (e) this.x.journal(e);
+    if (e) this.x.journal(e, now);
     if (!e || !SYSTEM_EVENTS.has(e.event)) return null;
     return this.systemEvent(e, 'journal', now);
   }

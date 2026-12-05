@@ -16,11 +16,14 @@
 
 const { GENUS } = require('./exobio');
 
-const LIMIT = { mods: 5000, carriers: 20000, bars: 3000, signals: 15000, codex: 30000, scans: 30000, names: 3000 };
+const LIMIT = { stfacts: 60000, settlements: 60000, mods: 5000, carriers: 20000, bars: 3000, signals: 15000, codex: 30000, scans: 30000, names: 3000 };
 const AGE = {
   mods: 7 * 86400000, carrier: 7 * 86400000, bar: 3 * 86400000, codex: 60 * 86400000, scan: 60 * 86400000,
   signal: { cz: 3 * 86400000, ppcz: 7 * 86400000, res: 30 * 86400000, cnb: 7 * 86400000, other: 2 * 86400000 },
 };
+const SITE_RE = /^[^:]{4,48}?(?:construct|constru[cç]|sitio|obra|chantier|baustelle|cantiere)[^:]{0,30}:\s*/i;
+// tipo de señal de estación del FSS -> tipo del Journal
+const SIGNAL_STATION = [[/coriolis/i, 'Coriolis'], [/orbis/i, 'Orbis'], [/cylinder|ocellus/i, 'Ocellus'], [/bernal/i, 'Bernal'], [/dodec/i, 'Dodec'], [/asteroid/i, 'AsteroidBase'], [/megaship/i, 'MegaShip'], [/^outpost$/i, 'Outpost']];
 const CALLSIGN = /([A-Z0-9]{3}-[A-Z0-9]{3})\s*$/;
 
 const sysKey = (n) => String(n || '').trim().toLowerCase();
@@ -78,6 +81,8 @@ class LiveExtra {
     this.names = new Map(); // nombre interno de especie -> nombre legible (aprendido del Journal)
     this.scans = new Map(); // sistema -> { sysName, t, n, notable: { cuerpo: etiqueta }, bio: { cuerpo: n } }
     this.seen = { mods: 0, carrier: 0, bar: 0 };
+    this.settlements = new Map(); // `${SystemAddress}|${nombre}` -> { name, body, lat, lon, t } (ApproachSettlement: tuyo o de EDDN)
+    this.stfacts = new Map(); // `${SystemAddress}|${nombre final}` -> { sa, name, site, type, surface, body, pads, dist, t } (visto en el juego)
   }
 
   touch() { this.base.touch(); }
@@ -87,6 +92,8 @@ class LiveExtra {
       mods: [...this.mods.values()], carriers: [...this.carriers.values()], bars: [...this.bars.values()],
       signals: [...this.signals.entries()], codex: [...this.codex.values()], names: [...this.names.entries()],
       scans: [...this.scans.entries()], seen: this.seen,
+      settlements: [...this.settlements.entries()],
+      stfacts: [...this.stfacts.entries()],
     };
   }
 
@@ -100,6 +107,79 @@ class LiveExtra {
     for (const [k, v] of j.names || []) this.names.set(k, v);
     for (const [k, v] of j.scans || []) if (v && now - v.t < AGE.scan) this.scans.set(k, v);
     if (j.seen) this.seen = { ...this.seen, ...j.seen };
+    for (const [k, v] of j.settlements || []) if (v && v.lat != null) this.settlements.set(k, v);
+    for (const [k, v] of j.stfacts || []) if (v && v.name) this.stfacts.set(k, v);
+  }
+
+  /**
+   * Lo que el juego dice de una estación (atraque, acercamiento a superficie, señal del FSS), tuyo o de EDDN.
+   * El nombre decide si sigue en obras: con «… Construction Site:» delante, sí; sin él, ya está terminada.
+   * Devuelve la dirección del sistema si ha cambiado algo.
+   */
+  stationFact(sa, rawName, patch, ts, now = Date.now()) {
+    if (sa == null || !rawName || CALLSIGN.test(String(rawName))) return null;
+    const raw = String(rawName).trim();
+    const name = raw.replace(SITE_RE, '').trim();
+    if (!name || /^\$/.test(name)) return null;
+    const k = `${sa}|${name.toLowerCase()}`;
+    const t = ms(ts) || now;
+    const prev = this.stfacts.get(k);
+    const p = { ...patch };
+    for (const x of Object.keys(p)) if (p[x] == null) delete p[x];
+    let v;
+    if (prev && prev.t > t) v = { ...p, ...prev, surface: prev.surface || !!p.surface }; // lo más nuevo manda; lo viejo solo rellena
+    else v = { ...(prev || {}), ...p, sa, name, site: SITE_RE.test(raw) || /constructiondepot/i.test(String(p.type || '')), surface: !!((prev && prev.surface) || p.surface), t };
+    if (prev && JSON.stringify(prev) === JSON.stringify(v)) return null;
+    setCapped(this.stfacts, k, v, LIMIT.stfacts);
+    this.base.dirty = true;
+    this.factsRev = (this.factsRev || 0) + 1; this.lastFactSa = sa;
+    return sa;
+  }
+
+  /** Hechos del juego sobre las estaciones de un sistema (por su dirección, = id64 de Spansh). */
+  factsFor(sa) {
+    if (sa == null) return [];
+    const pre = `${sa}|`; const out = [];
+    for (const [k, v] of this.stfacts) if (k.startsWith(pre)) out.push(v);
+    return out;
+  }
+
+  /** Atraque (Docked, o Location/CarrierJump atracado) en cualquier estación que no sea un portanaves. */
+  dockFact(e, now) {
+    if (!e || e.StationType === 'FleetCarrier' || !e.StationName) return null;
+    const pads = e.LandingPads ? { S: e.LandingPads.Small || 0, M: e.LandingPads.Medium || 0, L: e.LandingPads.Large || 0 } : null;
+    return this.stationFact(e.SystemAddress, e.StationName_Localised || e.StationName, { type: e.StationType || null, pads, dist: e.DistFromStarLS ?? null }, e.timestamp, now);
+  }
+
+  /** Señales de estación del FSS (llegas al sistema): confirma el nombre y, si es orbital, el tipo. */
+  stationSignals(sa, signals, ts, now) {
+    let out = null;
+    for (const x of signals || []) {
+      if (!x.IsStation || x.SignalType === 'FleetCarrier') continue;
+      const name = x.SignalName_Localised || x.SignalName;
+      const m = SIGNAL_STATION.find(([re]) => re.test(String(x.SignalType || '')));
+      const r = this.stationFact(sa, name, { type: m && !SITE_RE.test(String(name)) ? m[1] : null }, x.timestamp || ts, now);
+      if (r != null) out = r;
+    }
+    return out;
+  }
+
+  /** Coordenadas de un puerto o asentamiento de superficie (ApproachSettlement tuyo o de otros por EDDN). */
+  settlement(e, now = Date.now()) {
+    if (!e || !e.Name || e.SystemAddress == null || e.Latitude == null || e.Longitude == null) return null;
+    const name = e.Name_Localised || e.Name;
+    const k = `${e.SystemAddress}|${String(name).toLowerCase()}`;
+    const t = ms(e.timestamp) || now;
+    const prev = this.settlements.get(k);
+    if (prev && prev.t >= t) return null;
+    setCapped(this.settlements, k, { name, body: e.BodyName || null, lat: e.Latitude, lon: e.Longitude, t }, LIMIT.settlements);
+    this.base.dirty = true;
+    return k;
+  }
+
+  settlementAt(systemAddress, name) {
+    if (systemAddress == null || !name) return null;
+    return this.settlements.get(`${systemAddress}|${String(name).toLowerCase()}`) || null;
   }
 
   /* ---------- configuración ---------- */
@@ -134,25 +214,53 @@ class LiveExtra {
       out.trade = this.tradeMarket(msg, now);
       if (msg.stationType === 'FleetCarrier' || CALLSIGN.test(String(msg.stationName || ''))) out.carrier = this.sawCarrier(msg.stationName, null, msg.systemName, msg.timestamp, now, msg.marketId);
     } else if (s === 'outfitting/2' || s === 'shipyard/2') out.mods = this.outfit(msg, s === 'shipyard/2', now);
-    else if (s === 'fsssignaldiscovered/1') Object.assign(out, this.fssSignals(msg, now));
+    else if (s === 'fsssignaldiscovered/1') { Object.assign(out, this.fssSignals(msg, now)); const f = this.stationSignals(msg.SystemAddress, msg.signals, msg.timestamp, now); if (f != null) out.stfact = f; }
     else if (s === 'fcmaterials_journal/1' || s === 'fcmaterials_capi/1') out.bar = this.bartender(msg, now);
     else if (s === 'codexentry/1') out.codex = this.codexEntry(msg, now);
+    else if (s === 'approachsettlement/1') {
+      out.settlement = this.settlement(msg, now);
+      const f = this.stationFact(msg.SystemAddress, msg.Name_Localised || msg.Name, { surface: true, body: msg.BodyName || null }, msg.timestamp, now);
+      if (f != null) out.stfact = f;
+    }
     else if (s === 'fssbodysignals/1') out.scan = this.bodySignals(msg, now);
     else if (s === 'journal/1') {
       const e = msg.event;
       if (e === 'Scan') out.scan = this.scan(msg, now);
       else if (e === 'SAASignalsFound') out.scan = this.bodySignals(msg, now);
       else if ((e === 'Docked' || e === 'CarrierJump' || e === 'Location') && msg.StationType === 'FleetCarrier') out.carrier = this.sawCarrier(msg.StationName, null, msg.StarSystem, msg.timestamp, now, msg.MarketID);
+      if ((e === 'Docked' || (e === 'Location' && msg.Docked)) && msg.StationType !== 'FleetCarrier') { const f = this.dockFact(msg, now); if (f != null) out.stfact = f; }
     }
     return out;
   }
 
-  /** Tu Journal: aprende los nombres de las especies (el Códice de EDDN no trae el texto). */
-  journal(e) {
+  /**
+   * Tu Journal: aprende los nombres de las especies (el Códice de EDDN no trae el texto) y, para que funcione
+   * también sin EDMC, cuenta tus propios atraques en portanaves, sus bartenders y las señales que detectas.
+   */
+  journal(e, now = Date.now()) {
     if (!e) return;
+    if ((e.event === 'FSDJump' || e.event === 'Location' || e.event === 'CarrierJump') && e.StarSystem) this.curSys = e.StarSystem;
+    if (e.event === 'Docked' && e.StarSystem) this.curSys = e.StarSystem;
+    // atracado en un portanaves (Docked, o Location/CarrierJump estando atracado)
+    if ((e.event === 'Docked' || ((e.event === 'Location' || e.event === 'CarrierJump') && e.Docked)) && e.StationType === 'FleetCarrier' && e.StarSystem) {
+      this.sawCarrier(e.StationName, null, e.StarSystem, e.timestamp, now, e.MarketID);
+    }
+    // bartender del portanaves (mismo formato que fcmaterials_journal/1 de EDDN)
+    if (e.event === 'FCMaterials') this.bartender(e, now);
+    if (e.event === 'FSDJump' || e.event === 'Location' || e.event === 'CarrierJump') this.curSa = e.SystemAddress ?? null;
+    let fact = null;
+    if (e.event === 'Docked' || ((e.event === 'Location' || e.event === 'CarrierJump') && e.Docked)) fact = this.dockFact(e, now);
+    if (e.event === 'ApproachSettlement') {
+      this.settlement(e, now);
+      fact = this.stationFact(e.SystemAddress, e.Name_Localised || e.Name, { surface: true, body: e.BodyName || null }, e.timestamp, now);
+    }
+    if (e.event === 'FSSSignalDiscovered' && e.IsStation) fact = this.stationSignals(e.SystemAddress ?? this.curSa, [e], e.timestamp, now);
+    // señales del FSS de tu sistema (el diario escribe una por evento y sin el nombre del sistema)
+    if (e.event === 'FSSSignalDiscovered' && this.curSys) this.fssSignals({ StarSystem: this.curSys, timestamp: e.timestamp, signals: [e] }, now);
     const learn = (k, v) => { if (k && v && !/^\$/.test(v) && this.names.get(k) !== v) { setCapped(this.names, k, v, LIMIT.names); this.base.dirty = true; } };
     if (e.event === 'CodexEntry') learn(e.Name, e.Name_Localised);
     if (e.event === 'ScanOrganic') { learn(e.Species, e.Species_Localised); learn(e.Variant, e.Variant_Localised); learn(e.Genus, e.Genus_Localised); }
+    return fact != null ? { stfact: fact } : null;
   }
 
   tradeMarket(msg, now) {

@@ -19,6 +19,29 @@ function isScoopable(starClass) {
   return SCOOPABLE.has(c.charAt(0)) && (c.length === 1 || c.charAt(1) === '_');
 }
 
+const DOCK_RANGE = 7500; // m: el juego deja pedir atraque a 7,5 km (SIN CONTRASTAR con el juego: pendiente de logs reales de DockingDenied Reason=Distance)
+const DOCK_RANGE_EXIT = 9000; // m: histéresis, una vez a distancia de atraque no se sale hasta pasar de aquí (evita el parpadeo Órbita<->Vuelo en el borde)
+// Estación orbital: Status.json no da la distancia en el espacio, así que no se sabe cuándo te alejas. El aviso dura 10 min
+// desde que sales del supercrucero, o hasta que entras en supercrucero/FSD, atraques, aterrices o el juego deniegue por distancia.
+const STATION_RANGE_MS = 10 * 60000;
+
+/**
+ * ¿Estás a distancia de pedir atraque del puerto o asentamiento que tienes fijado en el juego?
+ * Distancia en línea recta: la de superficie con la altitud. Devuelve { name, distance } o null.
+ * Con histéresis: si ya estabas a distancia de este mismo destino (state.dockNear, que guarda applyStatus),
+ * el límite de salida es DOCK_RANGE_EXIT en vez de DOCK_RANGE.
+ */
+function dockRange(state) {
+  const geo = require('./geo');
+  const g = geo.gameTarget(state);
+  if (!g) return null;
+  const n = geo.surfaceNav(state.status, g);
+  if (!n || !n.sameBody || n.distance == null) return null;
+  const d = Math.hypot(n.distance, Math.max(0, n.altitude || 0));
+  const limit = state.dockNear && state.dockNear === g.name ? DOCK_RANGE_EXIT : DOCK_RANGE;
+  return d <= limit ? { name: g.name, distance: d } : null;
+}
+
 function flightMode(state) {
   const f = state.status.flags || {};
   if (f.isOnFoot && (state.status.sampler || state.bioCurrent)) return { key: 'exobio', label: 'Muestreo biológico', section: 'exobiologia' };
@@ -56,6 +79,19 @@ function flightMode(state) {
   if (f.isLanded || state.location.landed) return { key: 'landed', label: 'Aterrizado', section: 'orbita' };
   // cerca de un planeta (vuelo orbital o planeo): coordenadas en Status.json o aproximación a un cuerpo
   const ap = state.location.approach;
+  // a distancia de atraque del puerto o asentamiento fijado en el juego: Vuelo, para pulsar «Solicitar atraque»
+  if (!state.docking.active && f.hasLatLong && !f.isSupercruise) {
+    const dr = dockRange(state);
+    if (dr) return { key: 'dockrange', label: 'A distancia de atraque', section: 'vuelo', target: dr.name, distance: dr.distance };
+  }
+  // estación orbital: recién salido del supercrucero junto a ella (Status.json no da la distancia en el espacio).
+  // Vale también con coordenadas (estación en órbita baja de un planeta); caduca a los 10 min.
+  const sr = state.stationRange;
+  if (sr && !state.docking.active && !state.location.docked && !f.isSupercruise) {
+    const t = Date.parse(sr.at || '');
+    const now = Date.parse((state.status && state.status.timestamp) || '') || Date.now();
+    if (!Number.isFinite(t) || now - t < STATION_RANGE_MS) return { key: 'dockrange', label: 'A distancia de atraque', section: 'vuelo', target: sr.station, distance: null };
+  }
   if (!state.docking.active && (f.hasLatLong || (ap && !ap.near && !f.isSupercruise))) return { key: 'orbit', label: 'Órbita planetaria', section: 'orbita' };
   if (f.isSupercruise) return { key: 'supercruise', label: 'Supercrucero', section: 'vuelo' };
   if (state.docking.active) return { key: 'approach', label: 'Aproximación', section: 'vuelo' };
@@ -346,10 +382,26 @@ function view(state) {
     ...(() => {
       const geo = require('./geo');
       const g = geo.gameTarget(state);
-      const t = g || state.surfaceTarget;
-      return { surfaceNav: geo.surfaceNav(state.status, t), navTarget: t ? { kind: g ? 'game' : 'manual', name: g ? g.name : null, body: t.body || null } : null };
+      const m = state.surfaceTarget;
+      const ng = g ? geo.surfaceNav(state.status, g) : null;
+      const nm = m ? geo.surfaceNav(state.status, m) : null;
+      // los dos a la vez: el que esté en este cuerpo; si lo están los dos (o ninguno), el último que hayas fijado
+      const okG = !!(ng && ng.sameBody); const okM = !!(nm && nm.sameBody);
+      const newerGame = !m || !m.at || String((state.destination || {}).since || '') > String(m.at);
+      const useGame = g ? (okG && !okM ? true : okM && !okG ? false : newerGame) : false;
+      const t = useGame ? g : m || null;
+      return {
+        surfaceNav: useGame ? ng : nm,
+        navTarget: t ? { kind: useGame ? 'game' : 'manual', name: useGame ? g.name : null, body: t.body || null, game: g ? g.name : null, gameBody: g ? g.body : null } : null,
+        // las dos brújulas, para poder cambiar de una a otra en Órbita
+        navGame: ng ? { nav: ng, name: g.name, body: g.body } : null,
+        navManual: nm ? { nav: nm, body: m.body || null } : null,
+        // destino del juego en este sistema que no es un cuerpo y del que aún no hay coordenadas
+        gamePending: !g && state.destination && state.destination.name && state.destination.system === state.location.systemAddress
+          && !String(state.destination.name).startsWith(String(state.location.system || '')) ? { name: state.destination.name } : null,
+      };
     })(),
   };
 }
 
-module.exports = { view, colonisationView, stationView, powerplayView, lastWeeklyCut, flightMode, alerts, fuel, routeView, isScoopable, FUEL_ALERT, HULL_ALERT };
+module.exports = { dockRange, DOCK_RANGE, DOCK_RANGE_EXIT, view, colonisationView, stationView, powerplayView, lastWeeklyCut, flightMode, alerts, fuel, routeView, isScoopable, FUEL_ALERT, HULL_ALERT };

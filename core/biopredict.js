@@ -128,7 +128,8 @@ function clauseOk(c, props) {
  * por falta de datos (por ejemplo, la composición de la atmósfera).
  */
 /** Nombre completo de la especie: «Stratum Tectonicas», pero «Roseum Sinuous Tubers» o «Luteolum Anemone» tal cual. */
-const fullSpecies = (genus, species) => (String(species).toLowerCase().includes(String(genus).split(' ').pop().toLowerCase()) ? species : `${genus} ${species}`);
+// Las especies de varias palabras de las reglas ya son el nombre completo; las de una palabra («Tectonicas») llevan el género delante.
+const fullSpecies = (genus, species) => (/\s/.test(String(species).trim()) ? species : `${genus} ${species}`);
 
 function predict(props, known = {}) {
   const out = new Map();

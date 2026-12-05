@@ -51,6 +51,7 @@ const STATION_KIND = [
   [/asteroid/i, 'asteroid', 'Base en asteroide', false],
   [/space construction/i, 'outpost', 'Construcción orbital', false],
   [/planetary construction/i, 'surface_outpost', 'Construcción en superficie', true],
+  [/^construction depot$/i, 'outpost', 'Construcción', false], // sin tipo en Spansh pero con «Construction Services»
   [/mega ?ship/i, 'megaship', 'Meganave', false],
   [/carrier/i, 'carrier', 'Fleet carrier', false],
   [/planetary port/i, 'surface_port', 'Puerto planetario', true],
@@ -71,35 +72,128 @@ function finishedDepot(type, name, services) {
   return !services.some((x) => /construction services/i.test(String(x && typeof x === 'object' ? x.name : x)));
 }
 
-function stationKind(type, name, services) {
-  if (/^stronghold carrier$/i.test(String(name || ''))) type = 'Stronghold Carrier';
-  if (finishedDepot(type, name, services)) {
-    // terminada: no se sabe el tipo exacto hasta que Spansh lo actualice
-    return /planetary/i.test(String(type)) ? { icon: 'surface_outpost', label: 'Estación de superficie', surface: true, finished: true } : { icon: 'outpost', label: 'Estación orbital', surface: false, finished: true };
+const SITE_PREFIX = /^[^:]{4,48}?(?:construct|constru[cç]|sitio|obra|chantier|baustelle|cantiere)[^:]{0,30}:\s*/i;
+const COLONY_SHIP = /colon[iy][sz]ation ship|colonisationship/i;
+const svcName = (x) => String(x && typeof x === 'object' ? x.name : x);
+const hasCS = (services) => Array.isArray(services) && services.some((x) => /construction services/i.test(svcName(x)));
+const STALE_MS = 45 * 86400000; // una obra en curso se actualiza a menudo (los que llevan carga atracan y envían el mercado)
+/** Sigue en obras: el juego llama «… Construction Site: X» a toda construcción hasta que se termina (y la nave de colonización). */
+const inProgress = (name) => SITE_PREFIX.test(String(name || '')) || COLONY_SHIP.test(String(name || ''));
+const finalName = (n) => String(n || '').replace(SITE_PREFIX, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * Limpia la lista de estaciones de Spansh, que nunca borra las construcciones terminadas ni les cambia el tipo:
+ *  - obra «… Construction Site: X» cuando en el sistema ya está la estación X: se quita (es un fantasma);
+ *  - lo que lleva el prefijo sigue en obras aunque lleve meses sin datos (obra parada o abandonada): se marca `_quiet`;
+ *  - sin prefijo pero con tipo «… Construction Depot» o «Construction Services»: ya tiene su nombre final, está
+ *    terminada (`_done`); Spansh solo conserva los datos de cuando era obra;
+ *  - en un cuerpo del volcado con latitud y longitud: es de superficie (`_surface`, `_body`).
+ * `meta`: { nombre: { t, body, lat } } del volcado del sistema (o { nombre: ms }, el formato antiguo), si se tiene.
+ */
+function cleanStations(raw, meta) {
+  const M = {};
+  for (const [k, v] of Object.entries(meta || {})) M[k] = typeof v === 'number' ? { t: v } : (v || {});
+  const built = new Set(raw.filter((st) => !inProgress(st.name)).map((st) => finalName(st.name)));
+  const ref = Math.max(0, ...Object.values(M).map((m) => m.t).filter(Number.isFinite));
+  const out = [];
+  for (const st0 of raw) {
+    const st = { ...st0 };
+    const m = M[st.name] || {};
+    const site = inProgress(st.name);
+    if (site && SITE_PREFIX.test(String(st.name || '')) && built.has(finalName(st.name))) continue; // ya terminada: Spansh tiene las dos
+    if (m.body) st._body = m.body;
+    if (m.lat != null) st._surface = true;
+    if (Number.isFinite(m.t)) st._t = m.t;
+    if (site) {
+      if (!st.type && hasCS(st.services)) st.type = st._surface || /^planetary/i.test(String(st.name)) ? 'Planetary Construction Depot' : 'Construction Depot';
+      if (st._t && ref && ref - st._t > STALE_MS) st._quiet = st._t;
+    } else if (/construction depot/i.test(String(st.type || '')) || hasCS(st.services)) st._done = true;
+    out.push(st);
   }
+  return out;
+}
+
+/**
+ * opt: { done, surface } de cleanStations. Lo terminado sin tipo conocido se da por asentamiento si está en
+ * superficie (es lo que más se construye) o por estación orbital; `guess` dice que el tipo está sin confirmar.
+ */
+function stationKind(type, name, services, opt) {
+  const o = opt && typeof opt === 'object' ? opt : {};
+  if (/^stronghold carrier$/i.test(String(name || ''))) type = 'Stronghold Carrier';
+  if (o.done || finishedDepot(type, name, services)) {
+    return o.surface || /planetary/i.test(String(type))
+      ? { icon: 'settlement', label: 'Asentamiento', surface: true, finished: true, guess: true }
+      : { icon: 'outpost', label: 'Estación orbital', surface: false, finished: true, guess: true };
+  }
+  if (!type && o.surface) return { icon: 'settlement', label: 'Asentamiento', surface: true, guess: true };
   const k = STATION_KIND.find(([re]) => re.test(String(type || '')));
   return k ? { icon: k[1], label: k[2], surface: k[3] } : { icon: null, label: type || 'Desconocido', surface: false };
 }
 
-/** Tamaño de plataforma más grande. Las construcciones siempre tienen L (las ya terminadas, las suyas). */
+/** Tamaño de plataforma más grande. Una obra sin datos de plataformas tiene L; de lo terminado sin confirmar no se sabe. */
 function padSize(st) {
-  if (/construction/i.test(st.type || '') && !finishedDepot(st.type, st.name, st.services)) return 'L';
+  if (st._done) return null; // las plataformas que guarda Spansh son las de la obra, no las de lo construido
   if (st.has_large_pad || st.large_pads > 0) return 'L';
   if (st.medium_pads > 0) return 'M';
   if (st.small_pads > 0) return 'S';
+  if (/construction/i.test(st.type || '') && !st._done && !finishedDepot(st.type, st.name, st.services)) return 'L';
   return null;
 }
 
-function normalise(r) {
+/** Tipo de estación del Journal (Docked, Location) -> el texto de Spansh que entiende STATION_KIND. */
+const JOURNAL_TYPE = {
+  coriolis: 'Coriolis Starport', orbis: 'Orbis Starport', ocellus: 'Ocellus Starport', bernal: 'Ocellus Starport', dodec: 'Dodec Starport',
+  asteroidbase: 'Asteroid base', outpost: 'Outpost', craterport: 'Planetary Port', surfacestation: 'Planetary Port', crateroutpost: 'Planetary Outpost',
+  onfootsettlement: 'Settlement', megaship: 'Mega ship', fleetcarrier: 'Drake-Class Carrier',
+  spaceconstructiondepot: 'Space Construction Depot', planetaryconstructiondepot: 'Planetary Construction Depot',
+};
+const journalType = (t) => (t ? JOURNAL_TYPE[String(t).toLowerCase().replace(/[^a-z]/g, '')] || null : null);
+
+/**
+ * Corrige las estaciones de Spansh con lo visto en el juego (tu diario o EDDN), que manda si es más reciente:
+ * facts: [{ name (sin prefijo), site (con prefijo de obra), type (del Journal), surface, body, pads {S,M,L}, dist, t }].
+ * Lo que el juego ha visto y Spansh no tiene se añade. Devuelve una lista nueva; no toca la de entrada.
+ */
+function applyFacts(stations, facts) {
+  const list = (stations || []).map((st) => ({ ...st }));
+  for (const f of facts || []) {
+    if (!f || !f.name) continue;
+    const key = finalName(f.name);
+    let st = list.find((x) => finalName(x.name) === key);
+    if (st && st.updated && f.t && st.updated > f.t) continue; // Spansh es más nuevo
+    if (!st) {
+      if (!f.type && !f.surface && f.site == null) continue;
+      st = { name: f.name, type: null, distance: f.dist ?? null, faction: null, services: { market: false, shipyard: false, outfitting: false, refuel: false, repair: false }, carrier: false, bastion: false, pad: null, added: true };
+      list.push(st);
+    }
+    const spType = journalType(f.type);
+    const site = f.site != null ? f.site : spType ? /construction depot/i.test(spType) : inProgress(st.name);
+    const surface = !!(f.surface || st.surface || (spType && /planetary|settlement/i.test(spType)));
+    let k;
+    if (site) k = stationKind(spType || (surface ? 'Planetary Construction Depot' : 'Space Construction Depot'), f.name);
+    else if (spType && !/construction depot/i.test(spType)) k = stationKind(spType, f.name);
+    else k = stationKind(null, f.name, null, { done: true, surface });
+    const name = site ? (inProgress(st.name) ? st.name : `${surface ? 'Planetary' : 'Orbital'} Construction Site: ${f.name}`) : f.name;
+    Object.assign(st, { ...k, name, type: k.finished ? null : spType || (site ? st.type : null), staleSince: site ? st.staleSince || null : null, guess: !!k.guess, live: f.t || true });
+    st.carrier = k.icon === 'carrier';
+    if (f.body) st.body = f.body;
+    if (f.pads) st.pad = f.pads.L > 0 ? 'L' : f.pads.M > 0 ? 'M' : f.pads.S > 0 ? 'S' : st.pad;
+    else if (!site && st.pad === 'L' && !spType && st.guess) st.pad = null;
+    if (st.distance == null && f.dist != null) st.distance = f.dist;
+  }
+  return list.sort((a, b) => (a.distance ?? 1e12) - (b.distance ?? 1e12));
+}
+
+function normalise(r, times) {
   const main = (r.bodies || []).find((b) => b.is_main_star) || null;
   const starClass = main && main.subtype ? String(main.subtype).split(' ')[0] : null;
   const services = (st) => {
     const sv = Array.isArray(st.services) ? st.services : [];
     return { market: !!st.has_market, shipyard: !!st.has_shipyard, outfitting: !!st.has_outfitting, refuel: sv.includes('Refuel'), repair: sv.includes('Repair') };
   };
-  const stations = (r.stations || [])
-    .filter((st) => st.type || st.has_market) // sin tipo ni mercado suelen ser datos incompletos
-    .map((st) => { const k = stationKind(st.type, st.name, st.services); return { name: st.name, type: k.finished ? null : st.type || null, ...k, carrier: k.icon === 'carrier', bastion: /bastión/.test(k.label), pad: k.label === 'Portanaves bastión' ? 'L' : padSize(st), distance: st.distance_to_arrival ?? null, faction: st.controlling_minor_faction || null, services: services(st) }; })
+  const stations = cleanStations(r.stations || [], times)
+    .filter((st) => st.type || st.has_market || st._surface) // sin tipo ni mercado ni cuerpo: datos incompletos
+    .map((st) => { const k = stationKind(st.type, st.name, st.services, { done: st._done, surface: st._surface }); return { name: st.name, type: k.finished ? null : st.type || null, staleSince: st._quiet ? new Date(st._quiet).toISOString().slice(0, 10) : null, body: st._body || null, updated: st._t || null, ...k, carrier: k.icon === 'carrier', bastion: /bastión/.test(k.label), pad: k.label === 'Portanaves bastión' ? 'L' : padSize(st), distance: st.distance_to_arrival ?? null, faction: st.controlling_minor_faction || null, services: services(st) }; })
     .sort((a, b) => (a.distance ?? 1e12) - (b.distance ?? 1e12));
   const factions = (r.minor_faction_presences || [])
     .map((f) => ({ name: f.name, influence: f.influence ?? null, state: f.state || null, government: f.government || null, allegiance: f.allegiance || null, controlling: f.name === r.controlling_minor_faction }))
@@ -132,7 +226,27 @@ function system(name, reference) {
     const d = await getJson('https://spansh.co.uk/api/systems/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const hit = (d.results || [])[0];
     if (!hit || String(hit.name).toLowerCase() !== n.toLowerCase()) return null;
-    return normalise(hit);
+    // con obras o fichas sin tipo: el volcado trae la fecha de cada estación y en qué cuerpo está (la búsqueda no)
+    let times = null;
+    const obras = (hit.stations || []).some((st) => !st.type || /construction depot/i.test(String(st.type || '')) || inProgress(st.name) || hasCS(st.services));
+    if (obras && hit.id64 != null) {
+      try {
+        const d = await Promise.race([dump(hit.id64), new Promise((r) => setTimeout(() => r(null), 8000))]);
+        if (d) {
+          times = {};
+          const put = (st, b) => {
+            if (!st || !st.name) return;
+            const t = Date.parse(st.updateTime || (st.market && st.market.updateTime) || '');
+            const m = times[st.name] || (times[st.name] = {});
+            if (Number.isFinite(t)) m.t = Math.max(m.t || 0, t);
+            if (b) { m.body = b.name; if (st.latitude != null) { m.lat = st.latitude; m.lon = st.longitude; } }
+          };
+          for (const st of d.stations || []) put(st, null);
+          for (const b of d.bodies || []) for (const st of b.stations || []) put(st, b);
+        }
+      } catch (e) { times = null; }
+    }
+    return normalise(hit, times);
   });
 }
 
@@ -335,4 +449,4 @@ async function neutronRoute({ from, to, range, efficiency = 60, maxWaitMs = 9000
   }
 }
 
-module.exports = { finishedDepot, body, dump, neutronRoute, speciesValue, sellSearch, tradeRoute, bodyId64, markets, outfitting, setFetch, suggest, system, normalise, stationKind, padSize };
+module.exports = { finishedDepot, cleanStations, applyFacts, journalType, inProgress, finalName, body, dump, neutronRoute, speciesValue, sellSearch, tradeRoute, bodyId64, markets, outfitting, setFetch, suggest, system, normalise, stationKind, padSize };

@@ -39,7 +39,7 @@ html.web button { cursor: default; }
 .edbw-host { font-family: 'Share Tech Mono', monospace; font-size: 2.2vmin; color: #5c7690; margin-top: 1vmin; }
 .edbw-spin { width: 7vmin; height: 7vmin; border-radius: 50%; border: .7vmin solid #1c3550; border-top-color: #49c7e8; animation: edbw-rot 1s linear infinite; margin: 1.5vmin 0; }
 @keyframes edbw-rot { to { transform: rotate(360deg); } }
-.edbw-dots { display: flex; gap: 2.2vmin; margin: 2.4vmin 0 .6vmin; }
+.edbw-dots { display: flex; gap: 1.5vmin; margin: 2.4vmin 0 .6vmin; }
 .edbw-dot { width: 3.4vmin; height: 3.4vmin; border-radius: 50%; border: .35vmin solid #49c7e8; }
 .edbw-dot.on { background: #49c7e8; box-shadow: 0 0 1.6vmin rgba(73, 199, 232, .7); }
 .edbw-err { min-height: 3.2vmin; font-size: 2.6vmin; font-weight: 600; color: #ff6b5a; }

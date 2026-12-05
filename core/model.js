@@ -42,6 +42,8 @@ function createState() {
     routeFull: [],
     lastJump: { distance: null, fuelUsed: null, at: null },
     docking: { active: false, pad: null, station: null, stationType: null, at: null },
+    dockNear: null, // nombre del puerto o asentamiento de superficie a cuya distancia de atraque estás (para la histéresis)
+    stationRange: null, // { station, at }: acabas de salir del supercrucero junto a una estación orbital (a distancia de pedir atraque)
     powerplay: { power: null, rank: null, merits: null, system: null, control: null, controlAt: null, systems: {}, tracked: null, conflicts: {}, earned: [], lastExploreSale: null },
     colonisation: { depots: {}, current: null, contributions: [] },
     jumpFuel: [], // saltos recientes { ship, fsd, dist, fuel } para calcular el consumo
@@ -205,6 +207,7 @@ const HANDLERS = {
   },
   Commander(state, e) { state.cmdr.name = e.Name || state.cmdr.name; },
   LoadGame(state, e) {
+    state.stationRange = null; // otra sesión: el aviso de «a distancia de atraque» no se arrastra
     state.cmdr.name = e.Commander || state.cmdr.name;
     if (e.Credits !== undefined) state.cmdr.credits = e.Credits;
     if (e.Ship && e.Ship !== state.ship.type) state.ship.typeLocalised = e.Ship_Localised || null;
@@ -244,6 +247,7 @@ const HANDLERS = {
     }
   },
   Location(state, e) {
+    state.stationRange = null; // posición nueva (también al reconectar): sin estación a la vista
     if (e.Docked) setStation(state, e);
     setSystemInfo(state, e);
     state.location.docked = !!e.Docked;
@@ -254,6 +258,7 @@ const HANDLERS = {
   },
   FSDJump(state, e) {
     setSystemInfo(state, e);
+    state.stationRange = null;
     state.location.approach = null; state.bodies = {}; state.bio = {}; state.bioCurrent = null; state.settlements = {};
     state.location.docked = false; state.location.station = null; state.location.stationType = null;
     state.location.landed = false;
@@ -274,7 +279,7 @@ const HANDLERS = {
     clearDocking(state);
     pushLog(state, e, 'Salto FSD', `${e.StarSystem} · ${fmtNum(e.JumpDist, 2)} al`);
   },
-  CarrierJump(state, e) { setSystemInfo(state, e); pushLog(state, e, 'Salto del carrier', e.StarSystem); },
+  CarrierJump(state, e) { state.stationRange = null; setSystemInfo(state, e); pushLog(state, e, 'Salto del carrier', e.StarSystem); },
   FSDTarget(state, e) {
     state.fsdTarget = { name: e.Name || null, starClass: e.StarClass || null, remainingJumps: e.RemainingJumpsInRoute ?? null };
   },
@@ -285,10 +290,12 @@ const HANDLERS = {
       state._pendingStarClass = e.StarClass;
     }
   },
-  SupercruiseEntry(state, e) { state.location.body = null; state.shipSurface = null; pushLog(state, e, 'Supercrucero', 'Entrada'); },
+  SupercruiseEntry(state, e) { state.stationRange = null; state.location.body = null; state.shipSurface = null; pushLog(state, e, 'Supercrucero', 'Entrada'); },
   SupercruiseExit(state, e) {
     if (e.Body) { state.location.body = e.Body; state.location.bodyType = e.BodyType || null; }
     if (e.BodyType === 'Planet') setApproachFrom(state, e, true);
+    // el juego te suelta del supercrucero a pocos km de la estación: ya puedes pedir atraque
+    state.stationRange = e.BodyType === 'Station' && e.Body ? { station: e.Body, at: e.timestamp || null } : null;
     pushLog(state, e, 'Supercrucero', `Salida · ${e.Body || ''}`);
   },
   ApproachBody(state, e) {
@@ -349,11 +356,18 @@ const HANDLERS = {
     state.docking = { active: true, pad: e.LandingPad ?? null, station: e.StationName || null, stationType: e.StationType || null, at: e.timestamp || null };
     pushLog(state, e, 'Atraque concedido', `${e.StationName} · plataforma ${e.LandingPad}`);
   },
-  DockingDenied(state, e) { clearDocking(state); pushLog(state, e, 'Atraque denegado', `${e.StationName} · ${deniedText(e.Reason)}`, 'warn'); },
+  DockingDenied(state, e) {
+    clearDocking(state);
+    // «Distance» solo desmiente el aviso si habla de la estación avisada (o el aviso no tiene nombre): otra estación no dice nada de esta
+    const sr = state.stationRange;
+    if (e.Reason === 'Distance' && sr && (!sr.station || !e.StationName || String(sr.station).toLowerCase() === String(e.StationName).toLowerCase())) state.stationRange = null;
+    pushLog(state, e, 'Atraque denegado', `${e.StationName} · ${deniedText(e.Reason)}`, 'warn');
+  },
   DockingCancelled(state, e) { clearDocking(state); pushLog(state, e, 'Atraque cancelado', e.StationName); },
   DockingTimeout(state, e) { clearDocking(state); pushLog(state, e, 'Atraque caducado', e.StationName, 'warn'); },
   Docked(state, e) {
     clearDocking(state);
+    state.stationRange = null;
     setStation(state, e);
     state.location.docked = true;
     state.dockedAt = e.timestamp || null;
@@ -394,12 +408,13 @@ const HANDLERS = {
     pushLog(state, e, 'Ingeniería', `${e.Engineer} · ${e.BlueprintName} G${e.Level}`);
   },
   Undocked(state, e) {
+    state.stationRange = null; // al despegar ya estás dentro: no hace falta avisar
     resetMining(state); // la minería con la nave cuenta desde el último despegue
     state.location.docked = false; state.location.station = null; state.location.stationType = null;
     pushLog(state, e, 'Despegue', e.StationName);
   },
   Touchdown(state, e) {
-    setApproachFrom(state, e); state.location.landed = true; pushLog(state, e, e.PlayerControlled === false ? 'La nave ha aterrizado' : 'Aterrizaje', e.Body || '');
+    state.stationRange = null; setApproachFrom(state, e); state.location.landed = true; pushLog(state, e, e.PlayerControlled === false ? 'La nave ha aterrizado' : 'Aterrizaje', e.Body || '');
     if (e.Latitude != null && e.Longitude != null) state.shipSurface = { body: e.Body || null, lat: e.Latitude, lon: e.Longitude, present: true };
   },
   Liftoff(state, e) {
@@ -417,7 +432,19 @@ const HANDLERS = {
   HullDamage(state, e) { if (e.PlayerPilot !== false && !e.Fighter && e.Health !== undefined) { state.ship.hull = e.Health; state.ship.hullAt = e.timestamp || null; } },
   RepairAll(state, e) { state.ship.hull = 1; state.ship.hullAt = e.timestamp || null; },
   Repair(state, e) { const it = [].concat(e.Items || e.Item || []).map((x) => String(x).toLowerCase()); if (it.some((x) => x === 'hull' || x === 'all')) { state.ship.hull = 1; state.ship.hullAt = e.timestamp || null; } },
-  Died(state, e) { clearDocking(state); pushLog(state, e, 'Nave destruida', e.KillerName || '', 'danger'); },
+  Died(state, e) {
+    clearDocking(state);
+    state.stationRange = null;
+    // al morir se pierde lo que llevabas sin analizar: sin muestreo en curso ni progreso de especies a medias
+    state.bioCurrent = null;
+    for (const body of Object.keys(state.bio || {})) {
+      for (const g of Object.keys(state.bio[body])) if (!state.bio[body][g].analysed) delete state.bio[body][g];
+      if (!Object.keys(state.bio[body]).length) delete state.bio[body];
+    }
+    // carga perdida: el coste y el origen de lo minado ya no valen (Cargo.json traerá lo que quede)
+    state.trade.costs = {}; state.trade.mined = {};
+    pushLog(state, e, 'Nave destruida', e.KillerName || '', 'danger');
+  },
   NavRoute() { /* el contenido real está en NavRoute.json */ },
   NavRouteClear(state, e) { state.route = []; state.routeFull = []; pushLog(state, e, 'Ruta borrada', ''); },
   Powerplay(state, e) { state.powerplay.power = e.Power || null; state.powerplay.rank = e.Rank ?? null; state.powerplay.merits = e.Merits ?? null; },
@@ -535,7 +562,7 @@ const HANDLERS = {
     pushLog(state, e, 'Entrega a construcción', `${fmtNum(t, 0)} t`);
   },
   CommitCrime(state, e) { pushLog(state, e, 'Delito', loc(e, 'CrimeType') || '', 'warn'); },
-  Shutdown(state, e) { pushLog(state, e, 'Juego cerrado', ''); },
+  Shutdown(state, e) { state.stationRange = null; pushLog(state, e, 'Juego cerrado', ''); },
 };
 
 /** Clave común para un material: "$CMMComposite_name;" y "cmmcomposite" -> "cmmcomposite". */
@@ -697,12 +724,20 @@ function applyStatus(state, raw, decoded) {
   S.oxygen = raw.Oxygen ?? null; S.health = raw.Health ?? null; S.temperature = raw.Temperature ?? null;
   if (raw.Balance !== undefined) state.cmdr.credits = raw.Balance;
   state.cmdr.legalState = raw.LegalState || 'Clean';
+  const prevDest = state.destination || {};
   state.destination = raw.Destination
     ? { name: raw.Destination.Name_Localised || raw.Destination.Name || null, raw: raw.Destination.Name || null, body: raw.Destination.Body ?? null, system: raw.Destination.System ?? null }
     : { name: null, body: null, system: null };
+  // cuándo se fijó este destino (para saber si es más nuevo que tus coordenadas pegadas)
+  state.destination.since = prevDest.name === state.destination.name && prevDest.system === state.destination.system && prevDest.since
+    ? prevDest.since : (raw.timestamp || new Date().toISOString());
   if (flags.isDocked !== undefined) state.location.docked = flags.isDocked;
   if (flags.isLanded !== undefined) state.location.landed = flags.isLanded;
   state.connection.status = true;
+  // a distancia de atraque de un puerto de superficie (con histéresis: ver derive.dockRange)
+  // (solo cuenta fuera del supercrucero y con coordenadas, como flightMode: si no, estar cerca en supercrucero daba los 9 km de salida al soltarte)
+  const dr = flags.isSupercruise || !flags.hasLatLong ? null : require('./derive').dockRange(state);
+  state.dockNear = dr ? dr.name : null;
 }
 
 function applyCargo(state, raw) {
@@ -711,6 +746,22 @@ function applyCargo(state, raw) {
     vessel: raw.Vessel || 'Ship',
     inventory: (raw.Inventory || []).map((i) => ({ key: commodityKey(i.Name), name: i.Name_Localised || i.Name, count: i.Count || 0, stolen: i.Stolen || 0, mission: !!i.MissionID })),
   };
+  // el coste y el origen de lo minado se reconcilian con la bodega real (Cargo.json manda)
+  const real = {};
+  for (const i of state.cargo.inventory) real[i.key] = (real[i.key] || 0) + i.count;
+  // (solo la de la nave: la bodega del SRV es otra, y sin inventario en el archivo no hay nada con lo que comparar)
+  const X = state.trade;
+  if (X && state.cargo.vessel === 'Ship' && Array.isArray(raw.Inventory)) {
+    for (const [name, map] of [['costs', X.costs], ['mined', X.mined]]) {
+      for (const k of Object.keys(map)) {
+        if (!real[k]) { delete map[k]; continue; }
+        if (map[k].count > real[k]) {
+          if (name === 'costs' && map[k].count > 0) map[k].total = map[k].total / map[k].count * real[k];
+          map[k].count = real[k];
+        }
+      }
+    }
+  }
 }
 
 function applyNavRoute(state, raw) {

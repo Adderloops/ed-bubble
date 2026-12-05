@@ -39,13 +39,18 @@ function isLive(header) {
   return true;
 }
 
+const MAX_INFLATED = 4 * 1024 * 1024; // tope de lo descomprimido (una «bomba» zlib no debe agotar la memoria)
+const MAX_FUTURE_MS = 5 * 60 * 1000; // un mensaje con fecha más allá de esto se descarta
+
 /** Descomprime y valida un mensaje; null si no sirve. */
 function decode(buf) {
   let j;
-  try { j = JSON.parse(zlib.inflateSync(buf).toString('utf8')); } catch (e) { return null; }
+  try { j = JSON.parse(zlib.inflateSync(buf, { maxOutputLength: MAX_INFLATED }).toString('utf8')); } catch (e) { return null; }
   if (!j || typeof j !== 'object' || !j.message || typeof j.message !== 'object') return null;
   const schema = schemaName(j.$schemaRef);
   if (!schema || !isLive(j.header)) return null;
+  const ts = Date.parse(j.message.timestamp);
+  if (Number.isFinite(ts) && ts > Date.now() + MAX_FUTURE_MS) return null; // reloj adelantado o mensaje falso: bloquearía los datos reales
   return { schema, header: j.header || {}, message: j.message };
 }
 

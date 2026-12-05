@@ -58,8 +58,9 @@ function pressOps(bind, holdMs = 70) {
 }
 
 class KeySender extends EventEmitter {
-  constructor({ simulate = process.platform !== 'win32' } = {}) {
+  constructor({ simulate = process.platform !== 'win32', spawnFn = spawn } = {}) {
     super();
+    this.spawnFn = spawnFn; // (para las pruebas)
     this.simulate = simulate;
     this.proc = null;
     this.ready = false;
@@ -74,16 +75,20 @@ class KeySender extends EventEmitter {
     if (this.simulate || this.proc) return;
     // en el instalador el script va fuera del .asar (PowerShell no puede leer dentro)
     const script = path.join(__dirname, 'keysender.ps1').replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
-    this.proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    this.proc = this.spawnFn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     this.proc.stdout.setEncoding('utf8');
     this.proc.stdout.on('data', (d) => this._onData(d));
     this.proc.stderr.on('data', (d) => this.emit('warning', `keysender: ${String(d).trim()}`));
-    this.proc.on('exit', (code) => {
-      this.emit('warning', `keysender terminó (código ${code})`);
-      this.proc = null; this.ready = false;
-      for (const [, p] of this.pending) p.resolve({ ok: false, error: 'helper-exited' });
+    const proc = this.proc;
+    const fail = (error) => {
+      if (this.proc === proc) { this.proc = null; this.ready = false; }
+      for (const [, p] of this.pending) { clearTimeout(p.timer); p.resolve({ ok: false, error }); }
       this.pending.clear();
-    });
+    };
+    proc.on('exit', (code) => { this.emit('warning', `keysender terminó (código ${code})`); fail('helper-exited'); });
+    // sin 'error' el proceso principal caería (PowerShell no arranca, tubería rota…)
+    proc.on('error', (e) => { this.emit('warning', `keysender: ${e.message}`); fail('helper-error'); });
+    proc.stdin.on('error', (e) => { this.emit('warning', `keysender: ${e.message}`); fail('helper-error'); });
   }
 
   stop() { if (this.proc) { try { this.proc.stdin.end(); this.proc.kill(); } catch (e) { /* ya cerrado */ } this.proc = null; } }

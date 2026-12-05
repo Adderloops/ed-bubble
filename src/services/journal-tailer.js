@@ -68,6 +68,7 @@ class JournalTailer extends EventEmitter {
     this.pollIntervalMs = pollIntervalMs;
     this.currentFile = null;
     this.position = 0;
+    this.remainder = Buffer.alloc(0); // línea a medias pendiente de completarse
     this._timer = null;
     this._active = false;
     /** Si true, la primera vez que se abre un fichero se lee desde el principio
@@ -94,6 +95,7 @@ class JournalTailer extends EventEmitter {
   /** Fuerza una relectura completa del fichero actual desde el principio. */
   reloadFromStart() {
     this.position = 0;
+    this.remainder = Buffer.alloc(0);
     this._readNewBytes();
   }
 
@@ -116,6 +118,7 @@ class JournalTailer extends EventEmitter {
       // arranque de sesión (Commander/LoadGame/Rank/etc.), salvo que se
       // pida explícitamente lo contrario.
       this.position = 0;
+      this.remainder = Buffer.alloc(0);
       this.emit('file-changed', this.currentFile);
     }
 
@@ -135,6 +138,7 @@ class JournalTailer extends EventEmitter {
     if (stat.size < this.position) {
       // El fichero se truncó/reemplazó de forma inesperada -> reset
       this.position = 0;
+      this.remainder = Buffer.alloc(0);
     }
     if (stat.size === this.position) return; // nada nuevo
 
@@ -151,7 +155,12 @@ class JournalTailer extends EventEmitter {
       fs.readSync(fd, buffer, 0, length, this.position);
       this.position = stat.size;
 
-      const text = buffer.toString('utf8');
+      // Solo se consume hasta el último salto de línea: lo que queda es una línea a medias que se completa en la
+      // siguiente lectura. Se decodifica el buffer entero para no partir caracteres UTF-8 multibyte.
+      const all = this.remainder.length ? Buffer.concat([this.remainder, buffer]) : buffer;
+      const cut = all.lastIndexOf(0x0a);
+      this.remainder = cut < 0 ? all : all.subarray(cut + 1);
+      const text = cut < 0 ? '' : all.subarray(0, cut + 1).toString('utf8');
       const lines = text.split(/\r?\n/).filter((l) => l.length > 0);
       for (const line of lines) {
         this.emit('rawline', line);

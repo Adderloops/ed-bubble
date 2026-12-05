@@ -166,7 +166,8 @@ const H = {
     c.session.deaths += 1; c.zone = null; c.target = null; c.fighter = null; touch(c, e);
   },
   Interdicted(c, e) { c.session.interdicted += 1; touch(c, e); },
-  EscapeInterdiction(c, e) { c.session.escaped += 1; touch(c, e); },
+  // la has evadido en supercrucero: no hay pelea, y no debe llevarte a Combate al salir de él
+  EscapeInterdiction(c) { c.session.escaped += 1; },
   LaunchFighter(c, e) { c.fighter = { name: e._Localised || e.Loadout || 'Caza', crew: e.PlayerControlled === false, at: e.timestamp || null }; },
   DockFighter(c) { c.fighter = null; },
   FighterDestroyed(c) { c.fighter = null; },

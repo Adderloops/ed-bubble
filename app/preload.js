@@ -73,4 +73,5 @@ contextBridge.exposeInMainWorld('edbubble', {
   webInfo: () => ipcRenderer.invoke('ed:web-info'),
   onWeb: (cb) => ipcRenderer.on('ed:web', (_e, w) => cb(w)),
   webNewPin: () => ipcRenderer.invoke('ed:web-newpin'),
+  webQrUrl: (url) => ipcRenderer.invoke('ed:web-qr-url', url),
 });

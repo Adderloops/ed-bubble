@@ -14,6 +14,8 @@ const { Engine } = require('../core/engine');
 const binds = require('../core/binds');
 const actions = require('../core/actions');
 const { KeySender } = require('../core/keysender');
+const { createBackoff } = require('../core/backoff');
+const { boundsVisible } = require('../core/windowbounds');
 const spansh = require('../core/spansh');
 const biopredict = require('../core/biopredict');
 const { plotRoute } = require('../core/plot');
@@ -23,6 +25,7 @@ const mining = require('../core/mining');
 const { EddnReceiver } = require('../core/eddn');
 const { LiveData, commodityKey: liveKey } = require('../core/live');
 const { WebClientServer } = require('./webserver');
+const webAuth = require('../core/sessions'); // PIN de 8 cifras y sesiones de la tablet
 
 /* ---------- Canales con la ventana (y con la tablet) ---------- */
 // Cada canal de ipcMain.handle se guarda también aquí para que el cliente web de la tablet
@@ -46,15 +49,27 @@ function logLine(msg) {
   } catch (e) { /* sin registro */ }
 }
 
+// Un fallo suelto no debe tumbar la app: se registra y sigue
+process.on('uncaughtException', (e) => logLine(`[fatal] ${e && e.stack ? e.stack : e}`));
+process.on('unhandledRejection', (e) => logLine(`[promesa] ${e && e.stack ? e.stack : e}`));
+
 const BOUNDS_FILE = () => path.join(app.getPath('userData'), 'window-bounds.json');
 
 function loadBounds() {
-  try { return JSON.parse(fs.readFileSync(BOUNDS_FILE(), 'utf8')); } catch (e) { return null; }
+  try {
+    const b = JSON.parse(fs.readFileSync(BOUNDS_FILE(), 'utf8'));
+    // si ya no hay pantalla donde estaba (monitor desconectado), se descarta y se usa la posición por defecto
+    return boundsVisible(b, screen.getAllDisplays()) ? b : null;
+  } catch (e) { return null; }
 }
 
 function saveBounds(win) {
-  if (win.isFullScreen()) return; // en pantalla completa se guarda el tamaño normal
-  try { fs.writeFileSync(BOUNDS_FILE(), JSON.stringify({ ...win.getBounds(), maximized: win.isMaximized() })); } catch (e) { /* sin importancia */ }
+  if (win.isFullScreen() || win.isMinimized()) return; // en pantalla completa o minimizada se guarda el tamaño normal
+  try {
+    // maximizada: el tamaño «normal» (al restaurar), no el de toda la pantalla
+    const max = win.isMaximized();
+    fs.writeFileSync(BOUNDS_FILE(), JSON.stringify({ ...(max ? win.getNormalBounds() : win.getBounds()), maximized: max }));
+  } catch (e) { /* sin importancia */ }
 }
 
 function defaultBounds() {
@@ -194,7 +209,7 @@ async function skullSites(snap, force) {
   try {
     const u = new URL(conf.url);
     for (const [k, v] of Object.entries({ view: 'body', system: sys, body, cmdr, key: conf.token })) u.searchParams.set(k, v);
-    const r = await net.fetch(u.toString());
+    const r = await net.fetch(u.toString(), { signal: AbortSignal.timeout(15000) }); // sin respuesta no se queda «ocupado» para siempre
     const txt = await r.text();
     let d = null; try { d = JSON.parse(txt); } catch (e) { /* HTML */ }
     if (!d) skull.sitesStatus = `La URL de la flota no devuelve datos (respuesta ${r.status})`;
@@ -438,6 +453,14 @@ function liveAlerts(L) {
 /** Añade al snapshot los datos en vivo y sus avisos. */
 function decorateLive(snap) {
   if (!snap || !snap.view) return snap;
+  // destino del juego en este sistema sin coordenadas conocidas: las que hayamos visto antes (tuyas o de EDDN)
+  try {
+    const d = snap.state.destination || {};
+    if (d.name && d.system != null && d.system === snap.state.location.systemAddress && !(snap.state.settlements || {})[String(d.name).toLowerCase()]) {
+      const hit = live.x.settlementAt(d.system, d.name);
+      if (hit && engine) setImmediate(() => engine.addSettlement({ ...hit, src: 'eddn' }));
+    }
+  } catch (e) { logLine(`[eddn] asentamiento: ${e.message}`); }
   if (!snap.view.baseAlerts) snap.view.baseAlerts = snap.view.alerts;
   try {
     snap.view.live = liveViewFor(snap);
@@ -460,6 +483,7 @@ function pushLive() {
 
 function onEddnMessage(m) {
   const r = live.ingest(m);
+  if (r.stfact != null) hereFactsChanged();
   if (r.system) {
     if (r.system.event && engine) engine.addRemoteControl(r.system.event, 'eddn');
     if (r.system.items.length) pushLive();
@@ -505,25 +529,52 @@ async function seedWatched(name) {
   } catch (e) { logLine(`[eddn] Spansh para ${name}: ${e.message}`); }
 }
 
+const backoff = createBackoff({ log: (m) => logLine(m) });
+const spanshOffline = () => process.env.ED_BUBBLE_OFFLINE === '1';
+const spanshWait = (k) => backoff.wait(k);
+const spanshFail = (k, l, e) => backoff.fail(k, l, e);
+const spanshOk = (k) => backoff.ok(k);
+
 /** Estaciones y portanaves del sistema actual (Spansh), para la tarjeta de Vuelo. */
 let hereInfo = null; let hereName = null;
 async function lookHere(snap) {
   const name = snap.state.location.system;
-  if (!name || name === hereName) return;
+  if (!name || name === hereName || spanshOffline() || spanshWait(`here:${name}`)) return;
   hereName = name; hereInfo = null;
   try {
     const y = await spansh.system(name);
     if (hereName !== name) return;
-    hereInfo = y ? { system: y.name, stations: y.stations, at: Date.now() } : { system: name, stations: [], at: Date.now() };
-  } catch (e) { hereInfo = { system: name, error: e.message }; hereName = null; logLine(`[spansh] sistema ${name}: ${e.message}`); }
-  broadcast('ed:here', hereInfo);
+    const sa = y && y.id64 != null ? y.id64 : snap.state.location.systemAddress ?? null;
+    hereInfo = y ? { system: y.name, id64: sa, stations: y.stations, at: Date.now() } : { system: name, id64: sa, stations: [], at: Date.now() };
+    spanshOk(`here:${name}`);
+  } catch (e) { hereInfo = { system: name, error: e.message }; hereName = null; spanshFail(`here:${name}`, `sistema ${name}`, e); }
+  broadcast('ed:here', hereView());
+}
+
+/**
+ * Estaciones de Spansh corregidas con lo que ha visto el juego (tu diario o EDDN): obras que siguen en obras,
+ * construcciones ya terminadas, asentamientos de superficie y estaciones que Spansh aún no tiene.
+ */
+function withFacts(y) {
+  if (!y || y.id64 == null || !Array.isArray(y.stations)) return y;
+  const f = live.x.factsFor(y.id64);
+  return f.length ? { ...y, stations: spansh.applyFacts(y.stations, f) } : y;
+}
+const hereView = () => (hereInfo && !hereInfo.error ? withFacts(hereInfo) : hereInfo);
+let hereFactsRev = 0;
+/** Si lo último que ha visto el juego es del sistema actual, se vuelve a mandar la lista. */
+function hereFactsChanged() {
+  const rev = live.x.factsRev || 0;
+  if (rev === hereFactsRev) return;
+  hereFactsRev = rev;
+  if (hereInfo && hereInfo.id64 != null && String(live.x.lastFactSa) === String(hereInfo.id64)) broadcast('ed:here', hereView());
 }
 
 /** Valores de especies biológicas que aún no se saben (predichas en este cuerpo, muestreadas o sin vender), desde Spansh. */
 const bioValTried = new Set();
 let bioValBusy = false;
 async function lookBioValues(snap) {
-  if (bioValBusy) return;
+  if (bioValBusy || spanshOffline()) return;
   const X = snap.state.exploration;
   const nk = require('../core/exploration').nameKey;
   const names = new Set();
@@ -534,12 +585,16 @@ async function lookBioValues(snap) {
   if (info) for (const p of info.predictions || []) if (p.species) names.add(p.species);
   const sb = X.sysBio && X.sysBio.address === snap.state.location.systemAddress ? X.sysBio.bodies : {};
   for (const l of Object.values(sb)) for (const n of l) names.add(n.species);
-  const todo = [...names].filter((n) => / /.test(n) && X.bioValues[nk(n)] == null && !bioValTried.has(n.toLowerCase())).slice(0, 12);
+  const todo = [...names].filter((n) => / /.test(n) && X.bioValues[nk(n)] == null && !bioValTried.has(n.toLowerCase()) && !spanshWait(`bioval:${n.toLowerCase()}`)).slice(0, 12);
   if (!todo.length) return;
   bioValBusy = true;
   for (const n of todo) {
-    bioValTried.add(n.toLowerCase());
-    try { const v = await spansh.speciesValue(n); if (v) engine.learnBioValues({ [nk(n)]: v }); } catch (e) { logLine(`[spansh] valor de ${n}: ${e.message}`); }
+    // solo se da por consultada si Spansh respondió; si falla, se reintenta con espera creciente (core/backoff.js)
+    try {
+      const v = await spansh.speciesValue(n);
+      bioValTried.add(n.toLowerCase()); spanshOk(`bioval:${n.toLowerCase()}`);
+      if (v) engine.learnBioValues({ [nk(n)]: v });
+    } catch (e) { spanshFail(`bioval:${n.toLowerCase()}`, `valor de ${n}`, e); }
   }
   bioValBusy = false;
 }
@@ -551,21 +606,23 @@ let commNames = {};
 let learnCommodityNames = () => {};
 async function lookExplore(snap) {
   const addr = snap.state.exploration && snap.state.exploration.system.address;
-  if (addr == null || addr === exploreLooked) return;
+  if (addr == null || addr === exploreLooked || spanshOffline() || spanshWait(`explore:${addr}`)) return;
   exploreLooked = addr;
   try {
     const d = await spansh.dump(addr);
     if (exploreLooked !== addr) return;
     if (d) live.addDumpStations(d); // mercancías prohibidas de cada estación (aviso de carga prohibida)
     engine.setSpanshSystem(addr, d && Array.isArray(d.bodies) ? d.bodies : null);
+    spanshOk(`explore:${addr}`);
   } catch (e) {
     if (/ 404/.test(e.message)) engine.setSpanshSystem(addr, null);
-    else { engine.setSpanshSystem(addr, null, e.message); exploreLooked = null; logLine(`[spansh] volcado para Exploración: ${e.message}`); }
+    else { engine.setSpanshSystem(addr, null, e.message); exploreLooked = null; spanshFail(`explore:${addr}`, 'volcado para Exploración', e); }
   }
 }
 
 /** Gravedad del cuerpo al que te acercas, desde Spansh (Status.json solo la da a pie). */
 let bodyLooked = null;
+let bodyPartial = false; // la última consulta a Spansh falló: se reintenta cuando acabe la espera
 const bodyInfo = {}; // por nombre, para la ventana aunque se abra después de la consulta
 /**
  * Especies posibles de un cuerpo (reglas de SrvSurvey) con los géneros ya conocidos: los del DSS (diario) o,
@@ -575,9 +632,11 @@ const bodyInfo = {}; // por nombre, para la ventana aunque se abra después de l
 function predictBody(me, list, pos, jb, rawDump, bioScans) {
   jb = jb || {};
   const genusKeys = (jb.genuses || []).length ? jb.genuses.map((g) => g.key) : ((rawDump && rawDump.signals && rawDump.signals.genuses) || []);
+  const genusName = (g) => GENUS_KEYS[String(g || '').replace(/^\$Codex_Ent_|(_Genus)?_Name;$/g, '')];
   const known = {
-    genus: genusKeys.map((g) => GENUS_KEYS[String(g || '').replace(/^\$Codex_Ent_|_Genus_Name;$/g, '')]).filter(Boolean),
-    species: Object.fromEntries(Object.values(bioScans || {}).filter((x) => x.species).map((x) => [String(x.species).split(' ')[0], x.species])),
+    genus: genusKeys.map(genusName).filter(Boolean),
+    // especie ya muestreada, indexada por el género real de las reglas (no por la primera palabra del nombre)
+    species: Object.fromEntries(Object.values(bioScans || {}).filter((x) => x.species && genusName(x.genusKey)).map((x) => [genusName(x.genusKey), x.species])),
   };
   const jSig = jb.signals || null;
   const bioCount = ((jSig || []).find((x) => x.key === 'biological') || {}).count || 0;
@@ -591,15 +650,19 @@ function predictBody(me, list, pos, jb, rawDump, bioScans) {
 
 /** Especies posibles de cada cuerpo del sistema con señales biológicas (para Exobiología › Este sistema). */
 let sysBioLooked = null;
+let sysBioPartial = false; // se calculó sin el volcado de Spansh porque falló: se reintenta cuando acabe la espera
 async function lookSystemBio(snap) {
   const addr = snap.state.location.systemAddress;
   if (addr == null) return;
   const bodies = snap.state.bodies || {};
   const key = `${addr}|${Object.values(bodies).filter((x) => x.scan).length}|${Object.values(bodies).reduce((n, x) => n + (x.genuses || []).length, 0)}`;
-  if (key === sysBioLooked) return;
-  sysBioLooked = key;
+  const dumpKey = `dump:${addr}`;
+  if (key === sysBioLooked && !(sysBioPartial && !spanshOffline() && !spanshWait(dumpKey))) return;
+  sysBioLooked = key; sysBioPartial = false;
   let dumpSys = null;
-  try { dumpSys = await spansh.dump(addr); } catch (e) { /* sin Spansh: solo el diario */ }
+  if (!spanshOffline() && !spanshWait(dumpKey)) {
+    try { dumpSys = await spansh.dump(addr); spanshOk(dumpKey); } catch (e) { if (/ 404/.test(e.message)) spanshOk(dumpKey); else { sysBioPartial = true; spanshFail(dumpKey, 'volcado del sistema', e); } } // sin Spansh: solo el diario
+  } else if (!spanshOffline()) sysBioPartial = true;
   try {
     const all = new Map();
     for (const x of (dumpSys && dumpSys.bodies) || []) all.set(x.bodyId, biopredict.normBody(x, 'spansh'));
@@ -634,15 +697,20 @@ async function lookBody(snap) {
   const bodies = snap.state.bodies || {};
   const jb = bodies[a.body] || {};
   const key = `${id}|${Object.values(bodies).filter((x) => x.scan).length}|${(jb.genuses || []).length}|${Object.keys((snap.state.bio || {})[a.bodyId] || {}).length}`;
-  if (key === bodyLooked) return;
-  bodyLooked = key;
+  const bodyKey = `body:${id}`; const dumpKey = `dump:${a.systemAddress}`;
+  if (key === bodyLooked && !(bodyPartial && !spanshOffline() && !spanshWait(bodyKey) && !spanshWait(dumpKey))) return;
+  bodyLooked = key; bodyPartial = false;
   let info = { body: a.body };
-  try { const b = await spansh.body(id); if (b) info = { ...b, body: a.body }; } catch (e) { logLine(`[spansh] cuerpo ${a.body}: ${e.message}`); }
+  if (!spanshOffline() && !spanshWait(bodyKey)) {
+    try { const b = await spansh.body(id); spanshOk(bodyKey); if (b) info = { ...b, body: a.body }; } catch (e) { if (/ 404/.test(e.message)) spanshOk(bodyKey); else { bodyPartial = true; spanshFail(bodyKey, `cuerpo ${a.body}`, e); } }
+  } else if (!spanshOffline()) bodyPartial = true;
   if (info.species) engine.learnBioValues(Object.fromEntries(info.species.filter((x) => x.species && x.value).map((x) => [require('../core/exploration').nameKey(x.species), x.value])));
   // predicción de exobiología con los datos del diario y, para lo que falte, el volcado de Spansh
   try {
     let dumpSys = null;
-    try { dumpSys = await spansh.dump(a.systemAddress); } catch (e) { logLine(`[spansh] volcado del sistema: ${e.message}`); }
+    if (!spanshOffline() && !spanshWait(dumpKey)) {
+      try { dumpSys = await spansh.dump(a.systemAddress); spanshOk(dumpKey); } catch (e) { if (/ 404/.test(e.message)) spanshOk(dumpKey); else { bodyPartial = true; spanshFail(dumpKey, 'volcado del sistema', e); } }
+    } else if (!spanshOffline()) bodyPartial = true;
     const all = new Map();
     for (const x of (dumpSys && dumpSys.bodies) || []) all.set(x.bodyId, biopredict.normBody(x, 'spansh'));
     for (const x of Object.values(bodies)) if (x.scan && x.scan.BodyID != null && (x.scan.SystemAddress == null || x.scan.SystemAddress === a.systemAddress)) all.set(x.scan.BodyID, biopredict.normBody(x.scan, 'journal'));
@@ -674,7 +742,7 @@ const GENUS_KEYS = { Bacterial: 'Bacterium', Fonticulus: 'Fonticulua', Shrubs: '
 
 async function lookFuelStops(snap) {
   const p = snap.view.fuelPlan;
-  if (!p || p.ok || process.env.ED_BUBBLE_OFFLINE === '1') return;
+  if (!p || p.ok || process.env.ED_BUBBLE_OFFLINE === '1' || spanshWait('fuelstops')) return;
   const route = snap.state.route;
   const cands = route.slice(0, p.reachable + 1).map((x) => x.system).reverse().slice(0, 25); // los más lejanos primero
   const key = cands.join('|');
@@ -686,7 +754,8 @@ async function lookFuelStops(snap) {
       const y = await spansh.system(name);
       const st = y ? y.stations.filter((x) => x.services && x.services.refuel && !/carrier/i.test(x.type || '')).sort((a, b) => (a.distance ?? 1e12) - (b.distance ?? 1e12)) : [];
       fuelStops.systems[name] = st.length ? { name: st[0].name, label: st[0].label, ls: st[0].distance, pad: st[0].pad, icon: st[0].icon, count: st.length } : null;
-    } catch (e) { fuelStops.key = null; break; } // sin red: se reintenta en la siguiente actualización
+    } catch (e) { fuelStops.key = null; spanshFail('fuelstops', 'paradas de combustible', e); break; } // sin red: se reintenta con espera creciente
+    spanshOk('fuelstops');
     broadcast('ed:fuelstops', fuelStops.systems);
   }
   fuelStops.busy = false;
@@ -729,20 +798,40 @@ function watchControls() {
 
 /* ---------- Cliente web para tablet ---------- */
 // Canales que la tablet no puede usar: abren diálogos o ventanas en el PC, o tocan el propio servidor
-const WEB_DENY = new Set(['ed:binds-import', 'ed:link-pick-file', 'ed:link-pick-icon', 'ed:display-move', 'ed:open-data', 'ed:binds-folder', 'ed:web-newpin']);
+const WEB_DENY = new Set(['ed:binds-import', 'ed:link-pick-file', 'ed:link-pick-icon', 'ed:display-move', 'ed:open-data', 'ed:binds-folder', 'ed:web-newpin', 'ed:web-qr-url']);
+// PIN: los nuevos son de 8 cifras; uno de 6 ya guardado sigue valiendo hasta que se pida «Nuevo PIN»
 function webPin() {
-  if (!/^\d{6}$/.test(settings.webPin || '')) { settings.webPin = String(require('crypto').randomInt(0, 1000000)).padStart(6, '0'); persistSettings(); }
+  if (!webAuth.isPin(settings.webPin)) { settings.webPin = webAuth.newPin(); persistSettings(); }
   return settings.webPin;
 }
-function webInfo() {
+// Sesiones de las tablets (solo los hashes de los tokens, en web-sessions.json de la carpeta de datos)
+let webSessions = null;
+function getWebSessions() {
+  if (!webSessions) webSessions = webAuth.createSessions({ file: path.join(app.getPath('userData'), 'web-sessions.json'), log: (m) => { console.warn(m); logLine(m); } });
+  return webSessions;
+}
+let webQrUrl = null; // dirección elegida para el QR (solo en esta sesión de la app)
+/** Estado del servidor de la tablet. El PIN solo se enseña en la ventana del PC (ctx.web = pedido desde una tablet). */
+function webInfo(ctx) {
   const on = !!(settings.web && settings.web.enabled);
   const st = web ? web.status() : { running: false, port: Number(settings.webPort) || 8742, urls: [], clients: [], error: null };
-  return { enabled: on, pin: on ? webPin() : null, ...st };
+  const pc = on && !(ctx && ctx.web);
+  // QR para la tablet (solo en la ventana del PC, como el PIN): la dirección con el PIN detrás de «#», que no viaja al servidor
+  // dirección del QR: la que se haya elegido en Ajustes (si sigue existiendo) o la primera de la lista (la de la LAN de casa, ver core/lan.js)
+  const base = (st.urls || []).includes(webQrUrl) ? webQrUrl : (st.urls || [])[0] || null;
+  let qr = null;
+  if (pc && base) { try { qr = require('../core/qr').svg(`${base}/#pin=${webPin()}`); } catch (e) { logLine(`[tablet] QR: ${e.message}`); } }
+  return { enabled: on, pin: pc ? webPin() : null, qr, qrUrl: pc ? base : null, ...st };
+}
+/** Avisa del estado de la tablet: a la ventana con el PIN, a las tablets sin él. */
+function broadcastWeb() {
+  if (win && !win.isDestroyed()) win.webContents.send('ed:web', webInfo());
+  if (web) web.send('ed:web', webInfo({ web: true }));
 }
 /** Arranca o para el servidor de la tablet según Ajustes. */
 async function webApply() {
   const on = !!(settings.web && settings.web.enabled);
-  if (!on) { if (web) { web.stop(); web = null; } broadcast('ed:web', webInfo()); return; }
+  if (!on) { if (web) { web.stop(); web = null; } broadcastWeb(); return; }
   if (!web) {
     webPin();
     web = new WebClientServer({
@@ -751,14 +840,15 @@ async function webApply() {
       extraRoots: [['/node_modules/@fontsource/', path.join(__dirname, 'node_modules', '@fontsource')]], // en desarrollo (en el instalador van en renderer/fontsource)
       handlers, deny: WEB_DENY, denySettings: new Set(['web.enabled']),
       getPin: () => settings.webPin,
+      sessions: getWebSessions(),
       version: require('./package.json').version,
-      initial: () => [['ed:update', last], ['ed:controls', controlsInfo()], ['ed:skull', skullInfo()], ['ed:here', hereInfo], ['ed:fuelstops', fuelStops.systems]],
+      initial: () => [['ed:update', last], ['ed:controls', controlsInfo()], ['ed:skull', skullInfo()], ['ed:here', hereView()], ['ed:fuelstops', fuelStops.systems]],
       log: (m) => { console.log(m); logLine(m); },
-      onChange: () => broadcast('ed:web', webInfo()),
+      onChange: () => broadcastWeb(),
     });
   }
   await web.start();
-  broadcast('ed:web', webInfo());
+  broadcastWeb();
 }
 
 function createWindow() {
@@ -851,7 +941,20 @@ async function loadNebulae() {
   } catch (e) { logLine(`[nebulosas] ${e.message}`); }
 }
 
+// Una sola instancia: dos apps a la vez leerían los mismos diarios y se pisarían ajustes y el puerto web.
+// Las ejecuciones de desarrollo (simulación, capturas) no la usan para poder lanzarse con la app abierta.
+const SINGLE = !process.env.ED_BUBBLE_SIMULATE && !process.env.ED_BUBBLE_SHOT;
+if (SINGLE && !app.requestSingleInstanceLock()) app.quit();
+else if (SINGLE) {
+  app.on('second-instance', () => {
+    if (!win || win.isDestroyed()) return;
+    if (win.isMinimized()) win.restore();
+    win.show(); win.focus();
+  });
+}
+
 app.whenReady().then(() => {
+  if (SINGLE && !app.hasSingleInstanceLock()) return; // la segunda instancia no arranca nada
   loadNebulae();
   // Ajustes guardados: se leen lo primero (los controles dependen de ellos)
   const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
@@ -1014,7 +1117,13 @@ app.whenReady().then(() => {
   live.setTrackKeys(COL_KEYS);
   buildsFile = path.join(app.getPath('userData'), 'builds.json');
   live.x.setFollow(settings.eddnCarriers || []);
-  engine.tailer.on('event', (e) => { const r = live.journal(e); if (r && r.items.length) pushLive(); });
+  engine.tailer.on('event', (e) => {
+    const v0 = live.version;
+    const r = live.journal(e);
+    hereFactsChanged();
+    // cambios del BGS, o tus propios portanaves, bartenders y señales (sin EDMC)
+    if ((r && r.items.length) || (live.version !== v0 && ['Docked', 'Location', 'CarrierJump', 'FCMaterials', 'FSSSignalDiscovered'].includes(e.event))) pushLive();
+  });
   liveSaveTimer = setInterval(liveSave, 5 * 60000); // cada 5 min (y al cerrar)
   for (const n of eddnWatchList()) if (!live.bgs[n.toLowerCase()] || !live.bgs[n.toLowerCase()].snap) seedWatched(n);
   engine.start();
@@ -1024,12 +1133,20 @@ app.whenReady().then(() => {
     if (S && S.ppState) engine.addRemoteControl({ timestamp: S.at, StarSystem: W.name, ControllingPower: S.power, Powers: S.powers, PowerplayState: S.ppState, PowerplayStateControlProgress: S.progress, PowerplayStateReinforcement: S.reinf, PowerplayStateUndermining: S.underm }, S.src);
   }
   if (process.env.ED_BUBBLE_OFFLINE !== '1') eddnApply();
+  // El renderer no muestra errores de estas listas: al llegar al límite se avisa con un cuadro y no se guarda nada
+  const LIST_MAX = 30;
+  const listFull = (what) => {
+    dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'info', title: 'ED BUBBLE', message: `Ya sigues ${LIST_MAX} ${what}, el máximo.`, detail: 'Quita alguno de la lista para añadir otro.', buttons: ['Aceptar'] }).catch(() => {});
+  };
   handle('ed:eddn-watch', (_e, name, on) => {
     const n = String(name || '').trim().slice(0, 120);
     if (!n) return eddnWatchList();
     const list = eddnWatchList().filter((x) => x.toLowerCase() !== n.toLowerCase());
-    if (on) list.push(n);
-    settings.eddnWatch = list.slice(0, 30);
+    if (on) {
+      if (list.length >= LIST_MAX) { listFull('sistemas vigilados'); return eddnWatchList(); }
+      list.push(n);
+    }
+    settings.eddnWatch = list;
     saveSettings();
     live.setWatch(settings.eddnWatch);
     if (on) seedWatched(n);
@@ -1041,8 +1158,11 @@ app.whenReady().then(() => {
     const cs = String(callsign || '').trim().toUpperCase();
     if (!/^[A-Z0-9]{3}-[A-Z0-9]{3}$/.test(cs)) return settings.eddnCarriers || [];
     const list = (settings.eddnCarriers || []).filter((x) => x !== cs);
-    if (on) list.push(cs);
-    settings.eddnCarriers = list.slice(0, 30);
+    if (on) {
+      if (list.length >= LIST_MAX) { listFull('portanaves'); return settings.eddnCarriers || []; }
+      list.push(cs);
+    }
+    settings.eddnCarriers = list;
     saveSettings();
     live.x.setFollow(settings.eddnCarriers);
     liveCache.key = null; pushLive();
@@ -1053,8 +1173,11 @@ app.whenReady().then(() => {
   loadControls();
   keys.on('warning', (m) => console.warn('[teclas]', m));
   keys.start();
-  handle('ed:web-info', () => webInfo());
-  handle('ed:web-newpin', () => { delete settings.webPin; webPin(); for (const c of web ? [...web.clients] : []) web.drop(c); broadcast('ed:web', webInfo()); return webInfo(); });
+  handle('ed:web-info', (e) => webInfo(e));
+  // Elegir con qué dirección se genera el QR (solo desde la ventana del PC; la tablet no puede)
+  handle('ed:web-qr-url', (e, url) => { if (web && web.urls().includes(url)) webQrUrl = url; return webInfo(); });
+  // Nuevo PIN (8 cifras) = cerrar la sesión de todas las tablets: se revocan todos los tokens y se las desconecta
+  handle('ed:web-newpin', () => { delete settings.webPin; webPin(); getWebSessions().revokeAll(); for (const c of web ? [...web.clients] : []) web.drop(c); logLine('[tablet] PIN nuevo: sesiones de las tablets cerradas'); broadcastWeb(); return webInfo(); });
   ipcMain.on('ed:log', (_e, msg) => { console.warn('[ventana]', msg); logLine(`[ventana] ${msg}`); });
   handle('ed:controls', () => controlsInfo());
   handle('ed:run', async (_e, id) => {
@@ -1105,28 +1228,27 @@ app.whenReady().then(() => {
     fs.writeFileSync(path.join(ICON_DIR, f), r.toPNG());
     return f;
   };
-  const cleanLink = (x) => {
-    const kind = x && x.kind === 'file' ? 'file' : 'url';
-    let target = String((x && x.target) || '').trim().slice(0, 500);
-    if (kind === 'url' && target && !/^https?:\/\//i.test(target)) target = `https://${target}`;
-    return { id: String((x && x.id) || Date.now().toString(36)).replace(/[^a-z0-9]/gi, '').slice(0, 24), name: String((x && x.name) || '').trim().slice(0, 40), kind, target, icon: x && x.icon ? path.basename(String(x.icon)) : null };
-  };
+  const linkLib = require('../core/links');
   handle('ed:links', () => readLinks().map((l) => ({ ...l, iconData: iconData(l.icon) })));
-  handle('ed:link-save', (_e, link) => {
-    const l = cleanLink(link);
-    if (!l.target) return { ok: false, error: 'Falta la dirección o el programa' };
-    const list = readLinks(); const i = list.findIndex((x) => x.id === l.id);
+  // Desde la tablet (e.web) solo se guardan accesos web http/https: nunca programas ni archivos (ver core/links.js)
+  handle('ed:link-save', (e, link) => {
+    const list = readLinks();
+    const r = linkLib.planSave(link, list, { web: !!(e && e.web) });
+    if (!r.ok) { if (e && e.web) logLine(`[accesos] tablet ${e.ip || ''}: guardado rechazado (${r.error})`); return r; }
+    const l = r.link; const i = list.findIndex((x) => x.id === l.id);
     if (i >= 0) list[i] = l; else list.push(l);
     writeLinks(list);
     return { ok: true, id: l.id };
   });
   handle('ed:link-delete', (_e, id) => {
+    id = linkLib.cleanId(id);
     const list = readLinks(); const l = list.find((x) => x.id === id);
     if (l && l.icon) { try { fs.unlinkSync(path.join(ICON_DIR, path.basename(l.icon))); } catch (e) { /* ya no está */ } }
     writeLinks(list.filter((x) => x.id !== id));
     return true;
   });
   handle('ed:link-move', (_e, id, d) => {
+    id = linkLib.cleanId(id);
     const list = readLinks(); const i = list.findIndex((x) => x.id === id); const j = i + (d > 0 ? 1 : -1);
     if (i < 0 || j < 0 || j >= list.length) return false;
     [list[i], list[j]] = [list[j], list[i]]; writeLinks(list); return true;
@@ -1162,7 +1284,7 @@ app.whenReady().then(() => {
   });
   handle('ed:system', async (_e, name) => {
     const here = last && last.state.location.system;
-    try { return { ok: true, system: await spansh.system(String(name || '').slice(0, 120), here || undefined) }; } catch (e) { return { ok: false, error: e.message }; }
+    try { return { ok: true, system: withFacts(await spansh.system(String(name || '').slice(0, 120), here || undefined)) }; } catch (e) { return { ok: false, error: e.message }; }
   });
   handle('ed:markets', async (_e, q) => {
     const here = last && last.state.location.system;
@@ -1270,8 +1392,10 @@ app.whenReady().then(() => {
   const readBuilds = () => { try { const b = JSON.parse(fs.readFileSync(BUILDS_FILE, 'utf8')); return Array.isArray(b) ? b : []; } catch (e) { return []; } };
   const writeBuilds = (b) => { try { fs.writeFileSync(BUILDS_FILE, JSON.stringify(b)); } catch (e) { logLine(`[builds] no se pudo guardar: ${e.message}`); } };
   handle('ed:builds', () => readBuilds());
-  handle('ed:build-import', async () => {
+  handle('ed:build-import', async (e) => {
     const text = String((await clipboard.readText()) || '').slice(0, 2000000);
+    // Desde la tablet solo se importa si lo copiado en el PC parece una build válida; si no, un error neutro (sin contenido)
+    if (e && e.web && !builds.looksLikeBuild(text)) return { ok: false, error: 'En el portapapeles del PC no hay una build válida. Copia en el PC el texto SLEF (EDSY o Coriolis: Export › SLEF) o el enlace de la build y vuelve a pulsar.' };
     try {
       const b = builds.parse(text);
       const st = engine.snapshot().state;
@@ -1311,7 +1435,7 @@ app.whenReady().then(() => {
     for (const [k, m] of Object.entries(b.MATS)) { const x = M[k] || byEn[String(m.name).toLowerCase()]; mats[k] = x ? { ...m, es: x.es, max: x.max } : m; }
     return { mats, blueprints: b.BLUEPRINTS, specials: b.SPECIALS, modules: b.MODULE_RECIPES };
   });
-  handle('ed:here', () => hereInfo);
+  handle('ed:here', () => hereView());
   // Minería (Skull Mining)
   handle('ed:skull', () => { skullRead(); return skullInfo(); });
   handle('ed:skull-connect', () => {
@@ -1336,7 +1460,12 @@ app.whenReady().then(() => {
   // Coordenadas de destino en un planeta (se guardan entre sesiones)
   const TARGET_FILE = path.join(app.getPath('userData'), 'surface-target.json');
   try { engine.setSurfaceTarget(JSON.parse(fs.readFileSync(TARGET_FILE, 'utf8'))); } catch (e) { /* sin destino guardado */ }
-  handle('ed:clipboard-read', async () => String((await clipboard.readText()) || '').slice(0, 200));
+  // Desde la tablet solo se entrega el portapapeles del PC si es una coordenada (nunca texto arbitrario: podría ser una contraseña)
+  handle('ed:clipboard-read', async (e) => {
+    const text = String((await clipboard.readText()) || '');
+    if (e && e.web) return geo.coordsOnly(text) || '';
+    return text.slice(0, 200);
+  });
   handle('ed:target-set', (_e, text) => {
     const c = geo.parseCoords(String(text || '').slice(0, 200));
     if (!c) return { ok: false, error: 'No entiendo esas coordenadas. Ejemplo: 12.345, -67.89' };

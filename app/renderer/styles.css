@@ -541,6 +541,9 @@ body[data-skin="nave"] .has-orb { position: relative; }
 body[data-skin="nave"] .planet-orb { display: block; position: absolute; top: 34px; right: 20px; width: 70px; height: 70px; border-radius: 50%; z-index: 1; pointer-events: none;
   background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--pc) 70%, #fff) 0, var(--pc) 38%, color-mix(in srgb, var(--pc) 35%, #000) 72%, #02070c 100%);
   box-shadow: 0 0 14px rgba(57,213,255,.45), inset -10px -8px 16px rgba(0,0,0,.55); }
+/* el planeta de verdad (canvas de app.js) sustituye al horizonte genérico */
+body[data-skin="nave"] .orb-bg .orb-planet { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: .92; }
+body[data-skin="nave"] .orb-bg:has(.orb-planet)::before, body[data-skin="nave"] .orb-bg:has(.orb-planet)::after { display: none; }
 @media (prefers-reduced-motion: reduce) { body[data-skin="nave"] :is(.cmp-spin, .cmp-sweep) { animation: none; } }
 
 /* planetas por tipo (aspecto aproximado; la wiki solo describe bien los gigantes gaseosos) */
@@ -552,3 +555,20 @@ body[data-skin="nave"] .planet-orb.water { background: var(--sh), repeating-line
 body[data-skin="nave"] .planet-orb.earth { background: var(--sh), repeating-linear-gradient(-18deg, rgba(255,255,255,.16) 0 2px, transparent 2px 12px), radial-gradient(circle at 40% 46%, #3f8f4a 0 17%, transparent 18%), radial-gradient(circle at 66% 62%, #4a9a55 0 13%, transparent 14%), radial-gradient(circle at 28% 70%, #6a8f3f 0 8%, transparent 9%), radial-gradient(circle at 36% 30%, #5fa0e0, var(--pc) 55%, #123a68); }
 body[data-skin="nave"] .planet-orb.gas { background: var(--sh), repeating-linear-gradient(-10deg, color-mix(in srgb, var(--pc) 65%, #fff) 0 5px, var(--pc) 5px 11px, color-mix(in srgb, var(--pc) 60%, #000) 11px 15px, var(--pc) 15px 19px); }
 body[data-skin="nave"] .planet-orb.hot { box-shadow: 0 0 16px rgba(255,90,40,.6), inset -10px -8px 16px rgba(0,0,0,.45); }
+
+/* «Solicitar atraque» a distancia de atraque: se inclina a un lado y a otro cada poco para llamar la atención */
+@keyframes edb-tilt {
+  0%, 62%, 100% { transform: rotate(0deg) scale(1); }
+  66% { transform: rotate(-4deg) scale(1.04); }
+  72% { transform: rotate(4deg) scale(1.04); }
+  78% { transform: rotate(-3deg) scale(1.03); }
+  84% { transform: rotate(2deg) scale(1.02); }
+  90% { transform: rotate(0deg) scale(1); }
+}
+.act.in-range { animation: edb-tilt 1.8s ease-in-out infinite; transform-origin: 50% 60%; }
+@media (prefers-reduced-motion: reduce) { .act.in-range { animation: none; } }
+
+/* Puesto orbital: las líneas amarillas suben por las paredes del holograma de la plataforma, como en el juego */
+@keyframes edb-padflow { from { transform: translateY(0); } to { transform: translateY(-22px); } }
+.pad-flow-svg .pad-flow { animation: edb-padflow 1.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .pad-flow-svg .pad-flow { animation: none; } }
