@@ -6,3 +6,8 @@ tools/svcl.exe
 
 app/node_modules/
 app/dist/
+
+node_modules/
+backup-pre-*/
+git-sync/
+*.bak*
