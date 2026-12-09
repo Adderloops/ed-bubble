@@ -1,0 +1,37 @@
+/* ======================================================================
+   MODO VERTICAL (html.portrait): escenario de 1080 px de ancho y alto según la ventana.
+   Se activa solo si la ventana es más alta que ancha, o a mano en Ajustes › Pantalla › Orientación.
+   Sirve para todas las skins: usa las variables de color de cada una. Para quitarlo: borrar su <link> de index.html.
+   ====================================================================== */
+html.portrait .hdr { height: auto; flex-wrap: wrap; row-gap: 8px; padding: 10px 16px; gap: 14px; }
+html.portrait .hdr-title { width: auto; flex: 1; min-width: 0; }
+html.portrait .hdr-alerts { order: 5; flex: 1 0 100%; }
+html.portrait .hdr-lamps { display: none; }
+html.portrait .body { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); }
+
+/* menú: barra de grupos + desplegable */
+html.portrait .rail { display: block; position: relative; z-index: 20; padding: 8px 10px; overflow: visible; clip-path: none !important; }
+html.portrait .rbar { display: grid; grid-template-columns: .8fr 1fr 1fr 1fr 1fr; gap: 6px; }
+html.portrait .rbar .nv { height: 54px; min-height: 54px; padding: 0 6px; flex: none; justify-content: center; text-align: center; font-size: 15px; letter-spacing: .1em; }
+html.portrait .rbar .nv .nv-ic { display: none; }
+html.portrait .rbar .nv .nv-lb { flex: 1; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; overflow: hidden; }
+html.portrait .rbar .nv.cur .nv-lb small { font-size: 10px; letter-spacing: .2em; opacity: .75; font-weight: 600; }
+html.portrait .rbar .nv.cur .nv-lb b { font-size: 18px; letter-spacing: .08em; color: #fff; text-shadow: 0 0 10px color-mix(in srgb, var(--cyan) 70%, transparent); }
+html.portrait .rbar .nv .pin { position: absolute; right: 7px; top: 6px; }
+html.portrait .rbar .nv.open { transform: translateY(2px); }
+html.portrait .rdrop { position: absolute; left: 10px; right: 10px; top: calc(100% - 2px); z-index: 30; padding: 10px; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px;
+  border: 1.5px solid var(--line2); background: linear-gradient(180deg, var(--pn1), var(--pn2)); box-shadow: 0 18px 40px rgba(0,0,0,.6), 0 0 0 3px rgba(0,0,0,.45); }
+html.portrait .rdrop .nv { flex: none; width: auto; min-height: 50px; }
+html.portrait .rdrop .foot { grid-column: 1 / -1; margin-top: 2px; }
+
+/* pantalla: columnas apiladas y desplazamiento */
+html.portrait .screen { display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+html.portrait .screen > * { flex: none; }
+html.portrait .screen > div[style*="grid-template-columns"] { grid-template-columns: minmax(0,1fr) !important; height: auto !important; }
+html.portrait .screen > div[style*="grid-template-columns"] > div { height: auto !important; }
+html.portrait .vuelo-hero { grid-template-columns: minmax(0,1fr) 200px !important; }
+html.portrait .vuelo-hero > .in { grid-column: 1 / -1; }
+
+/* filas cabecera con título + botones: que los botones bajen en vez de salirse */
+html.portrait .screen .pn > div[style*="justify-content:space-between"][style*="display:flex"] { flex-wrap: wrap; }
+html.portrait .screen .pn > div[style*="justify-content:space-between"] > span[style*="display:flex;gap"] { flex-wrap: wrap; }

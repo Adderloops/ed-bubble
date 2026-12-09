@@ -127,6 +127,7 @@ button { font: inherit; }
 .mat:hover { border-color: var(--cyan); }
 .mkrow { display: grid; grid-template-columns: 46px minmax(0,1fr) 112px; align-items: center; gap: 8px; height: 66px; min-width: 0; padding: 0 10px 0 4px; background: var(--inner); border: 1px solid var(--inline); border-radius: 2px; cursor: pointer; color: inherit; font: inherit; }
 .mkrow:hover { border-color: var(--cyan); }
+.mkrow.mkls { grid-template-columns: 46px minmax(0,1fr) 84px 96px; }
 .mkrow.on { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber) inset; }
 
 /* Estación */
@@ -1158,3 +1159,7 @@ body[data-skin="nave"][data-tint="elite"] { --cq2: #8fa6bd; }
 .pf-scan{opacity:.5;animation:pf-scan 2.8s linear infinite}@keyframes pf-scan{from{transform:translateY(0)}to{transform:translateY(92px)}}
 @keyframes pf-bob{50%{transform:translate(0px,-6px)}}
 
+
+/* Ajustes: si una columna no cabe en la ventana, hace scroll en vez de cortar las tarjetas */
+.set-col { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--amber, #f28c28) transparent; }
+.set-col > .card:not([style*="flex:1"]) { flex-shrink: 0; }

@@ -1,0 +1,178 @@
+/* ======================================================================
+   SCIFY FX · capa visual extra para las skins Scify (id `nave`, todas las variantes)
+   2026-12-06. Archivo APARTE (se carga después de styles.css) para no pisar
+   los cambios de otros agentes. Para quitarlo: borrar la línea <link> de index.html.
+
+   Reglas de rendimiento:
+   - Solo animan `transform` y `opacity` (compositor, sin repintar).
+   - Ninguna animación depende de JS ni de redibujados.
+   - Los efectos de ratón (hover) cuestan 0 en reposo.
+   - Todo cae a estático con prefers-reduced-motion.
+   - Colores solo con var(--cyan) / var(--nv-hi): valen para las 9 variantes sin regenerar.
+   ====================================================================== */
+
+/* ---- Tipografía (se mantienen Rajdhani / Exo 2 / Share Tech Mono; cabeceras con más carácter) ---- */
+/* --fx-sc: factor equilibrado (ancho y altura) para títulos de tarjeta, grupos y reloj; --fx-fit: factor por ancho para el título grande de Modo de vuelo.
+   Fuente de títulos elegida en Ajustes (body[data-sfont], ver SKIN_FONTS en app.js; archivos en renderer/fonts) */
+body[data-skin="nave"] { --fx-head: Rajdhani, sans-serif; --fx-ls: .16em; --fx-sc: 1; --fx-fit: 1; }
+body[data-skin="nave"][data-sfont="orbitron"] { --fx-head: 'Orbitron', Rajdhani, sans-serif; --fx-ls: .05em; --fx-sc: 0.77; --fx-fit: 0.74; }
+body[data-skin="nave"][data-sfont="saira-condensed"] { --fx-head: 'Saira Condensed', Rajdhani, sans-serif; --fx-ls: .1em; --fx-sc: 1.03; --fx-fit: 1.1; }
+body[data-skin="nave"][data-sfont="michroma"] { --fx-head: 'Michroma', Rajdhani, sans-serif; --fx-ls: .05em; --fx-sc: 0.68; --fx-fit: 0.6; }
+body[data-skin="nave"][data-sfont="audiowide"] { --fx-head: 'Audiowide', Rajdhani, sans-serif; --fx-ls: .05em; --fx-sc: 0.79; --fx-fit: 0.75; }
+body[data-skin="nave"][data-sfont="oxanium"] { --fx-head: 'Oxanium', Rajdhani, sans-serif; --fx-ls: .1em; --fx-sc: 0.88; --fx-fit: 0.85; }
+body[data-skin="nave"][data-sfont="chakra-petch"] { --fx-head: 'Chakra Petch', Rajdhani, sans-serif; --fx-ls: .1em; --fx-sc: 0.87; --fx-fit: 0.83; }
+body[data-skin="nave"][data-sfont="quantico"] { --fx-head: 'Quantico', Rajdhani, sans-serif; --fx-ls: .1em; --fx-sc: 0.87; --fx-fit: 0.84; }
+body[data-skin="nave"][data-sfont="electrolize"] { --fx-head: 'Electrolize', Rajdhani, sans-serif; --fx-ls: .1em; --fx-sc: 0.86; --fx-fit: 0.82; }
+body[data-skin="nave"][data-sfont="aldrich"] { --fx-head: 'Aldrich', Rajdhani, sans-serif; --fx-ls: .1em; --fx-sc: 0.83; --fx-fit: 0.77; }
+body[data-skin="nave"][data-sfont="goldman"] { --fx-head: 'Goldman', Rajdhani, sans-serif; --fx-ls: .1em; --fx-sc: 0.86; --fx-fit: 0.7; }
+body[data-skin="nave"][data-sfont="tomorrow"] { --fx-head: 'Tomorrow', Rajdhani, sans-serif; --fx-ls: .1em; --fx-sc: 0.81; --fx-fit: 0.77; }
+body[data-skin="nave"][data-sfont="turret-road"] { --fx-head: 'Turret Road', Rajdhani, sans-serif; --fx-ls: .1em; --fx-sc: 0.87; --fx-fit: 0.86; }
+body[data-skin="nave"][data-sfont="jura"] { --fx-head: 'Jura', Rajdhani, sans-serif; --fx-ls: .1em; --fx-sc: 0.9; --fx-fit: 0.82; }
+body[data-skin="nave"][data-sfont="bai-jamjuree"] { --fx-head: 'Bai Jamjuree', Rajdhani, sans-serif; --fx-ls: .1em; --fx-sc: 0.86; --fx-fit: 0.82; }
+body[data-skin="nave"][data-sfont="russo-one"] { --fx-head: 'Russo One', Rajdhani, sans-serif; --fx-ls: .1em; --fx-sc: 0.84; --fx-fit: 0.8; }
+body[data-skin="nave"][data-sfont="syncopate"] { --fx-head: 'Syncopate', Rajdhani, sans-serif; --fx-ls: .05em; --fx-sc: 0.75; --fx-fit: 0.65; }
+
+body[data-skin="nave"] .ti { font-family: var(--fx-head); font-weight: 700; letter-spacing: var(--fx-ls); zoom: var(--fx-sc); }
+body[data-skin="nave"] .num, body[data-skin="nave"] .hdr-clock { font-variant-numeric: tabular-nums; }
+body[data-skin="nave"] .hdr-clock { font-family: var(--fx-head); letter-spacing: var(--fx-ls); zoom: var(--fx-sc); }
+body[data-skin="nave"] .gp { font-family: var(--fx-head); letter-spacing: var(--fx-ls); zoom: var(--fx-sc); }
+
+/* ---- Ambiente: rejilla de barrido lento (UN solo elemento, transform) ---- */
+body[data-skin="nave"] #stage::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 140px; z-index: 0; pointer-events: none;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--cyan) 7%, transparent) 60%, color-mix(in srgb, var(--cyan) 14%, transparent) 96%, transparent);
+  will-change: transform; animation: fx-scan 11s linear infinite; }
+@keyframes fx-scan { from { transform: translateY(-140px); } to { transform: translateY(1080px); } }
+/* líneas de pantalla muy tenues, estáticas */
+body[data-skin="nave"] #stage::after { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .5;
+  background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--cyan) 4%, transparent) 0 1px, transparent 1px 4px); }
+
+/* ---- Paneles: destello que recorre el borde superior (compositor) ---- */
+body[data-skin="nave"] .pn::before { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 2px; z-index: 2; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent 0 42%, var(--nv-hi) 50%, transparent 58% 100%);
+  animation: fx-edge 9s ease-in-out infinite; }
+@keyframes fx-edge { 0%, 70% { transform: translateX(-100%); opacity: 0; } 74% { opacity: .9; } 96% { opacity: .9; } 100% { transform: translateX(100%); opacity: 0; } }
+/* escalonado para que no destellen todos a la vez */
+body[data-skin="nave"] .screen .pn:nth-child(2n)::before { animation-delay: -3s; }
+body[data-skin="nave"] .screen .pn:nth-child(3n)::before { animation-delay: -6s; }
+body[data-skin="nave"] .screen .pn:nth-child(5n)::before { animation-delay: -1.5s; animation-duration: 11s; }
+
+/* ---- Títulos de tarjeta: marcador de rombo con latido suave ---- */
+body[data-skin="nave"] .pn > .ti::before, body[data-skin="nave"] .pn > div > .ti:first-child::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 9px; vertical-align: 1px;
+  background: var(--nv-hi); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); animation: fx-diamond 2.8s ease-in-out infinite; }
+@keyframes fx-diamond { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.7); } }
+
+/* ---- Indicadores encendidos: latido ---- */
+body[data-skin="nave"] .dot.on { animation: fx-lamp 2.4s ease-in-out infinite; }
+@keyframes fx-lamp { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+/* ---- Botones: respuesta al ratón (coste cero en reposo) ---- */
+body[data-skin="nave"] :is(.bt, .nav-btn, .tab, .nv, .set-row, .disp, .kf, .pg, .act, .chip, .pick) { transition: filter .14s ease, transform .08s ease, border-color .14s ease; }
+body[data-skin="nave"] :is(.bt, .nav-btn, .tab, .set-row, .disp, .kf, .pg, .pick):hover:not(:disabled) { filter: brightness(1.22) drop-shadow(0 0 6px color-mix(in srgb, var(--cyan) 55%, transparent)); border-color: var(--nv-hi); }
+body[data-skin="nave"] .act:not(:disabled):hover { filter: brightness(1.15) drop-shadow(0 0 8px color-mix(in srgb, var(--cyan) 50%, transparent)); }
+body[data-skin="nave"] .nv:hover:not(:disabled) { filter: brightness(1.15); }
+body[data-skin="nave"] .nv .nv-lb { transition: transform .16s ease; }
+body[data-skin="nave"] .nv:hover:not(:disabled) .nv-lb { transform: translateX(3px); }
+body[data-skin="nave"] .nv:hover:not(:disabled) .nv-ic { color: #fff; }
+
+/* destello diagonal al pasar por encima de las acciones y botones principales (solo en hover) */
+body[data-skin="nave"] :is(.act, .bt, .nav-btn) { position: relative; overflow: hidden; }
+body[data-skin="nave"] :is(.act, .bt, .nav-btn)::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; z-index: 1; pointer-events: none; opacity: 0; transform: translateX(-130%) skewX(-24deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.34), transparent); }
+body[data-skin="nave"] :is(.act, .bt, .nav-btn):hover:not(:disabled)::before { animation: fx-shine .55s ease-out 1; }
+@keyframes fx-shine { 0% { transform: translateX(-130%) skewX(-24deg); opacity: 1; } 100% { transform: translateX(330%) skewX(-24deg); opacity: 0; } }
+
+/* ---- Menú lateral: barra luminosa en la sección activa ---- */
+body[data-skin="nave"] .nv.on::before { content: ''; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; z-index: 1; pointer-events: none; background: var(--nv-hi);
+  box-shadow: 0 0 8px var(--nv-hi); animation: fx-lamp 1.9s ease-in-out infinite; }
+
+/* ---- Interruptores hexagonales encendidos: halo que respira (opacity en un pseudo) ---- */
+body[data-skin="nave"] .ctl.on .hxw::after { content: ''; position: absolute; left: -6px; top: -4px; width: 78px; height: 70px; z-index: -1; pointer-events: none;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); background: color-mix(in srgb, var(--cyan) 35%, transparent); animation: fx-halo 2.6s ease-in-out infinite; }
+@keyframes fx-halo { 0%, 100% { opacity: .15; } 50% { opacity: .8; } }
+
+/* ---- Estaciones: la barra lateral parpadea suave al pasar el ratón ---- */
+body[data-skin="nave"] .st-row { transition: filter .14s ease; }
+body[data-skin="nave"] .st-row:hover { filter: brightness(1.2); }
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-skin="nave"] #stage::before, body[data-skin="nave"] .pn::before, body[data-skin="nave"] .pn > .ti::before, body[data-skin="nave"] .pn > div > .ti:first-child::before,
+  body[data-skin="nave"] .dot.on, body[data-skin="nave"] .nv.on::before, body[data-skin="nave"] .ctl.on .hxw::after { animation: none; }
+  body[data-skin="nave"] :is(.act, .bt, .nav-btn):hover::before { animation: none; }
+}
+
+/* ---- Tablet / APK (html.web): sin los efectos de fondo, que son los que más cuestan en un WebView de tablet.
+   Se mantienen los de ratón/pulsación, la fuente y los latidos ligeros. Para probarlos en la tablet, borrar este bloque. ---- */
+html.web body[data-skin="nave"] #stage::before, html.web body[data-skin="nave"] #stage::after,
+html.web body[data-skin="nave"] .pn::before { display: none; animation: none; }
+
+/* ---- Modo de vuelo: el título se ajusta al hueco (las fuentes anchas lo metían bajo el render de la nave) ---- */
+body[data-skin="nave"] .vuelo-hero > div:first-child { container-type: inline-size; }
+body[data-skin="nave"] .vuelo-hero .title { zoom: 1; font-size: min(calc(48px * var(--fx-fit, 1)), 12.5cqw); }
+
+/* ======================================================================
+   FORMA DE LOS BOTONES (ajuste `skinBtn` → body[data-sbtn]): «actual» no cambia nada.
+   Colores con var(--cyan) / var(--nv-hi): valen para las 9 variantes de Scify.
+   ====================================================================== */
+/* --- Píldora luminosa --- */
+body[data-skin="nave"][data-sbtn="pildora"] .act:not(:disabled) { clip-path: none; border-radius: 999px; border: 1px solid var(--nv-hi); border-bottom-width: 1px; color: #02161f; text-shadow: none;
+  background: linear-gradient(180deg, var(--cyan), color-mix(in srgb, var(--cyan) 55%, #000)); box-shadow: 0 0 14px color-mix(in srgb, var(--cyan) 55%, transparent); }
+body[data-skin="nave"][data-sbtn="pildora"] .act:not(:disabled):active { transform: translateY(2px); color: #02161f; box-shadow: 0 0 6px color-mix(in srgb, var(--cyan) 40%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--cyan) 70%, #000), color-mix(in srgb, var(--cyan) 40%, #000)); }
+body[data-skin="nave"][data-sbtn="pildora"] .act.armed { background: var(--yellow); border-color: var(--yellow); }
+body[data-skin="nave"][data-sbtn="pildora"] :is(.tab, .bt, .nav-btn, .pg) { border-radius: 999px; border: 1px solid color-mix(in srgb, var(--cyan) 60%, transparent); border-bottom-width: 1px; box-shadow: none;
+  background: color-mix(in srgb, var(--cyan) 10%, #05121c); }
+body[data-skin="nave"][data-sbtn="pildora"] :is(.tab, .bt, .nav-btn, .pg):active:not(:disabled) { transform: none; background: color-mix(in srgb, var(--cyan) 28%, #05121c); }
+body[data-skin="nave"][data-sbtn="pildora"] :is(.tab.on, .bt.on, .nav-btn.on) { transform: none; border-bottom-width: 1px; color: #02161f; border-color: var(--nv-hi);
+  background: var(--cyan); box-shadow: 0 0 12px color-mix(in srgb, var(--cyan) 60%, transparent); }
+body[data-skin="nave"][data-sbtn="pildora"] :is(.set-row, .disp, .kf, .pick) { border-radius: 14px; border-bottom-width: 1px; box-shadow: none; }
+body[data-skin="nave"][data-sbtn="pildora"] :is(.disp.on, .kf.on, .pick.on) { transform: none; }
+
+/* --- Escalón fino --- */
+body[data-skin="nave"][data-sbtn="escalon"] .act:not(:disabled) { border: 0; border-top: 2px solid var(--nv-hi); text-shadow: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cyan) 55%, #000), color-mix(in srgb, var(--cyan) 18%, #000));
+  clip-path: polygon(0 0, 40% 0, calc(40% + 10px) 8px, 100% 8px, 100% 100%, 18px 100%, 0 calc(100% - 18px)); }
+body[data-skin="nave"][data-sbtn="escalon"] .act:not(:disabled):active { transform: translateY(2px); border-bottom-width: 0; color: var(--nv-hi); background: color-mix(in srgb, var(--cyan) 14%, #000); }
+body[data-skin="nave"][data-sbtn="escalon"] .act.armed { background: var(--yellow); border-top-color: var(--yellow); }
+body[data-skin="nave"][data-sbtn="escalon"] :is(.tab, .bt, .nav-btn, .pg) { border: 0; border-top: 2px solid var(--cyan); box-shadow: none;
+  background: color-mix(in srgb, var(--cyan) 12%, #05121c);
+  clip-path: polygon(0 0, 70% 0, calc(70% + 8px) 6px, 100% 6px, 100% 100%, 0 100%); }
+body[data-skin="nave"][data-sbtn="escalon"] :is(.tab, .bt, .nav-btn, .pg):active:not(:disabled) { transform: none; background: color-mix(in srgb, var(--cyan) 26%, #05121c); }
+body[data-skin="nave"][data-sbtn="escalon"] :is(.tab.on, .bt.on, .nav-btn.on) { transform: none; color: #fff; border-top-color: var(--nv-hi);
+  background: color-mix(in srgb, var(--cyan) 32%, #05121c); }
+
+/* --- Estado e información siguiendo la forma de botón (indicadores .chip, cajas .stat/.in, filas de estación) --- */
+body[data-skin="nave"][data-sbtn="pildora"] .chip { border-radius: 999px; padding: 0 12px; border-color: color-mix(in srgb, var(--cyan) 45%, transparent); background: color-mix(in srgb, var(--cyan) 7%, #05121c); }
+body[data-skin="nave"][data-sbtn="pildora"] .chip .dot { width: 8px; height: 8px; border-radius: 50%; }
+body[data-skin="nave"][data-sbtn="pildora"] .chip.on { background: color-mix(in srgb, var(--cyan) 30%, #05121c); border-color: var(--nv-hi); box-shadow: 0 0 10px color-mix(in srgb, var(--cyan) 45%, transparent); }
+body[data-skin="nave"][data-sbtn="pildora"] :is(.stat, .in) { border-radius: 14px; }
+body[data-skin="nave"][data-sbtn="pildora"] .stat::before, body[data-skin="nave"][data-sbtn="pildora"] .stat::after { display: none; }
+body[data-skin="nave"][data-sbtn="pildora"] .in.accent { border-left-width: 1px !important; border-left-color: var(--cyan) !important; }
+body[data-skin="nave"][data-sbtn="pildora"] .st-row { border-radius: 14px; clip-path: none; }
+body[data-skin="nave"][data-sbtn="escalon"] .chip { border-width: 0; border-top: 2px solid color-mix(in srgb, var(--cyan) 55%, transparent); background: color-mix(in srgb, var(--cyan) 9%, #05121c);
+  clip-path: polygon(0 0, 70% 0, calc(70% + 8px) 5px, 100% 5px, 100% 100%, 0 100%); }
+body[data-skin="nave"][data-sbtn="escalon"] .chip.on { border-top-color: var(--nv-hi); background: color-mix(in srgb, var(--cyan) 32%, #05121c); }
+body[data-skin="nave"][data-sbtn="escalon"] :is(.stat, .in) { border-width: 0; border-top: 2px solid color-mix(in srgb, var(--cyan) 55%, transparent);
+  clip-path: polygon(0 0, 45% 0, calc(45% + 10px) 6px, 100% 6px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
+body[data-skin="nave"][data-sbtn="escalon"] .stat::before, body[data-skin="nave"][data-sbtn="escalon"] .stat::after { display: none; }
+body[data-skin="nave"][data-sbtn="escalon"] .in.accent { border-left-width: 0 !important; }
+
+/* ---- Interruptores (Scify): hexágono +30 %, etiqueta grande, iconos nuevos y micro-animación al encender ---- */
+body[data-skin="nave"] .vuelo-estado .ctl { height: 124px; gap: 8px; font-size: calc(18px * var(--fx-fit, 1)); letter-spacing: .06em; }
+body[data-skin="nave"] .vuelo-estado .ctl .hxw { zoom: 1.3; }
+body[data-skin="nave"] .ctl .hxi svg { width: 30px; height: 30px; }
+body[data-skin="nave"] .vuelo-estado .ctl .hxi svg { width: 40px; height: 40px; }
+body[data-skin="nave"] .ctl .hxi .s2 { opacity: .5; }
+body[data-skin="nave"] .ctl .hxi [class~="ac"] { fill: currentColor; }
+body[data-skin="nave"] .ctl .hxi path[class~="ac"] { fill: none; }
+body[data-skin="nave"] .ctl.on .hxi svg g { transform-box: fill-box; transform-origin: center; }
+@keyframes fx-ic-spin { to { transform: rotate(360deg); } }
+@keyframes fx-ic-leg { 0%, 100% { transform: scaleY(.9); } 50% { transform: scaleY(1); } }
+@keyframes fx-ic-beam { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes fx-ic-drop { 0% { transform: translateY(-2px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(3px); opacity: 0; } }
+@keyframes fx-ic-scan { 0%, 100% { transform: translateY(-3.5px); } 50% { transform: translateY(3.5px); } }
+body[data-skin="nave"] .ctl.on .hxi .rot { animation: fx-ic-spin 9s linear infinite; }
+body[data-skin="nave"] .ctl.on .hxi .lg { transform-origin: 50% 0; animation: fx-ic-leg 1.8s ease-in-out infinite; }
+body[data-skin="nave"] .ctl.on .hxi .bm { animation: fx-ic-beam 1.8s ease-in-out infinite; }
+body[data-skin="nave"] .ctl.on .hxi .dr { animation: fx-ic-drop 1.6s ease-in infinite; }
+body[data-skin="nave"] .ctl.on .hxi .sc { animation: fx-ic-scan 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { body[data-skin="nave"] .ctl.on .hxi g { animation: none !important; } }
+html.web body[data-skin="nave"] .ctl.on .hxi g { animation: none !important; }

@@ -15,7 +15,7 @@ const asyncTests = [];
 function testAsync(name, fn) { asyncTests.push([name, fn]); }
 const ev = (event, extra = {}) => ({ timestamp: '2026-11-22T14:00:00Z', event, ...extra });
 const statusRaw = (flags, extra = {}) => ({ Flags: flags, Flags2: 0, Pips: [4, 4, 4], Fuel: { FuelMain: 10, FuelReservoir: 0.5 }, Cargo: 0, LegalState: 'Clean', ...extra });
-function decoded(raw) { return require('../../src/services/status-reader').decode(raw); }
+function decoded(raw) { return require('../../core/services/status-reader').decode(raw); }
 
 test('combustible recogible: KGB FOAM y gigantes sí; enanas blancas, neutrones y T Tauri no', () => {
   for (const c of ['K', 'G', 'B', 'F', 'O', 'A', 'M', 'M_RedGiant', 'K_OrangeGiant']) assert.strictEqual(derive.isScoopable(c), true, c);
@@ -1154,7 +1154,7 @@ test('Órbita: la brújula apunta al puerto o asentamiento que tienes fijado en 
   const s = m.createState();
   m.applyEvent(s, { timestamp: '2026-11-30T16:00:00Z', event: 'FSDJump', StarSystem: 'Sol', SystemAddress: 10477373803, StarPos: [0, 0, 0] });
   s.exploration.spansh = { address: 10477373803, bodies: [{ name: 'Mercury', bodyId: 3, stations: [{ name: 'Walz Depot', latitude: -50.540871, longitude: -41.765411 }] }] };
-  const st = (dest) => m.applyStatus(s, { Flags: 0, Flags2: 0, Latitude: -50, Longitude: -40, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury', Destination: dest }, require('../../src/services/status-reader').decode({ Flags: 0, Flags2: 0, Latitude: -50, Longitude: -40, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury' }));
+  const st = (dest) => m.applyStatus(s, { Flags: 0, Flags2: 0, Latitude: -50, Longitude: -40, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury', Destination: dest }, require('../../core/services/status-reader').decode({ Flags: 0, Flags2: 0, Latitude: -50, Longitude: -40, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury' }));
   st({ System: 10477373803, Body: 3, Name: 'Walz Depot' });
   let v = d.view(s);
   assert.strictEqual(v.navTarget.kind, 'game'); assert.strictEqual(v.navTarget.body, 'Mercury');
@@ -1170,7 +1170,7 @@ test('Órbita: la brújula apunta al puerto o asentamiento que tienes fijado en 
   st(undefined);
   v = d.view(s); assert.strictEqual(v.navTarget.kind, 'manual');
   // manda lo último: destino del juego fijado y luego coordenadas pegadas (y al revés)
-  const stT = (dest, ts) => m.applyStatus(s, { timestamp: ts, Flags: 0, Flags2: 0, Latitude: -50, Longitude: -40, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury', Destination: dest }, require('../../src/services/status-reader').decode({ Flags: 0, Flags2: 0, Latitude: -50, Longitude: -40, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury' }));
+  const stT = (dest, ts) => m.applyStatus(s, { timestamp: ts, Flags: 0, Flags2: 0, Latitude: -50, Longitude: -40, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury', Destination: dest }, require('../../core/services/status-reader').decode({ Flags: 0, Flags2: 0, Latitude: -50, Longitude: -40, Heading: 90, PlanetRadius: 2440000, BodyName: 'Mercury' }));
   stT({ System: 10477373803, Body: 3, Name: 'Walz Depot' }, '2026-12-02T10:00:00Z');
   s.surfaceTarget = { lat: 10, lon: 10, body: 'Mercury', at: '2026-12-02T10:05:00.000Z' };
   stT({ System: 10477373803, Body: 3, Name: 'Walz Depot' }, '2026-12-02T10:06:00Z'); // mismo destino: no cuenta como nuevo
@@ -1182,7 +1182,7 @@ test('Órbita: la brújula apunta al puerto o asentamiento que tienes fijado en 
 
 test('Órbita → Vuelo: a 7,5 km del puerto o asentamiento fijado en el juego cambia a Vuelo para pedir atraque', () => {
   const m = require('../../core/model'); const d = require('../../core/derive');
-  const SR = require('../../src/services/status-reader');
+  const SR = require('../../core/services/status-reader');
   const s = m.createState();
   m.applyEvent(s, { timestamp: '2026-11-30T16:00:00Z', event: 'FSDJump', StarSystem: 'Sol', SystemAddress: 10477373803, StarPos: [0, 0, 0] });
   s.exploration.spansh = { address: 10477373803, bodies: [{ name: 'Mercury', bodyId: 3, stations: [{ name: 'Walz Depot', latitude: -50.540871, longitude: -41.765411 }] }] };
@@ -1203,7 +1203,7 @@ test('Órbita → Vuelo: a 7,5 km del puerto o asentamiento fijado en el juego c
 
 test('#33: evadir una interdicción y salir del supercrucero en una estación no lleva a Combate', () => {
   const m = require('../../core/model'); const d = require('../../core/derive');
-  const SR = require('../../src/services/status-reader');
+  const SR = require('../../core/services/status-reader');
   const s = m.createState();
   m.applyEvent(s, { timestamp: '2026-12-02T18:02:52Z', event: 'FSDJump', StarSystem: 'Pegasi Sector IH-V c2-28', SystemAddress: 7780098314962, StarPos: [0, 0, 0] });
   m.applyEvent(s, { timestamp: '2026-12-02T18:05:50Z', event: 'EscapeInterdiction', Interdictor: 'Raskol', IsPlayer: false });
@@ -1219,7 +1219,7 @@ test('#33: evadir una interdicción y salir del supercrucero en una estación no
 
 test('Atraque a tiro: al salir del supercrucero junto a una estación orbital, Vuelo y el botón «Solicitar atraque» se mueve', () => {
   const m = require('../../core/model'); const d = require('../../core/derive');
-  const SR = require('../../src/services/status-reader');
+  const SR = require('../../core/services/status-reader');
   const s = m.createState();
   const now = new Date().toISOString();
   m.applyEvent(s, { timestamp: now, event: 'FSDJump', StarSystem: 'Pegasi Sector IH-V c2-28', SystemAddress: 7780098314962, StarPos: [0, 0, 0] });
@@ -1274,7 +1274,7 @@ test('#63: atraque denegado por distancia solo limpia el aviso si habla de la mi
 
 test('#63: estación orbital en órbita baja de un planeta (con coordenadas) también da «a distancia de atraque»', () => {
   const m = require('../../core/model'); const d = require('../../core/derive');
-  const SR = require('../../src/services/status-reader');
+  const SR = require('../../core/services/status-reader');
   const s = m.createState();
   const now = new Date().toISOString();
   m.applyEvent(s, { timestamp: now, event: 'FSDJump', StarSystem: 'Sol', SystemAddress: 10477373803, StarPos: [0, 0, 0] });
@@ -1286,7 +1286,7 @@ test('#63: estación orbital en órbita baja de un planeta (con coordenadas) tam
 
 test('#63: histéresis de la distancia de atraque: entra a 7,5 km y no sale hasta 9 km', () => {
   const m = require('../../core/model'); const d = require('../../core/derive');
-  const SR = require('../../src/services/status-reader');
+  const SR = require('../../core/services/status-reader');
   const s = m.createState();
   m.applyEvent(s, { timestamp: '2026-11-30T16:00:00Z', event: 'FSDJump', StarSystem: 'Sol', SystemAddress: 10477373803, StarPos: [0, 0, 0] });
   s.exploration.spansh = { address: 10477373803, bodies: [{ name: 'Mercury', bodyId: 3, stations: [{ name: 'Walz Depot', latitude: -50.540871, longitude: -41.765411 }] }] };
@@ -1303,7 +1303,7 @@ test('#63: histéresis de la distancia de atraque: entra a 7,5 km y no sale hast
 
 test('#67: salir del supercrucero a 9 km no activa «a distancia de atraque» (ni el tilt) hasta bajar de 7,5 km', () => {
   const m = require('../../core/model'); const d = require('../../core/derive');
-  const SR = require('../../src/services/status-reader');
+  const SR = require('../../core/services/status-reader');
   const s = m.createState();
   m.applyEvent(s, { timestamp: '2026-11-30T16:00:00Z', event: 'FSDJump', StarSystem: 'Sol', SystemAddress: 10477373803, StarPos: [0, 0, 0] });
   s.exploration.spansh = { address: 10477373803, bodies: [{ name: 'Mercury', bodyId: 3, stations: [{ name: 'Walz Depot', latitude: -50.540871, longitude: -41.765411 }] }] };
@@ -1729,7 +1729,7 @@ test('Órbita: asentamiento fijado en el juego que Spansh no tiene: se reconoce,
   const s = m.createState();
   m.applyEvent(s, { timestamp: '2026-12-02T14:37:19Z', event: 'FSDJump', StarSystem: 'Pegasi Sector IH-V c2-19', SystemAddress: 5306197152466, StarPos: [0, 0, 0] });
   const raw = { timestamp: '2026-12-02T14:46:12Z', Flags: 0, Flags2: 0, Latitude: 34.6, Longitude: 79.8, Heading: 115, Altitude: 112389, BodyName: 'Pegasi Sector IH-V c2-19 A 4', PlanetRadius: 2770409, Destination: { System: 5306197152466, Body: 20, Name: 'Ptaszynski Metallurgic Exchange' } };
-  m.applyStatus(s, raw, require('../../src/services/status-reader').decode(raw));
+  m.applyStatus(s, raw, require('../../core/services/status-reader').decode(raw));
   let v = d.view(s);
   assert.strictEqual(v.surfaceNav, null); assert.strictEqual(v.gamePending.name, 'Ptaszynski Metallurgic Exchange');
   // otro comandante se acercó y lo envió por EDDN
@@ -2538,7 +2538,7 @@ test('BGS historial: informe de un tick antiguo por su número', () => {
 
 test('BGS: envío automático a Discord con su ajuste, una vez por tick', () => {
   const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
-  assert.ok(/key === 'bgsAuto'\) return bool\(value\)/.test(main));
+  assert.ok(/key === 'bgsAuto'( \|\| key === '\w+')*\) return bool\(value\)/.test(main));
   assert.ok(/settings\.bgsAutoLast && settings\.bgsAutoLast\.tick === t/.test(main));
   assert.ok(/if \(settings\.bgsAuto\) bgsNet\.autoPending = t;/.test(main));
 });
@@ -2631,7 +2631,7 @@ test('#121 instalador: todo lo que core/ y app/ cargan de src/ y definitions/ es
   const staged = new Set();
   for (const m of stageSrc.matchAll(/for \(const f of \[([^\]]*)\]\) copy\(`([^`$]*)\$\{f\}([^`]*)`\)/g)) for (const n of m[1].match(/'([^']+)'/g) || []) staged.add(m[2] + n.slice(1, -1) + m[3]);
   for (const m of stageSrc.matchAll(/copy\('([^']+)'\)/g)) staged.add(m[1]);
-  assert.ok(staged.has('core') && staged.has('src/services/status-reader.js'), 'se lee la lista de stage.js');
+  assert.ok(staged.has('core'), 'se lee la lista de stage.js');
   const inStage = (rel) => [...staged].some((x) => rel === x || rel.startsWith(`${x}/`));
   const resolveReq = (from, spec) => {
     const base = path.resolve(path.dirname(from), spec);

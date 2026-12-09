@@ -14,8 +14,8 @@ const fs = require('fs');
 const path = require('path');
 const EventEmitter = require('events');
 
-const { JournalTailer, getJournalFolder } = require('../src/services/journal-tailer');
-const StatusReader = require('../src/services/status-reader');
+const { JournalTailer, getJournalFolder } = require('./services/journal-tailer');
+const StatusReader = require('./services/status-reader');
 const model = require('./model');
 const derive = require('./derive');
 const bgs = require('./bgs');
@@ -89,6 +89,8 @@ class Engine extends EventEmitter {
       'Rank', 'Progress', 'Promotion', 'Reputation', 'Statistics', 'SquadronStartup', 'JoinedSquadron', 'LeftSquadron', 'SquadronPromotion', 'SquadronDemotion', 'KickedFromSquadron', 'DisbandedSquadron', 'StoredShips', 'ShipyardSwap', 'ShipyardBuy', 'ShipyardSell', 'SellShipOnRebuy', 'ShipyardTransfer', 'SetUserShipName',
       // Carrier
       'CarrierLocation', 'CarrierStats', 'CarrierJumpRequest', 'CarrierJumpCancelled', 'CarrierJump', 'CarrierDepositFuel', 'CarrierFinance', 'CarrierBankTransfer', 'CarrierCrewServices', 'CarrierDockingPermission', 'CarrierNameChange', 'CarrierDecommission', 'CarrierCancelDecommission'];
+    const KEEP_SET = new Set(KEEP);
+    const EVENT_RE = /"event":"([A-Za-z0-9_]+)"/;
     const CARRIER = /^Carrier/;
     const CMDR = new Set(['Rank', 'Progress', 'Promotion', 'Reputation', 'Statistics', 'SquadronStartup', 'JoinedSquadron', 'LeftSquadron', 'SquadronPromotion', 'SquadronDemotion', 'KickedFromSquadron', 'DisbandedSquadron', 'StoredShips', 'ShipyardSwap', 'ShipyardBuy', 'ShipyardSell', 'SellShipOnRebuy', 'ShipyardTransfer', 'SetUserShipName']);
     const TRADE = new Set(['MarketBuy', 'MarketSell', 'MiningRefined', 'EjectCargo']);
@@ -111,7 +113,9 @@ class Engine extends EventEmitter {
     for (const f of picked) {
       let text; try { text = fs.readFileSync(path.join(this.folder, f), 'utf8'); } catch (e) { continue; }
       for (const line of text.split(/\r?\n/)) {
-        if (!line || !KEEP.some((k) => line.includes(`"${k}"`))) continue;
+        // el nombre del evento se saca con una expresión y se busca en un Set (antes se recorría KEEP entero por cada línea: segundos al arrancar)
+        const em = line && EVENT_RE.exec(line);
+        if (!em || !KEEP_SET.has(em[1])) continue;
         let e; try { e = JSON.parse(line); } catch (x) { continue; }
         if (!KEEP.includes(e.event)) continue;
         // BGS: todas sus acciones de los diarios recientes (el tick actual y los anteriores)
@@ -160,7 +164,7 @@ class Engine extends EventEmitter {
    */
   addRemoteControl(e, src = 'eddn') {
     if (!e || !e.StarSystem || !e.timestamp) return false;
-    const { computeControl } = require('../src/services/powerplay-control');
+    const { computeControl } = require('./services/powerplay-control');
     const pp = this.state.powerplay;
     const put = (bucket, entry, same, cap) => {
       const list = bucket[e.StarSystem] || (bucket[e.StarSystem] = []);

@@ -14,7 +14,7 @@
   const LS = { token: 'edb.web.token', pin: 'edb.web.pin', prefs: 'edb.web.prefs' };
   const PIN_LENS = [6, 8]; // 8 cifras; 6 solo para el PIN de versiones anteriores que aún no se ha cambiado
   // Ajustes que guarda cada tablet (no cambian los del PC)
-  const LOCAL_KEYS = ['skin', 'lastSection', 'startSection', 'fullscreen', 'keepAwake', 'haptics'];
+  const LOCAL_KEYS = ['skin', 'skinFont', 'skinBtn', 'layoutMode', 'lastSection', 'startSection', 'fullscreen', 'keepAwake', 'haptics'];
   const LOCAL_DEFAULTS = { fullscreen: true, keepAwake: true, haptics: true };
   // Si no hay conexión, estas llamadas no se guardan para luego: una tecla pulsada tarde es peor que ninguna
   // Canales cuya respuesta es { ok, ... }: sin conexión devuelven { ok:false } (si no, la pantalla lanza TypeError y se queda «cargando»)

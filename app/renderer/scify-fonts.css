@@ -1,0 +1,17 @@
+/* Fuentes de títulos para las skins Scify (SIL OFL, vía @fontsource). Latin: incluye tildes y ñ. */
+@font-face { font-family: 'Orbitron'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/orbitron.woff2') format('woff2'); }
+@font-face { font-family: 'Saira Condensed'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/saira-condensed.woff2') format('woff2'); }
+@font-face { font-family: 'Michroma'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/michroma.woff2') format('woff2'); }
+@font-face { font-family: 'Audiowide'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/audiowide.woff2') format('woff2'); }
+@font-face { font-family: 'Oxanium'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/oxanium.woff2') format('woff2'); }
+@font-face { font-family: 'Chakra Petch'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/chakra-petch.woff2') format('woff2'); }
+@font-face { font-family: 'Quantico'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/quantico.woff2') format('woff2'); }
+@font-face { font-family: 'Electrolize'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/electrolize.woff2') format('woff2'); }
+@font-face { font-family: 'Aldrich'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/aldrich.woff2') format('woff2'); }
+@font-face { font-family: 'Goldman'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/goldman.woff2') format('woff2'); }
+@font-face { font-family: 'Tomorrow'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/tomorrow.woff2') format('woff2'); }
+@font-face { font-family: 'Turret Road'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/turret-road.woff2') format('woff2'); }
+@font-face { font-family: 'Jura'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/jura.woff2') format('woff2'); }
+@font-face { font-family: 'Bai Jamjuree'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/bai-jamjuree.woff2') format('woff2'); }
+@font-face { font-family: 'Russo One'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/russo-one.woff2') format('woff2'); }
+@font-face { font-family: 'Syncopate'; font-weight: 400 700; font-style: normal; font-display: swap; src: url('fonts/syncopate.woff2') format('woff2'); }

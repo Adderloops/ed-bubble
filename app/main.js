@@ -93,7 +93,11 @@ const DEFAULT_PREFS = {
   alerts: { dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true }, // avisos opcionales en la cabecera
   eddn: { enabled: true, radius: 40 }, // datos en vivo de EDDN: activado y radio (al) de las ofertas de colonización
   fullscreen: false,
+  onlyActive: true, // Estado de Vuelo/SRV: solo los indicadores encendidos
   skin: 'aura', // aspecto de la ventana: aura = Start Blue (por defecto), bridge, holo, industrial, phosphor, amethyst, neon, nave = Scify Blue, nave-amber / nave-green / nave-violet / nave-silver = Scify en otros colores, nave-imperial / nave-nebula / nave-emerald / nave-elite = Scify de tres colores
+  layoutMode: 'auto', // orientación de la ventana: auto (según la forma de la ventana) | horizontal | vertical
+  skinBtn: 'actual', // forma de los botones de las skins Scify: actual | pildora | escalon
+  skinFont: 'rajdhani', // fuente de títulos de las skins Scify (ver SKIN_FONTS en app.js)
   rigMin: 75, // guía de taladros: distancia mínima entre taladros (m)
   web: { enabled: false }, // cliente web para tablet (servidor en la red local, con PIN)
   bgsAuto: false, // BGS: enviar a Discord el informe de cada tick al terminar (necesita el webhook)
@@ -115,10 +119,13 @@ const SECTION_IDS = ['puente', 'vuelo', 'orbita', 'combate', 'exploracion', 'exo
 /** Valida un ajuste que llega de la ventana; devuelve el valor limpio o undefined. */
 function cleanPref(key, value) {
   const bool = (x) => (typeof x === 'boolean' ? x : undefined);
-  if (key === 'autoJump' || key === 'fullscreen' || key === 'bgsAuto') return bool(value);
+  if (key === 'autoJump' || key === 'fullscreen' || key === 'bgsAuto' || key === 'onlyActive') return bool(value);
   if (key === 'startSection') return ['puente', 'ultima'].includes(value) ? value : undefined;
   if (key === 'lastSection') return SECTION_IDS.includes(value) ? value : undefined;
   if (key === 'skin') return ['aura', 'bridge', 'holo', 'industrial', 'phosphor', 'amethyst', 'neon', 'nave', 'nave-amber', 'nave-green', 'nave-violet', 'nave-silver', 'nave-imperial', 'nave-nebula', 'nave-emerald', 'nave-elite'].includes(value) ? value : undefined;
+  if (key === 'layoutMode') return ['auto', 'horizontal', 'vertical'].includes(value) ? value : undefined;
+  if (key === 'skinBtn') return ['actual', 'pildora', 'escalon'].includes(value) ? value : undefined;
+  if (key === 'skinFont') return ['rajdhani', 'orbitron', 'saira-condensed', 'michroma', 'audiowide', 'oxanium', 'chakra-petch', 'quantico', 'electrolize', 'aldrich', 'goldman', 'tomorrow', 'turret-road', 'jura', 'bai-jamjuree', 'russo-one', 'syncopate'].includes(value) ? value : undefined;
   if (key === 'rigMin') return Number.isFinite(value) && value >= 30 && value <= 200 ? Math.round(value) : undefined;
   const [group, sub] = String(key).split('.');
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // 'in' aceptaba claves heredadas como 'toString'
@@ -779,8 +786,19 @@ let controls = { error: 'Cargando controles…' };
 const keys = new KeySender({ simulate: process.env.ED_BUBBLE_SIMULATE === '1' || undefined });
 
 /** Lee los controles (preset activo del juego o archivo elegido) y avisa a la ventana. */
+let controlsRetry = null;
 function loadControls() {
-  controls = settings.bindsFile ? binds.loadFile(settings.bindsFile) : binds.loadActive(process.env.ED_BINDINGS_FOLDER || undefined);
+  clearTimeout(controlsRetry); controlsRetry = null;
+  const prev = controls;
+  const next = settings.bindsFile ? binds.loadFile(settings.bindsFile) : binds.loadActive(process.env.ED_BINDINGS_FOLDER || undefined);
+  // Lectura fallida a mitad de que el juego reescriba el archivo: se conservan los controles buenos y se reintenta
+  // (si no, «Trazar ruta» queda desactivado y falla con «faltan teclas» hasta el siguiente cambio en la carpeta)
+  if (next.error && (next.code === 'read' || next.code === 'format') && prev && prev.binds && !prev.error) {
+    logLine(`[controles] ${next.error} · se conservan los anteriores y se reintenta`);
+    controlsRetry = setTimeout(loadControls, 3000);
+    return;
+  }
+  controls = next;
   controls.source = settings.bindsFile ? 'file' : 'auto';
   if (controls.error) { console.warn('[controles]', controls.error); logLine(`[controles] ${controls.error}`); }
   else console.log(`[controles] preset ${controls.preset} (${Object.keys(controls.binds).length} acciones de teclado)`);

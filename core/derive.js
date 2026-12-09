@@ -258,8 +258,8 @@ function lastWeeklyCut(now = Date.now()) {
 
 /** Powerplay: piloto, sistema seguido (progreso, ciclo actual y anterior). */
 function powerplayView(state, now = Date.now()) {
-  const { getMeritsToNextRank, getMeritsRequiredForRank } = require('../src/services/powerplay-ranks');
-  const { segmentStates } = require('../src/services/powerplay-control');
+  const { getMeritsToNextRank, getMeritsRequiredForRank } = require('./services/powerplay-ranks');
+  const { segmentStates } = require('./services/powerplay-control');
   const pp = state.powerplay;
   const pilot = { power: pp.power, rank: pp.rank, merits: pp.merits, session: state.session.merits || 0, toNext: pp.rank != null && pp.merits != null ? getMeritsToNextRank(pp.rank, pp.merits) : null, rankStart: pp.rank > 1 ? getMeritsRequiredForRank(pp.rank - 1) : 0 }; // méritos con los que empezó el rango actual
   const here = state.location.system;

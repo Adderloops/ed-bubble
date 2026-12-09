@@ -1,15 +1,9 @@
 {
   "name": "ed-bubble",
   "version": "0.1.0-alpha",
-  "description": "ED BUBBLE - companion app for Elite Dangerous: live game data, generated images and Touch Portal control (forked from ed-touchportal).",
-  "main": "plugin.js",
+  "description": "ED BUBBLE - companion app for Elite Dangerous: live game data and generated images.",
   "scripts": {
-    "start": "node plugin.js start",
-    "build-entry": "node scripts/build-entry.js",
-    "test": "node test/run-tests.js && node app/test/run-tests.js"
-  },
-  "dependencies": {
-    "touchportal-api": "^4.0.0"
+    "test": "node app/test/run-tests.js"
   },
   "author": "Adder",
   "license": "GPL-3.0-or-later"
