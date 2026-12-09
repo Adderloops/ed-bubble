@@ -3,7 +3,7 @@
 /**
  * Prepara la carpeta que se empaqueta en el instalador (app/dist/stage).
  *
- * La app usa código de fuera de app/ (core/, src/services/, definitions/), así
+ * La app usa código de fuera de app/ (core/), así
  * que se copia todo con la misma estructura del repo y un package.json raíz
  * que apunta a app/main.js.
  */
@@ -31,8 +31,6 @@ const html = fs.readFileSync(idx, 'utf8');
 if (!html.includes('../node_modules/@fontsource/')) throw new Error('[stage] index.html ya no enlaza los tipos de letra de node_modules');
 fs.writeFileSync(idx, html.split('../node_modules/@fontsource/').join('fontsource/'));
 copy('core');
-for (const f of ['journal-tailer', 'status-reader', 'powerplay-control', 'powerplay-ranks']) copy(`src/services/${f}.js`);
-copy('definitions/flags.js');
 for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) copy(f);
 
 const pkg = JSON.parse(fs.readFileSync(path.join(appDir, 'package.json'), 'utf8'));

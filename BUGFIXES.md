@@ -138,6 +138,7 @@ Estados: **Abierto** (anotado, sin corregir) · **Corregido** (hecho en el repo,
 | 126 | Flota: dos naves del mismo modelo se pisaban los módulos guardados | Revisión de código (agente ed-bubble-dev) | 0.7.0-beta.5 | 0.7.0-beta.7 | Corregido |
 | 127 | Ruta de comercio y plataformas de minería: entradas sin límite | Revisión de código (agente ed-bubble-dev) | 0.7.0-beta.5 | 0.7.0-beta.7 | Corregido |
 | 128 | Destino en superficie: se guardaba un cuerpo que podía no ser el actual | Revisión de código (agente ed-bubble-dev) | 0.7.0-beta.5 | 0.7.0-beta.7 | Corregido |
+| 129 | SRV: el botón «Al destino» de la brújula no funciona | Adder | 0.7.0-beta.7 | — | Abierto |
 
 ## Detalle
 
@@ -1311,3 +1312,12 @@ Revisado todo lo que la app toma del Journal y de los archivos del juego:
 - **Causa:** `ed:target-set` caía a `location.body` cuando `Status.json` no traía `BodyName`.
 - **Arreglo:** Solo se fija el cuerpo si `Status.json` trae `bodyName`; si no, queda sin cuerpo. (`app/main.js`)
 - **Prueba:** Incluida en «#127 main.js…» (comprueba el código).
+
+### 129 · SRV: el botón «Al destino» de la brújula no funciona
+
+- **Informado por:** Adder, 05-12-2026.
+- **Encontrado en:** 0.7.0-beta.7 · **Corregido en:** —
+- **Qué pasa:** En la página SRV, en la brújula (la nueva de los skins Scify, que también se pinta en SRV y a pie), el botón «Al destino» no hace nada.
+- **Causa probable (sin confirmar, no se ha tocado código):** En `app/renderer/app.js` el botón (`data-srvto="target"`, ~línea 2700) queda desactivado cuando `v.surfaceNav` es nulo, y el clic (~línea 5133) solo hace `ui.srvTo = ...; render()`. Revisar si `surfaceNav` llega vacío en SRV (coordenadas/destino fijado no se calculan) y si `compassBlock` / `compassSvgScify` (~1434-1651) pinta bien el modo destino; también si `ui.srvTo` se pisa al re-renderizar.
+- **Arreglo:** Pendiente.
+- **Prueba:** Pendiente.

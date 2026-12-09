@@ -20,7 +20,7 @@ const ui = {
   colDepot: null, colPage: 0, // Colonización: construcción elegida y página de materiales
   colAside: 'buy', colSel: null, // pestaña de la derecha y material elegido
   mk: { key: null, loading: false, list: [], error: null, page: 0, pick: null }, // dónde comprar
-  mkFilter: { large: null, surface: true, carriers: false },
+  mkFilter: { large: null, surface: true, carriers: false, smart: false },
   fuelStops: {}, // sistema -> estación con repostaje (Spansh) o null
   bodyInfo: {}, // datos de cuerpos desde Spansh (gravedad…), por nombre
   here: null, herePage: 0, hereKinds: [], hereLarge: false, // estaciones y portanaves del sistema actual (Spansh)
@@ -88,6 +88,32 @@ function shipRenderByName(name) {
   const f = RENDER_BY_SLUG[slug] || SHIP_RENDERS[slug.replace(/-/g, '_')];
   return f ? `<img class="ship-img" src="ships/${f}" alt="">` : '';
 }
+/** Fuentes de títulos para las skins Scify (archivos en renderer/fonts, declaradas en scify-fonts.css; el ajuste `skinFont` se guarda en settings.json). */
+const SKIN_FONTS = [
+  { id: 'rajdhani', label: 'Rajdhani' },
+  { id: 'orbitron', label: 'Orbitron' },
+  { id: 'saira-condensed', label: 'Saira Condensed' },
+  { id: 'michroma', label: 'Michroma' },
+  { id: 'audiowide', label: 'Audiowide' },
+  { id: 'oxanium', label: 'Oxanium' },
+  { id: 'chakra-petch', label: 'Chakra Petch' },
+  { id: 'quantico', label: 'Quantico' },
+  { id: 'electrolize', label: 'Electrolize' },
+  { id: 'aldrich', label: 'Aldrich' },
+  { id: 'goldman', label: 'Goldman' },
+  { id: 'tomorrow', label: 'Tomorrow' },
+  { id: 'turret-road', label: 'Turret Road' },
+  { id: 'jura', label: 'Jura' },
+  { id: 'bai-jamjuree', label: 'Bai Jamjuree' },
+  { id: 'russo-one', label: 'Russo One' },
+  { id: 'syncopate', label: 'Syncopate' },
+];
+/** Forma de los botones de las skins Scify (el ajuste `skinBtn` se guarda en settings.json; reglas en scify-fx.css). */
+const SKIN_BTNS = [
+  { id: 'actual', label: 'Actual' },
+  { id: 'pildora', label: 'Píldora' },
+  { id: 'escalon', label: 'Escalón' },
+];
 /** Pone la skin elegida en el <body> (Start Blue, id 'aura', no lleva atributo: es el estilo base).
  *  Las variantes de color de Scify ('nave-amber', 'nave-green'…) usan las reglas de Scify Blue ('nave') más data-tint. */
 function applySkin() {
@@ -97,6 +123,10 @@ function applySkin() {
   const b = document.body.dataset;
   if (skin === 'aura') delete b.skin; else if (b.skin !== skin) b.skin = skin;
   if (!tint) delete b.tint; else if (b.tint !== tint) b.tint = tint;
+  const sf = (ui.prefs && ui.prefs.skinFont) || 'rajdhani';
+  if (b.sfont !== sf) b.sfont = sf; // fuente de títulos (solo la usan las skins Scify)
+  const sb = (ui.prefs && ui.prefs.skinBtn) || 'actual';
+  if (b.sbtn !== sb) b.sbtn = sb; // forma de los botones (solo la usan las skins Scify)
 }
 /** ¿Se salta solo a la sección de esta situación? */
 function jumpAllowed(key) {
@@ -226,20 +256,44 @@ function renderHeader(s, v) {
     + (v.live && v.live.enabled ? lamp(!!(v.live.status && v.live.status.connected), 'EDDN', liveStatusText(v.live)) : '');
 }
 
+function railBtn(x, live) {
+  const on = x.id === ui.section ? ' on' : '';
+  const pin = x.id === ui.pinned ? ' pinned' : '';
+  const dis = x.built ? '' : ' disabled title="Próximamente"';
+  const dot = live === x.id ? '<span class="dot on"></span>' : '';
+  const ico = pin ? PIN_ICON : '';
+  const tip = x.built ? ` title="${pin ? 'Fijada: mantén pulsado 2 s para soltarla' : 'Mantén pulsado 2 s para fijar esta página'}"` : '';
+  const nic = NAV_ICONS[x.id] ? `<span class="nv-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${NAV_ICONS[x.id]}"></path></svg></span>` : '';
+  return `<button type="button" class="nv${on}${pin}${x.home ? ' home' : ''}" data-sec="${x.id}"${dis}${tip}>${nic}<span class="nv-lb">${x.label}</span>${ico || dot}</button>`;
+}
+function autojumpNote() {
+  return `<span class="note foot" id="autojump">${ui.pinned ? `Página fijada: <b class="cyan">${esc((SECTIONS.find((x) => x.id === ui.pinned) || {}).label || '')}</b> · el salto automático espera` : `Salto automático a la sección: <b class="${ui.autoJump ? 'cyan' : 'dim'}">${ui.autoJump ? 'activado' : 'desactivado'}</b>`}</span>`;
+}
+/** Menú vertical: Puente + un botón por grupo (Nave, Viaje…); el grupo de la sección actual enseña su nombre y se despliega al pulsarlo. */
+function railPortraitHtml(live) {
+  const groups = []; let g = null; let home = null;
+  for (const x of SECTIONS) {
+    if (x.group) { g = { name: x.group, items: [] }; groups.push(g); continue; }
+    if (x.hidden) continue;
+    if (x.home) home = x; else if (g) g.items.push(x);
+  }
+  const cur = SECTIONS.find((x) => x.id === ui.section) || {};
+  const bar = (home ? railBtn(home, live).replace('class="nv', 'class="nv rb') : '') + groups.map((gr) => {
+    const isCur = gr.items.some((x) => x.id === ui.section);
+    const pinned = gr.items.some((x) => x.id === ui.pinned);
+    const open = ui.railOpen === gr.name;
+    const lb = isCur ? `<small>${esc(gr.name)} ▾</small><b>${esc(cur.label || '')}</b>` : `${esc(gr.name)} ▾`;
+    return `<button type="button" class="nv rb rg${isCur ? ' cur' : ''}${open ? ' open' : ''}" data-grp="${esc(gr.name)}"><span class="nv-lb">${lb}</span>${pinned ? PIN_ICON : ''}</button>`;
+  }).join('');
+  const og = groups.find((x) => x.name === ui.railOpen);
+  const drop = og ? `<div class="rdrop">${og.items.map((x) => railBtn(x, live)).join('')}${autojumpNote()}</div>` : '';
+  return `<div class="rbar">${bar}</div>${drop}`;
+}
 function renderRail(v) {
   const live = v ? v.mode.section : null;
-  const html = SECTIONS.map((x) => {
-    if (x.group) return `<span class="gp">${x.group}</span>`;
-    if (x.hidden) return '';
-    const on = x.id === ui.section ? ' on' : '';
-    const pin = x.id === ui.pinned ? ' pinned' : '';
-    const dis = x.built ? '' : ' disabled title="Próximamente"';
-    const dot = live === x.id ? '<span class="dot on"></span>' : '';
-    const ico = pin ? PIN_ICON : '';
-    const tip = x.built ? ` title="${pin ? 'Fijada: mantén pulsado 2 s para soltarla' : 'Mantén pulsado 2 s para fijar esta página'}"` : '';
-    const nic = NAV_ICONS[x.id] ? `<span class="nv-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${NAV_ICONS[x.id]}"></path></svg></span>` : '';
-    return `<button type="button" class="nv${on}${pin}${x.home ? ' home' : ''}" data-sec="${x.id}"${dis}${tip}>${nic}<span class="nv-lb">${x.label}</span>${ico || dot}</button>`;
-  }).join('') + `<span class="note foot" id="autojump">${ui.pinned ? `Página fijada: <b class="cyan">${esc((SECTIONS.find((x) => x.id === ui.pinned) || {}).label || '')}</b> · el salto automático espera` : `Salto automático a la sección: <b class="${ui.autoJump ? 'cyan' : 'dim'}">${ui.autoJump ? 'activado' : 'desactivado'}</b>`}</span>`;
+  const html = ui.portrait
+    ? railPortraitHtml(live)
+    : SECTIONS.map((x) => (x.group ? `<span class="gp">${x.group}</span>` : x.hidden ? '' : railBtn(x, live))).join('') + autojumpNote();
   // solo se repinta si cambia: así la barra de la pulsación larga no se reinicia cada segundo
   if (html !== ui.railHtml) {
     ui.railHtml = html; $('rail').innerHTML = html;
@@ -492,9 +546,22 @@ const TOGGLE_ICONS = {
   srv_analysis: 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M16 16l5 5',
 };
 /** Icono hexagonal de los interruptores (solo se ve en la skin Nave). */
+const TOGGLE_SVG = {
+  gear: '<path class="s2" d="M1.5 22.5h21"/><path d="M7.5 2.5h9L19 8H5z"/><g class="lg"><path d="M6.5 8L3 21M17.5 8L21 21"/><path d="M1.5 21.2h4M18.5 21.2h4"/></g><g class="dr"><path class="ac" d="M12 10v7"/><path class="ac" d="M9 14.2l3 3 3-3"/></g>',
+  fa: '<g class="rot s2"><path d="M4.5 9A8 8 0 0 1 19 7.5M19.5 15A8 8 0 0 1 5 16.5"/><path d="M19 3v4.5h-4.5M5 21v-4.5h4.5"/></g><path d="M12 7l4 10-4-2.4L8 17z"/><path class="ac" d="M3.5 20.5L20.5 3.5" stroke-width="2.2"/>',
+  hardpoints: '<g class="rot"><circle cx="12" cy="12" r="7.5"/></g><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5"/><circle class="ac" cx="12" cy="12" r="1.8"/>',
+  lights: '<path d="M9 18h6M10 21.5h4"/><path d="M12 2.5a6.5 6.5 0 0 0-3.6 11.9V18h7.2v-3.6A6.5 6.5 0 0 0 12 2.5z"/><g class="bm s2"><path d="M2 8h2.5M19.5 8H22M4 2.5l2 1.8M20 2.5l-2 1.8"/></g>',
+  scoop: '<path d="M3 15v6h18v-6"/><path class="s2" d="M3 15l-1.5-3.5M21 15l1.5-3.5"/><g class="dr"><path class="ac" d="M12 2.5v11"/><path class="ac" d="M7.8 9.5L12 13.7l4.2-4.2"/></g>',
+  nightvision: '<path d="M1.5 13S5.5 7 12 7s10.5 6 10.5 6-4 6-10.5 6S1.5 13 1.5 13z"/><circle cx="12" cy="13" r="3"/><path class="ac" d="M19.5 1.5a3.3 3.3 0 1 0 3.2 4.6A4.3 4.3 0 0 1 19.5 1.5z"/><g class="sc"><path class="s2" d="M6.5 13h11"/></g>',
+};
+const TOGGLE_ALIAS = { srv_lights: 'lights', srv_scoop: 'scoop' };
+/** Icono hexagonal de los interruptores (solo se ve en la skin Nave). */
 function toggleHex(id) {
+  const m = TOGGLE_SVG[TOGGLE_ALIAS[id] || id];
   const d = TOGGLE_ICONS[id];
-  return `<span class="hxw"><span class="hxb"></span><span class="hxo"><span class="hxi">${d ? `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>` : ''}</span></span></span>`;
+  const svg = m ? `<svg class="tgi" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${m}</svg>`
+    : d ? `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>` : '';
+  return `<span class="hxw"><span class="hxb"></span><span class="hxo"><span class="hxi">${svg}</span></span></span>`;
 }
 const ACTIONS = [['Disipador de calor', 'heatsink'], ['Modo silencioso', 'silent'], ['Expulsar carga', 'eject'], ['Siguiente sistema', 'nextsys'], ['Solicitar atraque', 'dock']];
 
@@ -544,13 +611,23 @@ async function runAction(id) {
   render();
 }
 
+/** Indicadores de estado: con "solo activos" se muestran únicamente los encendidos, más grandes cuanto menos haya. */
+function indGrid(items, base) {
+  const onlyAct = ui.prefs.onlyActive !== false;
+  const chip = (i, st) => `<span class="chip ${i.on ? (i.warn ? 'warnon' : 'on') : ''}"${st ? ` style="${st}"` : ''}><span class="dot ${i.on ? (i.warn ? 'warn' : 'on') : ''}"></span>${i.l}</span>`;
+  if (!onlyAct) return `<div style="display:grid;grid-template-columns:repeat(${base},minmax(0,1fr));gap:6px">${items.map((i) => chip(i)).join('')}</div>`;
+  const act = items.filter((i) => i.on); const n = act.length;
+  if (!n) return '<div class="in" style="display:flex;align-items:center;justify-content:center;min-height:56px;width:100%;box-sizing:border-box"><span class="soft" style="font-size:15px">Sin indicadores activos</span></div>';
+  const [cols, h, f] = n <= 3 ? [3, 84, 20] : n <= 6 ? [3, 64, 17] : n <= 12 ? [4, 50, 15] : [base, 38, 13];
+  return `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:8px">${act.map((i) => chip(i, `height:${h}px;font-size:${f}px`)).join('')}</div>`;
+}
 function screenVuelo(s, v) {
   const fl = s.status.flags || {};
   const f = v.fuel;
   const docking = s.docking.active;
   // esquema en los tipos con mapa o regla, y en cualquier otro (bases en asteroide…) si esa plataforma está comprobada
   const showDiagram = docking && (DIAGRAM_TYPES.has(s.docking.stationType) || /dodec/i.test(s.docking.stationType || '') || (v.dockPad && v.dockPad.source === 'comprobada'));
-  const inds = INDICATORS.map(([l, k, w]) => `<span class="chip ${fl[k] ? (w ? 'warnon' : 'on') : ''}"><span class="dot ${fl[k] ? (w ? 'warn' : 'on') : ''}"></span>${l}</span>`).join('');
+  const inds = indGrid(INDICATORS.map(([l, k, w]) => ({ l, on: !!fl[k], warn: !!w })), 6);
   const toggles = TOGGLES.map(([l, k, id]) => { const a = actAttrs(id); return `<button type="button" class="ctl ${fl[k] ? 'on' : ''}${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${toggleHex(id)}<span class="ctl-lb" style="display:flex;align-items:center;gap:8px"><span class="dot ${fl[k] ? 'on' : ''}"></span>${l}</span>${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
   const actions = ACTIONS.map(([l, id]) => { const a = actAttrs(id); const hot = id === 'dock' && v.mode.key === 'dockrange' && v.mode.distance != null && !a.dis ? ' armed in-range' : ''; /* a distancia de atraque CONOCIDA (puerto de superficie a <= 7,5 km): amarillo y se mueve (tilt); en estaciones orbitales no se sabe la distancia y no se anima; el retraso negativo sigue el compás aunque se repinte */ return `<button type="button" class="act${a.cls || ''}${hot}"${hot ? ` style="animation-delay:-${(Date.now() % 1800) / 1000}s"` : ''} data-act="${id}" ${a.dis} title="${esc(a.title)}">${l}${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
   const dock = s.docking;
@@ -604,8 +681,8 @@ function screenVuelo(s, v) {
     </section>
     <section class="pn card vuelo-estado" style="flex:1;min-height:0;justify-content:space-between">
       <div style="display:flex;flex-direction:column;gap:10px">
-        <div style="display:flex;justify-content:space-between"><span class="ti" style="font-size:16px">Estado</span><span class="eb dim">Los 17 indicadores de la página Vuelo</span></div>
-        <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px">${inds}</div>
+        <div style="display:flex;justify-content:space-between"><span class="ti" style="font-size:16px">Estado</span><span class="eb dim">${ui.prefs.onlyActive !== false ? 'Solo los indicadores activos' : 'Los 17 indicadores de la página Vuelo'}</span></div>
+        ${inds}
       </div>
       <div style="display:flex;flex-direction:column;gap:10px">
         <div style="display:flex;justify-content:space-between"><span class="ti" style="font-size:16px">Interruptores</span>${feedbackLine()}</div>
@@ -1250,7 +1327,9 @@ const ageText = (n) => (n == null ? '—' : n < 1 ? 'hoy' : n === 1 ? 'ayer' : n
 function marketQuery(res, c) {
   const large = ui.mkFilter.large != null ? ui.mkFilter.large : LARGE_SHIPS.has(String((ui.snap && ui.snap.state.ship.type) || '').toLowerCase());
   const minSupply = Math.min(res.remaining, c.capacity || res.remaining) || 1;
-  return { commodity: res.name, symbol: res.key, minSupply, largePad: large, key: `${res.key || res.name}|${minSupply}|${large}` };
+  // el sistema actual va en la clave: Spansh mide las distancias desde donde estás, y «Optimizado» depende de ellas
+  const here = (ui.snap && ui.snap.state.location.system) || '';
+  return { commodity: res.name, symbol: res.key, minSupply, largePad: large, key: `${res.key || res.name}|${minSupply}|${large}|${here}` };
 }
 
 async function loadMarkets(q) {
@@ -1271,15 +1350,23 @@ function buyPanel(s, d, c) {
   const f = ui.mkFilter;
   const large = q.largePad;
   const chip = (k, on, t) => `<button type="button" class="tab small ${on ? 'on' : ''}" data-mkf="${k}">${t}</button>`;
+  const smartR = (s.ship.maxJumpRange && s.ship.loadout && s.ship.loadout.UnladenMass && c.capacity)
+    ? (s.ship.maxJumpRange * (s.ship.loadout.UnladenMass + Math.min(s.ship.fuelCapacity || 0, 8))) / (s.ship.loadout.UnladenMass + c.capacity + (s.status.fuelMain != null ? s.status.fuelMain : (s.ship.fuelCapacity || 0))) : null;
   const head = `
     <div style="display:flex;flex-direction:column;gap:4px">
       <span class="ti nowrap" style="font-size:22px">${esc(res.name)}</span>
       <span class="eb">${res.remaining ? `Faltan ${nf(res.remaining)} t · stock mínimo ${nf(q.minSupply)} t` : '<span class="cyan">Completado en esta construcción</span>'}</span>
     </div>
-    <div style="display:flex;gap:6px">${chip('large', large, 'Plataforma L')}${chip('surface', f.surface, 'Superficie')}${chip('carriers', f.carriers, 'Carriers')}</div>`;
+    <div style="display:flex;gap:6px">${chip('large', large, 'Plataforma L')}${chip('surface', f.surface, 'Superficie')}${chip('carriers', f.carriers, 'Carriers')}<button type="button" class="tab small ${f.smart ? 'on' : ''}" data-mkf="smart" title="Filtro optimizado&#10;Muestra solo estaciones orbitales (sin superficie ni carriers), en sistemas a los que llegas Y de los que vuelves de un solo salto con la bodega llena${smartR ? ` (tu alcance cargado: ${smartR.toFixed(1)} al)` : ''}.&#10;Las ordena por distancia a la estrella de llegada (Ls) y, si empatan, por precio. La primera es la que menos tardas en alcanzar en supercrucero.">⚡ Optimizado</button></div>`;
   if (ui.mk.loading || ui.mk.key !== q.key) return `${head}<div class="empty">Buscando en Spansh…</div>`;
   if (ui.mk.error) return `${head}<div class="empty"><span class="red">${esc(ui.mk.error)}</span></div>`;
-  const list = ui.mk.list.filter((m) => (f.surface || !m.planetary) && (f.carriers || !m.carrier));
+  // Filtro optimizado: solo orbitales a un salto con la bodega llena (ida y vuelta), por Ls y luego por precio
+  let list = ui.mk.list.filter((m) => (f.surface || !m.planetary) && (f.carriers || !m.carrier));
+  if (f.smart) {
+    list = list.filter((m) => !m.planetary && !m.carrier && m.ls != null && (smartR == null || m.distance == null || m.distance <= smartR))
+      .sort((a, b) => a.ls - b.ls || (a.price ?? 9e15) - (b.price ?? 9e15));
+  }
+  ui.mkShown = list;
   if (!list.length) return `${head}<div class="empty" style="font-size:14px">Ninguna estación cercana con ese stock. Prueba a quitar filtros.</div>`;
   const _pg_mk = fitN('mk', MK_PAGE); const pages = Math.ceil(list.length / _pg_mk);
   ui.mk.page = Math.min(ui.mk.page, pages - 1);
@@ -1288,12 +1375,13 @@ function buyPanel(s, d, c) {
     const i = list.indexOf(m);
     const age = daysAgo(m.updatedAt);
     const on = ui.mk.pick === i;
-    return `<button type="button" class="mkrow ${on ? 'on' : ''}" data-mkpick="${i}">
+    return `<button type="button" class="mkrow mkls ${on ? 'on' : ''}" data-mkpick="${i}">
       <span style="display:flex;justify-content:center">${m.icon ? `<img src="icons/${m.icon}.png" alt="" style="width:38px;height:38px;object-fit:contain">` : ''}</span>
       <span style="display:flex;flex-direction:column;min-width:0;text-align:left">
-        <span class="va nowrap" style="font-size:16px">${esc(siteName(m.station))} <span class="pad pad-${m.pad || 'x'}" style="display:inline-flex;width:22px;height:20px;font-size:12px;vertical-align:middle">${m.pad || '?'}</span></span>
-        <span class="eb nowrap" style="font-size:10px;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis">${nf(m.distance, 1)} al · ${nf(m.ls, 0)} ls · ${esc(m.system)}</span>
+        <span class="va nowrap" style="font-size:16px">${f.smart && i === 0 ? '<span class="eb cyan" style="font-size:10px">★ MEJOR</span> ' : ''}${esc(siteName(m.station))} <span class="pad pad-${m.pad || 'x'}" style="display:inline-flex;width:22px;height:20px;font-size:12px;vertical-align:middle">${m.pad || '?'}</span></span>
+        <span class="eb nowrap" style="font-size:10px;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis">${nf(m.distance, 1)} al · ${esc(m.system)}</span>
       </span>
+      <span class="num ${m.ls != null && m.ls >= 5000 ? 'amber' : 'cyan'}" style="text-align:right;font-size:15px"${m.ls != null && m.ls >= 5000 ? ' title="Lejos de la estrella de llegada: varios minutos de supercrucero"' : ''}>${m.ls != null ? `${nf(m.ls, 0)} ls` : '—'}</span>
       <span style="display:flex;flex-direction:column;align-items:flex-end">
         <span class="num ${cap && m.supply >= cap ? 'cyan' : 'yellow'}">${nf(m.supply)} t</span>
         <span class="eb soft" style="font-size:10px;letter-spacing:.04em">${nf(m.price)} cr</span>
@@ -2669,7 +2757,7 @@ function screenSrv(s, v) {
   const V = v.srv; const st = s.status; const fl = st.flags || {};
   const inSrv = !!fl.isInSRV || V.deployed;
   const chip = (on, t, warn) => `<span class="chip ${on ? (warn ? 'warnon' : 'on') : ''}"><span class="dot ${on ? (warn ? 'warn' : 'on') : ''}"></span>${t}</span>`;
-  const chips = [chip(fl.isSRVHandbrake, 'Freno de mano'), chip(fl.isSRVDriveAssist, 'Asistencia'), chip(fl.isSRVUsingTurretView, 'Torreta'), chip(fl.isSRVTurretRetracted, 'Torreta recogida'), chip(fl.areLightsOn, 'Faros'), chip(fl.isSRVHighBeam, 'Largas'), chip(fl.isNightVision, 'Visión nocturna'), chip(fl.isHUDInAnalysisMode, 'Análisis'), chip(fl.isCargoScoopDeployed, 'Recolector')].join('');
+  const chips = indGrid([{ on: !!fl.isSRVHandbrake, l: 'Freno de mano' }, { on: !!fl.isSRVDriveAssist, l: 'Asistencia' }, { on: !!fl.isSRVUsingTurretView, l: 'Torreta' }, { on: !!fl.isSRVTurretRetracted, l: 'Torreta recogida' }, { on: !!fl.areLightsOn, l: 'Faros' }, { on: !!fl.isSRVHighBeam, l: 'Largas' }, { on: !!fl.isNightVision, l: 'Visión nocturna' }, { on: !!fl.isHUDInAnalysisMode, l: 'Análisis' }, { on: !!fl.isCargoScoopDeployed, l: 'Recolector' }], 4);
   const sh = V.ship;
   const shipLine = !sh ? 'Sin datos de dónde está tu nave (aparece al aterrizar).' : sh.present ? `Aparcada en ${esc(clean(sh.body) || 'la superficie')}` : 'Despedida: está en órbita hasta que la llames';
   const since = V.launchedAt ? ` · fuera desde las ${hhmm(V.launchedAt)}` : '';
@@ -3410,21 +3498,32 @@ function tradeBuyCard(s, v) {
     const q = buyQuery(s);
     if (!B.res || B.res.key !== q.key) { if (!B.res || !B.res.busy) setTimeout(() => loadBuy(q), 0); }
     const chip = (k, on, t) => `<button type="button" class="tab small ${on ? 'on' : ''}" data-trbuyf="${k}">${t}</button>`;
-    const chips = `<div style="display:flex;gap:6px;flex-wrap:wrap">${chip('large', q.largePad, 'Plataforma L')}${chip('surface', B.surface, 'Superficie')}${chip('carriers', B.carriers, 'Carriers')}${s.ship.cargoCapacity ? chip('cargo', B.cargo, S.length > 1 ? `Stock ≥ ${nf(Math.ceil(s.ship.cargoCapacity / S.length))} t de cada una` : `Stock ≥ ${nf(s.ship.cargoCapacity)} t`) : ''}</div>`;
+    const sl = s.ship.loadout || {};
+    const smartR = (s.ship.maxJumpRange && sl.UnladenMass && s.ship.cargoCapacity)
+      ? (s.ship.maxJumpRange * (sl.UnladenMass + Math.min(s.ship.fuelCapacity || 0, 8))) / (sl.UnladenMass + s.ship.cargoCapacity + (s.status.fuelMain != null ? s.status.fuelMain : (s.ship.fuelCapacity || 0))) : null;
+    const smartChip = `<button type="button" class="tab small ${B.smart ? 'on' : ''}" data-trbuyf="smart" title="Filtro optimizado&#10;Muestra solo estaciones orbitales (sin superficie ni carriers) con stock para llenar tu bodega, en sistemas a los que llegas Y de los que vuelves de un solo salto con la bodega llena${smartR ? ` (tu alcance cargado: ${smartR.toFixed(1)} al)` : ''}.&#10;Las ordena por distancia a la estrella de llegada (Ls) y, si empatan, por precio. La primera es la que menos tardas en alcanzar en supercrucero.">⚡ Optimizado</button>`;
+    const chips = `<div style="display:flex;gap:6px;flex-wrap:wrap">${chip('large', q.largePad, 'Plataforma L')}${chip('surface', B.surface, 'Superficie')}${chip('carriers', B.carriers, 'Carriers')}${s.ship.cargoCapacity ? chip('cargo', B.cargo, S.length > 1 ? `Stock ≥ ${nf(Math.ceil(s.ship.cargoCapacity / S.length))} t de cada una` : `Stock ≥ ${nf(s.ship.cargoCapacity)} t`) : ''}${smartChip}</div>`;
     let list = '';
     if (!B.res || B.res.busy || B.res.key !== q.key) list = '<div class="empty">Buscando en Spansh…</div>';
     else if (B.res.error) list = `<div class="empty red">${esc(B.res.error)}</div>`;
     else {
-      const all = B.res.list.filter((m) => (B.surface || !m.planetary) && (B.carriers || !m.carrier));
+      let all = B.res.list.filter((m) => (B.surface || !m.planetary) && (B.carriers || !m.carrier));
+      if (B.smart) {
+        const need = s.ship.cargoCapacity ? Math.ceil(s.ship.cargoCapacity / S.length) : 1;
+        const stock = (m) => ((m.items && m.items.length) ? Math.min(...m.items.map((i) => i.supply || 0)) : (m.supply || 0));
+        all = all.filter((m) => !m.planetary && !m.carrier && m.ls != null && stock(m) >= need && (smartR == null || m.distance == null || m.distance <= smartR))
+          .sort((a, b) => a.ls - b.ls || (a.price ?? 9e15) - (b.price ?? 9e15));
+      }
       const _pg_trbuy = fitN('trbuy', BUY_PAGE); const pages = Math.max(1, Math.ceil(all.length / _pg_trbuy)); ui.trBuyPage = Math.min(ui.trBuyPage || 0, pages - 1);
       const one = S.length === 1;
-      const rows = all.slice(ui.trBuyPage * _pg_trbuy, (ui.trBuyPage + 1) * _pg_trbuy).map((x) => {
-        if (one) return trRow(x, x.price ? fmtCr(x.price) : '—', nf(x.supply), trRowBtns(x, { price: x.price, supply: x.supply, comm: label(S[0]) }));
+      const rows = all.slice(ui.trBuyPage * _pg_trbuy, (ui.trBuyPage + 1) * _pg_trbuy).map((x, xi) => {
+        const best = B.smart && ui.trBuyPage === 0 && xi === 0;
+        if (one) return trRow(x, x.price ? fmtCr(x.price) : '—', nf(x.supply), trRowBtns(x, { price: x.price, supply: x.supply, comm: label(S[0]) }), best ? '★ MEJOR' : '');
         // varias: precio de todas juntas (1 t de cada) y el stock más bajo; debajo, cada una con su precio y stock
         const its = x.items || [];
         const sum = its.every((i) => i.price) ? its.reduce((a, i) => a + i.price, 0) : null;
         const minS = its.length ? Math.min(...its.map((i) => i.supply || 0)) : x.supply;
-        const row = trRow(x, sum ? fmtCr(sum) : '—', nf(minS), trRowBtns(x, { comm: S.map(label).join(', ') }));
+        const row = trRow(x, sum ? fmtCr(sum) : '—', nf(minS), trRowBtns(x, { comm: S.map(label).join(', ') }), best ? '★ MEJOR' : '');
         const line = `<span class="soft nowrap" style="grid-column:1/-1;font-size:12px;overflow:hidden;text-overflow:ellipsis;margin-top:-2px">${its.map((i, k) => `<span style="color:var(--text)">${esc(label(S[k]) || i.name)}</span> ${i.price ? fmtCr(i.price) : '—'} · ${nf(i.supply)} t`).join('&nbsp;&nbsp;|&nbsp;&nbsp;')}</span>`;
         return row.replace(/<\/div>\s*$/, `${line}</div>`);
       }).join('');
@@ -4708,6 +4807,9 @@ function screenAjustes(s, v) {
         <span class="skin-sw">${cur.sw.map((c) => `<i style="background:${c}"></i>`).join('')}</span>
         <select id="skin-select" class="skin-select" aria-label="Aspecto de la ventana">${SKINS.map((k) => `<option value="${k.id}"${k.id === cur.id ? ' selected' : ''}>${esc(k.label)} · ${esc(k.sub)}</option>`).join('')}</select>
       </div>`; })();
+  const fontPick = `<select id="font-select" class="skin-select" aria-label="Fuente de los títulos">${SKIN_FONTS.map((f) => `<option value="${f.id}"${f.id === (p.skinFont || 'rajdhani') ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select>`;
+  const btnPick = `<select id="btn-select" class="skin-select" aria-label="Forma de los botones">${SKIN_BTNS.map((f) => `<option value="${f.id}"${f.id === (p.skinBtn || 'actual') ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select>`;
+  const layoutPick = `<label class="soft" style="display:flex;align-items:center;gap:8px;font-size:13px">Orientación<select id="layout-select" class="skin-select" style="flex:none;height:32px;font-size:14px" aria-label="Orientación de la ventana">${[['auto', 'Automática'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical']].map(([id, l]) => `<option value="${id}"${id === (p.layoutMode || 'auto') ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
   // Tablet: el PC enseña la dirección y el PIN; la tablet, sus propios ajustes de pantalla
   const W = ui.web; const webOn = !!(p.web && p.web.enabled);
   const webSub = !webOn ? 'Usa ED BUBBLE con el dedo desde el navegador de una tablet o un móvil (solo en tu wifi de confianza)'
@@ -4717,8 +4819,8 @@ function screenAjustes(s, v) {
       <span class="eb" style="margin-top:4px">Tablet</span>
       ${setRow('web.enabled', 'Cliente web para tablet', webSub, webOn)}
       ${webOn && W && W.running ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:4px 0" class="in" >
-        <span style="display:flex;flex-direction:column;gap:2px;min-width:0;padding:6px 0 6px 12px"><span class="eb" style="font-size:10px">Dirección en el navegador de la tablet</span><span class="num cyan nowrap" style="font-size:20px">${esc((W.qrUrl || W.urls[0] || `http://localhost:${W.port}`).replace('http://', ''))}</span>${W.urls.length > 1 ? `<span style="display:flex;flex-wrap:wrap;gap:4px;align-items:center"><span class="soft" style="font-size:12px">Otras direcciones (pulsa una para usarla en el QR):</span>${W.urls.filter((u) => u !== (W.qrUrl || W.urls[0])).slice(0, 4).map((u) => `<button type="button" class="tab small" data-webqrurl="${esc(u)}" title="Genera el QR con esta dirección (por si la primera es de una VPN o una red virtual)">${esc(u.replace('http://', ''))}</button>`).join('')}</span>` : ''}</span>
-        <span style="display:flex;flex-direction:column;gap:2px;align-items:center"><span class="eb" style="font-size:10px">PIN</span><span class="num amber" style="font-size:24px;letter-spacing:.1em;white-space:nowrap">${esc(W.pin || '——')}</span></span>
+        <span style="display:flex;flex-direction:column;gap:2px;min-width:0;padding:6px 0 6px 12px"><span class="eb" style="font-size:10px">Dirección en el navegador de la tablet</span><span class="num cyan nowrap" style="font-size:15px;letter-spacing:-.01em">${esc((W.qrUrl || W.urls[0] || `http://localhost:${W.port}`).replace('http://', ''))}</span>${W.urls.length > 1 ? `<span style="display:flex;flex-wrap:wrap;gap:4px;align-items:center"><span class="soft" style="font-size:12px">Otras direcciones (pulsa una para usarla en el QR):</span>${W.urls.filter((u) => u !== (W.qrUrl || W.urls[0])).slice(0, 4).map((u) => `<button type="button" class="tab small" data-webqrurl="${esc(u)}" title="Genera el QR con esta dirección (por si la primera es de una VPN o una red virtual)">${esc(u.replace('http://', ''))}</button>`).join('')}</span>` : ''}</span>
+        <span style="display:flex;flex-direction:column;gap:2px;align-items:center"><span class="eb" style="font-size:10px">PIN</span><span class="num amber" style="font-size:20px;letter-spacing:.06em;white-space:nowrap">${esc(W.pin || '——')}</span></span>
         <span style="display:flex;flex-direction:column;gap:6px;margin-right:8px">${W.qr ? '<button type="button" class="tab small" data-webqr="1" title="Enseña un código QR: la tablet lo lee con la cámara y entra sin escribir la dirección ni el PIN">Código QR</button>' : ''}<button type="button" class="tab small" data-webpin="1" title="Crea un PIN nuevo de 8 cifras y cierra la sesión de todas las tablets (tendrán que escribirlo de nuevo)">Nuevo PIN</button></span>
       </div>
       <span class="soft" style="font-size:12px">Nuevo PIN cierra la sesión en todas las tablets. La conexión no va cifrada (http): úsala solo en tu wifi de confianza o por una VPN.</span>` : ''}`;
@@ -4730,13 +4832,13 @@ function screenAjustes(s, v) {
       ${L0 && L0.app ? '' : setRow('fullscreen', 'Pantalla completa', L0 && !L0.fullscreenAvailable ? 'Este navegador no la permite: añade la página a la pantalla de inicio' : 'Sin barras del navegador (se activa al tocar la pantalla)', p.fullscreen)}
       ${setRow('keepAwake', 'Mantener la pantalla encendida', 'Mientras ED BUBBLE está abierto en la tablet', p.keepAwake !== false)}
       ${setRow('haptics', 'Vibrar al pulsar', 'Al tocar un botón que envía una tecla al juego', p.haptics !== false)}
-      <span class="eb" style="margin-top:4px">Aspecto (skin) en esta tablet</span>
-      ${skinPick}
+      <span class="eb" style="margin-top:4px">Aspecto · fuente · botones (solo Scify)</span>
+      <div style="display:flex;gap:10px;align-items:center"><div style="flex:1.5;min-width:0">${skinPick}</div><div style="flex:1;min-width:0;display:flex">${fontPick}</div><div style="flex:1;min-width:0;display:flex">${btnPick}</div></div>
       <span style="display:flex;gap:8px">${L0 && L0.app ? '<button type="button" class="tab small" data-webpc="1" title="Buscar ED BUBBLE en otro PC de la wifi">Cambiar de PC</button>' : ''}<button type="button" class="tab small" data-webforget="1" title="Cierra la sesión de esta tablet: pedirá el PIN otra vez">Cerrar sesión</button></span>
     </section>`;
   const screens = isWeb ? tabletScreens : `
     <section class="pn card">
-      <span class="ti" style="font-size:16px">Pantalla</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span class="ti" style="font-size:16px">Pantalla</span>${layoutPick}</div>
       <span class="soft" style="font-size:14px">Pulsa una pantalla para llevar la ventana allí. La ventana nunca se pone por encima del juego.</span>
       <div style="display:grid;grid-template-columns:repeat(${Math.min(Math.max(ds ? ds.length : 1, 1), 3)},minmax(0,1fr));gap:10px">
         ${ds ? ds.slice(0, 3).map((d) => `<button type="button" class="disp${d.current ? ' on' : ''}" data-display="${d.id}">
@@ -4746,8 +4848,9 @@ function screenAjustes(s, v) {
       </div>
       ${ds && ds.length > 3 ? `<span class="soft" style="font-size:13px">Hay ${ds.length} pantallas; se muestran las tres primeras.</span>` : ''}
       ${setRow('fullscreen', 'Pantalla completa', 'Sin bordes ni barra de título', p.fullscreen)}
-      <span class="eb" style="margin-top:4px">Aspecto (skin)</span>
-      ${skinPick}${webBlock}
+      ${setRow('onlyActive', 'Mostrar solo indicadores activos', 'Estado de Vuelo y SRV: solo los encendidos, más grandes', p.onlyActive !== false)}
+      <span class="eb" style="margin-top:4px">Aspecto · fuente · botones (solo Scify)</span>
+      <div style="display:flex;gap:10px;align-items:center"><div style="flex:1.5;min-width:0">${skinPick}</div><div style="flex:1;min-width:0;display:flex">${fontPick}</div><div style="flex:1;min-width:0;display:flex">${btnPick}</div></div>${webBlock}
     </section>`;
 
   const start = `
@@ -4818,7 +4921,7 @@ function screenAjustes(s, v) {
         return `<button type="button" class="set-row${on ? ' on' : ''}" data-set="alerts.${k}" title="${tip}" style="min-height:40px;height:40px;padding:0 10px"><span class="va nowrap" style="font-size:14px">${t}</span><span class="sw${on ? ' on' : ''}"></span></button>`;
       }).join('')}</div>
     </section>`;
-  const col = (x) => `<div style="display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0">${x}</div>`;
+  const col = (x) => `<div class="set-col" style="display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0">${x}</div>`;
   // QR de la tablet, grande y encima de todo; se cierra con un clic (lleva el PIN: no se queda a la vista)
   // tamaño del QR: un número entero de píxeles por módulo (sin escalar a fracciones, que los lectores no aguantan), y que quepa en la ventana
   const qrN = W && W.qr ? Number((W.qr.match(/viewBox="0 0 ([0-9]+)/) || [])[1]) || 41 : 41;
@@ -4836,9 +4939,9 @@ function screenAjustes(s, v) {
 }
 
 function render() {
-  try { renderNow(); planetBgAttach(); } catch (e) {
+  try { fit(); renderNow(); planetBgAttach(); } catch (e) {
     reportError(`render(${ui.section})`, e);
-    const scr = $('screen');
+    const scr = $('screen'); ui.screenHtml = null;
     if (scr) scr.innerHTML = '<div class="empty" style="flex:1"><span style="font-size:16px">No se ha podido pintar esta pantalla (ver ed-bubble.log). Se reintenta con la próxima actualización.</span></div>';
     const a = $('hdr-alerts');
     if (a) a.innerHTML = `<span class="eb">Alertas</span><span class="alert danger" title="${esc(String(e && e.message))}">Error al pintar ${esc(ui.section)} · ver ed-bubble.log</span>`;
@@ -4877,10 +4980,17 @@ function renderNow() {
   renderRail(v);
   const typingId = typing ? document.activeElement.id : null;
   const sel = typing ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
-  if (document.activeElement && document.activeElement.id === 'skin-select') return; // no cerrar el desplegable de skins mientras está abierto
+  if (document.activeElement && (document.activeElement.id === 'skin-select' || document.activeElement.id === 'font-select' || document.activeElement.id === 'btn-select' || document.activeElement.id === 'layout-select')) return; // no cerrar el desplegable de skins mientras está abierto
   ui.fitUsed = {};
-  $('screen').innerHTML = screenHtml(s, v);
-  fitScreen(s, v);
+  const html = screenHtml(s, v);
+  // Si ni el HTML ni el tamaño/aspecto de la ventana han cambiado desde el último pintado, se deja el DOM como está:
+  // evita repintar, medir las listas otra vez y que se reinicien animaciones y scroll en cada actualización del juego.
+  const layoutKey = [document.body.className, JSON.stringify(document.body.dataset), ui.stageW, ui.portrait, $('stage').style.height, document.fonts ? document.fonts.status : ''].join('|');
+  if (html !== ui.screenHtml || layoutKey !== ui.screenLayoutKey) {
+    $('screen').innerHTML = html;
+    ui.screenHtml = html; ui.screenLayoutKey = layoutKey;
+    fitScreen(s, v);
+  }
   if (sel) { const el = $(typingId); if (el) { el.focus(); el.setSelectionRange(sel[0], sel[1]); } }
 }
 
@@ -4906,13 +5016,14 @@ function fitScreen(s, v) {
     for (let i = 0; i < 3; i++) {
       if (!fitPass()) break;
       ui.fitUsed = {};
-      $('screen').innerHTML = screenHtml(s, v);
+      ui.screenHtml = screenHtml(s, v);
+      $('screen').innerHTML = ui.screenHtml;
     }
   } catch (e) { /* medir nunca debe romper la pantalla */ } finally { ui.fitBusy = false; }
 }
 function fitPass() {
   const stage = $('stage');
-  const k = stage ? stage.getBoundingClientRect().width / 1920 || 1 : 1;
+  const k = stage ? stage.getBoundingClientRect().width / (ui.stageW || 1920) || 1 : 1;
   const R = (el) => { const r = el.getBoundingClientRect(); return { top: r.top / k, bottom: r.bottom / k, h: r.height / k }; };
   let changed = false;
   for (const [key, used] of Object.entries(ui.fitUsed)) {
@@ -4970,13 +5081,24 @@ function fitFindList(card, P, used, R) {
 
 function fit() {
   const st = $('stage');
-  // En la tablet el escenario crece en alto hasta su proporción (16:10, 4:3…) para no dejar bandas negras
-  const H = window.edbubble && window.edbubble.isWeb ? Math.round(Math.min(1440, Math.max(1080, (1920 * window.innerHeight) / Math.max(1, window.innerWidth)))) : 1080;
+  const iw = window.innerWidth; const ih = window.innerHeight;
+  // Orientación: automática (ventana más alta que ancha → vertical), o la que se elija en Ajustes
+  const mode = (ui.prefs && ui.prefs.layoutMode) || 'auto';
+  const portrait = mode === 'vertical' || (mode === 'auto' && ih > iw * 1.05);
+  const W = portrait ? 1080 : 1920;
+  if (ui.portrait !== portrait || ui.stageW !== W) {
+    ui.portrait = portrait; ui.stageW = W; ui.railHtml = null; ui.fit = {}; ui.railOpen = null;
+    document.documentElement.classList.toggle('portrait', portrait);
+    st.style.width = `${W}px`;
+  }
+  // En la tablet el escenario crece en alto hasta su proporción (16:10, 4:3…) para no dejar bandas negras; en vertical siempre
+  const H = portrait ? Math.round(Math.min(2400, Math.max(1500, (W * ih) / Math.max(1, iw))))
+    : window.edbubble && window.edbubble.isWeb ? Math.round(Math.min(1440, Math.max(1080, (1920 * ih) / Math.max(1, iw)))) : 1080;
   st.style.height = `${H}px`;
-  const k = Math.min(window.innerWidth / 1920, window.innerHeight / H);
+  const k = Math.min(iw / W, ih / H);
   st.style.transform = `scale(${k})`;
-  st.style.left = `${Math.round((window.innerWidth - 1920 * k) / 2)}px`;
-  st.style.top = `${Math.round((window.innerHeight - H * k) / 2)}px`;
+  st.style.left = `${Math.round((iw - W * k) / 2)}px`;
+  st.style.top = `${Math.round((ih - H * k) / 2)}px`;
 }
 
 /* Cuadro de información al pasar el ratón por un botón desactivado (usa su title) */
@@ -4993,7 +5115,7 @@ function fit() {
       if (b.title) { b.dataset.tipTitle = b.title; b.removeAttribute('title'); } // sin el globo del sistema
       tip.textContent = b.dataset.tipTitle; tip.style.display = 'block';
     }
-    const k = document.getElementById('stage') ? document.getElementById('stage').getBoundingClientRect().width / 1920 : 1;
+    const k = document.getElementById('stage') ? document.getElementById('stage').getBoundingClientRect().width / (ui.stageW || 1920) : 1;
     const w = tip.offsetWidth * k; const h = tip.offsetHeight * k;
     tip.style.transform = `scale(${k})`; tip.style.transformOrigin = '0 0';
     tip.style.left = `${Math.min(window.innerWidth - w - 8, ev.clientX + 14)}px`;
@@ -5014,6 +5136,7 @@ $('rail').addEventListener('pointerdown', (ev) => {
     holdEnd(); ui.holdFired = sec;
     if (ui.pinned === sec) ui.pinned = null;
     else { ui.pinned = sec; goSection(sec); }
+    ui.railOpen = null;
     render();
   }, PIN_HOLD_MS) };
   b.classList.add('holding');
@@ -5021,13 +5144,17 @@ $('rail').addEventListener('pointerdown', (ev) => {
 for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $('rail').addEventListener(t, () => { if (ui.hold) holdEnd(); });
 $('rail').addEventListener('contextmenu', (ev) => ev.preventDefault());
 $('rail').addEventListener('click', (ev) => {
+  const gb = ev.target.closest('button[data-grp]'); // menú vertical: abre o cierra un grupo
+  if (gb) { ui.railOpen = ui.railOpen === gb.dataset.grp ? null : gb.dataset.grp; render(); return; }
   const b = ev.target.closest('button[data-sec]');
   if (!b || b.disabled) return;
   if (ui.holdFired) { ui.holdFired = null; return; } // el clic que cierra la pulsación larga
   if (ui.pinned && ui.pinned !== b.dataset.sec) ui.pinned = null; // pinchar en otra página la suelta
+  ui.railOpen = null;
   goSection(b.dataset.sec); render();
 });
 document.addEventListener('click', (ev) => {
+  if (ui.railOpen && ev.target.isConnected && !ev.target.closest('#rail')) { ui.railOpen = null; render(); } // menú vertical: tocar fuera cierra el desplegable
   if (ev.target.closest('#autojump')) { if (ui.pinned) { ui.pinned = null; render(); } else setPref('autoJump', !ui.autoJump); }
   if (ev.target.closest('#hdr-settings')) { goSection(ui.section === 'ajustes' ? (ui.prevSection || 'puente') : 'ajustes'); render(); }
 });
@@ -5035,6 +5162,9 @@ document.addEventListener('click', (ev) => {
 let searchTimer = null;
 document.addEventListener('change', (ev) => {
   if (ev.target && ev.target.id === 'skin-select') { const v = ev.target.value; ev.target.blur(); setPref('skin', v); }
+  if (ev.target && ev.target.id === 'font-select') { const v = ev.target.value; ev.target.blur(); setPref('skinFont', v); }
+  if (ev.target && ev.target.id === 'btn-select') { const v = ev.target.value; ev.target.blur(); setPref('skinBtn', v); }
+  if (ev.target && ev.target.id === 'layout-select') { const v = ev.target.value; ev.target.blur(); setPref('layoutMode', v); }
 });
 document.addEventListener('input', (ev) => {
   if (ev.target.id === 'coord-input') { ui.coordText = ev.target.value; return; }
@@ -5329,7 +5459,7 @@ document.addEventListener('pointerdown', (ev) => {
   if (mpl && !mpl.disabled) {
     ev.preventDefault();
     const f = ui.mkFilter;
-    const list = ui.mk.list.filter((m) => (f.surface || !m.planetary) && (f.carriers || !m.carrier));
+    const list = ui.mkShown || ui.mk.list.filter((m) => (f.surface || !m.planetary) && (f.carriers || !m.carrier));
     const pick = list[ui.mk.pick];
     if (pick) {
       const res = ui.snap.view.col.depots.flatMap((d) => d.resources).find((r) => r.key === ui.colSel);
@@ -5370,7 +5500,7 @@ document.addEventListener('pointerdown', (ev) => {
     ev.preventDefault();
     const key = sw.dataset.set;
     if (sw.dataset.val !== undefined) setPref(key, sw.dataset.val);
-    else { const [g, k] = key.split('.'); setPref(key, !(k ? ui.prefs[g][k] : ui.prefs[key])); }
+    else { const [g, k] = key.split('.'); setPref(key, key === 'onlyActive' ? ui.prefs.onlyActive === false : !(k ? ui.prefs[g][k] : ui.prefs[key])); }
     return;
   }
   const dm = ev.target.closest('button[data-display]');

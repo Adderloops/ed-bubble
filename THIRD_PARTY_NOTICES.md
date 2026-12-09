@@ -2,9 +2,7 @@
 
 ## Bundled software
 
-| Component | Where | License |
-|---|---|---|
-| [touchportal-api](https://www.npmjs.com/package/touchportal-api) and its dependencies (`app-root-dir`, `compare-versions`, `require-from-app-root`) | `node_modules/` | MIT (see each package's `LICENSE` / `package.json`) |
+None beyond the npm dependencies listed in `app/package.json`.
 
 ## Not bundled
 

@@ -7,7 +7,7 @@
  * applyNavRoute). No sabe nada de Electron ni de Touch Portal.
  */
 
-const { computeControl } = require('../src/services/powerplay-control');
+const { computeControl } = require('./services/powerplay-control');
 const combat = require('./combat');
 const exploration = require('./exploration');
 const trade = require('./trade');
