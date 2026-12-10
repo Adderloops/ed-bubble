@@ -201,6 +201,17 @@ button.eng-mod.click:hover { color: #fff; }
 /* Equipo */
 .eq-mod { display: flex; flex-direction: column; gap: 1px; padding: 4px 12px; min-width: 0; }
 .eq-mod.off { opacity: .55; }
+.eq-list { zoom: var(--eqs, 1); }
+/* Equipo: Anclajes y Apoyo en cuadros distintos (colores de cada skin) */
+.eq-sub { position: relative; padding-left: 24px; }
+.eq-sub::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--subc); box-shadow: 0 0 12px var(--subc); }
+.eq-sub.hp { --subc: var(--amber); } .eq-sub.ut { --subc: var(--cyan); }
+.eq-sub .sh { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.eq-sub .sh svg { width: 22px; height: 22px; stroke: var(--subc); fill: none; stroke-width: 1.8; flex: none; }
+.eq-sub .sh .ti { color: var(--subc) !important; }
+.eq-sub .sh .cnt { font-family: 'Share Tech Mono', monospace; font-size: 13px; color: var(--subc); margin-left: 6px; }
+.eq-sub .eq-mod { border-left: 3px solid var(--subc); }
+.eq-sub .eq-mod > .eb:first-child { color: var(--subc); }
 .eq-table { display: grid; gap: 4px 12px; align-items: baseline; font-size: 14px; }
 
 /* Combate: botón principal (se usa siempre) y botones pequeños del caza */
@@ -1163,3 +1174,8 @@ body[data-skin="nave"][data-tint="elite"] { --cq2: #8fa6bd; }
 /* Ajustes: si una columna no cabe en la ventana, hace scroll en vez de cortar las tarjetas */
 .set-col { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--amber, #f28c28) transparent; }
 .set-col > .card:not([style*="flex:1"]) { flex-shrink: 0; }
+
+/* alertas que no caben: desplegable del chip «+N» */
+.hdr { position: relative; }
+.alert-pop { position: absolute; z-index: 30; padding: 10px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.6); }
+.alert-pop .alert { display: flex; width: 100%; white-space: normal; }

@@ -158,7 +158,7 @@ const H = {
       if (e.Faction) delete c.vouchers.bonds[e.Faction]; else c.vouchers.bonds = {};
     } else if (t === 'bounty') {
       const list = Array.isArray(e.Factions) ? e.Factions : [{ Faction: e.Faction }];
-      // en un Interstellar Factors la facción viene vacía: se cobra todo
+      // facción vacía (antes: Interstellar Factors, eliminado en 4.5): se cobra todo
       if (list.some((x) => !x.Faction)) c.vouchers.bounties = {};
       else for (const x of list) delete c.vouchers.bounties[x.Faction];
     }

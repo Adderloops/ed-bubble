@@ -76,7 +76,7 @@ const SKINS = [
 /** Iconos del menú lateral (los muestra la skin Scify, id 'nave'). */
 const NAV_ICONS = {"puente": "M12 3L19 20L12 16L5 20Z", "vuelo": "M12 3c1 0 1.5 1 1.5 2.5V10l7 4v2l-7-2v4l2 1.5V21l-3.5-1-3.5 1v-1.5l2-1.5v-4l-7 2v-2l7-4V5.5C10.5 4 11 3 12 3z", "orbita": "M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M3.5 16.5c-1-1.7 3-5 8.5-7.5s9.8-2.8 10.5-1.1-3 5-8.5 7.5-9.8 2.8-10.5 1.1z", "combate": "M4 4l10 10M20 4L10 14M3 3h3M3 3v3M21 3h-3M21 3v3M8 16l-3 3M16 16l3 3M6 14l4 4M18 14l-4 4", "equipo": "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z", "srv": "M5 4h14v5H5zM5 10h14v5H5zM5 16h14v4H5zM8 6.5h.01M8 12.5h.01M8 18h.01", "navegacion": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M16 8l-2.5 6L8 16l2.5-6z", "exploracion": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0", "estacion": "M8 7h8v10H8zM12 3v4M12 17v4M4 12h4M16 12h4M10 10h4M10 14h4", "apie": "M10 3h4v8c0 1 2 2 2 4v1H9v-6c0-1 1-2 1-3zM9 19h7v2H9z", "powerplay": "M13 2L4 14h7l-1 8 9-12h-7z", "bgs": "M5 21V3M5 4h12l-2.5 4L17 12H5M9 17h10M9 20h7", "comercio": "M5 20v-8M10 20V8M15 20v-10M20 20V4M3 21h19", "mineria": "M14.5 12.5l-8 8a1.4 1.4 0 0 1-2-2l8-8M15.7 4.3A12.5 12.5 0 0 0 5.5 3a1 1 0 0 0 .1 1.7 22 22 0 0 1 6.3 3.4M17.7 3.7a1 1 0 0 0-1.4 0l-4.6 4.6a1 1 0 0 0 0 1.4l2.6 2.6a1 1 0 0 0 1.4 0l4.6-4.6a1 1 0 0 0 0-1.4zM19.7 8.3a12.5 12.5 0 0 1 1.3 10.2 1 1 0 0 1-1.7-.1 22 22 0 0 0-3.4-6.3", "exobiologia": "M7 3c0 5 10 7 10 12 0 3-2 5-2 6M17 3c0 5-10 7-10 12 0 3 2 5 2 6M8 7h8M8 17h8", "colonizacion": "M3 19h18M5 19a7 7 0 0 1 14 0M9 14l1.5 1M14 13.5l1 1.5M12 10.5v1", "cmdr": "M12 2l8.5 5v10L12 22l-8.5-5V7zM12 8l3.5 2v4L12 16l-3.5-2v-4z", "ingenieros": "M6 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M14.5 9a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 14.5c2.8 0 5 2 5 5.5", "carrier": "M2 15h20l-3 3H5zM6 15l2-3h8l2 3M10 12v-2h4v2", "camara": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M14.3 8l5.7 9.9M9.7 8h11.4M7.4 12l5.7-9.9M9.7 16L4 6.1M14.3 16H2.9M16.6 12l-5.7 9.9", "utilidades": "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0", "controles": "M4 6h4M12 6h8M4 12h10M18 12h2M4 18h2M10 18h10M8 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0"};
 /** Renders de naves y vehículos: obra original de Carlos (CMDR Adder), © todos los derechos reservados. Tipo del Journal → archivo en renderer/ships/. */
-const SHIP_RENDERS = {"adder": "adder.png", "typex_3": "alliance-challenger.png", "typex": "alliance-chieftain.png", "typex_2": "alliance-crusader.png", "anaconda": "anaconda.png", "asp": "asp-explorer.png", "asp_scout": "asp-scout.png", "belugaliner": "beluga-liner.png", "cobramkiii": "cobra-mk-iii.png", "cobramkiv": "cobra-mk-iv.png", "diamondbackxl": "diamondback-explorer.png", "diamondback": "diamondback-scout.png", "dolphin": "dolphin.png", "eagle": "eagle-mk-ii.png", "federation_dropship_mkii": "federal-assault-ship.png", "federation_corvette": "federal-corvette.png", "federation_dropship": "federal-dropship.png", "federation_gunship": "federal-gunship.png", "ferdelance": "fer-de-lance.png", "hauler": "hauler.png", "empire_trader": "imperial-clipper.png", "empire_courier": "imperial-courier.png", "cutter": "imperial-cutter.png", "empire_eagle": "imperial-eagle.png", "independant_trader": "keelback.png", "krait_mkii": "krait-mk-ii.png", "krait_light": "krait-phantom.png", "mamba": "mamba.png", "orca": "orca.png", "python": "python.png", "testbuggy": "scarab.png", "combat_multicrew_srv_01": "scorpion.png", "sidewinder": "sidewinder-mk-i.png", "type9_military": "type-10-defender.png", "type6": "type-6-transporter.png", "type7": "type-7-transporter.png", "type9": "type-9-heavy.png", "viper": "viper-mk-iii.png", "viper_mkiv": "viper-mk-iv.png", "vulture": "vulture.png", "explorer_nx": "caspian-explorer.png", "cobramkv": "cobra-mk-v.png", "corsair": "corsair.png", "smallcombat01_nx": "kestrel-mk-ii.png", "mandalay": "mandalay.png", "panthermkii": "panther-clipper-mk-ii.png", "python_nx": "python-mk-ii.png", "lakonminer": "type-11-prospector.png", "type8": "type-8-transporter.png", "type10": "type-10-defender.png"};
+const SHIP_RENDERS = {"mediumsmuggler01": "copperhead.png", "copperhead": "copperhead.png", "adder": "adder.png", "typex_3": "alliance-challenger.png", "typex": "alliance-chieftain.png", "typex_2": "alliance-crusader.png", "anaconda": "anaconda.png", "asp": "asp-explorer.png", "asp_scout": "asp-scout.png", "belugaliner": "beluga-liner.png", "cobramkiii": "cobra-mk-iii.png", "cobramkiv": "cobra-mk-iv.png", "diamondbackxl": "diamondback-explorer.png", "diamondback": "diamondback-scout.png", "dolphin": "dolphin.png", "eagle": "eagle-mk-ii.png", "federation_dropship_mkii": "federal-assault-ship.png", "federation_corvette": "federal-corvette.png", "federation_dropship": "federal-dropship.png", "federation_gunship": "federal-gunship.png", "ferdelance": "fer-de-lance.png", "hauler": "hauler.png", "empire_trader": "imperial-clipper.png", "empire_courier": "imperial-courier.png", "cutter": "imperial-cutter.png", "empire_eagle": "imperial-eagle.png", "independant_trader": "keelback.png", "krait_mkii": "krait-mk-ii.png", "krait_light": "krait-phantom.png", "mamba": "mamba.png", "orca": "orca.png", "python": "python.png", "testbuggy": "scarab.png", "combat_multicrew_srv_01": "scorpion.png", "sidewinder": "sidewinder-mk-i.png", "type9_military": "type-10-defender.png", "type6": "type-6-transporter.png", "type7": "type-7-transporter.png", "type9": "type-9-heavy.png", "viper": "viper-mk-iii.png", "viper_mkiv": "viper-mk-iv.png", "vulture": "vulture.png", "explorer_nx": "caspian-explorer.png", "cobramkv": "cobra-mk-v.png", "corsair": "corsair.png", "smallcombat01_nx": "kestrel-mk-ii.png", "mandalay": "mandalay.png", "panthermkii": "panther-clipper-mk-ii.png", "python_nx": "python-mk-ii.png", "lakonminer": "type-11-prospector.png", "type8": "type-8-transporter.png", "type10": "type-10-defender.png"};
 function shipRender(type) {
   const f = SHIP_RENDERS[String(type || '').toLowerCase()];
   return f ? `<img class="ship-img" src="ships/${f}" alt="">` : '';
@@ -161,7 +161,7 @@ const hhmm = (iso) => (iso ? String(iso).slice(11, 16) : '--:--');
 const pct = (r, d = 1) => (r == null ? '—' : `${nf(r * 100, d)} %`);
 const or = (v, alt = '—') => (v == null || v === '' ? alt : v);
 
-const SHIP_NAMES = { panthermkii: 'Panther Mk II', smallcombat01_nx: 'Kestrel Mk II', type9: 'Type-9 Heavy', type10: 'Type-10 Defender', anaconda: 'Anaconda', python: 'Python', python_nx: 'Python Mk II', cutter: 'Imperial Cutter', federation_corvette: 'Federal Corvette', krait_mkii: 'Krait Mk II', mandalay: 'Mandalay', corsair: 'Corsair', asp: 'Asp Explorer', dolphin: 'Dolphin', type8: 'Type-8 Transporter', explorer_nx: 'Caspian Explorer' };
+const SHIP_NAMES = { mediumsmuggler01: 'Copperhead', panthermkii: 'Panther Mk II', smallcombat01_nx: 'Kestrel Mk II', type9: 'Type-9 Heavy', type10: 'Type-10 Defender', anaconda: 'Anaconda', python: 'Python', python_nx: 'Python Mk II', cutter: 'Imperial Cutter', federation_corvette: 'Federal Corvette', krait_mkii: 'Krait Mk II', mandalay: 'Mandalay', corsair: 'Corsair', asp: 'Asp Explorer', dolphin: 'Dolphin', type8: 'Type-8 Transporter', explorer_nx: 'Caspian Explorer' };
 const shipName = (t, loc) => loc || SHIP_NAMES[String(t || '').toLowerCase()] || (t ? String(t).replace(/_/g, ' ') : '—');
 
 const STATION_TYPES = {
@@ -232,8 +232,20 @@ function fitAlerts(box) {
   keep = Math.max(1, keep);
   const hidden = items.slice(keep);
   const title = hidden.map((x) => x.textContent).join(' · ');
+  ui.alertsHidden = hidden.map((x) => x.outerHTML); // se enseñan en el desplegable del chip «+N»
   for (const x of hidden) x.style.display = 'none';
-  box.insertAdjacentHTML('beforeend', `<span class="alert warn" title="${esc(title)}">+${hidden.length}</span>`);
+  box.insertAdjacentHTML('beforeend', `<span class="alert warn alert-more" data-alertmore="1" title="${esc(title)}" style="cursor:pointer">+${hidden.length} ▾</span>`);
+}
+/** Desplegable con las alertas que no caben en la cabecera (se abre con el chip «+N», se cierra a los 8 s o al pulsar fuera). */
+function renderAlertPop() {
+  const old = document.getElementById('alert-pop'); if (old) old.remove();
+  const box = $('hdr-alerts'); const hdr = box && box.parentElement;
+  if (!ui.alertPop || !hdr || !ui.alertsHidden || !ui.alertsHidden.length || !box.querySelector('.alert-more')) { ui.alertPop = false; return; }
+  hdr.insertAdjacentHTML('beforeend', `<div id="alert-pop" class="pn alert-pop">${ui.alertsHidden.join('')}</div>`);
+  const pop = document.getElementById('alert-pop');
+  pop.style.left = `${box.offsetLeft}px`; pop.style.top = `${box.offsetTop + box.offsetHeight + 6}px`; pop.style.width = `${Math.min(460, box.offsetWidth)}px`;
+  for (const x of pop.querySelectorAll('.alert')) x.style.display = '';
+  clearTimeout(ui.alertPopT); ui.alertPopT = setTimeout(() => { ui.alertPop = false; renderAlertPop(); }, 8000);
 }
 function renderHeader(s, v) {
   $('hdr-section').textContent = `ED BUBBLE · ${SECTIONS.find((x) => x.id === ui.section).label}`;
@@ -247,7 +259,9 @@ function renderHeader(s, v) {
       return `<span class="alert ${x.level}"${go ? ` data-goto="${go}"` : ''}${x.tab ? ` data-gotab="${esc(x.tab)}"` : ''}${title ? ` title="${esc(title)}"` : ''}${go && x.level !== 'info' ? ' style="cursor:pointer"' : ''}>${esc(x.text)}</span>`;
     }).join('')}`
     : '<span class="eb dim">Alertas</span><span class="va soft" style="font-size:17px">Sin alertas activas</span>';
+  ui.alertsHidden = null;
   fitAlerts($('hdr-alerts'));
+  renderAlertPop();
   const recent = s.connection.lastEventAt && (Date.now() - Date.parse(s.connection.lastEventAt) < 15 * 60 * 1000);
   const lamp = (on, label, title) => `<span class="eb lamp ${on ? 'cyan' : ''}" title="${esc(title)}"><span class="dot ${on ? 'on' : ''}"></span>${label}</span>`;
   $('hdr-lamps').innerHTML = lamp(s.connection.journal, 'Journal', s.connection.journalFile || 'Sin Journal')
@@ -3946,7 +3960,7 @@ function screenCombate(s, v) {
     body = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${stat('Bonos de combate', fmtCr(c.bondsTotal), 'amber')}${stat('Recompensas', fmtCr(c.bountiesTotal), 'cyan')}</div>
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">Por facción</span>${pager}</div>
       <div style="display:flex;flex-direction:column;gap:4px">${items.map((x) => `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="nowrap va">${esc(x.faction)}</span><span class="eb dim" style="font-size:10px">${x.kind === 'bond' ? 'Bonos' : 'Recompensas'} · ${nf(x.n)}</span></span><span class="num ${x.kind === 'bond' ? 'amber' : 'cyan'}">${fmtCr(x.cr)}</span></div>`).join('') || '<span class="soft" style="font-size:14px">Nada pendiente de cobrar.</span>'}</div>
-      <span class="note" style="margin-top:auto">Los bonos se cobran en una estación de la facción que los da (o en un Interstellar Factors, con descuento). Si destruyen tu nave, se pierden.</span>`;
+      <span class="note" style="margin-top:auto">Desde 4.5, las recompensas se cobran en cualquier Contacto Administrativo (estación o portaaviones), aunque la facción no esté en el sistema y sin bonus por cobrar en el sistema de origen. Los bonos de combate se cobran en una estación de la facción que los da. Si destruyen tu nave, se pierden.</span>`;
   } else if (tab === 'masacre') {
     const { items, pager } = cbPage('masacre', c.massacre || []);
     const st = (c.stacks || [])[0];
@@ -4181,11 +4195,18 @@ function eqMine(s, v, D) {
         <div style="display:grid;grid-template-columns:repeat(6,auto);gap:8px">${stat('Salto máx.', S.maxJumpRange ? `${nf(S.maxJumpRange, 2)} al` : '—', 'cyan')}${stat('Carga', S.cargoCapacity != null ? `${nf(S.cargoCapacity)} t` : '—')}${stat('Casco · último dato', S.hull != null ? `${nf(S.hull * 100)} %` : '—')}${stat('Reembolso', S.rebuy != null ? `${nf(S.rebuy)} cr` : '—')}${stat('Ingeniería', `${engN} / ${mods.length}`)}${stat('Ranuras libres', nf(free), free ? 'amber' : '')}</div>
       </div></section>`;
   const PER = 13;
-  const col = (title, list, key) => {
+  const IC_HP = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5"/><circle cx="12" cy="12" r="1.8"/></svg>';
+  const IC_UT = '<svg viewBox="0 0 24 24"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9z"/><path d="M12 8v6M9 11h6"/></svg>';
+  const col = (title, list, key, cls) => {
     const { items, pager } = bdPage(`mine_${key}`, list, PER);
-    return `<section class="pn card" style="min-height:0;overflow:hidden"><div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">${title}</span>${pager}</div><div style="display:flex;flex-direction:column;gap:4px">${items.map((x) => modRow(D, x.slot, x.module, x.size)).join('') || '<div class="empty">—</div>'}</div></section>`;
+    const filled = list.filter((x) => x.module).length;
+    const head = cls ? `<span class="sh">${key === 'ut' ? IC_UT : IC_HP}<span class="ti" style="font-size:16px">${title}</span><span class="cnt">${filled} / ${list.length}</span></span>${pager}` : `<span class="ti" style="font-size:16px">${title}</span>${pager}`;
+    return `<section class="pn card eq-fit ${cls || ''}" style="min-height:0;overflow:hidden"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">${head}</div><div class="eq-list" style="display:flex;flex-direction:column;gap:4px">${items.map((x) => modRow(D, x.slot, x.module, x.size)).join('') || '<div class="empty">—</div>'}</div></section>`;
   };
-  return `${hero}<div style="flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-height:0">${col('Internos principales', L.core, 'core')}${col('Anclajes y apoyo', L.hard, 'hard')}${col('Internos opcionales', L.opt, 'opt')}</div>`;
+  const hpL = L.hard.filter((x) => !/^TinyHardpoint/.test(x.slot));
+  const utL = L.hard.filter((x) => /^TinyHardpoint/.test(x.slot));
+  const mid = `<div style="display:grid;grid-template-rows:minmax(0,${Math.max(1, hpL.length) + 0.5}fr) minmax(0,${Math.max(1, utL.length) + 0.5}fr);gap:12px;min-height:0">${col('Anclajes', hpL, 'hp', 'eq-sub hp')}${col('Apoyo', utL, 'ut', 'eq-sub ut')}</div>`;
+  return `${hero}<div style="flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-height:0">${col('Internos principales', L.core, 'core')}${mid}${col('Internos opcionales', L.opt, 'opt')}</div>`;
 }
 const fmtDate = (iso) => (iso ? `${String(iso).slice(8, 10)}-${String(iso).slice(5, 7)}-${String(iso).slice(0, 4)}` : '—');
 /** Cambios de la build que ya has hecho en tu nave de ese tipo (se mira en vivo). */
@@ -4861,6 +4882,7 @@ function screenAjustes(s, v) {
         <button type="button" class="tab${p.startSection !== 'ultima' ? ' on' : ''}" data-set="startSection" data-val="puente">Puente de mando</button>
         <button type="button" class="tab${p.startSection === 'ultima' ? ' on' : ''}" data-set="startSection" data-val="ultima">Última sección</button>
       </div>
+      ${isWeb ? '' : setRow('autoUpdate', 'Buscar actualizaciones al iniciar', 'Comprueba en GitHub si hay una versión nueva y te avisa', p.autoUpdate !== false)}
       <span class="eb" style="margin-top:6px">Avisos en la cabecera</span>
       ${setRow('alerts.dock', 'Atraque concedido', 'Número de plataforma, desde cualquier sección', p.alerts.dock)}
       ${setRow('alerts.fuelRoute', 'Combustible en ruta', 'Naves sin recolector: avisa antes de quedarte sin combustible', p.alerts.fuelRoute)}
@@ -5019,7 +5041,27 @@ function fitScreen(s, v) {
       ui.screenHtml = screenHtml(s, v);
       $('screen').innerHTML = ui.screenHtml;
     }
+    eqFontFit();
   } catch (e) { /* medir nunca debe romper la pantalla */ } finally { ui.fitBusy = false; }
+}
+/** Equipo: letra lo más grande posible dentro de cada cuadro (zoom de la lista, sin cambiar las filas por página). */
+function eqFontFit() {
+  const lists = document.querySelectorAll('#screen .eq-fit .eq-list');
+  for (const L of lists) {
+    L.style.setProperty('--eqs', '1');
+    const card = L.closest('.eq-fit'); if (!card) continue;
+    const cs = getComputedStyle(card);
+    const free = () => card.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom || 0) - parseFloat(cs.borderBottomWidth || 0) - L.getBoundingClientRect().bottom;
+    const fits = () => free() >= -0.5 && ![...L.querySelectorAll('.nowrap')].some((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width > e.getBoundingClientRect().width + 1; });
+    if (!fits()) continue;
+    let lo = 1; let hi = 1.9;
+    for (let i = 0; i < 7; i++) {
+      const mid = (lo + hi) / 2;
+      L.style.setProperty('--eqs', String(mid));
+      if (fits()) lo = mid; else hi = mid;
+    }
+    L.style.setProperty('--eqs', String(Math.floor(lo * 100) / 100));
+  }
 }
 function fitPass() {
   const stage = $('stage');
@@ -5345,6 +5387,9 @@ document.addEventListener('pointerdown', (ev) => {
   if (npk) { ev.preventDefault(); ui.navPick = npk.dataset.navpick; render(); return; }
   const co = ev.target.closest('button[data-coord]');
   if (co) { ev.preventDefault(); coordAction(co.dataset.coord); return; }
+  const am = ev.target.closest('[data-alertmore]');
+  if (am) { ev.preventDefault(); ui.alertPop = !ui.alertPop; renderAlertPop(); return; }
+  if (ui.alertPop && !ev.target.closest('#alert-pop')) { ui.alertPop = false; renderAlertPop(); }
   const go = ev.target.closest('[data-goto]');
   if (go) {
     ev.preventDefault();
