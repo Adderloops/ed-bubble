@@ -67,6 +67,9 @@ Section "ED BUBBLE" SecMain
   WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   WriteRegDWORD HKCU "${UNKEY}" "EstimatedSize" "$0"
+  ; actualización automática (instalador en modo silencioso /S): vuelve a abrir la app
+  IfSilent 0 +2
+  Exec '"$INSTDIR\${EXE}"'
 SectionEnd
 
 Section "Uninstall"

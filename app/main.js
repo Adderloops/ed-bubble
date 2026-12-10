@@ -98,6 +98,7 @@ const DEFAULT_PREFS = {
   layoutMode: 'auto', // orientación de la ventana: auto (según la forma de la ventana) | horizontal | vertical
   skinBtn: 'actual', // forma de los botones de las skins Scify: actual | pildora | escalon
   skinFont: 'rajdhani', // fuente de títulos de las skins Scify (ver SKIN_FONTS en app.js)
+  autoUpdate: true, // buscar una versión nueva en GitHub al iniciar
   rigMin: 75, // guía de taladros: distancia mínima entre taladros (m)
   web: { enabled: false }, // cliente web para tablet (servidor en la red local, con PIN)
   bgsAuto: false, // BGS: enviar a Discord el informe de cada tick al terminar (necesita el webhook)
@@ -119,7 +120,7 @@ const SECTION_IDS = ['puente', 'vuelo', 'orbita', 'combate', 'exploracion', 'exo
 /** Valida un ajuste que llega de la ventana; devuelve el valor limpio o undefined. */
 function cleanPref(key, value) {
   const bool = (x) => (typeof x === 'boolean' ? x : undefined);
-  if (key === 'autoJump' || key === 'fullscreen' || key === 'bgsAuto' || key === 'onlyActive') return bool(value);
+  if (key === 'autoJump' || key === 'autoUpdate' || key === 'fullscreen' || key === 'bgsAuto' || key === 'onlyActive') return bool(value);
   if (key === 'startSection') return ['puente', 'ultima'].includes(value) ? value : undefined;
   if (key === 'lastSection') return SECTION_IDS.includes(value) ? value : undefined;
   if (key === 'skin') return ['aura', 'bridge', 'holo', 'industrial', 'phosphor', 'amethyst', 'neon', 'nave', 'nave-amber', 'nave-green', 'nave-violet', 'nave-silver', 'nave-imperial', 'nave-nebula', 'nave-emerald', 'nave-elite'].includes(value) ? value : undefined;
@@ -1677,6 +1678,28 @@ app.whenReady().then(() => {
   logLine(`[inicio] ED BUBBLE ${require('./package.json').version} · Journal: ${engine.folder}`);
   webApply();
   createWindow();
+  // Actualizador: avisa en la ventana si hay una release más nueva en GitHub (ver updater.js)
+  {
+    const { Updater } = require('./updater');
+    const installed = app.isPackaged && process.platform === 'win32';
+    const updater = new Updater({
+      current: process.env.ED_BUBBLE_FAKE_VERSION || require('./package.json').version, // la variable solo sirve para probar el aviso
+      fetch: (u, o) => net.fetch(u, o),
+      canInstall: installed,
+      onState: (st) => { if (win && !win.isDestroyed()) win.webContents.send('ed:updater', st); },
+      install: (file) => {
+        // Instalación silenciosa: el instalador cierra esta app, copia los archivos y la vuelve a abrir
+        require('child_process').spawn(file, ['/S'], { detached: true, stdio: 'ignore' }).unref();
+        app.quit();
+      },
+    });
+    ipcMain.handle('ed:updater-state', () => updater.state);
+    ipcMain.handle('ed:updater-download', () => { updater.download().catch((e) => logLine(`[actualizador] ${e.message}`)); return true; });
+    ipcMain.handle('ed:updater-cancel', () => { updater.cancel(); return true; });
+    ipcMain.handle('ed:updater-install', () => updater.installNow());
+    ipcMain.handle('ed:updater-open', () => { if (updater.state.page && /^https:\/\/github\.com\//.test(updater.state.page)) shell.openExternal(updater.state.page); return true; });
+    if (prefs().autoUpdate) setTimeout(() => updater.check().then((st) => { if (st.lastError) logLine(`[actualizador] ${st.lastError}`); }), 4000);
+  }
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
