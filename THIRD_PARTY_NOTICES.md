@@ -119,3 +119,19 @@ La pantalla BGS (`core/bgs.js`) sigue las reglas de BGS-Tally para repartir cada
 
 - Proyecto: https://github.com/aussig/BGS-Tally (licencia MIT, Copyright (c) 2020 tezw21 y colaboradores)
 - Tick de la galaxia: detector de CMDR Zoy, `http://tick.infomancer.uk/galtick.json`
+
+
+## Iconos de Equipo: tipo de montaje y de daño (EDAssets)
+
+Los iconos de arma de la página Equipo (fijo, con cardán, torreta; cinético, térmico, explosivo) vienen de EDAssets (https://edassets.org), una web de fans con permiso de Frontier Developments solo para uso no comercial. No forman parte de la licencia GPLv3 del proyecto.
+
+- Con cardán y torreta: CMDR Anthony Hunt.
+- Cinético, térmico y explosivo: CMDR SpyTec.
+- Fijo: icono original del juego (Frontier Developments).
+
+Los iconos de la tuerca (ingeniería), del efecto experimental y de «fijada» son de CMDR Adder (Carlos) o redibujados a partir de sus capturas.
+
+
+## Iconos de efectos experimentales, comandos del caza y misiones (EDAssets)
+
+Los iconos de los efectos experimentales (Engineer Effects), de las órdenes al caza (NPC Commands) y de los tipos de misión (Missions) vienen también de EDAssets (https://edassets.org), web de fans con permiso de Frontier Developments solo para uso no comercial, y no forman parte de la licencia GPLv3 del proyecto. Los autores de cada icono figuran en el campo `designer_info` de EDAssets; pendiente de listarlos aquí uno a uno.

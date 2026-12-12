@@ -90,7 +90,7 @@ const DEFAULT_PREFS = {
   autoJump: true,
   jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true, srv: true, apie: true }, // a qué secciones salta solo
   startSection: 'puente', lastSection: 'puente', // al abrir: Puente o la última sección vista
-  alerts: { dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true }, // avisos opcionales en la cabecera
+  alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true }, // avisos opcionales en la cabecera
   eddn: { enabled: true, radius: 40 }, // datos en vivo de EDDN: activado y radio (al) de las ofertas de colonización
   fullscreen: false,
   onlyActive: true, // Estado de Vuelo/SRV: solo los indicadores encendidos
@@ -116,7 +116,7 @@ function prefs() {
   delete p.bgsWebhook; delete p.bgsMy; delete p.bgsExclude; delete p.bgsAutoLast; // BGS: van en el snapshot (view.bgs); la URL del webhook nunca sale del proceso principal
   return p;
 }
-const SECTION_IDS = ['puente', 'vuelo', 'orbita', 'combate', 'exploracion', 'exobiologia', 'comercio', 'equipo', 'mineria', 'apie', 'ingenieros', 'navegacion', 'colonizacion', 'estacion', 'powerplay', 'bgs', 'ajustes', 'controles', 'srv', 'cmdr', 'carrier', 'camara', 'utilidades'];
+const SECTION_IDS = ['puente', 'vuelo', 'orbita', 'combate', 'exploracion', 'exobiologia', 'comercio', 'equipo', 'mineria', 'apie', 'ingenieros', 'navegacion', 'colonizacion', 'estacion', 'powerplay', 'bgs', 'misiones', 'ajustes', 'controles', 'srv', 'cmdr', 'carrier', 'camara', 'utilidades'];
 /** Valida un ajuste que llega de la ventana; devuelve el valor limpio o undefined. */
 function cleanPref(key, value) {
   const bool = (x) => (typeof x === 'boolean' ? x : undefined);
