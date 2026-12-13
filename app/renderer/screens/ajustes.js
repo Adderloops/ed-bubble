@@ -172,7 +172,9 @@ function screenAjustes(s, v) {
   const tabletBlock = `<section class="pn card"><span class="ti" style="font-size:16px">Tablet</span>${webBlock}</section>`;
   const nUnbound = probs.filter((x) => x.status === 'unbound').length;
   const nClients = W && W.clients ? W.clients.length : 0;
+  const nSetup = isWeb ? 0 : setupPendingCount();
   const CATS = [
+    ...(isWeb ? [] : [{ id: 'puesta', label: 'Puesta a punto', html: setupCardHtml(), tag: nSetup ? `${nSetup} por revisar` : '', kw: 'bienvenida asistente primer arranque novedades comprobaciones configurar' }]),
     { id: 'salto', label: 'Salto automático', html: jump, kw: 'saltar seccion cambiar solo automatico' },
     { id: 'aspecto', label: 'Aspecto', html: aspect, kw: 'skin tema color fuente tipografia letra botones forma scify estilo' },
     ...(isWeb ? [{ id: 'tablet', label: 'Esta tablet', html: tabletScreens, kw: 'pantalla completa vibrar encendida sesion pc cerrar' }]

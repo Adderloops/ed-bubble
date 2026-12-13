@@ -102,7 +102,7 @@ const SNAPSHOTS = [
 const PREFS = {
   autoJump: false, startSection: 'puente', lastSection: 'puente', skin: 'aura', skinFont: 'rajdhani', skinBtn: 'actual', layoutMode: 'auto',
   jump: {}, alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true },
-  rigMin: 75, web: { enabled: false }, bgsAuto: false, onlyActive: true, fullscreen: false, autoUpdate: false,
+  rigMin: 75, web: { enabled: false }, bgsAuto: false, onlyActive: true, fullscreen: false, autoUpdate: false, setupSeenVersion: '0.7.0',
 };
 /** Datos que en la app real da main.js (reutilizan los mismos módulos de core/). */
 function realData() {
@@ -132,7 +132,7 @@ function makeApi(win, log, snap, loops) {
     log: (m) => { log.push(String(m)); },
     snapshot: resolved(snap), settings: resolved({ ...PREFS }), setSetting: resolved({ ...PREFS }),
     controls: resolved(REAL.controls),
-    displays: resolved([]), info: resolved({ version: 'prueba', journalFolder: '', log: '' }), eddnStatus: resolved(null), webInfo: resolved(null),
+    displays: resolved([]), info: resolved({ version: '0.7.0', journalFolder: '', log: '' }), eddnStatus: resolved(null), webInfo: resolved(null),
     bodies: resolved({}), skull: resolved(null), here: resolved(null), links: resolved([]), commodityList: resolved(REAL.commodityList),
     shipData: resolved(REAL.shipData), builds: resolved([]), recipes: resolved(REAL.recipes), colCosts: resolved(REAL.colCosts),
     clipboardRead: resolved(''), copy: resolved(true), open: resolved(true),
@@ -250,6 +250,67 @@ async function tick(w) { await new Promise((r) => w.setTimeout(r, 0)); }
           w.edbubble.__web = false;
         }
         run("ui.section = 'puente'; ui.setCat = 'salto'; ui.setQ = ''; ui.screenHtml = null; render();");
+        for (const m of [...errors, ...log].slice(eb0)) problems.push(`${tag} ${m.split('\n').slice(0, 3).join(' | ')}`);
+      }
+      // Puesta a punto: ventana de primer arranque / novedades, categoría de Ajustes y paleta
+      {
+        const tag = `[${stateName} · ${orient} · Puesta a punto]`; const doc = w.document; const eb0 = errors.length + log.length;
+        const open = () => !!run('SETUP.open'); const dlg = () => doc.querySelector('#setup [role=dialog]');
+        const key = (target, init) => target.dispatchEvent(new w.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+        const reset = (seen, ver) => run(`ui.section = 'puente'; ui.prefs = { ...ui.prefs, setupSeenVersion: ${JSON.stringify(seen)} }; ui.info = { ...ui.info, version: ${JSON.stringify(ver)} }; ui.setupDismissed = false; ui.setupT0 = 1; ui.skull = { found: false, web: {} }; if (SETUP.open) setupClose(); ui.screenHtml = null; render();`);
+        const allOk = () => run("ui.snap.state.connection.journal = true; ui.skull = { found: true, web: {} }; ui.controls = { ...ui.controls, preset: 'X', check: { ...ui.controls.check, problems: [] } };");
+        // ya enseñada (versión actual) y sin versión nueva: no sale
+        reset('0.7.0', '0.7.0'); if (open()) problems.push(`${tag} sale aunque ya se enseñó para esta versión`);
+        // primer arranque con pendientes: sale como bienvenida
+        reset('', '0.7.0');
+        if (!open() || !dlg()) problems.push(`${tag} no sale en el primer arranque con comprobaciones pendientes`);
+        else {
+          const d = dlg().textContent;
+          if (!/Bienvenido a ED BUBBLE/.test(d) || !/Ajustes > Puesta a punto/.test(d)) problems.push(`${tag} la bienvenida no tiene título o aviso`);
+          if (!dlg().querySelector('[role=progressbar]')) problems.push(`${tag} la bienvenida no tiene barra de progreso`);
+          if (!dlg().getAttribute('aria-labelledby') || dlg().getAttribute('aria-modal') !== 'true') problems.push(`${tag} faltan role=dialog / aria-modal / aria-labelledby`);
+          if (doc.getElementById('screen').contains(doc.getElementById('setup'))) problems.push(`${tag} la ventana está dentro de #screen`);
+          if (!doc.activeElement || !doc.getElementById('setup').contains(doc.activeElement)) problems.push(`${tag} el foco no está dentro de la ventana`);
+          key(doc.activeElement, { key: 'Tab' }); if (!doc.getElementById('setup').contains(doc.activeElement)) problems.push(`${tag} Tab saca el foco de la ventana`);
+          key(doc.body, { key: 'k', ctrlKey: true }); if (doc.getElementById('goto') && !doc.getElementById('goto').hidden) problems.push(`${tag} Ctrl K abre la paleta con la ventana abierta`);
+          key(doc.activeElement, { key: 'Escape' });
+          if (open()) problems.push(`${tag} Esc no cierra la ventana`);
+          if (run('ui.prefs.setupSeenVersion') !== '0.7.0') problems.push(`${tag} «Completar más tarde» no guarda la versión (${run('ui.prefs.setupSeenVersion')})`);
+          run('render()'); if (open()) problems.push(`${tag} vuelve a salir tras cerrarla`);
+        }
+        // todo en orden: no sale aunque sea la primera vez
+        reset('', '0.7.0'); allOk(); run('render()'); if (open()) problems.push(`${tag} sale con todo en orden`);
+        // versión nueva con una comprobación nueva pendiente: «Novedades» solo con esa
+        reset('0.7.0', '0.8.0'); allOk();
+        run("SETUP_CHECKS.push({ id: 'prueba', title: 'Función nueva', since: '0.8.0', estado: () => ({ ok: false, dato: 'falta algo' }), accion: { label: 'Ir', sec: 'ajustes', cat: 'tablet' } }); render();");
+        if (!open() || !/Novedades de la versión 0\.8\.0/.test((dlg() || { textContent: '' }).textContent)) problems.push(`${tag} no sale «Novedades de la versión 0.8.0» con una comprobación nueva pendiente`);
+        else {
+          if (doc.querySelectorAll('#setup .in').length !== 1) problems.push(`${tag} «Novedades» debe listar solo la comprobación nueva (${doc.querySelectorAll('#setup .in').length})`);
+          if (dlg().querySelector('[role=progressbar]')) problems.push(`${tag} «Novedades» no debe llevar barra de progreso`);
+          doc.querySelector('#setup [data-setupgo="prueba"]').click();
+          if (open() || run('ui.section') !== 'ajustes' || run('ui.setCat') !== 'tablet') problems.push(`${tag} la acción de una fila no lleva a su categoría de Ajustes`);
+        }
+        run("SETUP_CHECKS.pop(); ui.setupDismissed = false;");
+        // el cliente web de la tablet no la enseña
+        w.edbubble.__web = true; reset('', '0.7.0'); if (open()) problems.push(`${tag} sale en el cliente web de la tablet`); w.edbubble.__web = false;
+        // categoría de Ajustes: pinta, tiene el botón y «Repetir» reabre la bienvenida
+        reset('0.7.0', '0.7.0'); allOk();
+        run("ui.section = 'ajustes'; ui.setCat = 'puesta'; ui.setQ = ''; ui.screenHtml = null; render();");
+        const pane = (doc.getElementById('set-pane') || {}).innerHTML || '';
+        if (!/Repetir el asistente de bienvenida/.test(pane) || !/role="progressbar"/.test(pane)) problems.push(`${tag} la categoría «Puesta a punto» de Ajustes no pinta lista, barra y botón`);
+        const rep = doc.querySelector('#set-pane [data-setup="repeat"]'); if (rep) rep.click();
+        if (!open() || !/Bienvenido/.test((dlg() || { textContent: '' }).textContent)) problems.push(`${tag} «Repetir el asistente» no reabre la bienvenida`);
+        run('render()'); if (!open()) problems.push(`${tag} la ventana abierta a mano se cierra sola al repintar`);
+        key(doc.activeElement, { key: 'Escape' });
+        // la paleta la encuentra
+        run("ui.section = 'puente'; ui.screenHtml = null; render();");
+        key(doc.body, { key: 'k', ctrlKey: true });
+        const inp = doc.getElementById('goto-input'); inp.value = 'puesta'; inp.dispatchEvent(new w.Event('input', { bubbles: true }));
+        const labels = [...doc.querySelectorAll('#goto-list .goto-lab')].map((x) => x.textContent);
+        if (!labels.includes('Puesta a punto') || !labels.includes('Abrir puesta a punto')) problems.push(`${tag} la paleta no encuentra «Puesta a punto» y «Abrir puesta a punto» (${labels.join(', ')})`);
+        key(inp, { key: 'Enter' });
+        if (run('ui.section') !== 'ajustes' || run('ui.setCat') !== 'puesta') problems.push(`${tag} la paleta no abre Ajustes › Puesta a punto`);
+        run("ui.section = 'puente'; ui.setCat = 'salto'; ui.setupDismissed = true; ui.screenHtml = null; render();");
         for (const m of [...errors, ...log].slice(eb0)) problems.push(`${tag} ${m.split('\n').slice(0, 3).join(' | ')}`);
       }
       // «Ir a…»: botón en la cabecera, paleta con Ctrl K, búsqueda, Enter navega, Esc cierra

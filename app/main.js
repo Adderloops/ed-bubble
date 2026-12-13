@@ -132,6 +132,7 @@ const DEFAULT_PREFS = {
   rigMin: 75, // guía de taladros: distancia mínima entre taladros (m)
   web: { enabled: false }, // cliente web para tablet (servidor en la red local, con PIN)
   bgsAuto: false, // BGS: enviar a Discord el informe de cada tick al terminar (necesita el webhook)
+  setupSeenVersion: '', // Puesta a punto: última versión para la que se enseñó la ventana (vacío = nunca; ver shared/puesta-a-punto.js)
 };
 let settings = {};
 function prefs() {
@@ -157,6 +158,7 @@ function cleanPref(key, value) {
   if (key === 'layoutMode') return ['auto', 'horizontal', 'vertical'].includes(value) ? value : undefined;
   if (key === 'skinBtn') return ['actual', 'pildora', 'escalon'].includes(value) ? value : undefined;
   if (key === 'skinFont') return ['rajdhani', 'orbitron', 'saira-condensed', 'michroma', 'audiowide', 'oxanium', 'chakra-petch', 'quantico', 'electrolize', 'aldrich', 'goldman', 'tomorrow', 'turret-road', 'jura', 'bai-jamjuree', 'russo-one', 'syncopate'].includes(value) ? value : undefined;
+  if (key === 'setupSeenVersion') return typeof value === 'string' && /^[0-9A-Za-z.+-]{0,40}$/.test(value) ? value : undefined;
   if (key === 'rigMin') return Number.isFinite(value) && value >= 30 && value <= 200 ? Math.round(value) : undefined;
   const [group, sub] = String(key).split('.');
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // 'in' aceptaba claves heredadas como 'toString'
@@ -1080,7 +1082,10 @@ app.whenReady().then(() => {
   loadNebulae();
   // Ajustes guardados: se leen lo primero (los controles dependen de ellos)
   const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
+  const hadSettings = fs.existsSync(SETTINGS_FILE);
   try { settings = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) || {}; } catch (e) { warnLoad(SETTINGS_FILE, e); }
+  // Puesta a punto: instalación nueva = bienvenida (vacío); quien ya usaba la app no la ve por lo que ya existía, solo por comprobaciones de versiones nuevas
+  if (settings.setupSeenVersion === undefined) settings.setupSeenVersion = hadSettings ? '0.7.0' : '';
   spansh.setFetch((url, opts) => net.fetch(url, opts));
   // Solo desarrollo: ED_BUBBLE_SPANSH_FIXTURE=carpeta con search.json y suggest.json (sin red)
   if (process.env.ED_BUBBLE_SPANSH_FIXTURE) {

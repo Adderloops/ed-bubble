@@ -845,6 +845,26 @@ test('«Ir a…»: paleta.js va después del pintado y antes de arranque.js, su 
   assert.ok(h.indexOf('web/shim.js') < h.indexOf('shared/paleta.js'), 'el shim va antes que la paleta en la tablet');
 });
 
+test('Puesta a punto: el ajuste setupSeenVersion se valida, nace vacío y la ventana carga antes de arranque.js', () => {
+  const main = readMainAll();
+  // cleanPref de main.js, sacada del código y ejecutada con sus dependencias mínimas
+  const i = main.indexOf('function cleanPref(key, value) {');
+  assert.ok(i > 0, 'no encuentro cleanPref');
+  let depth = 0; let j = main.indexOf('{', i);
+  for (let k = j; k < main.length; k++) { if (main[k] === '{') depth++; else if (main[k] === '}') { depth--; if (!depth) { j = k + 1; break; } } }
+  const clean = new Function('DEFAULT_PREFS', 'SECTION_IDS', `${main.slice(i, j)}; return cleanPref;`)({ jump: {}, alerts: {} }, []);
+  assert.strictEqual(clean('setupSeenVersion', ''), '');
+  assert.strictEqual(clean('setupSeenVersion', '0.7.0'), '0.7.0');
+  assert.strictEqual(clean('setupSeenVersion', '0.8.0-beta.1'), '0.8.0-beta.1');
+  for (const mal of [7, null, undefined, {}, [], '0.7.0; rm -rf', '<b>', 'a b', 'x'.repeat(41)]) assert.strictEqual(clean('setupSeenVersion', mal), undefined, String(mal));
+  assert.ok(/setupSeenVersion: ''/.test(main), 'valor por defecto vacío');
+  assert.ok(/hadSettings \? '0\.7\.0' : ''/.test(main), 'quien ya usaba la app no ve la bienvenida');
+  const order = rendererScripts();
+  assert.ok(order.indexOf('shared/puesta-a-punto.js') > order.indexOf('shared/render.js') && order.indexOf('shared/puesta-a-punto.js') < order.indexOf('arranque.js'));
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'shared', 'puesta-a-punto.js'), 'utf8');
+  assert.ok(/role="dialog" aria-modal="true"/.test(src) && /id: 'journal'/.test(src) && /id: 'teclas'/.test(src) && /id: 'skull'/.test(src) && /id: 'tablet'/.test(src));
+});
+
 test('C1: la página de la tablet mete el shim antes del primer script de la interfaz y mantiene el orden de index.html', () => {
   const { webIndex } = require('../webserver');
   const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
