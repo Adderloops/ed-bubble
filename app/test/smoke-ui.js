@@ -212,6 +212,58 @@ async function tick(w) { await new Promise((r) => w.setTimeout(r, 0)); }
           if (!html || html.length < 50) problems.push(`[${stateName} · ${orient} · ${skin} · ${sec}] la sección no pintó nada`);
         }
       }
+      // «Ir a…»: botón en la cabecera, paleta con Ctrl K, búsqueda, Enter navega, Esc cierra
+      const errBefore = errors.length + log.length;
+      try {
+        const tag = `[${stateName} · ${orient} · Ir a…]`;
+        const doc = w.document;
+        run("ui.prefs = { ...ui.prefs, skin: 'aura' }; ui.section = 'puente'; ui.screenHtml = null; render();");
+        const btn = doc.getElementById('hdr-goto');
+        if (!btn) problems.push(`${tag} falta el botón #hdr-goto en la cabecera`);
+        else if (btn.disabled || !/Ir a/.test(btn.textContent)) problems.push(`${tag} el botón de la cabecera no es «Ir a…» activo`);
+        if (/>Audio</.test(doc.getElementById('stage').innerHTML)) problems.push(`${tag} sigue el botón «Audio»`);
+        const key = (target, init) => target.dispatchEvent(new w.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+        const type = (text) => { const i = doc.getElementById('goto-input'); i.value = text; i.dispatchEvent(new w.Event('input', { bubbles: true })); };
+        const opts = () => [...doc.querySelectorAll('#goto-list [role=option]')].map((o) => o.querySelector('.goto-lab').textContent);
+        key(doc.body, { key: 'k', ctrlKey: true });
+        const box = doc.getElementById('goto');
+        if (!box || box.hidden) problems.push(`${tag} Ctrl K no abre la paleta`);
+        else {
+          if (box.parentElement.id === 'screen' || doc.getElementById('screen').contains(box)) problems.push(`${tag} la paleta está dentro de #screen`);
+          if (!box.querySelector('[role=dialog][aria-label]') || !box.querySelector('[role=listbox]')) problems.push(`${tag} faltan role=dialog / listbox`);
+          if (doc.getElementById('goto-input').getAttribute('aria-activedescendant') !== 'goto-o0') problems.push(`${tag} aria-activedescendant no apunta al primer resultado`);
+          if (opts().length < 25) problems.push(`${tag} la paleta vacía solo lista ${opts().length} elementos`);
+          type('col');
+          const r = opts();
+          if (r[0] !== 'Colonización') problems.push(`${tag} «col» no pone Colonización primero: ${r.slice(0, 4).join(', ')}`);
+          type('orbita'); if (!opts().includes('Órbita planetaria')) problems.push(`${tag} «orbita» (sin tilde) no encuentra Órbita planetaria`);
+          type('pdm'); if (opts()[0] !== 'Puente de mando') problems.push(`${tag} las iniciales «pdm» no encuentran Puente de mando`);
+          type('ruta tra'); if (!opts().some((x) => /Ruta trazada/.test(x))) problems.push(`${tag} «ruta tra» no encuentra la pestaña Ruta trazada`);
+          type('zzzzqq'); if (opts().length) problems.push(`${tag} una búsqueda sin sentido devuelve resultados`);
+          type('col');
+          key(doc.getElementById('goto-input'), { key: 'ArrowDown' }); key(doc.getElementById('goto-input'), { key: 'ArrowUp' });
+          key(doc.getElementById('goto-input'), { key: 'Enter' });
+          if (run('ui.section') !== 'colonizacion') problems.push(`${tag} Enter en «col» no lleva a Colonización (sección: ${run('ui.section')})`);
+          if (!doc.getElementById('goto').hidden) problems.push(`${tag} la paleta sigue abierta tras Enter`);
+          // pestaña: se llega con su estado
+          key(doc.body, { key: 'P', ctrlKey: true, shiftKey: true });
+          type('vigilados'); key(doc.getElementById('goto-input'), { key: 'Enter' });
+          if (run('ui.section') !== 'powerplay' || run('ui.ppTab') !== 'watch') problems.push(`${tag} «vigilados» no abre Powerplay › Vigilados (${run('ui.section')}/${run('ui.ppTab')})`);
+          // Esc cierra; con la paleta abierta el salto automático no mueve la sección
+          key(doc.body, { key: 'k', ctrlKey: true });
+          if (doc.getElementById('goto').hidden) problems.push(`${tag} no se reabre con Ctrl K`);
+          key(doc.getElementById('goto-input'), { key: 'Escape' });
+          if (!doc.getElementById('goto').hidden) problems.push(`${tag} Esc no cierra la paleta`);
+          // ajuste: lleva a Ajustes
+          key(doc.body, { key: 'k', ctrlKey: true }); type('pantalla completa'); key(doc.getElementById('goto-input'), { key: 'Enter' });
+          if (run('ui.section') !== 'ajustes') problems.push(`${tag} «pantalla completa» no abre Ajustes`);
+          // botón de la cabecera
+          btn.click();
+          if (doc.getElementById('goto').hidden) problems.push(`${tag} el botón «Ir a…» no abre la paleta`);
+          key(doc.getElementById('goto-input'), { key: 'Escape' });
+        }
+      } catch (e) { problems.push(`[${stateName} · ${orient}] la paleta «Ir a…» lanzó: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`); }
+      for (const m of [...errors, ...log].slice(errBefore)) problems.push(`[${stateName} · ${orient} · Ir a…] ${m.split('\n').slice(0, 3).join(' | ')}`);
       // errores asíncronos del arranque o de los stubs (fuera de un render concreto)
       for (const m of loops) problems.push(`[${stateName} · ${orient}] ${m}`);
       dom.window.close();

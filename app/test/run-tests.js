@@ -830,6 +830,21 @@ test('la interfaz (renderer/*.js, en el orden de index.html) se puede leer sin e
   for (const f of rendererScripts()) new vm.Script(require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', f), 'utf8'), { filename: f });
 });
 
+test('«Ir a…»: paleta.js va después del pintado y antes de arranque.js, su CSS está enlazado y la tablet la sirve', () => {
+  const fs = require('fs'); const path = require('path');
+  const order = rendererScripts();
+  assert.ok(order.indexOf('shared/render.js') < order.indexOf('shared/paleta.js'), 'paleta.js antes que render.js');
+  assert.ok(order.indexOf('shared/paleta.js') < order.indexOf('arranque.js'), 'paleta.js después de arranque.js');
+  const dir = path.join(__dirname, '..', 'renderer');
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  assert.ok(html.includes('<link rel="stylesheet" href="paleta.css">') && fs.existsSync(path.join(dir, 'paleta.css')));
+  assert.ok(/id="hdr-goto"/.test(html) && !/>Audio</.test(html), 'botón «Ir a…» en lugar de «Audio»');
+  assert.ok(/aria-label="Ir a…"/.test(fs.readFileSync(path.join(dir, 'shared', 'paleta.js'), 'utf8')) && /role="listbox"/.test(fs.readFileSync(path.join(dir, 'shared', 'paleta.js'), 'utf8')));
+  const { webIndex } = require('../webserver');
+  const h = webIndex(html);
+  assert.ok(h.indexOf('web/shim.js') < h.indexOf('shared/paleta.js'), 'el shim va antes que la paleta en la tablet');
+});
+
 test('C1: la página de la tablet mete el shim antes del primer script de la interfaz y mantiene el orden de index.html', () => {
   const { webIndex } = require('../webserver');
   const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
