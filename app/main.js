@@ -11,6 +11,9 @@ const { app, BrowserWindow, ipcMain, screen, clipboard, shell, net, dialog } = r
 if (process.platform === 'win32') app.setAppUserModelId('com.adder.edbubble'); // la barra de tareas agrupa y muestra el icono propio, también en desarrollo
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
+const { execFileSync, spawn } = require('child_process');
+const pkg = require('./package.json');
 const { Engine } = require('../core/engine');
 const binds = require('../core/binds');
 const actions = require('../core/actions');
@@ -27,6 +30,11 @@ const { EddnReceiver } = require('../core/eddn');
 const { LiveData, commodityKey: liveKey } = require('../core/live');
 const { WebClientServer } = require('./webserver');
 const webAuth = require('../core/sessions'); // PIN de 8 cifras y sesiones de la tablet
+const { fleetOfType, fleetTypes } = require('../core/model');
+const builds = require('../core/builds');
+const odymods = require('../core/odymods');
+const derive = require('../core/derive');
+const exploration = require('../core/exploration');
 
 /* ---------- Canales con la ventana (y con la tablet) ---------- */
 // Cada canal de ipcMain.handle se guarda también aquí para que el cliente web de la tablet
@@ -52,6 +60,28 @@ function logLine(msg) {
   } catch (e) { /* sin registro */ }
 }
 
+// Fallos de disco que antes se tragaban en silencio. Cada mensaje se registra como mucho una vez por minuto
+// (guardar la ventana o los ajustes se repite mucho y llenaría el registro). No relanzan nada.
+const WARN_EVERY_MS = 60000;
+const warnedAt = new Map();
+function logLimited(msg) {
+  const now = Date.now();
+  if (now - (warnedAt.get(msg) || 0) < WARN_EVERY_MS) return;
+  if (warnedAt.size > 200) warnedAt.clear();
+  warnedAt.set(msg, now);
+  logLine(msg);
+}
+/** No se pudo guardar un fichero (un «no existe» al borrarlo no cuenta). */
+function warnSave(file, e) {
+  if (e && e.code === 'ENOENT') return;
+  logLimited(`[guardado] no se pudo guardar ${path.basename(String(file))}: ${e && e.message}`);
+}
+/** No se pudo leer un fichero guardado: que aún no exista es lo normal; que esté roto o sin permisos, no. */
+function warnLoad(file, e) {
+  if (e && e.code === 'ENOENT') return;
+  logLimited(`[lectura] no se pudo leer ${path.basename(String(file))}: ${e && e.message}`);
+}
+
 // Un fallo suelto no debe tumbar la app: se registra y sigue
 process.on('uncaughtException', (e) => logLine(`[fatal] ${e && e.stack ? e.stack : e}`));
 process.on('unhandledRejection', (e) => logLine(`[promesa] ${e && e.stack ? e.stack : e}`));
@@ -63,7 +93,7 @@ function loadBounds() {
     const b = JSON.parse(fs.readFileSync(BOUNDS_FILE(), 'utf8'));
     // si ya no hay pantalla donde estaba (monitor desconectado), se descarta y se usa la posición por defecto
     return boundsVisible(b, screen.getAllDisplays()) ? b : null;
-  } catch (e) { return null; }
+  } catch (e) { warnLoad(BOUNDS_FILE(), e); return null; }
 }
 
 function saveBounds(win) {
@@ -72,7 +102,7 @@ function saveBounds(win) {
     // maximizada: el tamaño «normal» (al restaurar), no el de toda la pantalla
     const max = win.isMaximized();
     fs.writeFileSync(BOUNDS_FILE(), JSON.stringify({ ...(max ? win.getNormalBounds() : win.getBounds()), maximized: max }));
-  } catch (e) { /* sin importancia */ }
+  } catch (e) { warnSave(BOUNDS_FILE(), e); }
 }
 
 function defaultBounds() {
@@ -149,7 +179,7 @@ const fuelStops = { key: null, busy: false, systems: {} };
 // Carpeta del plugin: la que tenga skull_tracker.py dentro de los plugins de EDMC
 function findSkullDir() {
   if (process.env.ED_BUBBLE_SKULL_DIR) return process.env.ED_BUBBLE_SKULL_DIR;
-  const base = path.join(process.env.LOCALAPPDATA || path.join(require('os').homedir(), 'AppData', 'Local'), 'EDMarketConnector', 'plugins');
+  const base = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'EDMarketConnector', 'plugins');
   try {
     for (const d of fs.readdirSync(base)) {
       if (fs.existsSync(path.join(base, d, 'skull_tracker.py'))) return path.join(base, d);
@@ -158,7 +188,7 @@ function findSkullDir() {
   return null;
 }
 let skull = { dir: null, live: null, zones: null, sites: null, sitesKey: null, sitesAt: 0, sitesBusy: false, sitesStatus: '' };
-function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return null; } }
+function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { warnLoad(file, e); return null; } }
 function skullRead() {
   skull.dir = findSkullDir();
   if (!skull.dir) { skull.live = null; skull.zones = null; return; }
@@ -278,7 +308,7 @@ function tomlSetting(text, name) {
 function readEdmcSkull() {
   if (process.platform !== 'win32' && !process.env.ED_BUBBLE_EDMC_CONFIG) return { ok: false, error: 'Solo en Windows' };
   // EDMC 6 y posteriores: %LOCALAPPDATA%\EDMarketConnector\config.toml
-  const tomlFile = process.env.ED_BUBBLE_EDMC_CONFIG || path.join(process.env.LOCALAPPDATA || path.join(require('os').homedir(), 'AppData', 'Local'), 'EDMarketConnector', 'config.toml');
+  const tomlFile = process.env.ED_BUBBLE_EDMC_CONFIG || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'EDMarketConnector', 'config.toml');
   try {
     const text = fs.readFileSync(tomlFile, 'utf8');
     const url = tomlSetting(text, 'skullmining_url').trim(); const token = tomlSetting(text, 'skullmining_token').trim();
@@ -286,7 +316,6 @@ function readEdmcSkull() {
   } catch (e) { /* sin config.toml: EDMC antiguo */ }
   if (process.platform !== 'win32') return { ok: false, error: 'No encuentro la URL o la clave en los ajustes de Skull Mining en EDMC.' };
   // EDMC 5: registro de Windows
-  const { execFileSync } = require('child_process');
   const get = (name) => {
     try {
       const out = execFileSync('reg', ['query', 'HKCU\\Software\\Marginal\\EDMarketConnector', '/v', name], { encoding: 'utf8', windowsHide: true });
@@ -320,7 +349,6 @@ function wishFor(st) {
   let list = [];
   try { list = JSON.parse(fs.readFileSync(buildsFile, 'utf8')); } catch (e) { list = []; }
   const fleet = st.fleet || {};
-  const { fleetOfType, fleetTypes } = require('../core/model');
   const owned = new Set([...fleetTypes(fleet), ...(((st.cmdr.extra || {}).fleet) || []).map((x) => String(x.type || '').toLowerCase())]);
   const mods = new Map(); const ships = new Map();
   for (const b of Array.isArray(list) ? list : []) {
@@ -330,7 +358,7 @@ function wishFor(st) {
       const h = f && (f.modules || []).find((m) => m.slot && String(m.slot).toLowerCase() === String(it.slot).toLowerCase());
       if (h && h.item === it.item) continue;
       const sym = String(it.item).toLowerCase();
-      if (!mods.has(sym)) { const i = require('../core/builds').moduleInfo(it.item); mods.set(sym, i ? `${i.cls != null ? i.cls : ''}${i.rating || ''} ${i.name}`.trim() : it.item); }
+      if (!mods.has(sym)) { const i = builds.moduleInfo(it.item); mods.set(sym, i ? `${i.cls != null ? i.cls : ''}${i.rating || ''} ${i.name}`.trim() : it.item); }
     }
     if (b.ship && !owned.has(String(b.ship).toLowerCase())) ships.set(String(b.ship).toLowerCase(), b.shipName || b.ship);
   }
@@ -408,7 +436,7 @@ function liveViewFor(snap) {
     tradeInfo: st.tradeRoute && st.tradeRoute.hops ? { at: Date.parse(st.tradeRoute.at) || 0, hops: st.tradeRoute.hops, from: Math.max(0, st.tradeRoute.hops.findIndex((h) => String(h.from.station).toLowerCase() === String(st.location.station || '').toLowerCase())) } : null,
     wish: live.x.wishView(origin, now), wishNames: wish.names || {},
     carriers: { followed: live.x.followedView(origin), here: here ? live.x.carriersIn(here, origin, now) : [], dest: dest && dest !== here ? live.x.carriersIn(dest, origin, now) : [], destName: dest && dest !== here ? dest : null },
-    bars: live.x.barsNear(origin, 100, wantMats, now).map((b) => ({ ...b, match: b.match.map((x) => ({ ...x, name: require('../core/odymods').MAT_NAMES[x.key] || x.key })) })), wantMats,
+    bars: live.x.barsNear(origin, 100, wantMats, now).map((b) => ({ ...b, match: b.match.map((x) => ({ ...x, name: odymods.MAT_NAMES[x.key] || x.key })) })), wantMats,
     signals: live.x.signalsNear(origin, 80, now),
     codexHere: here ? live.x.codexIn(here) : {}, codexNear: live.x.codexNear(origin, 100, now),
     route: live.x.routeView(legs, now),
@@ -460,7 +488,7 @@ function liveAlerts(L) {
   // bartender cerca con un material que te falta
   const b2 = L.bars.find((x) => x.fresh && x.match.length && now - x.rx < 3600000);
   if (b2) {
-    const MAT = require('../core/odymods').MAT_NAMES;
+    const MAT = odymods.MAT_NAMES;
     out.push({ level: 'info', kind: 'bartender', goto: 'carrier', tab: 'others', text: `Bartender: ${MAT[b2.match[0].key] || b2.match[0].key}${b2.match.length > 1 ? ` y ${b2.match.length - 1} más` : ''} (${nf0(b2.dist)} al)`, title: `${b2.name || b2.cs} · ${b2.system} (EDDN)` });
   }
   return out;
@@ -481,7 +509,7 @@ function decorateLive(snap) {
   if (snap.view.bgs) snap.view.bgs.net = bgsStatus(); // BGS: estado del tick y si hay webhook (sin la URL)
   try {
     snap.view.live = liveViewFor(snap);
-    snap.view.alerts = require('../core/derive').sortAlerts([...snap.view.baseAlerts, ...liveAlerts(snap.view.live)]);
+    snap.view.alerts = derive.sortAlerts([...snap.view.baseAlerts, ...liveAlerts(snap.view.live)]);
   } catch (e) { logLine(`[eddn] vista: ${e.message}`); }
   return snap;
 }
@@ -598,7 +626,7 @@ let bioValBusy = false;
 async function lookBioValues(snap) {
   if (bioValBusy || spanshOffline()) return;
   const X = snap.state.exploration;
-  const nk = require('../core/exploration').nameKey;
+  const nk = exploration.nameKey;
   const names = new Set();
   for (const x of X.unsold.bio) if (x.name) names.add(x.name);
   for (const g of Object.values(snap.state.bio || {})) for (const x of Object.values(g)) if (x.species) names.add(x.species);
@@ -727,7 +755,7 @@ async function lookBody(snap) {
   if (!spanshOffline() && !spanshWait(bodyKey)) {
     try { const b = await spansh.body(id); spanshOk(bodyKey); if (b) info = { ...b, body: a.body }; } catch (e) { if (/ 404/.test(e.message)) spanshOk(bodyKey); else { bodyPartial = true; spanshFail(bodyKey, `cuerpo ${a.body}`, e); } }
   } else if (!spanshOffline()) bodyPartial = true;
-  if (info.species) engine.learnBioValues(Object.fromEntries(info.species.filter((x) => x.species && x.value).map((x) => [require('../core/exploration').nameKey(x.species), x.value])));
+  if (info.species) engine.learnBioValues(Object.fromEntries(info.species.filter((x) => x.species && x.value).map((x) => [exploration.nameKey(x.species), x.value])));
   // predicción de exobiología con los datos del diario y, para lo que falte, el volcado de Spansh
   try {
     let dumpSys = null;
@@ -880,7 +908,7 @@ async function webApply() {
       handlers, deny: WEB_DENY, denySettings: new Set(['web.enabled']),
       getPin: () => settings.webPin,
       sessions: getWebSessions(),
-      version: require('./package.json').version,
+      version: pkg.version,
       initial: () => [['ed:update', last], ['ed:controls', controlsInfo()], ['ed:skull', skullInfo()], ['ed:here', hereView()], ['ed:fuelstops', fuelStops.systems]],
       log: (m) => { console.log(m); logLine(m); },
       onChange: () => broadcastWeb(),
@@ -967,7 +995,7 @@ function createWindow() {
 async function loadNebulae() {
   const file = path.join(app.getPath('userData'), 'nebulae.json');
   let cached = null;
-  try { cached = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { /* aún no hay */ }
+  try { cached = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { warnLoad(file, e); }
   if (cached && cached.list) biopredict.setNebulae(cached.list);
   if (process.env.ED_BUBBLE_OFFLINE === '1') return;
   if (cached && cached.at && Date.now() - cached.at < 7 * 86400000) return;
@@ -1012,6 +1040,8 @@ app.whenReady().then(() => {
     live,
     loadControls,
     logLine,
+    warnLoad,
+    warnSave,
     minePos,
     mineView,
     prefs,
@@ -1050,7 +1080,7 @@ app.whenReady().then(() => {
   loadNebulae();
   // Ajustes guardados: se leen lo primero (los controles dependen de ellos)
   const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
-  try { settings = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) || {}; } catch (e) { /* sin ajustes */ }
+  try { settings = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) || {}; } catch (e) { warnLoad(SETTINGS_FILE, e); }
   spansh.setFetch((url, opts) => net.fetch(url, opts));
   // Solo desarrollo: ED_BUBBLE_SPANSH_FIXTURE=carpeta con search.json y suggest.json (sin red)
   if (process.env.ED_BUBBLE_SPANSH_FIXTURE) {
@@ -1061,12 +1091,12 @@ app.whenReady().then(() => {
   // Flota: los módulos de cada nave que has usado (para comparar builds), guardados entre sesiones
   // porque el historial que se lee al arrancar solo cubre los últimos diarios
   const FLEET_FILE = path.join(app.getPath('userData'), 'fleet.json');
-  try { engine.state.fleet = JSON.parse(fs.readFileSync(FLEET_FILE, 'utf8')) || {}; } catch (e) { /* aún no hay */ }
+  try { engine.state.fleet = JSON.parse(fs.readFileSync(FLEET_FILE, 'utf8')) || {}; } catch (e) { warnLoad(FLEET_FILE, e); }
   let fleetSaved = JSON.stringify(engine.state.fleet || {});
   engine.on('update', (snap) => {
     last = snap;
     const fj = JSON.stringify(snap.state.fleet || {});
-    if (fj !== fleetSaved) { fleetSaved = fj; try { fs.writeFileSync(FLEET_FILE, fj); } catch (e) { /* no se guarda */ } }
+    if (fj !== fleetSaved) { fleetSaved = fj; try { fs.writeFileSync(FLEET_FILE, fj); } catch (e) { warnSave(FLEET_FILE, e); } }
     snap.view.mine = mineView(snap);
     decorateLive(snap);
     broadcast('ed:update', snap);
@@ -1082,7 +1112,7 @@ app.whenReady().then(() => {
     const nt = geo.adoptBody(snap.state.surfaceTarget, snap.state);
     if (nt) {
       engine.setSurfaceTarget(nt);
-      try { fs.writeFileSync(path.join(app.getPath('userData'), 'surface-target.json'), JSON.stringify(nt)); } catch (e) { /* no se guarda */ }
+      try { fs.writeFileSync(path.join(app.getPath('userData'), 'surface-target.json'), JSON.stringify(nt)); } catch (e) { warnSave('surface-target.json', e); }
       logLine(`[destino] cuerpo completado: ${nt.body}`);
     }
   });
@@ -1096,7 +1126,7 @@ app.whenReady().then(() => {
     const add = (key, name) => { if (key && name && commodities.NAMES[key] && commNames[key] !== name && !/^\$/.test(name)) { commNames[key] = name; changed = true; } };
     for (const i of (st.market && st.market.items) || []) add(i.key, i.name);
     for (const i of (st.cargo && st.cargo.inventory) || []) add(i.key, i.name);
-    if (changed) { try { fs.writeFileSync(CNAMES_FILE, JSON.stringify(commNames)); } catch (e) { /* no se guarda */ } }
+    if (changed) { try { fs.writeFileSync(CNAMES_FILE, JSON.stringify(commNames)); } catch (e) { warnSave(CNAMES_FILE, e); } }
   };
   // Carrier: si el historial reciente no trae su gestión (CarrierStats), buscarla en diarios más antiguos
   setTimeout(() => { try { if (engine.findOldCarrierStats()) logLine('[carrier] datos de gestión recuperados de un diario antiguo'); } catch (e) { logLine(`[carrier] ${e.message}`); } }, 6000);
@@ -1118,13 +1148,13 @@ app.whenReady().then(() => {
     } catch (e) { logLine(`[mercancías] nombres: ${e.message}`); }
   }, 4000);
   const NEUTRON_FILE = path.join(app.getPath('userData'), 'neutron.json');
-  try { engine.learnBioValues(JSON.parse(fs.readFileSync(BIOVAL_FILE, 'utf8'))); } catch (e) { /* aún no hay */ }
-  try { engine.setNeutronRoute(JSON.parse(fs.readFileSync(NEUTRON_FILE, 'utf8'))); } catch (e) { /* sin ruta */ }
+  try { engine.learnBioValues(JSON.parse(fs.readFileSync(BIOVAL_FILE, 'utf8'))); } catch (e) { warnLoad(BIOVAL_FILE, e); }
+  try { engine.setNeutronRoute(JSON.parse(fs.readFileSync(NEUTRON_FILE, 'utf8'))); } catch (e) { warnLoad(NEUTRON_FILE, e); }
   // carrier y CMDR: lo último conocido (CarrierStats o la flota pueden ser de hace semanas); el historial lo pone al día
   const CARRIER_FILE = path.join(app.getPath('userData'), 'carrier.json');
   const CMDR_FILE = path.join(app.getPath('userData'), 'cmdr.json');
-  try { const c = JSON.parse(fs.readFileSync(CARRIER_FILE, 'utf8')); if (c && typeof c === 'object') engine.state.carrier = { ...engine.state.carrier, ...c, jump: null }; } catch (e) { /* aún no hay */ }
-  try { const c = JSON.parse(fs.readFileSync(CMDR_FILE, 'utf8')); if (c && typeof c === 'object') engine.state.cmdr.extra = { ...engine.state.cmdr.extra, ...c }; } catch (e) { /* aún no hay */ }
+  try { const c = JSON.parse(fs.readFileSync(CARRIER_FILE, 'utf8')); if (c && typeof c === 'object') engine.state.carrier = { ...engine.state.carrier, ...c, jump: null }; } catch (e) { warnLoad(CARRIER_FILE, e); }
+  try { const c = JSON.parse(fs.readFileSync(CMDR_FILE, 'utf8')); if (c && typeof c === 'object') engine.state.cmdr.extra = { ...engine.state.cmdr.extra, ...c }; } catch (e) { warnLoad(CMDR_FILE, e); }
   let carrierSaved = null; let cmdrSaved = null;
   let bioSaved = -1; let neutronSaved = JSON.stringify(engine.state.neutron || null);
   const SAMPLES_FILE = path.join(app.getPath('userData'), 'biosamples.json');
@@ -1134,27 +1164,27 @@ app.whenReady().then(() => {
     const addr = snap.state.location.systemAddress;
     if (!samplesRestored && addr != null) {
       samplesRestored = true;
-      try { const sv = JSON.parse(fs.readFileSync(SAMPLES_FILE, 'utf8')); if (sv && sv.address === addr) engine.restoreBioSamples(sv.bio); } catch (e) { /* no hay */ }
+      try { const sv = JSON.parse(fs.readFileSync(SAMPLES_FILE, 'utf8')); if (sv && sv.address === addr) engine.restoreBioSamples(sv.bio); } catch (e) { warnLoad(SAMPLES_FILE, e); }
     } else if (samplesRestored && addr != null) {
       const sj = JSON.stringify({ address: addr, bio: snap.state.bio || {} });
-      if (sj !== samplesSaved) { samplesSaved = sj; try { fs.writeFileSync(SAMPLES_FILE, sj); } catch (e) { /* no se guarda */ } }
+      if (sj !== samplesSaved) { samplesSaved = sj; try { fs.writeFileSync(SAMPLES_FILE, sj); } catch (e) { warnSave(SAMPLES_FILE, e); } }
     }
     const X = snap.state.exploration;
-    if (X.bioValuesChanged !== bioSaved) { bioSaved = X.bioValuesChanged; try { fs.writeFileSync(BIOVAL_FILE, JSON.stringify(X.bioValues)); } catch (e) { /* no se guarda */ } }
+    if (X.bioValuesChanged !== bioSaved) { bioSaved = X.bioValuesChanged; try { fs.writeFileSync(BIOVAL_FILE, JSON.stringify(X.bioValues)); } catch (e) { warnSave(BIOVAL_FILE, e); } }
     learnCommodityNames(snap.state);
     const cj = JSON.stringify(snap.state.carrier || null);
-    if (cj !== carrierSaved) { carrierSaved = cj; try { fs.writeFileSync(CARRIER_FILE, cj); } catch (e) { /* no se guarda */ } }
+    if (cj !== carrierSaved) { carrierSaved = cj; try { fs.writeFileSync(CARRIER_FILE, cj); } catch (e) { warnSave(CARRIER_FILE, e); } }
     const mj = JSON.stringify(snap.state.cmdr.extra || null);
-    if (mj !== cmdrSaved) { cmdrSaved = mj; try { fs.writeFileSync(CMDR_FILE, mj); } catch (e) { /* no se guarda */ } }
+    if (mj !== cmdrSaved) { cmdrSaved = mj; try { fs.writeFileSync(CMDR_FILE, mj); } catch (e) { warnSave(CMDR_FILE, e); } }
     const nj = JSON.stringify(snap.state.neutron || null);
-    if (nj !== neutronSaved) { neutronSaved = nj; try { if (snap.state.neutron) fs.writeFileSync(NEUTRON_FILE, nj); else fs.unlinkSync(NEUTRON_FILE); } catch (e) { /* no se guarda */ } }
+    if (nj !== neutronSaved) { neutronSaved = nj; try { if (snap.state.neutron) fs.writeFileSync(NEUTRON_FILE, nj); else fs.unlinkSync(NEUTRON_FILE); } catch (e) { warnSave(NEUTRON_FILE, e); } }
   };
   require('./ipc/comercio').register(ctx); // neutrones y comercio
-  engine.on('warning', (msg) => { console.warn('[engine]', msg); logLine(`[motor] ${msg}`); });
+  engine.on('warning', (msg) => { console.warn('[engine]', msg); logLimited(`[motor] ${msg}`); });
   engine.tailer.on('listener-error', ({ event, error }) => logLine(`[journal] error al procesar ${event || 'evento sin nombre'}: ${error && error.stack ? error.stack : error}`));
   // Datos en vivo (EDDN): lo guardado, los sistemas vigilados y tus propios saltos
   liveFile = path.join(app.getPath('userData'), 'eddn-live.json');
-  try { live.load(JSON.parse(fs.readFileSync(liveFile, 'utf8'))); } catch (e) { /* aún no hay */ }
+  try { live.load(JSON.parse(fs.readFileSync(liveFile, 'utf8'))); } catch (e) { warnLoad(liveFile, e); }
   live.setWatch(eddnWatchList()); live.dirty = false;
   live.setPowerplaySystems([settings.ppTracked]);
   live.setTrackKeys(COL_KEYS);
@@ -1197,7 +1227,7 @@ app.whenReady().then(() => {
   require('./ipc/mineria').register(ctx); // minería (Skull Mining)
   require('./ipc/utilidades').register(ctx); // destino en planeta, portapapeles e información
   require('./ipc/crimen').register(ctx); // Crimen: Record Cleaner cerca
-  logLine(`[inicio] ED BUBBLE ${require('./package.json').version} · Journal: ${engine.folder}`);
+  logLine(`[inicio] ED BUBBLE ${pkg.version} · Journal: ${engine.folder}`);
   webApply();
   createWindow();
   // Actualizador: avisa en la ventana si hay una release más nueva en GitHub (ver updater.js)
@@ -1205,13 +1235,13 @@ app.whenReady().then(() => {
     const { Updater } = require('./updater');
     const installed = app.isPackaged && process.platform === 'win32';
     const updater = new Updater({
-      current: process.env.ED_BUBBLE_FAKE_VERSION || require('./package.json').version, // la variable solo sirve para probar el aviso
+      current: process.env.ED_BUBBLE_FAKE_VERSION || pkg.version, // la variable solo sirve para probar el aviso
       fetch: (u, o) => net.fetch(u, o),
       canInstall: installed,
       onState: (st) => { if (win && !win.isDestroyed()) win.webContents.send('ed:updater', st); },
       install: (file) => {
         // Instalación silenciosa: el instalador cierra esta app, copia los archivos y la vuelve a abrir
-        require('child_process').spawn(file, ['/S'], { detached: true, stdio: 'ignore' }).unref();
+        spawn(file, ['/S'], { detached: true, stdio: 'ignore' }).unref();
         app.quit();
       },
     });

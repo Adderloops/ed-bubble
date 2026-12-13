@@ -7,6 +7,7 @@ const commodities = require('../../core/commodities');
 const fs = require('fs');
 const spansh = require('../../core/spansh');
 const { app } = require('electron');
+const shipdata = require('../../core/data/shipdata.json');
 
 function register(ctx) {
   const { handle, logLine } = ctx;
@@ -28,8 +29,8 @@ function register(ctx) {
   handle('ed:neutron-clear', () => { ctx.engine.setNeutronRoute(null); return true; });
   // Comercio: dónde vender (Spansh) y ruta de comercio (planificador de Spansh)
   const TRADE_FILE = path.join(app.getPath('userData'), 'traderoute.json');
-  try { ctx.engine.setTradeRoute(JSON.parse(fs.readFileSync(TRADE_FILE, 'utf8'))); } catch (e) { /* sin ruta */ }
-  const shipPad = (st) => { try { const sd = require('../../core/data/shipdata.json').ships[st.ship.type]; return sd && sd.spec && sd.spec.class === 3 ? 'L' : 'M'; } catch (e) { return 'M'; } };
+  try { ctx.engine.setTradeRoute(JSON.parse(fs.readFileSync(TRADE_FILE, 'utf8'))); } catch (e) { ctx.warnLoad(TRADE_FILE, e); }
+  const shipPad = (st) => { try { const sd = shipdata.ships[st.ship.type]; return sd && sd.spec && sd.spec.class === 3 ? 'L' : 'M'; } catch (e) { return 'M'; } };
   handle('ed:trade-sell', async (_e, q) => {
     const st = (ctx.last || ctx.engine.snapshot()).state;
     const here = st.location.system;
@@ -58,11 +59,11 @@ function register(ctx) {
       if (!hops.length) return { ok: false, error: 'Spansh no encontró ninguna ruta con beneficio' };
       const r = { at: new Date().toISOString(), params: { cargo, range, capital, pad: shipPad(st) }, hops };
       ctx.engine.setTradeRoute(r);
-      try { fs.writeFileSync(TRADE_FILE, JSON.stringify(r)); } catch (e) { /* no se guarda */ }
+      try { fs.writeFileSync(TRADE_FILE, JSON.stringify(r)); } catch (e) { ctx.warnSave(TRADE_FILE, e); }
       return { ok: true };
     } catch (e) { logLine(`[spansh] ruta de comercio: ${e.message}`); return { ok: false, error: e.message }; }
   });
-  handle('ed:trade-route-clear', () => { ctx.engine.setTradeRoute(null); try { fs.unlinkSync(TRADE_FILE); } catch (e) { /* no había */ } return true; });
+  handle('ed:trade-route-clear', () => { ctx.engine.setTradeRoute(null); try { fs.unlinkSync(TRADE_FILE); } catch (e) { ctx.warnSave(TRADE_FILE, e); } return true; });
 }
 
 module.exports = { register };

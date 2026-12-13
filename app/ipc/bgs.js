@@ -6,11 +6,11 @@ const path = require('path');
 const fs = require('fs');
 const { app, clipboard, net } = require('electron');
 const { createBackoff } = require('../../core/backoff');
+const bgsLib = require('../../core/bgs');
 
 function register(ctx) {
   const { handle, logLine, readJson } = ctx;
   // ---------- BGS (core/bgs.js): tick de CMDR Zoy, tu facción, lo excluido, escenarios a mano e informe para Discord ----------
-  const bgsLib = require('../../core/bgs');
   const BGS_TICKS_FILE = path.join(app.getPath('userData'), 'bgs-ticks.json');
   const BGS_MANUAL_FILE = path.join(app.getPath('userData'), 'bgs-manual.json');
   const bgsNet = { fetchedAt: null, error: null, busy: false, postedAt: 0, posting: false, autoPending: null, autoTries: 0, autoError: null };
@@ -33,7 +33,7 @@ function register(ctx) {
       bgsBackoff.ok('bgs-tick');
       bgsNet.fetchedAt = new Date().toISOString(); bgsNet.error = null;
       if (ctx.engine.addBgsTick(t)) {
-        try { fs.writeFileSync(BGS_TICKS_FILE, JSON.stringify(ctx.engine.state.bgs.ticks)); } catch (e) { /* no se guarda */ }
+        try { fs.writeFileSync(BGS_TICKS_FILE, JSON.stringify(ctx.engine.state.bgs.ticks)); } catch (e) { ctx.warnSave(BGS_TICKS_FILE, e); }
         logLine(`[bgs] tick nuevo: ${t}`);
         if (ctx.settings.bgsAuto) bgsNet.autoPending = t; // informe del tick que acaba de terminar
       } else ctx.engine.changed();

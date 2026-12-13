@@ -4,7 +4,8 @@
 
 const path = require('path');
 const fs = require('fs');
-const { app, dialog, shell } = require('electron');
+const { app, dialog, shell, nativeImage } = require('electron');
+const linkLib = require('../../core/links');
 
 function register(ctx) {
   const { handle, logLine } = ctx;
@@ -21,7 +22,6 @@ function register(ctx) {
     fs.writeFileSync(path.join(ICON_DIR, f), r.toPNG());
     return f;
   };
-  const linkLib = require('../../core/links');
   handle('ed:links', () => readLinks().map((l) => ({ ...l, iconData: iconData(l.icon) })));
   // Desde la tablet (e.web) solo se guardan accesos web http/https: nunca programas ni archivos (ver core/links.js)
   handle('ed:link-save', (e, link) => {
@@ -66,7 +66,6 @@ function register(ctx) {
   handle('ed:link-pick-icon', async (_e, id) => {
     const r = await dialog.showOpenDialog(ctx.win, { title: 'Elige una imagen para el icono', defaultPath: app.getPath('pictures'), filters: [{ name: 'Imágenes', extensions: ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'ico', 'webp'] }], properties: ['openFile'] });
     if (r.canceled || !r.filePaths[0]) return null;
-    const { nativeImage } = require('electron');
     const icon = saveIcon(id, nativeImage.createFromPath(r.filePaths[0]));
     return icon ? { icon, iconData: iconData(icon) } : { error: 'No he podido leer esa imagen' };
   });
