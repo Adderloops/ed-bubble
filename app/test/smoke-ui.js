@@ -140,7 +140,8 @@ function makeApi(win, log, snap, loops) {
   const calls = {};
   return new Proxy(known, {
     get(t, k) {
-      if (typeof k !== 'string' || k === 'isWeb' || k === 'then' || k === 'webLocal') return undefined;
+      if (k === 'isWeb') return known.__web === true ? true : undefined; // la prueba de Ajustes lo activa para ver la pantalla de la tablet
+      if (typeof k !== 'string' || k === 'then' || k === 'webLocal') return undefined;
       if (/^on[A-Z]/.test(k)) return () => {}; // suscripciones: no hacen nada
       const f = k in t ? t[k] : () => Promise.resolve(null);
       // Una petición que se repite sin parar (render → petición → render…) es un bucle: se corta y se avisa.
@@ -211,6 +212,45 @@ async function tick(w) { await new Promise((r) => w.setTimeout(r, 0)); }
           if (/Error al pintar/.test(alerts)) problems.push(`[${stateName} · ${orient} · ${skin} · ${sec}] la cabecera dice «Error al pintar»`);
           if (!html || html.length < 50) problems.push(`[${stateName} · ${orient} · ${skin} · ${sec}] la sección no pintó nada`);
         }
+      }
+      // Ajustes con categorías: cada una pinta, el buscador filtra, y un ajuste de la paleta abre su categoría
+      {
+        const tag = `[${stateName} · ${orient} · Ajustes]`; const doc = w.document; const eb0 = errors.length + log.length;
+        const pane = () => (doc.getElementById('set-pane') || {}).innerHTML || '';
+        const render1 = (js) => { run(js); return pane(); };
+        for (const web of [false, true]) {
+          w.edbubble.__web = web;
+          render1("ui.section = 'ajustes'; ui.setCat = 'salto'; ui.setQ = ''; ui.screenHtml = null; render();");
+          const ids = [...doc.querySelectorAll('button[data-setcat]')].map((b) => b.dataset.setcat);
+          if (ids.length < (web ? 6 : 8)) problems.push(`${tag}${web ? ' (tablet)' : ''} solo hay ${ids.length} categorías`);
+          for (const id of ids) {
+            run(`ui.setCat = ${JSON.stringify(id)}; ui.setQ = ''; ui.screenHtml = null; render();`);
+            const h = pane();
+            if (h.length < 200) problems.push(`${tag}${web ? ' (tablet)' : ''} la categoría ${id} no pinta nada`);
+            if (!doc.querySelector(`button[data-setcat="${id}"].on`)) problems.push(`${tag} la categoría ${id} no queda marcada`);
+          }
+          // la búsqueda filtra (sin tildes) y agrupa por categoría
+          run("ui.setQ = 'ORBITA'; ui.screenHtml = null; render();");
+          const hq = pane();
+          if (!/Órbita planetaria/.test(hq) || /Combate<\/span><span class="soft"/.test(hq)) problems.push(`${tag} la búsqueda «ORBITA» no filtra bien`);
+          run("ui.setQ = 'zzzqq'; ui.screenHtml = null; render();");
+          if (!/Ningún ajuste coincide/.test(pane())) problems.push(`${tag} la búsqueda sin resultados no avisa`);
+          run("ui.setQ = 'skin'; ui.screenHtml = null; render();");
+          if (!doc.getElementById('skin-select')) problems.push(`${tag} buscar «skin» no muestra el selector de aspecto`);
+          run("ui.setQ = ''; ui.setCat = 'aspecto'; ui.screenHtml = null; render();");
+          for (const id of ['skin-select', 'font-select', 'btn-select']) if (!doc.getElementById(id)) problems.push(`${tag} falta #${id} en Aspecto`);
+          if (!web) { run("ui.setCat = 'pantalla'; ui.screenHtml = null; render();"); if (!doc.getElementById('layout-select') || !doc.querySelector('[data-set="fullscreen"]')) problems.push(`${tag} Pantalla sin layout-select o pantalla completa`); }
+          // desde la paleta: «ajuste» → categoría correcta
+          run("ui.section = 'puente'; ui.setCat = 'salto'; ui.setQ = 'algo'; render();");
+          run("gotoOpen()"); const inp = doc.getElementById('goto-input'); inp.value = web ? 'vibrar' : 'solo indicadores'; inp.dispatchEvent(new w.Event('input', { bubbles: true }));
+          inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+          const want = web ? 'tablet' : 'pantalla';
+          if (run('ui.section') !== 'ajustes' || run('ui.setCat') !== want || run('ui.setQ') !== '') problems.push(`${tag}${web ? ' (tablet)' : ''} la paleta no abre la categoría ${want} (${run('ui.section')}/${run('ui.setCat')})`);
+          if (!doc.querySelector(web ? '[data-set="haptics"]' : '[data-set="onlyActive"]')) problems.push(`${tag}${web ? ' (tablet)' : ''} la fila del ajuste no está tras abrir desde la paleta`);
+          w.edbubble.__web = false;
+        }
+        run("ui.section = 'puente'; ui.setCat = 'salto'; ui.setQ = ''; ui.screenHtml = null; render();");
+        for (const m of [...errors, ...log].slice(eb0)) problems.push(`${tag} ${m.split('\n').slice(0, 3).join(' | ')}`);
       }
       // «Ir a…»: botón en la cabecera, paleta con Ctrl K, búsqueda, Enter navega, Esc cierra
       const errBefore = errors.length + log.length;

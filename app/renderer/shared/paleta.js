@@ -23,21 +23,21 @@ const GOTO_TABS = [
 
 /** Ajustes que se pueden alcanzar: `key` es su data-set (o `sel` el id de su selector) en la pantalla de Ajustes. */
 const GOTO_SETTINGS = [
-  { key: 'autoJump', label: 'Salto automático', kw: 'saltar seccion cambiar solo' },
-  { key: 'web.enabled', label: 'Cliente web para tablet', kw: 'tablet navegador movil' },
-  { key: 'fullscreen', label: 'Pantalla completa', kw: 'ventana' },
-  { key: 'keepAwake', label: 'Mantener la pantalla encendida', kw: 'suspender apagar' },
-  { key: 'haptics', label: 'Vibrar al pulsar', kw: 'vibracion tactil' },
-  { key: 'onlyActive', label: 'Mostrar solo indicadores activos', kw: 'indicadores' },
-  { key: 'autoUpdate', label: 'Buscar actualizaciones al iniciar', kw: 'version actualizar' },
-  { key: 'eddn.enabled', label: 'Datos en vivo (EDDN)', kw: 'eddn comunidad' },
-  { key: 'alerts.dock', label: 'Aviso de atraque concedido', kw: 'alertas plataforma' },
-  { key: 'alerts.fuelRoute', label: 'Aviso de combustible en ruta', kw: 'alertas' },
-  { key: 'alerts.prohibited', label: 'Aviso de carga prohibida', kw: 'alertas contrabando' },
-  { sel: 'skin-select', label: 'Aspecto (skin)', kw: 'tema color skin' },
-  { sel: 'font-select', label: 'Fuente de los títulos', kw: 'tipografia letra' },
-  { sel: 'btn-select', label: 'Forma de los botones', kw: 'pildora escalon' },
-  { sel: 'layout-select', label: 'Orientación de la ventana', kw: 'vertical horizontal' },
+  { key: 'autoJump', cat: 'salto', label: 'Salto automático', kw: 'saltar seccion cambiar solo' },
+  { key: 'web.enabled', cat: 'tablet', label: 'Cliente web para tablet', kw: 'tablet navegador movil' },
+  { key: 'fullscreen', cat: 'pantalla', label: 'Pantalla completa', kw: 'ventana' },
+  { key: 'keepAwake', cat: 'tablet', label: 'Mantener la pantalla encendida', kw: 'suspender apagar' },
+  { key: 'haptics', cat: 'tablet', label: 'Vibrar al pulsar', kw: 'vibracion tactil' },
+  { key: 'onlyActive', cat: 'pantalla', label: 'Mostrar solo indicadores activos', kw: 'indicadores' },
+  { key: 'autoUpdate', cat: 'actualizaciones', label: 'Buscar actualizaciones al iniciar', kw: 'version actualizar' },
+  { key: 'eddn.enabled', cat: 'eddn', label: 'Datos en vivo (EDDN)', kw: 'eddn comunidad' },
+  { key: 'alerts.dock', cat: 'avisos', label: 'Aviso de atraque concedido', kw: 'alertas plataforma' },
+  { key: 'alerts.fuelRoute', cat: 'avisos', label: 'Aviso de combustible en ruta', kw: 'alertas' },
+  { key: 'alerts.prohibited', cat: 'avisos', label: 'Aviso de carga prohibida', kw: 'alertas contrabando' },
+  { sel: 'skin-select', cat: 'aspecto', label: 'Aspecto (skin)', kw: 'tema color skin' },
+  { sel: 'font-select', cat: 'aspecto', label: 'Fuente de los títulos', kw: 'tipografia letra' },
+  { sel: 'btn-select', cat: 'aspecto', label: 'Forma de los botones', kw: 'pildora escalon' },
+  { sel: 'layout-select', cat: 'pantalla', label: 'Orientación de la ventana', kw: 'vertical horizontal' },
 ];
 
 function gotoGo(id, setState) {
@@ -60,7 +60,7 @@ function gotoItems() {
     for (const [k, t] of g.tabs) out.push({ type: 'pestaña', label: `${secLabel(g.sec)} · ${t}`, detail: '', kw: g.sec, run: () => gotoGo(g.sec, () => g.set(k)) });
   }
   for (const a of GOTO_SETTINGS) {
-    out.push({ type: 'ajuste', label: a.label, detail: 'Ajustes', kw: a.kw, run: () => { gotoGo('ajustes'); gotoReveal(a); } });
+    out.push({ type: 'ajuste', label: a.label, detail: 'Ajustes', kw: a.kw, run: () => { gotoGo('ajustes', () => { ui.setCat = a.key === 'fullscreen' && window.edbubble && window.edbubble.isWeb ? 'tablet' : a.cat; ui.setQ = ''; }); gotoReveal(a); } });
   }
   out.push({ type: 'acción', label: ui.pinned === ui.section ? 'Soltar la página fijada' : 'Fijar página actual', detail: 'No salta sola a otra sección', kw: 'pin pinned fijar anclar bloquear', run: () => { ui.pinned = ui.pinned === ui.section ? null : ui.section; render(); } });
   out.push({ type: 'acción', label: ui.autoJump ? 'Desactivar salto automático' : 'Activar salto automático', detail: '', kw: 'saltar automatico seccion', run: () => { if (ui.pinned) { ui.pinned = null; render(); } else setPref('autoJump', !ui.autoJump); } });

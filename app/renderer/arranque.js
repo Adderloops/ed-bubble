@@ -72,6 +72,7 @@ document.addEventListener('input', (ev) => {
   if (ev.target.id === 'link-target' && ui.linkEdit) { ui.linkEdit.target = ev.target.value; return; }
   if (ev.target.id === 'calc-a' || ev.target.id === 'calc-b') { ui.calc = ui.calc || {}; ui.calc[ev.target.id.slice(-1)] = ev.target.value; return; }
   if (ev.target.id === 'tr-buy') { ui.trBuy.q = ev.target.value; render(); return; }
+  if (ev.target.id === 'set-search') { ui.setQ = ev.target.value; render(); return; } // Ajustes: buscador
   if (ev.target.id === 'fc-follow') { ui.fcFollowText = ev.target.value.toUpperCase(); render(); return; }
   if (ev.target.id === 'nr-dest') {
     ui.nrDest = ev.target.value; clearTimeout(searchTimer);
@@ -440,6 +441,8 @@ document.addEventListener('pointerdown', (ev) => {
   if (bd) { ev.preventDefault(); bindsAction(bd.dataset.binds); return; }
   const bp = ev.target.closest('button[data-pager="binds"]');
   if (bp && !bp.disabled) { ev.preventDefault(); ui.bindsPage = Math.max(0, (ui.bindsPage || 0) + Number(bp.dataset.d)); render(); return; }
+  const sc = ev.target.closest('button[data-setcat]'); // Ajustes: cambiar de categoría (vacía la búsqueda)
+  if (sc) { ev.preventDefault(); ui.setCat = sc.dataset.setcat; ui.setQ = ''; render(); const pane = $('set-pane'); if (pane) pane.scrollTop = 0; return; }
   const sw = ev.target.closest('button[data-set]');
   if (sw && !sw.disabled) {
     ev.preventDefault();
