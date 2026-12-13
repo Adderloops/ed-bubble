@@ -12,6 +12,7 @@ const combat = require('./combat');
 const missions = require('./missions');
 const exploration = require('./exploration');
 const trade = require('./trade');
+const crime = require('./crime');
 
 const MAX_LOG = 40;
 
@@ -70,6 +71,7 @@ function createState() {
     trade: trade.create(), // comercio: coste de la bodega, minado, sesión, rango (core/trade.js)
     exploration: exploration.create(), // sistema actual (FSS/DSS) y datos de exploración sin vender (core/exploration.js)
     missions: missions.create(), // misiones activas (core/missions.js)
+    crime: crime.create(), // deuda por jurisdicción, sucesos y Record Cleaner (core/crime.js)
     combat: combat.create(), // objetivo, zona de combate, bajas, bonos por cobrar, masacres (core/combat.js)
     session: { startedAt: null, jumps: 0, distance: 0, merits: 0, bounties: 0, mined: 0, deliveredToConstruction: 0 },
     log: [],
@@ -118,6 +120,7 @@ function setStation(state, e) {
 /** Market.json: lo que compra y vende la estación (solo al abrir el mercado en el juego). */
 function applyMarket(state, raw) {
   if (!raw || !Array.isArray(raw.Items)) return;
+  crime.applyMarket(state, raw);
   state.market = {
     marketId: raw.MarketID != null ? String(raw.MarketID) : null, station: raw.StationName || null, system: raw.StarSystem || null, at: raw.timestamp || null,
     items: raw.Items.map((i) => ({
@@ -712,8 +715,9 @@ function applyEvent(state, e) {
   const tc = trade.apply(state, e);
   const cc = require('./cmdr').apply(state, e);
   const fc = require('./carrier').apply(state, e);
+  const kc = crime.apply(state, e);
   const h = HANDLERS[e.event];
-  if (!h) return xc || tc || cc || fc;
+  if (!h) return xc || tc || cc || fc || kc;
   h(state, e);
   if (e.event === 'FSDJump' && !state.location.starClass && state.fsdTarget.starClass) {
     state.location.starClass = state.fsdTarget.starClass;
@@ -747,6 +751,7 @@ function applyStatus(state, raw, decoded) {
   S.oxygen = raw.Oxygen ?? null; S.health = raw.Health ?? null; S.temperature = raw.Temperature ?? null;
   if (raw.Balance !== undefined) state.cmdr.credits = raw.Balance;
   state.cmdr.legalState = raw.LegalState || 'Clean';
+  crime.applyStatus(state, raw);
   const prevDest = state.destination || {};
   state.destination = raw.Destination
     ? { name: raw.Destination.Name_Localised || raw.Destination.Name || null, raw: raw.Destination.Name || null, body: raw.Destination.Body ?? null, system: raw.Destination.System ?? null }

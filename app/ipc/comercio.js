@@ -1,0 +1,68 @@
+'use strict';
+
+/* ED BUBBLE · canales IPC: neutrones y comercio. Código movido tal cual desde main.js (C2: trocear main.js); lo compartido llega por ctx. */
+
+const path = require('path');
+const commodities = require('../../core/commodities');
+const fs = require('fs');
+const spansh = require('../../core/spansh');
+const { app } = require('electron');
+
+function register(ctx) {
+  const { handle, logLine } = ctx;
+  handle('ed:neutron-plot', async (_e, opts) => {
+    const st = (ctx.last || ctx.engine.snapshot()).state;
+    const to = String((opts && opts.to) || '').trim().slice(0, 80);
+    const from = String((opts && opts.from) || st.location.system || '').trim().slice(0, 80);
+    const range = Number(opts && opts.range) || st.ship.maxJumpRange;
+    if (!to) return { ok: false, error: 'Escribe el sistema de destino' };
+    if (!from) return { ok: false, error: 'Aún no sé en qué sistema estás' };
+    if (!range) return { ok: false, error: 'Aún no sé el alcance de salto de tu nave (sale al cargar la partida)' };
+    try {
+      const r = await spansh.neutronRoute({ from, to, range: Math.round(range * 100) / 100, efficiency: 60 });
+      if (!r.jumps.length) return { ok: false, error: 'Spansh no encontró ruta' };
+      ctx.engine.setNeutronRoute({ ...r, at: new Date().toISOString(), reached: 0 });
+      return { ok: true };
+    } catch (e) { logLine(`[spansh] ruta de neutrones: ${e.message}`); return { ok: false, error: /400|422/.test(e.message) ? 'Spansh no conoce ese sistema' : e.message }; }
+  });
+  handle('ed:neutron-clear', () => { ctx.engine.setNeutronRoute(null); return true; });
+  // Comercio: dónde vender (Spansh) y ruta de comercio (planificador de Spansh)
+  const TRADE_FILE = path.join(app.getPath('userData'), 'traderoute.json');
+  try { ctx.engine.setTradeRoute(JSON.parse(fs.readFileSync(TRADE_FILE, 'utf8'))); } catch (e) { /* sin ruta */ }
+  const shipPad = (st) => { try { const sd = require('../../core/data/shipdata.json').ships[st.ship.type]; return sd && sd.spec && sd.spec.class === 3 ? 'L' : 'M'; } catch (e) { return 'M'; } };
+  handle('ed:trade-sell', async (_e, q) => {
+    const st = (ctx.last || ctx.engine.snapshot()).state;
+    const here = st.location.system;
+    if (!here) return { ok: false, error: 'Aún no sé en qué sistema estás' };
+    const name = commodities.englishName(q && q.key) || String((q && q.name) || '').slice(0, 80);
+    try {
+      const list = await spansh.sellSearch({ commodity: name, reference: here, minPrice: Number(q && q.minPrice) || 1, power: q && q.merits ? st.powerplay.power : null, largePad: shipPad(st) === 'L' });
+      return { ok: true, list, commodity: name };
+    } catch (e) { logLine(`[spansh] dónde vender ${name}: ${e.message}`); return { ok: false, error: e.message }; }
+  });
+  // Comercio · comprar: lista de mercancías (inglés para Spansh + el nombre del juego que hayas visto en mercados y bodega)
+  handle('ed:commodity-list', () => Object.entries(commodities.NAMES).map(([key, en]) => ({ key, en, es: ctx.commNames[key] || null })));
+  handle('ed:trade-route', async (_e, q) => {
+    const st = (ctx.last || ctx.engine.snapshot()).state;
+    const L = st.location;
+    if (!L.docked || !L.station) return { ok: false, error: 'Atraca en una estación para calcular desde ella' };
+    // entradas acotadas (llegan de la ventana o de la tablet)
+    const lim = (v, min, max, def) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(max, Math.max(min, n)) : def; };
+    const cargo = lim(q && q.cargo, 1, 5000, st.ship.cargoCapacity);
+    const range = lim(q && q.range, 1, 500, st.ship.maxJumpRange);
+    const capital = lim(q && q.capital, 0, 1e12, st.cmdr.credits || 0);
+    if (!cargo) return { ok: false, error: 'Tu nave no tiene bodega' };
+    if (!range) return { ok: false, error: 'Aún no sé el alcance de salto de tu nave' };
+    try {
+      const hops = await spansh.tradeRoute({ system: L.system, station: L.station, capital, cargo, range: Math.floor(range * 10) / 10, hops: Math.floor(lim(q && q.hops, 1, 10, 4)), largePad: shipPad(st) === 'L', planetary: !(q && q.noPlanetary) });
+      if (!hops.length) return { ok: false, error: 'Spansh no encontró ninguna ruta con beneficio' };
+      const r = { at: new Date().toISOString(), params: { cargo, range, capital, pad: shipPad(st) }, hops };
+      ctx.engine.setTradeRoute(r);
+      try { fs.writeFileSync(TRADE_FILE, JSON.stringify(r)); } catch (e) { /* no se guarda */ }
+      return { ok: true };
+    } catch (e) { logLine(`[spansh] ruta de comercio: ${e.message}`); return { ok: false, error: e.message }; }
+  });
+  handle('ed:trade-route-clear', () => { ctx.engine.setTradeRoute(null); try { fs.unlinkSync(TRADE_FILE); } catch (e) { /* no había */ } return true; });
+}
+
+module.exports = { register };

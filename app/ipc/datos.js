@@ -1,0 +1,73 @@
+'use strict';
+
+/* ED BUBBLE · canales IPC: datos de naves, builds y recetas. Código movido tal cual desde main.js (C2: trocear main.js); lo compartido llega por ctx. */
+
+const path = require('path');
+const fs = require('fs');
+const spansh = require('../../core/spansh');
+const { app, clipboard, shell } = require('electron');
+
+function register(ctx) {
+  const { handle, hereView, logLine } = ctx;
+  // recetas de ingeniería de nave (datos fijos; el renderer las pide una vez)
+  // naves y módulos (datos fijos: coriolis-data + EDCD FDevIDs), con nombres en español de los módulos conocidos
+  handle('ed:shipdata', () => {
+    const d = require('../../core/data/shipdata.json');
+    const norm = (x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const es = {};
+    for (const [en, v] of Object.entries(require('../../core/shipengineers').MODULES)) es[norm(en)] = v.es;
+    return { ships: d.ships, modules: d.modules, es };
+  });
+  // Builds importadas y su lista de deseos: se guardan en builds.json hasta que el usuario las borre
+  const builds = require('../../core/builds');
+  const BUILDS_FILE = path.join(app.getPath('userData'), 'builds.json');
+  const readBuilds = () => { try { const b = JSON.parse(fs.readFileSync(BUILDS_FILE, 'utf8')); return Array.isArray(b) ? b : []; } catch (e) { return []; } };
+  const writeBuilds = (b) => { try { fs.writeFileSync(BUILDS_FILE, JSON.stringify(b)); } catch (e) { logLine(`[builds] no se pudo guardar: ${e.message}`); } };
+  handle('ed:builds', () => readBuilds());
+  handle('ed:build-import', async (e) => {
+    const text = String((await clipboard.readText()) || '').slice(0, 2000000);
+    // Desde la tablet solo se importa si lo copiado en el PC parece una build válida; si no, un error neutro (sin contenido)
+    if (e && e.web && !builds.looksLikeBuild(text)) return { ok: false, error: 'En el portapapeles del PC no hay una build válida. Copia en el PC el texto SLEF (EDSY o Coriolis: Export › SLEF) o el enlace de la build y vuelve a pulsar.' };
+    try {
+      const b = builds.parse(text);
+      const st = ctx.engine.snapshot().state;
+      const mine = require('../../core/model').fleetOfType(st.fleet, b.ship);
+      const wish = builds.diff(b, mine ? mine.modules : []);
+      const item = { id: `b${Date.now().toString(36)}`, at: new Date().toISOString(), ...b, against: mine ? { name: mine.name, ident: mine.ident } : null, wish };
+      const list = readBuilds(); list.unshift(item); writeBuilds(list.slice(0, 50));
+      return { ok: true, build: item };
+    } catch (e) { return { ok: false, error: e.message }; }
+  });
+  handle('ed:build-delete', (_e, id) => { writeBuilds(readBuilds().filter((b) => b.id !== id)); return true; });
+  handle('ed:ship-export', async (_e, kind) => {
+    const L = ctx.engine.snapshot().state.ship.loadout;
+    if (!L) return { ok: false, error: 'El diario aún no ha escrito los módulos de tu nave.' };
+    if (kind === 'slef') { await clipboard.writeText(builds.toSlef(L, require('../package.json').version)); return { ok: true, copied: true }; }
+    const url = builds.exportUrl(kind, L);
+    if (!url) return { ok: false, error: 'No se pudo crear el enlace.' };
+    shell.openExternal(url);
+    return { ok: true };
+  });
+  handle('ed:buy-search', async (_e, item) => {
+    const info = builds.moduleInfo(item);
+    const st = ctx.engine.snapshot().state;
+    const ref = st.location && st.location.system;
+    if (!info) return { ok: false, error: 'No conozco ese módulo.' };
+    if (!ref) return { ok: false, error: 'Aún no sé en qué sistema estás.' };
+    try { return { ok: true, ref, info, results: await spansh.outfitting({ item: String(item).toLowerCase(), info, reference: ref }) }; } catch (e) { return { ok: false, error: e.message }; }
+  });
+  // mercancías por tipo de construcción de colonización (datos fijos de SrvSurvey / Raven Colonial)
+  handle('ed:colcosts', () => require('../../core/colcosts').costList());
+  handle('ed:recipes', () => {
+    const b = require('../../core/shipblueprints');
+    // Nombres del juego en español y máximo que se puede llevar (core/data/materials.json); por símbolo y, si falta, por nombre en inglés.
+    const M = require('../../core/data/materials.json').materials;
+    const byEn = {}; for (const v of Object.values(M)) byEn[String(v.en).toLowerCase()] = v;
+    const mats = {};
+    for (const [k, m] of Object.entries(b.MATS)) { const x = M[k] || byEn[String(m.name).toLowerCase()]; mats[k] = x ? { ...m, es: x.es, max: x.max } : m; }
+    return { mats, blueprints: b.BLUEPRINTS, specials: b.SPECIALS, modules: b.MODULE_RECIPES };
+  });
+  handle('ed:here', () => hereView());
+}
+
+module.exports = { register };

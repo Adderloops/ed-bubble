@@ -84,12 +84,15 @@ class Engine extends EventEmitter {
       // Powerplay: méritos ganados en cada sistema (para los puntos de control del ciclo)
       'PowerplayMerits',
       // BGS: lo que solo usa core/bgs.js (el resto de sus eventos ya está en la lista)
-      'SearchAndRescue', 'ShipTargeted', 'CommitCrime', 'ApproachSettlement', 'SupercruiseDestinationDrop', 'SupercruiseEntry',
+      'SearchAndRescue', 'ShipTargeted', 'CommitCrime',
+      // crimen (core/crime.js): deuda por jurisdicción desde 4.5
+      'CrimeConfirm', 'CrimeBountyPayoff', 'Resurrect', 'ApproachSettlement', 'SupercruiseDestinationDrop', 'SupercruiseEntry',
       // CMDR: rangos, reputación, estadísticas, escuadrón y flota
       'Rank', 'Progress', 'Promotion', 'Reputation', 'Statistics', 'SquadronStartup', 'JoinedSquadron', 'LeftSquadron', 'SquadronPromotion', 'SquadronDemotion', 'KickedFromSquadron', 'DisbandedSquadron', 'StoredShips', 'ShipyardSwap', 'ShipyardBuy', 'ShipyardSell', 'SellShipOnRebuy', 'ShipyardTransfer', 'SetUserShipName',
       // Carrier
       'CarrierLocation', 'CarrierStats', 'CarrierJumpRequest', 'CarrierJumpCancelled', 'CarrierJump', 'CarrierDepositFuel', 'CarrierFinance', 'CarrierBankTransfer', 'CarrierCrewServices', 'CarrierDockingPermission', 'CarrierNameChange', 'CarrierDecommission', 'CarrierCancelDecommission'];
     const KEEP_SET = new Set(KEEP);
+    const CRIME_ONLY = new Set(['CommitCrime', 'CrimeConfirm', 'CrimeBountyPayoff']);
     const EVENT_RE = /"event":"([A-Za-z0-9_]+)"/;
     const CARRIER = /^Carrier/;
     const CMDR = new Set(['Rank', 'Progress', 'Promotion', 'Reputation', 'Statistics', 'SquadronStartup', 'JoinedSquadron', 'LeftSquadron', 'SquadronPromotion', 'SquadronDemotion', 'KickedFromSquadron', 'DisbandedSquadron', 'StoredShips', 'ShipyardSwap', 'ShipyardBuy', 'ShipyardSell', 'SellShipOnRebuy', 'ShipyardTransfer', 'SetUserShipName']);
@@ -120,6 +123,7 @@ class Engine extends EventEmitter {
         if (!KEEP.includes(e.event)) continue;
         // BGS: todas sus acciones de los diarios recientes (el tick actual y los anteriores)
         if (bgs.EVENTS.includes(e.event)) bgs.apply(this.state, e);
+        if (CRIME_ONLY.has(e.event)) { require('./crime').apply(this.state, e); n += 1; continue; }
         if (bgs.ONLY_BGS.has(e.event)) { n += 1; continue; }
         // de los saltos antiguos solo interesa el control de Powerplay (no cuentan como sesión)
         // de los sistemas antiguos solo cuenta lo que queda sin vender (no los cuerpos del sistema actual)
@@ -141,6 +145,7 @@ class Engine extends EventEmitter {
     this.state.colonisation.current = null;
     this.state.session.bounties = 0;
     require('./combat').afterHistory(this.state);
+    require('./crime').afterHistory(this.state);
     return n;
   }
 

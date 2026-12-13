@@ -1,0 +1,61 @@
+'use strict';
+
+function render() {
+  try { fit(); renderNow(); planetBgAttach(); } catch (e) {
+    reportError(`render(${ui.section})`, e);
+    const scr = $('screen'); ui.screenHtml = null;
+    if (scr) scr.innerHTML = '<div class="empty" style="flex:1"><span style="font-size:16px">No se ha podido pintar esta pantalla (ver ed-bubble.log). Se reintenta con la próxima actualización.</span></div>';
+    const a = $('hdr-alerts');
+    if (a) a.innerHTML = `<span class="eb">Alertas</span><span class="alert danger" title="${esc(String(e && e.message))}">Error al pintar ${esc(ui.section)} · ver ed-bubble.log</span>`;
+  }
+}
+
+function renderNow() {
+  applySkin();
+  const snap = ui.snap; if (!snap) return;
+  const { state: s, view: v } = snap;
+  // datos en vivo: lo nuevo se da por visto al salir de su pestaña
+  const vw = ui.section === 'powerplay' && ui.ppTab === 'watch';
+  const vl = ui.section === 'colonizacion' && ui.colAside === 'live' && ui.colMode !== 'plan';
+  if (window.edbubble && window.edbubble.eddnSeen) {
+    if (ui.wasWatch && !vw) window.edbubble.eddnSeen('bgs');
+    if (ui.wasLive && !vl) window.edbubble.eddnSeen('col');
+  }
+  ui.wasWatch = vw; ui.wasLive = vl;
+  const vwi = ui.section === 'equipo' && ui.eqTab === 'wish';
+  const vfc = ui.section === 'carrier' && (ui.fcTab === 'others' || !(v.carrier && v.carrier.has));
+  if (window.edbubble && window.edbubble.eddnSeen) {
+    if (ui.wasWish && !vwi) window.edbubble.eddnSeen('mods');
+    if (ui.wasFc && !vfc) { window.edbubble.eddnSeen('carrier'); window.edbubble.eddnSeen('bar'); }
+  }
+  ui.wasWish = vwi; ui.wasFc = vfc;
+  const typing = document.activeElement && document.activeElement.tagName === 'INPUT' && !!document.activeElement.id;
+  if (ui.autoJump && v.mode.key !== ui.lastModeKey && !typing) {
+    if (!ui.pinned && ui.lastModeKey !== null && BUILT.has(v.mode.section) && v.mode.section !== ui.section && ui.section !== 'ajustes' && jumpAllowed(v.mode.key)) goSection(v.mode.section, true);
+    ui.lastModeKey = v.mode.key;
+  }
+  // diagnóstico: qué veía la app al conceder un atraque
+  if (s.docking.active && !ui.dockLogged) { ui.dockLogged = true; reportError('atraque', `plataforma ${s.docking.pad} · ${s.docking.stationType} · sección ${ui.section} · salto auto ${ui.autoJump ? 'sí' : 'no'} · modo ${v.mode.key}`); }
+  if (!s.docking.active) ui.dockLogged = false;
+  if (ui.finalDest && s.location.docked && s.location.station && siteName(s.location.station).toLowerCase() === siteName(ui.finalDest.station).toLowerCase()) ui.finalDest = null;
+  renderHeader(s, v);
+  renderRail(v);
+  const typingId = typing ? document.activeElement.id : null;
+  const sel = typing ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+  if (document.activeElement && (document.activeElement.id === 'skin-select' || document.activeElement.id === 'font-select' || document.activeElement.id === 'btn-select' || document.activeElement.id === 'layout-select')) return; // no cerrar el desplegable de skins mientras está abierto
+  ui.fitUsed = {};
+  const html = screenHtml(s, v);
+  // Si ni el HTML ni el tamaño/aspecto de la ventana han cambiado desde el último pintado, se deja el DOM como está:
+  // evita repintar, medir las listas otra vez y que se reinicien animaciones y scroll en cada actualización del juego.
+  const layoutKey = [document.body.className, JSON.stringify(document.body.dataset), ui.stageW, ui.portrait, $('stage').style.height, document.fonts ? document.fonts.status : ''].join('|');
+  if (html !== ui.screenHtml || layoutKey !== ui.screenLayoutKey) {
+    $('screen').innerHTML = html;
+    ui.screenHtml = html; ui.screenLayoutKey = layoutKey;
+    fitScreen(s, v);
+  }
+  if (sel) { const el = $(typingId); if (el) { el.focus(); el.setSelectionRange(sel[0], sel[1]); } }
+}
+
+function screenHtml(s, v) {
+  return ui.section === 'vuelo' ? screenVuelo(s, v) : ui.section === 'orbita' ? screenOrbita(s, v) : ui.section === 'mineria' ? screenMineria(s, v) : ui.section === 'apie' ? screenApie(s, v) : ui.section === 'navegacion' ? screenNavegacion(s, v) : ui.section === 'colonizacion' ? screenColonizacion(s, v) : ui.section === 'estacion' ? screenEstacion(s, v) : ui.section === 'powerplay' ? screenPowerplay(s, v) : ui.section === 'bgs' ? screenBgs(s, v) : ui.section === 'misiones' ? screenMisiones(s, v) : ui.section === 'ajustes' ? screenAjustes(s, v) : ui.section === 'controles' ? screenControles(s, v) : ui.section === 'equipo' ? screenEquipo(s, v) : ui.section === 'ingenieros' ? screenIngenieros(s, v) : ui.section === 'combate' ? screenCombate(s, v) : ui.section === 'exploracion' ? screenExploracion(s, v) : ui.section === 'exobiologia' ? screenExobiologia(s, v) : ui.section === 'comercio' ? screenComercio(s, v) : ui.section === 'srv' ? screenSrv(s, v) : ui.section === 'crimen' ? screenCrimen(s, v): ui.section === 'cmdr' ? screenCmdr(s, v) : ui.section === 'carrier' ? screenCarrier(s, v) : ui.section === 'camara' ? screenCamara(s, v) : ui.section === 'utilidades' ? screenUtilidades(s, v) : screenPuente(s, v);
+}

@@ -15,6 +15,25 @@ const asyncTests = [];
 function testAsync(name, fn) { asyncTests.push([name, fn]); }
 const ev = (event, extra = {}) => ({ timestamp: '2026-11-22T14:00:00Z', event, ...extra });
 const statusRaw = (flags, extra = {}) => ({ Flags: flags, Flags2: 0, Pips: [4, 4, 4], Fuel: { FuelMain: 10, FuelReservoir: 0.5 }, Cargo: 0, LegalState: 'Clean', ...extra });
+/** Los scripts de la interfaz, en el orden de index.html (menos el de la tablet, que solo añade el servidor). */
+function rendererScripts() {
+  const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
+  return [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]).filter((f) => !/^web\//.test(f));
+}
+/** Todo el código de la interfaz junto (varias pruebas lo comprueban como texto). */
+function readRendererAll() {
+  const fs = require('fs'); const path = require('path');
+  return rendererScripts().map((f) => fs.readFileSync(path.join(__dirname, '..', 'renderer', f), 'utf8')).join('\n');
+}
+/** main.js y los módulos de app/ipc/ juntos: varias pruebas comprueban el código fuente como texto. */
+function readMainAll() {
+  const fsx = require('fs'); const pth = require('path');
+  const dir = pth.join(__dirname, '..');
+  const parts = [fsx.readFileSync(pth.join(dir, 'main.js'), 'utf8')];
+  const ipc = pth.join(dir, 'ipc');
+  if (fsx.existsSync(ipc)) for (const f of fsx.readdirSync(ipc).sort()) if (f.endsWith('.js')) parts.push(fsx.readFileSync(pth.join(ipc, f), 'utf8'));
+  return parts.join('\n');
+}
 function decoded(raw) { return require('../../core/services/status-reader').decode(raw); }
 
 test('combustible recogible: KGB FOAM y gigantes sí; enanas blancas, neutrones y T Tauri no', () => {
@@ -806,9 +825,32 @@ test('exobiología: predicción con las reglas de SrvSurvey (cuerpo del diario)'
   assert.strictEqual(bp.inGuardianBubble([1099, -146, -133]), true);
 });
 
-test('la interfaz (renderer/app.js) se puede leer sin errores de sintaxis', () => {
+test('la interfaz (renderer/*.js, en el orden de index.html) se puede leer sin errores de sintaxis', () => {
   const vm = require('vm');
-  new vm.Script(require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'app.js'), 'utf8'), { filename: 'app.js' });
+  for (const f of rendererScripts()) new vm.Script(require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', f), 'utf8'), { filename: f });
+});
+
+test('C1: la página de la tablet mete el shim antes del primer script de la interfaz y mantiene el orden de index.html', () => {
+  const { webIndex } = require('../webserver');
+  const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
+  const h = webIndex(html);
+  const order = [...h.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+  assert.strictEqual(order[0], 'web/shim.js');
+  assert.deepStrictEqual(order.slice(1), rendererScripts());
+  assert.strictEqual(order.filter((f) => f === 'web/shim.js').length, 1);
+});
+
+test('C1: todos los .js de la interfaz están en index.html (y sin repetir), cada uno con su \'use strict\'', () => {
+  const fs = require('fs'); const path = require('path');
+  const dir = path.join(__dirname, '..', 'renderer');
+  const listed = rendererScripts();
+  assert.strictEqual(new Set(listed).size, listed.length, 'scripts repetidos en index.html');
+  const found = [];
+  const walk = (d, rel) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) { if (['shared', 'screens'].includes(e.name) && rel === '') walk(path.join(d, e.name), e.name + '/'); } else if (e.name.endsWith('.js') && rel !== '') found.push(rel + e.name); } };
+  walk(dir, '');
+  for (const f of found) assert.ok(listed.includes(f), `${f} no está en index.html`);
+  for (const f of listed) assert.ok(/^'use strict';/.test(fs.readFileSync(path.join(dir, f), 'utf8')), `${f} sin 'use strict'`);
+  assert.strictEqual(listed[listed.length - 1] === 'updater-ui.js' && listed[listed.length - 2], 'arranque.js', 'arranque.js va el último de los de la interfaz');
 });
 
 test('exploración: valor de cuerpos, datos sin vender, venta y muerte', () => {
@@ -1319,7 +1361,7 @@ test('#67: salir del supercrucero a 9 km no activa «a distancia de atraque» (n
   // dentro de 7,5 km sí, con distancia conocida (es lo que activa el tilt)
   const m1 = st(LL, 7400); assert.strictEqual(m1.key, 'dockrange'); assert.ok(m1.distance != null && m1.distance < 7500);
   // el tilt del botón solo con distancia conocida: la estación orbital (distancia null) no lo activa
-  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+  const src = readRendererAll();
   assert.ok(/v\.mode\.key === 'dockrange' && v\.mode\.distance != null && !a\.dis \? ' armed in-range'/.test(src));
   const o = m.createState();
   m.applyEvent(o, { timestamp: new Date().toISOString(), event: 'SupercruiseExit', StarSystem: 'Sol', Body: 'Coriolis X', BodyType: 'Station' });
@@ -2172,15 +2214,15 @@ test('#89 ed:run exige confirmación en el servidor para las acciones con confir
   const fs = require('fs'); const path = require('path');
   const actions = require('../../core/actions');
   assert.ok(actions.ACTIONS.eject.confirm && actions.ACTIONS.srv_eject.confirm);
-  const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const main = readMainAll();
   assert.ok(main.includes("confirmed !== true) return { ok: false, error: 'needs-confirm' }"));
   assert.ok(fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8').includes("'ed:run', id, confirmed === true"));
-  assert.ok(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app.js'), 'utf8').includes('window.edbubble.run(id, !!a.confirm)'));
+  assert.ok(readRendererAll().includes('window.edbubble.run(id, !!a.confirm)'));
 });
 
 test('#90 y #91: el portapapeles nulo no lanza y los accesos ({ok}) sin conexión devuelven {ok:false}', () => {
   const fs = require('fs'); const path = require('path');
-  const app = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+  const app = readRendererAll();
   assert.strictEqual(app.split("(await window.edbubble.clipboardRead()) || ''").length - 1, 2);
   const shim = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'web', 'shim.js'), 'utf8');
   assert.ok(shim.includes("'ed:link-open', 'ed:link-save'"));
@@ -2208,12 +2250,12 @@ test('#98 modelo: PowerplayJoin, PowerplayLeave y PowerplayDefect cambian la pot
 });
 
 test('#99 buscador: al bajar de 3 caracteres se invalida la petición en vuelo', () => {
-  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+  const src = readRendererAll();
   assert.ok(src.includes('if (q.length < 3) { ui.search.seq += 1;'));
 });
 
 test('#100 BGS Discord: el reintento reanuda desde la parte que falló (comprobación del código)', () => {
-  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  const src = readMainAll();
   assert.ok(src.includes('const bgsSend = async (text, label, from = 0)') && src.includes('bgsNet.autoSent'));
 });
 
@@ -2251,21 +2293,21 @@ test('#104 alertas: se ordenan por gravedad (peligro, aviso, información) conse
 
 test('#105 ajustes: «A pie» tiene su propio salto automático y hereda el de Vuelo hasta que se toque', () => {
   const fsx = require('fs'); const pth = require('path');
-  const main = fsx.readFileSync(pth.join(__dirname, '..', 'main.js'), 'utf8');
-  const app = fsx.readFileSync(pth.join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+  const main = readMainAll();
+  const app = readRendererAll();
   assert.ok(main.includes('srv: true, apie: true') && main.includes('p.jump.apie = p.jump.vuelo'));
   assert.ok(app.includes("key === 'onfoot' ? 'apie'") && app.includes("setRow('jump.apie'"));
 });
 
 test('#106 y #107: barras del plan de colonización con máximo seguro y aviso en el cuerpo si falla el pintado', () => {
-  const app = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+  const app = readRendererAll();
   assert.ok(app.includes('Math.max(1, ...sel.cargo.map((x) => x.t))'));
   assert.ok(app.includes('No se ha podido pintar esta pantalla'));
   assert.ok(app.includes('function fitAlerts('));
 });
 
 test('#113 y #114: distancia del carrier por sistema actual, especies sin repetir y paginador de cerca con fitN', () => {
-  const app = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+  const app = readRendererAll();
   assert.ok(app.includes('const key = `${sys}|${here}`;'));
   assert.ok(app.includes('function shortSpList('));
   assert.ok(app.includes("fitN('exonear', 7))"));
@@ -2458,7 +2500,7 @@ test('BGS: el historial al arrancar recupera las acciones de diarios anteriores'
 test('BGS: sección junto a Powerplay, canales en la ventana y en la tablet, y el webhook solo desde el PC', () => {
   const fs = require('fs'); const path = require('path');
   const rd = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
-  const app = rd('renderer', 'app.js'); const main = rd('main.js'); const pre = rd('preload.js'); const shim = rd('renderer', 'web', 'shim.js');
+  const app = readRendererAll(); const main = readMainAll(); const pre = rd('preload.js'); const shim = rd('renderer', 'web', 'shim.js');
   assert.ok(/\{ id: 'powerplay', label: 'Powerplay', built: true \}, \{ id: 'bgs', label: 'BGS', built: true \}/.test(app));
   assert.ok(/ui\.section === 'bgs' \? screenBgs\(s, v\)/.test(app));
   assert.ok(/const SECTION_IDS = \[[^\]]*'bgs'/.test(main));
@@ -2537,10 +2579,10 @@ test('BGS historial: informe de un tick antiguo por su número', () => {
 });
 
 test('BGS: envío automático a Discord con su ajuste, una vez por tick', () => {
-  const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  const main = readMainAll();
   assert.ok(/key === 'bgsAuto'( \|\| key === '\w+')*\) return bool\(value\)/.test(main));
-  assert.ok(/settings\.bgsAutoLast && settings\.bgsAutoLast\.tick === t/.test(main));
-  assert.ok(/if \(settings\.bgsAuto\) bgsNet\.autoPending = t;/.test(main));
+  assert.ok(/(?:ctx\.)?settings\.bgsAutoLast && (?:ctx\.)?settings\.bgsAutoLast\.tick === t/.test(main));
+  assert.ok(/if \((?:ctx\.)?settings\.bgsAuto\) bgsNet\.autoPending = t;/.test(main));
 });
 
 test('BGS: informe solo de tu facción (aunque esté quitada del informe general)', () => {
@@ -2554,8 +2596,8 @@ test('BGS: informe solo de tu facción (aunque esté quitada del informe general
   assert.ok(/\*\*BGS · desde el tick .* · B · CMDR Adder/.test(txt), txt);
   assert.ok(/\*\*B\*\*.*Cartografía 2 M CR/.test(txt)); assert.ok(!/\*\*A\*\*/.test(txt));
   assert.strictEqual(bgs.report(v, 'cur', { only: 'C' }), '');
-  const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
-  assert.ok(/const only = opts && opts\.mine \? engine\.state\.bgs\.my : null;/.test(main));
+  const main = readMainAll();
+  assert.ok(/const only = opts && opts\.mine \? (?:ctx\.)?engine\.state\.bgs\.my : null;/.test(main));
 });
 
 testAsync('#117 webserver: arrancar dos veces seguidas no deja un segundo servidor, y parar durante el arranque no deja uno suelto', async () => {
@@ -2609,7 +2651,7 @@ test('#119 acciones: ids como «constructor» o «toString» no son acciones', (
     assert.deepStrictEqual(actions.build(id, {}), { error: 'unknown-action' });
   }
   assert.ok(actions.getAction('gear'));
-  const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  const main = readMainAll();
   assert.ok(main.includes('actions.getAction(String(id))') && !main.includes('actions.ACTIONS[String(id)]'));
 });
 
@@ -2650,7 +2692,7 @@ test('#121 instalador: todo lo que core/ y app/ cargan de src/ y definitions/ es
       const t = resolveReq(f, m[1]); if (!t) continue;
       const rel = path.relative(repo, t).split(path.sep).join('/');
       if (!/^(src|definitions)\//.test(rel) && !/^app\/(?!node_modules)/.test(rel) && !rel.startsWith('core/')) continue;
-      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver|updater)\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
+      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver|updater)\.js$|^app\/ipc\/[a-z]+\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
       if (!inStage(rel)) missing.push(`${path.relative(repo, f).split(path.sep).join('/')} -> ${rel}`);
       queue.push(t);
     }

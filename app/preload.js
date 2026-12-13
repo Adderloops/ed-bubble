@@ -70,6 +70,7 @@ contextBridge.exposeInMainWorld('edbubble', {
   buildDelete: (id) => ipcRenderer.invoke('ed:build-delete', id),
   shipExport: (kind) => ipcRenderer.invoke('ed:ship-export', kind),
   buySearch: (item) => ipcRenderer.invoke('ed:buy-search', item),
+  cleanerSearch: () => ipcRenderer.invoke('ed:cleaner-search'),
   neutronPlot: (opts) => ipcRenderer.invoke('ed:neutron-plot', opts),
   neutronClear: () => ipcRenderer.invoke('ed:neutron-clear'),
   tradeSell: (q) => ipcRenderer.invoke('ed:trade-sell', q),

@@ -374,6 +374,7 @@ function view(state) {
     dockPad,
     mode: flightMode(state),
     combat: require('./combat').view(state),
+    crime: require('./crime').view(state),
     missions: require('./missions').view(state),
     exploration: require('./exploration').view(state),
     exobio: require('./exobio').view(state),

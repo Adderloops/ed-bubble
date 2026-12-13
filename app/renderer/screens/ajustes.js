@@ -1,0 +1,170 @@
+'use strict';
+
+/* ---------- Ajustes ---------- */
+function setRow(key, label, sub, on, disabled) {
+  return `<button type="button" class="set-row${on ? ' on' : ''}" data-set="${key}"${disabled ? ' disabled' : ''}>
+    <span style="display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left"><span class="va nowrap" style="font-size:18px">${label}</span>${sub ? `<span class="soft nowrap" style="font-size:13px">${sub}</span>` : ''}</span>
+    <span class="sw${on ? ' on' : ''}"></span></button>`;
+}
+
+function screenAjustes(s, v) {
+  const p = { ...ui.prefs, autoJump: ui.autoJump }; const off = !p.autoJump;
+  const jump = `
+    <section class="pn card">
+      <span class="ti" style="font-size:16px">Salto automático</span>
+      <span class="soft" style="font-size:14px">La app cambia sola a la sección que corresponde a lo que haces en el juego. Si tocas otra sección, se queda ahí hasta el siguiente cambio.</span>
+      ${setRow('autoJump', 'Salto automático', p.autoJump ? 'Activado' : 'Desactivado: la app solo cambia de sección cuando tú la eliges', p.autoJump)}
+      <span class="eb" style="margin-top:4px">Saltar a la sección…</span>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+      ${setRow('jump.vuelo', 'Vuelo', 'Vuelas, saltas o vas en supercrucero', p.jump.vuelo, off)}
+      ${setRow('jump.orbita', 'Órbita planetaria', 'Te acercas a un planeta o aterrizas', p.jump.orbita, off)}
+      ${setRow('jump.mineria', 'Minería', 'Minas con el Rhino o con la nave', p.jump.mineria, off)}
+      ${setRow('jump.combate', 'Combate', 'Armamento desplegado, zona de combate o te atacan', p.jump.combate !== false, off)}
+      ${setRow('jump.exobiologia', 'Exobiología', 'Sacas el escáner genético o vas en la Nomad', p.jump.exobiologia !== false, off)}
+      ${setRow('jump.apie', 'A pie', 'Bajas de la nave a pie', p.jump.apie !== false, off)}
+      ${setRow('jump.srv', 'SRV', 'Bajas en un SRV (sin minería ni exobiología)', p.jump.srv !== false, off)}
+      ${setRow('jump.exploracion', 'Exploración', 'Abres el escáner FSS o lanzas sondas DSS', p.jump.exploracion !== false, off)}
+      ${setRow('jump.approach', 'Vuelo · atraque', 'Sales del supercrucero junto a una estación, llegas a 7,5 km del puerto o asentamiento fijado, o te conceden el atraque', p.jump.approach, off)}
+      ${setRow('jump.docked', 'Estación', 'Atracas en una estación', p.jump.docked, off)}
+      ${setRow('jump.comercio', 'Comercio', 'Abres el mercado de mercancías', p.jump.comercio !== false, off)}
+      ${setRow('jump.depot', 'Colonización', 'Atracas en una construcción', p.jump.depot, off)}
+      </div>
+    </section>`;
+
+  const ds = ui.displays;
+  const isWeb = !!(window.edbubble && window.edbubble.isWeb);
+  const skinPick = (() => { const cur = SKINS.find((k) => k.id === (p.skin || 'aura')) || SKINS[0]; return `<div style="display:flex;align-items:center;gap:10px">
+        <span class="skin-sw">${cur.sw.map((c) => `<i style="background:${c}"></i>`).join('')}</span>
+        <select id="skin-select" class="skin-select" aria-label="Aspecto de la ventana">${SKINS.map((k) => `<option value="${k.id}"${k.id === cur.id ? ' selected' : ''}>${esc(k.label)} · ${esc(k.sub)}</option>`).join('')}</select>
+      </div>`; })();
+  const fontPick = `<select id="font-select" class="skin-select" aria-label="Fuente de los títulos">${SKIN_FONTS.map((f) => `<option value="${f.id}"${f.id === (p.skinFont || 'rajdhani') ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select>`;
+  const btnPick = `<select id="btn-select" class="skin-select" aria-label="Forma de los botones">${SKIN_BTNS.map((f) => `<option value="${f.id}"${f.id === (p.skinBtn || 'actual') ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select>`;
+  const layoutPick = `<label class="soft" style="display:flex;align-items:center;gap:8px;font-size:13px">Orientación<select id="layout-select" class="skin-select" style="flex:none;height:32px;font-size:14px" aria-label="Orientación de la ventana">${[['auto', 'Automática'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical']].map(([id, l]) => `<option value="${id}"${id === (p.layoutMode || 'auto') ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  // Tablet: el PC enseña la dirección y el PIN; la tablet, sus propios ajustes de pantalla
+  const W = ui.web; const webOn = !!(p.web && p.web.enabled);
+  const webSub = !webOn ? 'Usa ED BUBBLE con el dedo desde el navegador de una tablet o un móvil (solo en tu wifi de confianza)'
+    : !W ? 'Arrancando…' : W.error ? esc(W.error) : !W.running ? 'Arrancando…'
+    : W.clients.length ? `${W.clients.length === 1 ? 'Una tablet conectada' : `${W.clients.length} tablets conectadas`} (${esc(W.clients.map((c) => c.ip).join(', '))})` : 'Esperando a la tablet: abre la dirección en su navegador';
+  const webBlock = isWeb ? '' : `
+      <span class="eb" style="margin-top:4px">Tablet</span>
+      ${setRow('web.enabled', 'Cliente web para tablet', webSub, webOn)}
+      ${webOn && W && W.running ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:4px 0" class="in" >
+        <span style="display:flex;flex-direction:column;gap:2px;min-width:0;padding:6px 0 6px 12px"><span class="eb" style="font-size:10px">Dirección en el navegador de la tablet</span><span class="num cyan nowrap" style="font-size:15px;letter-spacing:-.01em">${esc((W.qrUrl || W.urls[0] || `http://localhost:${W.port}`).replace('http://', ''))}</span>${W.urls.length > 1 ? `<span style="display:flex;flex-wrap:wrap;gap:4px;align-items:center"><span class="soft" style="font-size:12px">Otras direcciones (pulsa una para usarla en el QR):</span>${W.urls.filter((u) => u !== (W.qrUrl || W.urls[0])).slice(0, 4).map((u) => `<button type="button" class="tab small" data-webqrurl="${esc(u)}" title="Genera el QR con esta dirección (por si la primera es de una VPN o una red virtual)">${esc(u.replace('http://', ''))}</button>`).join('')}</span>` : ''}</span>
+        <span style="display:flex;flex-direction:column;gap:2px;align-items:center"><span class="eb" style="font-size:10px">PIN</span><span class="num amber" style="font-size:20px;letter-spacing:.06em;white-space:nowrap">${esc(W.pin || '——')}</span></span>
+        <span style="display:flex;flex-direction:column;gap:6px;margin-right:8px">${W.qr ? '<button type="button" class="tab small" data-webqr="1" title="Enseña un código QR: la tablet lo lee con la cámara y entra sin escribir la dirección ni el PIN">Código QR</button>' : ''}<button type="button" class="tab small" data-webpin="1" title="Crea un PIN nuevo de 8 cifras y cierra la sesión de todas las tablets (tendrán que escribirlo de nuevo)">Nuevo PIN</button></span>
+      </div>
+      <span class="soft" style="font-size:12px">Nuevo PIN cierra la sesión en todas las tablets. La conexión no va cifrada (http): úsala solo en tu wifi de confianza o por una VPN.</span>` : ''}`;
+  const L0 = isWeb && window.edbubble.webLocal ? window.edbubble.webLocal() : null;
+  const tabletScreens = `
+    <section class="pn card">
+      <span class="ti" style="font-size:16px">Pantalla de esta tablet</span>
+      <span class="soft" style="font-size:14px">Estos ajustes solo cambian esta tablet. Conectada a ED BUBBLE en <span class="num cyan">${esc(L0 ? L0.host : '')}</span>.</span>
+      ${L0 && L0.app ? '' : setRow('fullscreen', 'Pantalla completa', L0 && !L0.fullscreenAvailable ? 'Este navegador no la permite: añade la página a la pantalla de inicio' : 'Sin barras del navegador (se activa al tocar la pantalla)', p.fullscreen)}
+      ${setRow('keepAwake', 'Mantener la pantalla encendida', 'Mientras ED BUBBLE está abierto en la tablet', p.keepAwake !== false)}
+      ${setRow('haptics', 'Vibrar al pulsar', 'Al tocar un botón que envía una tecla al juego', p.haptics !== false)}
+      <span class="eb" style="margin-top:4px">Aspecto · fuente · botones (solo Scify)</span>
+      <div style="display:flex;gap:10px;align-items:center"><div style="flex:1.5;min-width:0">${skinPick}</div><div style="flex:1;min-width:0;display:flex">${fontPick}</div><div style="flex:1;min-width:0;display:flex">${btnPick}</div></div>
+      <span style="display:flex;gap:8px">${L0 && L0.app ? '<button type="button" class="tab small" data-webpc="1" title="Buscar ED BUBBLE en otro PC de la wifi">Cambiar de PC</button>' : ''}<button type="button" class="tab small" data-webforget="1" title="Cierra la sesión de esta tablet: pedirá el PIN otra vez">Cerrar sesión</button></span>
+    </section>`;
+  const screens = isWeb ? tabletScreens : `
+    <section class="pn card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span class="ti" style="font-size:16px">Pantalla</span>${layoutPick}</div>
+      <span class="soft" style="font-size:14px">Pulsa una pantalla para llevar la ventana allí. La ventana nunca se pone por encima del juego.</span>
+      <div style="display:grid;grid-template-columns:repeat(${Math.min(Math.max(ds ? ds.length : 1, 1), 3)},minmax(0,1fr));gap:10px">
+        ${ds ? ds.slice(0, 3).map((d) => `<button type="button" class="disp${d.current ? ' on' : ''}" data-display="${d.id}">
+          <span class="num" style="font-size:30px;color:${d.current ? 'var(--amber)' : 'var(--eb)'}">${d.n}</span>
+          <span class="va" style="font-size:16px">${d.width} × ${d.height}</span>
+          <span class="eb" style="font-size:11px">${d.current ? '<span class="amber">Aquí</span>' : 'Mover aquí'}${d.primary ? ' · principal' : ''}</span></button>`).join('') : '<span class="soft">Buscando pantallas…</span>'}
+      </div>
+      ${ds && ds.length > 3 ? `<span class="soft" style="font-size:13px">Hay ${ds.length} pantallas; se muestran las tres primeras.</span>` : ''}
+      ${setRow('fullscreen', 'Pantalla completa', 'Sin bordes ni barra de título', p.fullscreen)}
+      ${setRow('onlyActive', 'Mostrar solo indicadores activos', 'Estado de Vuelo y SRV: solo los encendidos, más grandes', p.onlyActive !== false)}
+      <span class="eb" style="margin-top:4px">Aspecto · fuente · botones (solo Scify)</span>
+      <div style="display:flex;gap:10px;align-items:center"><div style="flex:1.5;min-width:0">${skinPick}</div><div style="flex:1;min-width:0;display:flex">${fontPick}</div><div style="flex:1;min-width:0;display:flex">${btnPick}</div></div>${webBlock}
+    </section>`;
+
+  const start = `
+    <section class="pn card">
+      <span class="ti" style="font-size:16px">Al abrir y avisos</span>
+      <span class="eb">Al abrir la app, mostrar</span>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button type="button" class="tab${p.startSection !== 'ultima' ? ' on' : ''}" data-set="startSection" data-val="puente">Puente de mando</button>
+        <button type="button" class="tab${p.startSection === 'ultima' ? ' on' : ''}" data-set="startSection" data-val="ultima">Última sección</button>
+      </div>
+      ${isWeb ? '' : setRow('autoUpdate', 'Buscar actualizaciones al iniciar', 'Comprueba en GitHub si hay una versión nueva y te avisa', p.autoUpdate !== false)}
+      <span class="eb" style="margin-top:6px">Avisos en la cabecera</span>
+      ${setRow('alerts.dock', 'Atraque concedido', 'Número de plataforma, desde cualquier sección', p.alerts.dock)}
+      ${setRow('alerts.fuelRoute', 'Combustible en ruta', 'Naves sin recolector: avisa antes de quedarte sin combustible', p.alerts.fuelRoute)}
+      ${setRow('alerts.prohibited', 'Carga prohibida', 'Llevas algo que una estación de este sistema prohíbe', p.alerts.prohibited !== false)}
+
+      <span class="soft" style="font-size:13px">Los avisos de peligro (casco, calor, interdicción, ataque…) siempre se muestran.</span>
+    </section>`;
+
+  const i = ui.info || {}; const c = ui.controls || {};
+  const about = `
+    <section class="pn card">
+      <span class="ti" style="font-size:16px">Idioma e información</span>
+      <span class="eb">Idioma</span>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button type="button" class="tab on">Español</button>
+        <button type="button" class="tab" disabled title="Próximamente" style="opacity:.45;cursor:default">English · pronto</button>
+      </div>
+      <div class="kv" style="font-size:15px;margin-top:6px">
+        <span class="eb" style="font-size:10px">Versión</span><span class="num">${esc(i.version || '—')}</span>
+        <span class="eb" style="font-size:10px">Journal</span><span title="${esc(i.journalFolder || '')}">${esc(i.journalFolder || '—')}</span>
+        <span class="eb" style="font-size:10px">Controles</span><span>${esc(c.preset || c.error || '—')}</span>
+        <span class="eb" style="font-size:10px">Registro</span><span title="${esc(i.log || '')}">${esc(i.log || '—')}</span>
+      </div>
+      ${isWeb ? '' : '<button type="button" class="tab" data-opendata style="align-self:flex-start">Abrir carpeta de datos</button>'}
+    </section>`;
+
+  // Teclas pendientes: acciones de ED BUBBLE que no se pueden pulsar con tu preset
+  const PSTAT = { unbound: 'Sin asignar', hotas: 'Solo en el mando: falta tecla de teclado', unsupported: 'La app no puede pulsar esa tecla', shared: 'Tecla repetida' };
+  const probs = (c.check && c.check.problems) || [];
+  const per = fitN('keys', 7); const kpages = Math.max(1, Math.ceil(probs.length / per)); ui.keysPage = Math.min(ui.keysPage || 0, kpages - 1);
+  const keys = `
+    <section class="pn card" style="min-height:0;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Teclas pendientes de asignar</span>${pager2('keys', ui.keysPage, kpages)}</div>
+      ${!c.check ? `<span class="soft" style="font-size:14px">${c.error ? esc(c.error) : 'Cargando tus controles…'}</span>`
+        : probs.length ? `<div style="display:flex;flex-direction:column;gap:4px">${probs.slice(ui.keysPage * per, (ui.keysPage + 1) * per).map((x) => `<div class="in" style="display:flex;flex-direction:column;gap:2px;padding:6px 12px">
+            <span style="display:flex;justify-content:space-between;gap:8px"><span class="va nowrap" style="font-size:15px">${esc(x.label)}</span><span class="eb dim nowrap" style="font-size:10px">${esc(x.groups.join(' · '))}</span></span>
+            <span class="${x.status === 'unbound' ? 'yellow' : 'soft'}" style="font-size:12px">${esc(PSTAT[x.status] || x.status)}${x.key ? ` · ${esc(x.key)}` : ''}${x.with ? ` con ${esc(x.with.join(', '))}` : ''}</span></div>`).join('')}</div>`
+        : '<span class="cyan" style="font-size:15px">Todas las teclas que usa la app están asignadas.</span>'}
+      <span class="note" style="margin-top:auto">Asígnalas en el juego (Opciones › Controles, preset ${esc(c.preset || '—')}). La app relee los controles sola al guardarlos.</span>
+    </section>`;
+
+  const E = p.eddn || { enabled: true, radius: 40 }; const est = ui.eddnSt; const L = v.live;
+  const eddnCard = `
+    <section class="pn card">
+      <span class="ti" style="font-size:16px">Datos en vivo (EDDN)</span>
+      <span class="soft" style="font-size:13px;line-height:1.35">Escucha lo que envían los comandantes con EDMC y otras herramientas: cambios en tus sistemas vigilados (Powerplay › Vigilados), materiales de colonización cerca (Colonización › En vivo) y carga prohibida. Recibe datos sin parar mientras la app está abierta.</span>
+      ${setRow('eddn.enabled', 'Datos en vivo', E.enabled ? esc(liveStatusText(L)) : 'Desactivado: solo tu diario y Spansh', E.enabled)}
+      ${E.enabled ? `<div class="kv" style="font-size:14px">
+        <span class="eb" style="font-size:10px">Mensajes</span><span class="num">${est ? `${nf(est.perMin)} / min` : '—'}</span>
+        <span class="eb" style="font-size:10px">Recibido</span><span class="num">${est ? `${nf(est.mb, 1)} MB en esta sesión` : '—'}</span>
+        <span class="eb" style="font-size:10px">Vigilados</span><span class="num">${L ? L.watch.length : 0}</span>
+      </div>` : ''}
+      <span class="eb">Radio para los materiales de colonización</span>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${[20, 40, 80, 150].map((r) => `<button type="button" class="tab small${Number(E.radius) === r ? ' on' : ''}" data-set="eddn.radius" data-val="${r}">${r} al</button>`).join('')}</div>
+      <span class="eb">Avisos de EDDN en la cabecera</span>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${[['mission', 'Misiones', 'Una misión caduca en menos de 1 hora'], ['bgs', 'Vigilados', 'Cambios en tus sistemas vigilados (Powerplay › Vigilados)'], ['colLive', 'Colonización', 'Una estación cercana repone lo que le falta a tu construcción'], ['trade', 'Comercio', 'Una parada de tu ruta de comercio ha empeorado'], ['wish', 'Lista de deseos', 'Se acaba de ver un módulo o una nave de tus builds'], ['carrier', 'Portanaves', 'Un portanaves que sigues cambia de sistema'], ['bartender', 'Bartenders', 'Un bartender cercano vende un material que te falta']].map(([k, t, tip]) => {
+        const on = p.alerts[k] !== false;
+        return `<button type="button" class="set-row${on ? ' on' : ''}" data-set="alerts.${k}" title="${tip}" style="min-height:40px;height:40px;padding:0 10px"><span class="va nowrap" style="font-size:14px">${t}</span><span class="sw${on ? ' on' : ''}"></span></button>`;
+      }).join('')}</div>
+    </section>`;
+  const col = (x) => `<div class="set-col" style="display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0">${x}</div>`;
+  // QR de la tablet, grande y encima de todo; se cierra con un clic (lleva el PIN: no se queda a la vista)
+  // tamaño del QR: un número entero de píxeles por módulo (sin escalar a fracciones, que los lectores no aguantan), y que quepa en la ventana
+  const qrN = W && W.qr ? Number((W.qr.match(/viewBox="0 0 ([0-9]+)/) || [])[1]) || 41 : 41;
+  const qrPx = Math.max(1, Math.floor(Math.max(180, Math.min(380, window.innerHeight - 260)) / qrN)) * qrN;
+  const qrOverlay = !isWeb && ui.webQr && W && W.qr ? `<div class="web-qr-layer" data-webqr="0" style="position:fixed;inset:0;z-index:50;display:flex;overflow-y:auto;background:rgba(2,8,14,.82);cursor:pointer">
+      <div class="pn card" style="display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 30px;max-width:560px;margin:auto">
+        <span class="ti" style="font-size:18px">Conecta la tablet</span>
+        <img class="web-qr" src="data:image/svg+xml;utf8,${encodeURIComponent(W.qr)}" alt="Código QR para abrir ED BUBBLE en la tablet" width="${qrPx}" height="${qrPx}" style="width:${qrPx}px;height:${qrPx}px;border-radius:6px;image-rendering:pixelated;flex:none">
+        <span class="num cyan nowrap" style="font-size:15px">${esc((W.qrUrl || '').replace('http://', ''))}</span>
+        <span class="soft" style="font-size:15px;line-height:1.4;text-align:center">Escanéalo con la cámara de la tablet o del móvil: abre ED BUBBLE en su navegador y entra sin escribir el PIN. Lleva el PIN dentro: no lo enseñes en un directo ni en capturas.</span>
+        <span class="eb dim" style="font-size:11px">Clic para cerrar</span>
+      </div>
+    </div>` : '';
+  return `${qrOverlay}<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,0.9fr);gap:12px;min-height:0;height:100%">${col(jump + about)}${col(screens + start)}${col(eddnCard + keys.replace('<section class="pn card" style="min-height:0;overflow:hidden">', '<section class="pn card" style="min-height:0;overflow:hidden;flex:1">'))}</div>`;
+}
