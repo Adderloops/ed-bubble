@@ -135,7 +135,7 @@ function setupBuild() {
   if (SETUP.back) return;
   const back = document.createElement('div');
   back.id = 'setup'; back.hidden = true;
-  back.style.cssText = 'position:absolute;inset:0;z-index:80;display:flex;justify-content:center;align-items:center;background:rgba(2,6,12,.72)';
+  // el aspecto va en paleta.css (#setup): un display en línea anularía el atributo hidden y dejaría el fondo tapando la app
   $('stage').appendChild(back);
   SETUP.back = back;
 }
