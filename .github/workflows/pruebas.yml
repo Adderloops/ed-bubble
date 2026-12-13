@@ -15,5 +15,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Dependencias de las pruebas (jsdom)
+        working-directory: app
+        run: npm ci --ignore-scripts
       - name: Pruebas
         run: npm test
