@@ -315,6 +315,31 @@ async function tick(w) { await new Promise((r) => w.setTimeout(r, 0)); }
         run("ui.section = 'puente'; ui.setCat = 'salto'; ui.setupDismissed = true; ui.screenHtml = null; render();");
         for (const m of [...errors, ...log].slice(eb0)) problems.push(`${tag} ${m.split('\n').slice(0, 3).join(' | ')}`);
       }
+      // Motivo visible de los botones apagados (shared/motivos.js)
+      {
+        const tag = `[${stateName} · ${orient} · Motivo de los botones]`; const doc = w.document; const eb0 = errors.length + log.length;
+        run("window.__ctl0 = ui.controls; ui.setupDismissed = true;");
+        const pinta = (ctl, sec = 'vuelo') => { w.__ctl = ctl; run(`ui.controls = window.__ctl; ui.section = '${sec}'; ui.screenHtml = null; render();`); const sc = doc.getElementById('screen'); return { txt: sc.textContent, el: sc.querySelector('.motivo'), chips: [...sc.querySelectorAll('[data-act]')].filter((b) => b.disabled).length }; };
+        const base = run('window.__ctl0') || { actions: {}, names: {}, check: { items: [], groups: [] } };
+        const mk = (mut) => { const c = JSON.parse(JSON.stringify(base)); c.error = null; c.actions = c.actions || {}; c.check = c.check || { items: [], groups: [] }; mut(c); return c; };
+        let r = pinta(null);
+        if (!r.el || r.el.dataset.motivo !== 'cargando' || !/Cargando controles/.test(r.el.textContent) || r.el.querySelector('[data-motivogo]')) problems.push(`${tag} sin controles cargados debe decir «Cargando controles…» y sin botón`);
+        r = pinta(mk((c) => { c.error = 'No encuentro los controles'; c.actions = {}; c.check = null; }));
+        if (!r.el || r.el.dataset.motivo !== 'error' || !/No he podido leer tus controles/.test(r.el.textContent) || !/\.binds/.test(r.el.textContent)) problems.push(`${tag} con error de lectura falta el motivo «No he podido leer tus controles»`);
+        if (!/sin leer/.test(doc.getElementById('screen').textContent) || /sin tecla/.test(doc.getElementById('screen').textContent)) problems.push(`${tag} con error de lectura los botones deben decir «sin leer», no «sin tecla»`);
+        const go = doc.querySelector('#screen [data-motivogo]');
+        if (!go) problems.push(`${tag} el error no lleva botón a Ajustes > Teclas`); else { go.click(); if (run('ui.section') !== 'ajustes' || run('ui.setCat') !== 'teclas') problems.push(`${tag} el botón del motivo no abre Ajustes > Teclas (${run('ui.section')}/${run('ui.setCat')})`); }
+        r = pinta(mk((c) => { for (const k of Object.keys(c.actions)) { c.actions[k].available = true; c.actions[k].missing = []; } c.actions.heatsink = { ...c.actions.heatsink, label: 'Disipador de calor', available: false, missing: ['DeployHeatSink'] }; c.check.items = [{ action: 'DeployHeatSink', status: 'hotas' }]; }));
+        if (!r.el || r.el.dataset.motivo !== 'falta' || !/Falta una tecla de teclado para «Disipador de calor»/.test(r.el.textContent) || !/mando o HOTAS/.test(r.el.textContent)) problems.push(`${tag} falta la tecla de una acción: motivo o detalle HOTAS incorrectos (${r.el ? r.el.textContent.replace(/\s+/g, ' ').slice(0, 120) : 'sin bloque'})`);
+        if (r.chips !== 1 && r.el) problems.push(`${tag} solo debe quedar apagado el botón afectado (${r.chips})`);
+        r = pinta(mk((c) => { for (const k of Object.keys(c.actions)) { c.actions[k].available = true; c.actions[k].missing = []; } c.actions.heatsink = { ...c.actions.heatsink, label: 'Disipador de calor', available: false, missing: ['DeployHeatSink'] }; c.check.items = [{ action: 'DeployHeatSink', status: 'unbound' }]; }));
+        if (!/No tiene tecla de teclado asignada/.test(r.el ? r.el.textContent : '')) problems.push(`${tag} sin asignar debe decir «No tiene tecla de teclado asignada»`);
+        r = pinta(mk((c) => { for (const k of Object.keys(c.actions)) { c.actions[k].available = true; c.actions[k].missing = []; } }));
+        if (r.el) problems.push(`${tag} con todo en orden no debe mostrar motivo`);
+        for (const sec of ['combate', 'camara']) { pinta(null, sec); }
+        run("ui.controls = window.__ctl0; ui.section = 'puente'; ui.setCat = 'salto'; ui.screenHtml = null; render();");
+        for (const m of [...errors, ...log].slice(eb0)) problems.push(`${tag} ${m.split('\n').slice(0, 3).join(' | ')}`);
+      }
       // «Ir a…»: botón en la cabecera, paleta con Ctrl K, búsqueda, Enter navega, Esc cierra
       const errBefore = errors.length + log.length;
       try {
