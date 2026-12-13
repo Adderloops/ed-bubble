@@ -94,6 +94,7 @@ function screenSrv(s, v) {
         <span class="ti" style="font-size:16px">Controles del SRV</span>
         <div style="display:grid;grid-template-columns:1fr;gap:6px">${toggles}</div>
         ${feedbackLine()}
+        ${motivoHtml([...SRV_TOGGLES.map((x) => x[2]), ...SRV_ACTIONS.map((x) => x[1])])}
       </section>
       <section class="pn card" style="flex:1;min-height:0">
         <span class="ti" style="font-size:16px">Acciones</span>

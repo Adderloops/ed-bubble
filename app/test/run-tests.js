@@ -845,6 +845,19 @@ test('«Ir a…»: paleta.js va después del pintado y antes de arranque.js, su 
   assert.ok(h.indexOf('web/shim.js') < h.indexOf('shared/paleta.js'), 'el shim va antes que la paleta en la tablet');
 });
 
+test('Motivos de botones apagados: todos los errores de teclas tienen texto y motivos.js está cargado', () => {
+  const vuelo = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'screens', 'vuelo.js'), 'utf8');
+  const tabla = /const ERRORS = \{([\s\S]*?)\n\};/.exec(vuelo);
+  assert.ok(tabla, 'no encuentro la tabla ERRORS');
+  // todo error que puede devolver ed:run en ipc/sistema.js o core/actions.js debe estar traducido
+  const fuentes = require('fs').readFileSync(require('path').join(__dirname, '..', 'ipc', 'sistema.js'), 'utf8') + require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'core', 'actions.js'), 'utf8') + require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'core', 'keysender.js'), 'utf8');
+  for (const code of ['plot-busy', 'needs-confirm', 'no-binds', 'no-key', 'game-not-running', 'focus-failed', 'focus-lost']) {
+    assert.ok(fuentes.includes(`'${code}'`) || code === 'game-not-running' || code === 'focus-failed' || code === 'focus-lost', `${code} ya no existe en el código`);
+    assert.ok(new RegExp(`['"]?${code}['"]?:\\s*'[^']{8,}'`).test(tabla[1]), `ERRORS no traduce ${code}`);
+  }
+  assert.ok(rendererScripts().includes('shared/motivos.js'));
+});
+
 test('Puesta a punto: el ajuste setupSeenVersion se valida, nace vacío y la ventana carga antes de arranque.js', () => {
   const main = readMainAll();
   // cleanPref de main.js, sacada del código y ejecutada con sus dependencias mínimas

@@ -50,12 +50,14 @@ const ERRORS = {
   'no-key': 'Esa acción no tiene tecla de teclado en tu preset',
   timeout: 'El ayudante de teclas no responde',
   'helper-exited': 'El ayudante de teclas se ha cerrado; reintenta',
+  'plot-busy': 'Ya hay una ruta trazándose; espera a que termine',
 };
 
 /** Atributos de un botón de acción según los controles cargados. */
 function actAttrs(id) {
   const a = ui.controls && ui.controls.actions && ui.controls.actions[id];
-  if (!a) return { dis: 'disabled', key: '…', title: 'Cargando controles' };
+  if (!a) return { dis: 'disabled', key: ui.controls && ui.controls.error ? 'sin leer' : '…', title: ui.controls && ui.controls.error ? `No he podido leer tus controles: ${ui.controls.error}` : 'Cargando controles' };
+  if (ui.controls.error) return { dis: 'disabled', key: 'sin leer', title: `No he podido leer tus controles del juego: ${ui.controls.error}` };
   if (!a.available) return { dis: 'disabled', key: 'sin tecla', title: `Tienes que asignar una tecla del teclado dentro del juego para que funcione (Opciones › Controles): ${a.missing.map((m) => (ui.controls.names && ui.controls.names[m]) || m).join(', ')}. Las pendientes están en Ajustes.` };
   const armed = ui.armed && ui.armed.id === id;
   return { dis: '', key: armed ? 'pulsa otra vez' : '', title: a.macro ? `${a.label} (macro de varias teclas)` : `${a.label} · ${a.key}`, cls: `${armed ? ' armed' : ''}${ui.flash && ui.flash.id === id ? (ui.flash.ok ? ' sent' : ' failed') : ''}` };
@@ -167,6 +169,7 @@ function screenVuelo(s, v) {
       <div style="display:flex;flex-direction:column;gap:10px">
         <span class="ti" style="font-size:16px">Acciones</span>
         <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px">${actions}</div>
+        ${motivoHtml([...ACTIONS.map((x) => x[1]), ...TOGGLES.map((x) => x[2])])}
       </div>
     </section>
     <section class="pn card fuel-pn">

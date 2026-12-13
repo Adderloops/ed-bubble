@@ -21,6 +21,7 @@ function screenCamara(s, v) {
       <section class="pn card" style="flex:1;min-height:0">
         <span class="ti" style="font-size:16px">Cámara libre</span>
         <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${camBtn('cam_free', 'Cámara libre', true)}${camBtn('cam_hud', 'Ocultar interfaz', true)}${camBtn('cam_rel', 'Fijar a la nave', true)}${camBtn('cam_world', 'Fijar al mundo', true)}${camBtn('cam_fast', 'Más velocidad')}${camBtn('cam_slow', 'Menos velocidad')}${camBtn('cam_zin', 'Acercar')}${camBtn('cam_zout', 'Alejar')}${camBtn('cam_fup', 'Más desenfoque')}${camBtn('cam_fdown', 'Menos desenfoque')}</div>
+        ${motivoHtml(Object.keys((ui.controls && ui.controls.actions) || {}).filter((k) => k.startsWith('cam_')))}
         <span style="margin-top:auto">${feedbackLine()}</span>
       </section>
     </main>`;

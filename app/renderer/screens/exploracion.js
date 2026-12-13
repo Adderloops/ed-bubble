@@ -86,7 +86,7 @@ function screenExploracion(s, v) {
 function neutronCard(s, v) {
   const N = v.neutron;
   const busy = ui.nr && ui.nr.busy;
-  const msg = ui.nr && ui.nr.error ? `<span class="eb red">${esc(ui.nr.error)}</span>` : busy ? '<span class="eb cyan">Calculando la ruta en Spansh…</span>' : '';
+  const msg = ui.nr && ui.nr.error ? `<span class="eb red">${esc(ui.nr.error)}</span>` : busy ? '<span class="eb cyan">Calculando la ruta en Spansh…</span>' : !(ui.nrDest || '').trim() ? '<span class="eb dim">Escribe el sistema de destino para calcular la ruta.</span>' : '';
   if (!N) {
     const sug = (ui.nrSug || []).slice(0, 5).map((r) => `<button type="button" class="pick" data-nrpick="${esc(r.name)}"><span>${esc(r.name)}</span></button>`).join('');
     return `<section class="pn card" style="min-height:0;overflow:hidden">

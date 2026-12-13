@@ -86,6 +86,7 @@ function mineSurface(s, v) {
         <button type="button" class="tab" data-rig="undo" ${mv.marked ? '' : 'disabled'}>Deshacer</button>
         <button type="button" class="tab" data-rig="clear" ${mv.marked ? '' : 'disabled'}>Borrar</button>
       </div>
+      ${pos ? (mv.marked ? '' : '<span class="eb dim">Aún no hay taladros marcados: «Deshacer» y «Borrar» se activan al marcar el primero.</span>') : '<span class="eb dim">Sin posición todavía: aparece al estar en un anillo con el juego abierto.</span>'}
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
         <span class="eb dim">Distancia mínima</span>
         <span style="display:flex;align-items:center;gap:8px"><button type="button" class="pg" data-rigmin="-5">−</button><span class="num" style="font-size:18px;min-width:60px;text-align:center">${ui.prefs.rigMin || 75} m</span><button type="button" class="pg" data-rigmin="5">+</button></span>

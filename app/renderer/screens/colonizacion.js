@@ -74,7 +74,7 @@ function screenColObras(s, v) {
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
           <span class="num amber" style="font-size:64px;line-height:1">${nf((d.progress || 0) * 100, 1)}<span style="font-size:30px"> %</span></span>
-          ${d.system && !depotHere ? `<button type="button" class="plot-btn" style="width:240px;height:40px" data-depotplot="1" ${(ui.plot && ui.plot.running) || !plotReady() ? 'disabled' : ''} title="${!plotReady() ? 'Tienes que asignar en el juego las teclas para trazar ruta: mira Teclas pendientes en Ajustes' : `Trazar ruta a ${esc(clean(d.system))}`}">Trazar ruta de vuelta</button>` : ''}
+          ${d.system && !depotHere ? `<button type="button" class="plot-btn" style="width:240px;height:40px" data-depotplot="1" ${(ui.plot && ui.plot.running) || !plotReady() ? 'disabled' : ''} title="${!plotReady() ? 'Tienes que asignar en el juego las teclas para trazar ruta: mira Teclas pendientes en Ajustes' : `Trazar ruta a ${esc(clean(d.system))}`}">Trazar ruta de vuelta${plotFalta()}</button>` : ''}
         </div>
       </div>
       ${d.system && !depotHere ? plotLine() : ''}
@@ -259,7 +259,7 @@ function livePanel(s, d, c, v) {
     <div class="in" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;border-color:var(--amber)">
       <span class="nowrap" style="font-size:15px">${esc(siteName(pick.station))} <span class="soft">· ${esc(pick.system)}</span></span>
       <div style="display:flex;gap:8px">
-        <button type="button" class="plot-btn" style="flex:1" data-liveplot="${ui.livePick}" ${here || (ui.plot && ui.plot.running) || !plotReady() ? 'disabled' : ''} title="${here ? 'Ya estás en ese sistema' : !plotReady() ? 'Faltan teclas para trazar ruta: mira Teclas pendientes en Ajustes' : 'Trazar ruta hasta ese sistema'}">${here ? 'En este sistema' : 'Trazar ruta'}</button>
+        <button type="button" class="plot-btn" style="flex:1" data-liveplot="${ui.livePick}" ${here || (ui.plot && ui.plot.running) || !plotReady() ? 'disabled' : ''} title="${here ? 'Ya estás en ese sistema' : !plotReady() ? 'Faltan teclas para trazar ruta: mira Teclas pendientes en Ajustes' : 'Trazar ruta hasta ese sistema'}">${here ? 'En este sistema' : `Trazar ruta${plotFalta()}`}</button>
         <button type="button" class="nav-btn" style="width:120px" data-copy="1" data-name="${esc(pick.system)}" title="Copia el sistema para pegarlo en el mapa galáctico">Copiar sistema</button>
       </div>
       ${plotLine()}
@@ -348,7 +348,7 @@ function buyPanel(s, d, c) {
     <div class="in" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;border-color:var(--amber)">
       <span class="nowrap" style="font-size:15px">${esc(siteName(pick.station))} <span class="soft">· ${esc(pick.system)}</span></span>
       <div style="display:flex;gap:8px">
-        <button type="button" class="plot-btn" style="flex:1" data-mkplot="1" ${here || (ui.plot && ui.plot.running) || !plotReady() ? 'disabled' : ''} title="${here ? 'Ya estás en ese sistema' : !plotReady() ? 'Faltan teclas para trazar ruta: mira Controles en el Puente de mando' : 'Trazar ruta hasta ese sistema'}">${here ? 'En este sistema' : 'Trazar ruta'}</button>
+        <button type="button" class="plot-btn" style="flex:1" data-mkplot="1" ${here || (ui.plot && ui.plot.running) || !plotReady() ? 'disabled' : ''} title="${here ? 'Ya estás en ese sistema' : !plotReady() ? 'Faltan teclas para trazar ruta: mira Controles en el Puente de mando' : 'Trazar ruta hasta ese sistema'}">${here ? 'En este sistema' : `Trazar ruta${plotFalta()}`}</button>
         <button type="button" class="nav-btn" style="width:120px" data-copy="1" data-name="${esc(pick.system)}" title="Copia el sistema para pegarlo en el mapa galáctico">Copiar sistema</button>
       </div>
       ${plotLine()}
