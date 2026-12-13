@@ -1,0 +1,70 @@
+'use strict';
+
+/* ED BUBBLE · canales IPC: ajustes, pantallas y controles del juego. Código movido tal cual desde main.js (C2: trocear main.js); lo compartido llega por ctx. */
+
+const binds = require('../../core/binds');
+const fs = require('fs');
+const { app, dialog, screen, shell } = require('electron');
+
+function register(ctx) {
+  const { bodyInfo, cleanPref, eddnApply, handle, live, loadControls, prefs, saveBounds, saveSettings, webApply } = ctx;
+  handle('ed:pp-track', (_e, name) => {
+    ctx.settings.ppTracked = name ? String(name).slice(0, 120) : null;
+    ctx.engine.setTrackedSystem(ctx.settings.ppTracked);
+    live.setPowerplaySystems([ctx.settings.ppTracked]);
+    saveSettings();
+    return true;
+  });
+  handle('ed:settings', () => prefs());
+  handle('ed:settings-set', (_e, key, value) => {
+    const v = cleanPref(key, value);
+    if (v === undefined) return prefs();
+    const [group, sub] = String(key).split('.');
+    if (sub) ctx.settings[group] = { ...(ctx.settings[group] || {}), [sub]: v }; else ctx.settings[key] = v;
+    saveSettings();
+    if (key === 'fullscreen' && ctx.win && !ctx.win.isDestroyed()) ctx.win.setFullScreen(v);
+    if (group === 'eddn') eddnApply();
+    if (group === 'web') webApply();
+    if (key === 'bgsAuto' && ctx.engine) ctx.engine.changed();
+    return prefs();
+  });
+  // Pantallas conectadas: para mover la ventana a otra
+  const displayList = () => {
+    const prim = screen.getPrimaryDisplay().id;
+    const cur = ctx.win && !ctx.win.isDestroyed() ? screen.getDisplayMatching(ctx.win.getBounds()).id : null;
+    return screen.getAllDisplays().sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y)
+      .map((d, i) => ({ id: d.id, n: i + 1, label: d.label || '', width: d.size.width, height: d.size.height, scale: d.scaleFactor, primary: d.id === prim, current: d.id === cur }));
+  };
+  handle('ed:displays', () => displayList());
+  handle('ed:display-move', (_e, id) => {
+    const d = screen.getAllDisplays().find((x) => x.id === Number(id));
+    if (!d || !ctx.win || ctx.win.isDestroyed()) return displayList();
+    const full = ctx.win.isFullScreen();
+    if (full) ctx.win.setFullScreen(false);
+    if (ctx.win.isMaximized()) ctx.win.unmaximize();
+    ctx.win.setBounds(d.workArea);
+    ctx.win.maximize();
+    if (full) setTimeout(() => ctx.win.setFullScreen(true), 300);
+    saveBounds(ctx.win);
+    return displayList();
+  });
+  // Controles: importar un .binds, volver al preset activo del juego, releer, abrir carpeta
+  handle('ed:binds-import', async () => {
+    const def = ctx.controls.folder || binds.defaultBindingsFolder();
+    const r = await dialog.showOpenDialog(ctx.win, { title: 'Elige tu archivo de controles de Elite Dangerous', defaultPath: fs.existsSync(def) ? def : app.getPath('home'), filters: [{ name: 'Controles de Elite Dangerous', extensions: ['binds'] }], properties: ['openFile'] });
+    if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+    const test = binds.loadFile(r.filePaths[0]);
+    if (test.error) return { ok: false, error: test.error };
+    ctx.settings.bindsFile = r.filePaths[0]; saveSettings(); loadControls();
+    return { ok: true };
+  });
+  handle('ed:binds-auto', () => { delete ctx.settings.bindsFile; saveSettings(); loadControls(); return true; });
+  handle('ed:binds-reload', () => { loadControls(); return true; });
+  handle('ed:binds-folder', () => {
+    const f = ctx.controls.folder || binds.defaultBindingsFolder();
+    return fs.existsSync(f) ? shell.openPath(f) : 'No existe la carpeta';
+  });
+  handle('ed:bodies', () => bodyInfo);
+}
+
+module.exports = { register };

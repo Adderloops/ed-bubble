@@ -995,6 +995,57 @@ else if (SINGLE) {
 
 app.whenReady().then(() => {
   if (SINGLE && !app.hasSingleInstanceLock()) return; // la segunda instancia no arranca nada
+  // Lo que comparten los módulos de app/ipc/ (las variables que cambian de valor van con get/set)
+  const ctx = {
+    LOG_FILE,
+    bodyInfo,
+    broadcast,
+    broadcastWeb,
+    cleanPref,
+    controlsInfo,
+    eddnApply,
+    eddnWatchList,
+    getWebSessions,
+    handle,
+    hereView,
+    keys,
+    live,
+    loadControls,
+    logLine,
+    minePos,
+    mineView,
+    prefs,
+    pushLive,
+    readEdmcSkull,
+    readJson,
+    saveBounds,
+    saveSettings: (...a) => saveSettings(...a),
+    seedWatched,
+    sendSkull,
+    skull,
+    skullInfo,
+    skullRead,
+    skullSites,
+    webApply,
+    webInfo,
+    webPin,
+    withFacts,
+    get bgsAutoPost() { return bgsAutoPost; }, set bgsAutoPost(v) { bgsAutoPost = v; },
+    get bgsStatus() { return bgsStatus; }, set bgsStatus(v) { bgsStatus = v; },
+    get commNames() { return commNames; }, set commNames(v) { commNames = v; },
+    get controls() { return controls; }, set controls(v) { controls = v; },
+    get eddn() { return eddn; }, set eddn(v) { eddn = v; },
+    get engine() { return engine; }, set engine(v) { engine = v; },
+    get last() { return last; }, set last(v) { last = v; },
+    get liveCache() { return liveCache; }, set liveCache(v) { liveCache = v; },
+    get persistSettings() { return persistSettings; }, set persistSettings(v) { persistSettings = v; },
+    get plotting() { return plotting; }, set plotting(v) { plotting = v; },
+    get rigs() { return rigs; }, set rigs(v) { rigs = v; },
+    get settings() { return settings; }, set settings(v) { settings = v; },
+    get web() { return web; }, set web(v) { web = v; },
+    get webQrUrl() { return webQrUrl; }, set webQrUrl(v) { webQrUrl = v; },
+    get win() { return win; }, set win(v) { win = v; },
+  };
   loadNebulae();
   // Ajustes guardados: se leen lo primero (los controles dependen de ellos)
   const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
@@ -1097,59 +1148,7 @@ app.whenReady().then(() => {
     const nj = JSON.stringify(snap.state.neutron || null);
     if (nj !== neutronSaved) { neutronSaved = nj; try { if (snap.state.neutron) fs.writeFileSync(NEUTRON_FILE, nj); else fs.unlinkSync(NEUTRON_FILE); } catch (e) { /* no se guarda */ } }
   };
-  handle('ed:neutron-plot', async (_e, opts) => {
-    const st = (last || engine.snapshot()).state;
-    const to = String((opts && opts.to) || '').trim().slice(0, 80);
-    const from = String((opts && opts.from) || st.location.system || '').trim().slice(0, 80);
-    const range = Number(opts && opts.range) || st.ship.maxJumpRange;
-    if (!to) return { ok: false, error: 'Escribe el sistema de destino' };
-    if (!from) return { ok: false, error: 'Aún no sé en qué sistema estás' };
-    if (!range) return { ok: false, error: 'Aún no sé el alcance de salto de tu nave (sale al cargar la partida)' };
-    try {
-      const r = await spansh.neutronRoute({ from, to, range: Math.round(range * 100) / 100, efficiency: 60 });
-      if (!r.jumps.length) return { ok: false, error: 'Spansh no encontró ruta' };
-      engine.setNeutronRoute({ ...r, at: new Date().toISOString(), reached: 0 });
-      return { ok: true };
-    } catch (e) { logLine(`[spansh] ruta de neutrones: ${e.message}`); return { ok: false, error: /400|422/.test(e.message) ? 'Spansh no conoce ese sistema' : e.message }; }
-  });
-  handle('ed:neutron-clear', () => { engine.setNeutronRoute(null); return true; });
-  // Comercio: dónde vender (Spansh) y ruta de comercio (planificador de Spansh)
-  const TRADE_FILE = path.join(app.getPath('userData'), 'traderoute.json');
-  try { engine.setTradeRoute(JSON.parse(fs.readFileSync(TRADE_FILE, 'utf8'))); } catch (e) { /* sin ruta */ }
-  const shipPad = (st) => { try { const sd = require('../core/data/shipdata.json').ships[st.ship.type]; return sd && sd.spec && sd.spec.class === 3 ? 'L' : 'M'; } catch (e) { return 'M'; } };
-  handle('ed:trade-sell', async (_e, q) => {
-    const st = (last || engine.snapshot()).state;
-    const here = st.location.system;
-    if (!here) return { ok: false, error: 'Aún no sé en qué sistema estás' };
-    const name = commodities.englishName(q && q.key) || String((q && q.name) || '').slice(0, 80);
-    try {
-      const list = await spansh.sellSearch({ commodity: name, reference: here, minPrice: Number(q && q.minPrice) || 1, power: q && q.merits ? st.powerplay.power : null, largePad: shipPad(st) === 'L' });
-      return { ok: true, list, commodity: name };
-    } catch (e) { logLine(`[spansh] dónde vender ${name}: ${e.message}`); return { ok: false, error: e.message }; }
-  });
-  // Comercio · comprar: lista de mercancías (inglés para Spansh + el nombre del juego que hayas visto en mercados y bodega)
-  handle('ed:commodity-list', () => Object.entries(commodities.NAMES).map(([key, en]) => ({ key, en, es: commNames[key] || null })));
-  handle('ed:trade-route', async (_e, q) => {
-    const st = (last || engine.snapshot()).state;
-    const L = st.location;
-    if (!L.docked || !L.station) return { ok: false, error: 'Atraca en una estación para calcular desde ella' };
-    // entradas acotadas (llegan de la ventana o de la tablet)
-    const lim = (v, min, max, def) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(max, Math.max(min, n)) : def; };
-    const cargo = lim(q && q.cargo, 1, 5000, st.ship.cargoCapacity);
-    const range = lim(q && q.range, 1, 500, st.ship.maxJumpRange);
-    const capital = lim(q && q.capital, 0, 1e12, st.cmdr.credits || 0);
-    if (!cargo) return { ok: false, error: 'Tu nave no tiene bodega' };
-    if (!range) return { ok: false, error: 'Aún no sé el alcance de salto de tu nave' };
-    try {
-      const hops = await spansh.tradeRoute({ system: L.system, station: L.station, capital, cargo, range: Math.floor(range * 10) / 10, hops: Math.floor(lim(q && q.hops, 1, 10, 4)), largePad: shipPad(st) === 'L', planetary: !(q && q.noPlanetary) });
-      if (!hops.length) return { ok: false, error: 'Spansh no encontró ninguna ruta con beneficio' };
-      const r = { at: new Date().toISOString(), params: { cargo, range, capital, pad: shipPad(st) }, hops };
-      engine.setTradeRoute(r);
-      try { fs.writeFileSync(TRADE_FILE, JSON.stringify(r)); } catch (e) { /* no se guarda */ }
-      return { ok: true };
-    } catch (e) { logLine(`[spansh] ruta de comercio: ${e.message}`); return { ok: false, error: e.message }; }
-  });
-  handle('ed:trade-route-clear', () => { engine.setTradeRoute(null); try { fs.unlinkSync(TRADE_FILE); } catch (e) { /* no había */ } return true; });
+  require('./ipc/comercio').register(ctx); // neutrones y comercio
   engine.on('warning', (msg) => { console.warn('[engine]', msg); logLine(`[motor] ${msg}`); });
   engine.tailer.on('listener-error', ({ event, error }) => logLine(`[journal] error al procesar ${event || 'evento sin nombre'}: ${error && error.stack ? error.stack : error}`));
   // Datos en vivo (EDDN): lo guardado, los sistemas vigilados y tus propios saltos
@@ -1176,505 +1175,26 @@ app.whenReady().then(() => {
     if (S && S.ppState) engine.addRemoteControl({ timestamp: S.at, StarSystem: W.name, ControllingPower: S.power, Powers: S.powers, PowerplayState: S.ppState, PowerplayStateControlProgress: S.progress, PowerplayStateReinforcement: S.reinf, PowerplayStateUndermining: S.underm }, S.src);
   }
   if (process.env.ED_BUBBLE_OFFLINE !== '1') eddnApply();
-  // ---------- BGS (core/bgs.js): tick de CMDR Zoy, tu facción, lo excluido, escenarios a mano e informe para Discord ----------
-  const bgsLib = require('../core/bgs');
-  const BGS_TICKS_FILE = path.join(app.getPath('userData'), 'bgs-ticks.json');
-  const BGS_MANUAL_FILE = path.join(app.getPath('userData'), 'bgs-manual.json');
-  const bgsNet = { fetchedAt: null, error: null, busy: false, postedAt: 0, posting: false, autoPending: null, autoTries: 0, autoError: null };
-  const bgsBackoff = createBackoff({ log: (m) => logLine(m.replace('[spansh]', '[bgs]')) });
-  bgsStatus = () => ({ fetchedAt: bgsNet.fetchedAt, error: bgsNet.error, webhook: bgsLib.isWebhook(settings.bgsWebhook), auto: !!settings.bgsAuto, autoLast: settings.bgsAutoLast || null, autoError: bgsNet.autoError || null });
-  engine.setBgsTicks(readJson(BGS_TICKS_FILE) || []);
-  let bgsManual = readJson(BGS_MANUAL_FILE) || [];
-  engine.setBgsManual(bgsManual);
-  if (settings.bgsMy) engine.setBgsMy(settings.bgsMy);
-  if (Array.isArray(settings.bgsExclude)) engine.setBgsExclude(settings.bgsExclude);
-  // Tick de la galaxia: detector de CMDR Zoy (el mismo que usa BGS-Tally); cada 10 min, con espera creciente si falla
-  const bgsTick = async () => {
-    if (process.env.ED_BUBBLE_OFFLINE === '1' || bgsNet.busy || bgsBackoff.wait('bgs-tick')) return;
-    bgsNet.busy = true;
-    try {
-      const r = await net.fetch('http://tick.infomancer.uk/galtick.json', { signal: AbortSignal.timeout(15000) });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const t = bgsLib.parseGalTick(await r.json());
-      if (!t) throw new Error('respuesta sin tick');
-      bgsBackoff.ok('bgs-tick');
-      bgsNet.fetchedAt = new Date().toISOString(); bgsNet.error = null;
-      if (engine.addBgsTick(t)) {
-        try { fs.writeFileSync(BGS_TICKS_FILE, JSON.stringify(engine.state.bgs.ticks)); } catch (e) { /* no se guarda */ }
-        logLine(`[bgs] tick nuevo: ${t}`);
-        if (settings.bgsAuto) bgsNet.autoPending = t; // informe del tick que acaba de terminar
-      } else engine.changed();
-      if (bgsNet.autoPending) bgsAutoPost();
-    } catch (e) {
-      bgsNet.error = e.message; bgsBackoff.fail('bgs-tick', 'tick de BGS', e); engine.changed();
-    } finally { bgsNet.busy = false; }
-  };
-  setTimeout(bgsTick, 5000);
-  setInterval(bgsTick, 10 * 60000);
-  handle('ed:bgs-tick-refresh', () => { bgsBackoff.ok('bgs-tick'); bgsTick(); return true; });
-  handle('ed:bgs-my', (_e, name) => {
-    settings.bgsMy = name ? String(name).slice(0, 120) : null;
-    if (!settings.bgsMy) delete settings.bgsMy;
-    engine.setBgsMy(settings.bgsMy || null); persistSettings();
-    return true;
-  });
-  // Excluir del informe un sistema («dirección») o una facción de un sistema («dirección|facción»)
-  handle('ed:bgs-exclude', (_e, k) => {
-    const id = String(k || '').slice(0, 160); if (!id) return false;
-    const list = Array.isArray(settings.bgsExclude) ? settings.bgsExclude.slice() : [];
-    const i = list.indexOf(id);
-    if (i >= 0) list.splice(i, 1); else list.push(id);
-    settings.bgsExclude = list.slice(-200); engine.setBgsExclude(settings.bgsExclude); persistSettings();
-    return true;
-  });
-  // Escenarios de instalación espacial (el juego no los registra): +1 / −1 a mano
-  handle('ed:bgs-manual', (_e, q) => {
-    const addr = q && q.addr != null ? String(q.addr).slice(0, 30) : null; const f = q && q.faction ? String(q.faction).slice(0, 120) : null;
-    const d = Number(q && q.d) < 0 ? -1 : 1;
-    if (!addr || !f) return false;
-    const since = Date.now() - 30 * 86400000;
-    bgsManual = bgsManual.filter((a) => Date.parse(a.at) >= since).slice(-500);
-    // −1 solo deshace lo anotado en este tick (nunca deja el total en negativo)
-    const T = engine.state.bgs.ticks; const from = T.length ? Date.parse(T[T.length - 1]) : Date.now() - 86400000;
-    if (d < 0 && bgsManual.filter((a) => a.addr === addr && a.f === f && Date.parse(a.at) >= from).reduce((s, a) => s + a.v, 0) <= 0) return false;
-    bgsManual.push({ at: new Date().toISOString(), addr, name: q.name ? String(q.name).slice(0, 120) : null, f, k: 'scenario', v: d });
-    try { fs.writeFileSync(BGS_MANUAL_FILE, JSON.stringify(bgsManual)); } catch (e) { logLine(`[bgs] no se guardó lo anotado: ${e.message}`); }
-    engine.setBgsManual(bgsManual);
-    return true;
-  });
-  const bgsReport = (which, only = null) => {
-    const st = engine.snapshot().state;
-    const w = which === 'prev' || which === 'cur' ? which : Math.max(0, Math.min(bgsLib.MAX_WINS - 1, Math.floor(Number(which)) || 0)); // 'cur', 'prev' o el número del tick del historial
-    return bgsLib.report(engine.bgsView(), w, { cmdr: st.cmdr && st.cmdr.name, only });
-  };
-  // Copia el informe al portapapeles del PC (también desde la tablet: se pega luego en el PC)
-  handle('ed:bgs-copy', async (_e, which) => {
-    const text = bgsReport(which);
-    if (!text) return { ok: false, error: 'No hay actividad que contar en este tick.' };
-    await clipboard.writeText(text);
-    return { ok: true };
-  });
-  // Webhook de Discord: solo se guarda desde el PC (pegando la URL), nunca viaja a la ventana ni a la tablet
-  handle('ed:bgs-webhook-paste', async () => {
-    const url = String((await clipboard.readText()) || '').trim();
-    if (!bgsLib.isWebhook(url)) return { ok: false, error: 'En el portapapeles no hay una URL de webhook de Discord (https://discord.com/api/webhooks/…). En Discord: Ajustes del canal › Integraciones › Webhooks › Copiar URL.' };
-    settings.bgsWebhook = url; persistSettings(); engine.changed();
-    return { ok: true };
-  });
-  handle('ed:bgs-webhook-clear', () => { delete settings.bgsWebhook; persistSettings(); engine.changed(); return true; });
-  // Envía un texto al webhook (troceado); lo usan el botón y el envío automático
-  // from: primera parte que falta por enviar (un reintento no repite las que ya salieron). Si falla, devuelve `sent` (partes ya enviadas)
-  const bgsSend = async (text, label, from = 0) => {
-    const url = settings.bgsWebhook;
-    if (!bgsLib.isWebhook(url)) return { ok: false, error: 'Configura el webhook de Discord (pantalla BGS, en el PC).' };
-    if (bgsNet.posting) return { ok: false, error: 'Ya se está enviando.' };
-    const parts = bgsLib.splitDiscord(text);
-    bgsNet.posting = true;
-    let sent = Math.min(from, parts.length);
-    try {
-      for (let i = sent; i < parts.length; i += 1) {
-        if (i > sent) await new Promise((r) => setTimeout(r, 1200)); // límite de Discord: pocos mensajes seguidos por webhook
-        const r = await net.fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'ED BUBBLE · BGS', content: parts[i], allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(15000) });
-        if (!r.ok) throw new Error(r.status === 404 ? 'el webhook ya no existe (404)' : r.status === 429 ? 'Discord pide esperar (429)' : `HTTP ${r.status}`);
-        sent = i + 1;
-      }
-      bgsNet.postedAt = Date.now();
-      logLine(`[bgs] ${label} enviado a Discord (${parts.length} mensaje${parts.length === 1 ? '' : 's'})`);
-      return { ok: true, parts: parts.length };
-    } catch (e) {
-      logLine(`[bgs] Discord (${label}): ${e.message}`);
-      return { ok: false, error: `No se pudo enviar: ${e.message}`, sent };
-    } finally { bgsNet.posting = false; }
-  };
-  // opts.mine: solo tu facción (la marcada como «Mi facción»)
-  handle('ed:bgs-post', async (_e, which, opts) => {
-    if (!bgsLib.isWebhook(settings.bgsWebhook)) return { ok: false, error: 'Configura el webhook de Discord (pantalla BGS, en el PC).' };
-    if (Date.now() - bgsNet.postedAt < 15000) return { ok: false, error: 'Espera unos segundos antes de volver a enviar.' };
-    const only = opts && opts.mine ? engine.state.bgs.my : null;
-    if (opts && opts.mine && !only) return { ok: false, error: 'Primero marca tu facción («Marcar como mi facción»).' };
-    const text = bgsReport(which, only);
-    if (!text) return { ok: false, error: only ? `${only} no tiene actividad tuya en este tick.` : 'No hay actividad que contar en este tick.' };
-    return bgsSend(text, only ? 'informe de tu facción' : 'informe');
-  });
-  // Envío automático: al llegar un tick nuevo, el informe del tick que acaba de terminar (una sola vez por tick;
-  // si Discord falla, se reintenta en las siguientes consultas del tick, hasta 6 veces)
-  bgsAutoPost = async () => {
-    const t = bgsNet.autoPending;
-    if (!t || bgsNet.posting) return;
-    if (!settings.bgsAuto || !bgsLib.isWebhook(settings.bgsWebhook) || (settings.bgsAutoLast && settings.bgsAutoLast.tick === t)) { bgsNet.autoPending = null; return; }
-    const v = engine.bgsView();
-    const i = (v.wins || []).findIndex((w) => w.to != null && Math.abs(w.to - Date.parse(t)) < 60000);
-    // en un reintento se reutiliza el mismo texto y se sigue por la parte que faltó (si no, se repetirían mensajes ya enviados)
-    if (bgsNet.autoFor !== t) { bgsNet.autoFor = t; bgsNet.autoText = null; bgsNet.autoSent = 0; }
-    const text = bgsNet.autoText || (i > 0 ? bgsLib.report(v, i, { cmdr: (engine.state.cmdr || {}).name }) : '');
-    bgsNet.autoText = text || null;
-    const done = (r) => { bgsNet.autoPending = null; bgsNet.autoTries = 0; bgsNet.autoText = null; bgsNet.autoSent = 0; settings.bgsAutoLast = { tick: t, at: new Date().toISOString(), sent: r }; persistSettings(); engine.changed(); };
-    if (!text) { done(false); return; } // sin actividad en ese tick: no se envía nada
-    const r = await bgsSend(text, 'informe automático', bgsNet.autoSent || 0);
-    if (!r.ok && r.sent) bgsNet.autoSent = r.sent;
-    if (r.ok) { bgsNet.autoError = null; done(true); return; }
-    bgsNet.autoError = r.error; bgsNet.autoTries = (bgsNet.autoTries || 0) + 1;
-    if (bgsNet.autoTries >= 6) { logLine('[bgs] envío automático abandonado tras 6 intentos'); bgsNet.autoPending = null; bgsNet.autoTries = 0; bgsNet.autoText = null; bgsNet.autoSent = 0; }
-    engine.changed();
-  };
-  // El renderer no muestra errores de estas listas: al llegar al límite se avisa con un cuadro y no se guarda nada
-  const LIST_MAX = 30;
-  const listFull = (what) => {
-    dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'info', title: 'ED BUBBLE', message: `Ya sigues ${LIST_MAX} ${what}, el máximo.`, detail: 'Quita alguno de la lista para añadir otro.', buttons: ['Aceptar'] }).catch(() => {});
-  };
-  handle('ed:eddn-watch', (_e, name, on) => {
-    const n = String(name || '').trim().slice(0, 120);
-    if (!n) return eddnWatchList();
-    const list = eddnWatchList().filter((x) => x.toLowerCase() !== n.toLowerCase());
-    if (on) {
-      if (list.length >= LIST_MAX) { listFull('sistemas vigilados'); return eddnWatchList(); }
-      list.push(n);
-    }
-    settings.eddnWatch = list;
-    saveSettings();
-    live.setWatch(settings.eddnWatch);
-    if (on) seedWatched(n);
-    liveCache.key = null; pushLive();
-    return settings.eddnWatch;
-  });
-  handle('ed:eddn-status', () => (eddn ? eddn.status() : null));
-  handle('ed:eddn-follow', (_e, callsign, on) => {
-    const cs = String(callsign || '').trim().toUpperCase();
-    if (!/^[A-Z0-9]{3}-[A-Z0-9]{3}$/.test(cs)) return settings.eddnCarriers || [];
-    const list = (settings.eddnCarriers || []).filter((x) => x !== cs);
-    if (on) {
-      if (list.length >= LIST_MAX) { listFull('portanaves'); return settings.eddnCarriers || []; }
-      list.push(cs);
-    }
-    settings.eddnCarriers = list;
-    saveSettings();
-    live.x.setFollow(settings.eddnCarriers);
-    liveCache.key = null; pushLive();
-    return settings.eddnCarriers;
-  });
-  handle('ed:eddn-seen', (_e, kind) => { live.markSeen(kind); liveCache.key = null; pushLive(); return true; });
+  require('./ipc/bgs').register(ctx); // BGS (Discord, ticks, informe)
+  require('./ipc/eddn').register(ctx); // EDDN (vigilados y seguidos)
   handle('ed:snapshot', () => last || decorateLive(engine.snapshot()));
   loadControls();
   keys.on('warning', (m) => console.warn('[teclas]', m));
   keys.start();
-  handle('ed:web-info', (e) => webInfo(e));
-  // Elegir con qué dirección se genera el QR (solo desde la ventana del PC; la tablet no puede)
-  handle('ed:web-qr-url', (e, url) => { if (web && web.urls().includes(url)) webQrUrl = url; return webInfo(); });
-  // Nuevo PIN (8 cifras) = cerrar la sesión de todas las tablets: se revocan todos los tokens y se las desconecta
-  handle('ed:web-newpin', () => { delete settings.webPin; webPin(); getWebSessions().revokeAll(); for (const c of web ? [...web.clients] : []) web.drop(c); logLine('[tablet] PIN nuevo: sesiones de las tablets cerradas'); broadcastWeb(); return webInfo(); });
-  ipcMain.on('ed:log', (_e, msg) => { console.warn('[ventana]', msg); logLine(`[ventana] ${msg}`); });
-  handle('ed:controls', () => controlsInfo());
-  handle('ed:run', async (_e, id, confirmed) => {
-    if (plotting) return { ok: false, error: 'plot-busy' };
-    // las acciones destructivas (expulsar la carga) exigen la confirmación en el propio servidor: la tablet también llega aquí
-    const act = actions.getAction(String(id));
-    if (act && act.confirm && confirmed !== true) return { ok: false, error: 'needs-confirm' };
-    const built = actions.build(String(id), controls.binds);
-    if (built.error) return { ok: false, error: built.error, action: built.action };
-    const res = await keys.run(built.ops);
-    if (!res.ok) { console.warn(`[teclas] ${id}: ${res.error}`); logLine(`[teclas] ${id}: ${res.error}`); }
-    return res;
-  });
-  // En Electron 45 el portapapeles es asíncrono (devuelve promesas): hay que esperarlo
-  handle('ed:copy', async (_e, text) => { await clipboard.writeText(String(text || '').slice(0, 200)); return true; });
-  // Solo se abren estas webs, construidas aquí: la ventana no puede pedir una URL cualquiera.
-  handle('ed:open', (_e, req) => {
-    const name = encodeURIComponent(String((req && req.name) || '').slice(0, 120));
-    const addr = /^\d{1,20}$/.test(String((req && req.address) || '')) ? String(req.address) : null;
-    const urls = {
-      inara: `https://inara.cz/elite/starsystem/?search=${name}`,
-      spansh: addr ? `https://spansh.co.uk/system/${addr}` : `https://spansh.co.uk/search/${name}`,
-      edsm: `https://www.edsm.net/en/system?systemName=${name}`,
-    };
-    const url = urls[req && req.site];
-    if (!url || !name) return false;
-    shell.openExternal(url);
-    return true;
-  });
-  // Utilidades: estación actual en Inara y Spansh
-  handle('ed:open-station', (_e, req) => {
-    const name = String((req && req.name) || '').slice(0, 120);
-    const market = /^\d{1,20}$/.test(String((req && req.market) || '')) ? String(req.market) : null;
-    const url = req && req.site === 'spansh' && market ? `https://spansh.co.uk/station/${market}` : req && req.site === 'inara' && name ? `https://inara.cz/elite/station/?search=${encodeURIComponent(name)}` : null;
-    if (!url) return false;
-    shell.openExternal(url);
-    return true;
-  });
+  require('./ipc/sistema').register(ctx); // tablet, controles, abrir y copiar
 
   /* ---------- Utilidades: accesos directos del comandante (webs y programas, con su icono) ---------- */
-  const LINKS_FILE = path.join(app.getPath('userData'), 'links.json');
-  const ICON_DIR = path.join(app.getPath('userData'), 'linkicons');
-  const readLinks = () => { try { const l = JSON.parse(fs.readFileSync(LINKS_FILE, 'utf8')); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
-  const writeLinks = (l) => { try { fs.writeFileSync(LINKS_FILE, JSON.stringify(l, null, 1)); } catch (e) { logLine(`[accesos] no se guardan: ${e.message}`); } };
-  const iconData = (f) => { try { return f ? `data:image/png;base64,${fs.readFileSync(path.join(ICON_DIR, path.basename(f))).toString('base64')}` : null; } catch (e) { return null; } };
-  const saveIcon = (id, img) => {
-    if (!img || img.isEmpty()) return null;
-    fs.mkdirSync(ICON_DIR, { recursive: true });
-    const f = `${String(id).replace(/[^a-z0-9]/gi, '')}.png`;
-    const sz = img.getSize(); const r = img.resize(sz.width >= sz.height ? { width: Math.min(128, sz.width) } : { height: Math.min(128, sz.height) });
-    fs.writeFileSync(path.join(ICON_DIR, f), r.toPNG());
-    return f;
-  };
-  const linkLib = require('../core/links');
-  handle('ed:links', () => readLinks().map((l) => ({ ...l, iconData: iconData(l.icon) })));
-  // Desde la tablet (e.web) solo se guardan accesos web http/https: nunca programas ni archivos (ver core/links.js)
-  handle('ed:link-save', (e, link) => {
-    const list = readLinks();
-    const r = linkLib.planSave(link, list, { web: !!(e && e.web) });
-    if (!r.ok) { if (e && e.web) logLine(`[accesos] tablet ${e.ip || ''}: guardado rechazado (${r.error})`); return r; }
-    const l = r.link; const i = list.findIndex((x) => x.id === l.id);
-    if (i >= 0) list[i] = l; else list.push(l);
-    writeLinks(list);
-    return { ok: true, id: l.id };
-  });
-  handle('ed:link-delete', (_e, id) => {
-    id = linkLib.cleanId(id);
-    const list = readLinks(); const l = list.find((x) => x.id === id);
-    if (l && l.icon) { try { fs.unlinkSync(path.join(ICON_DIR, path.basename(l.icon))); } catch (e) { /* ya no está */ } }
-    writeLinks(list.filter((x) => x.id !== id));
-    return true;
-  });
-  handle('ed:link-move', (_e, id, d) => {
-    id = linkLib.cleanId(id);
-    const list = readLinks(); const i = list.findIndex((x) => x.id === id); const j = i + (d > 0 ? 1 : -1);
-    if (i < 0 || j < 0 || j >= list.length) return false;
-    [list[i], list[j]] = [list[j], list[i]]; writeLinks(list); return true;
-  });
-  handle('ed:link-open', async (_e, id) => {
-    const l = readLinks().find((x) => x.id === id);
-    if (!l) return { ok: false, error: 'Acceso no encontrado' };
-    if (l.kind === 'url') { if (!/^https?:\/\//i.test(l.target)) return { ok: false, error: 'Dirección no válida' }; shell.openExternal(l.target); return { ok: true }; }
-    if (!fs.existsSync(l.target)) return { ok: false, error: 'El programa o archivo ya no está en esa ruta' };
-    const err = await shell.openPath(l.target);
-    return err ? { ok: false, error: err } : { ok: true };
-  });
-  // elegir un programa o archivo: devuelve la ruta y su icono de Windows (si lo tiene)
-  handle('ed:link-pick-file', async (_e, id) => {
-    const r = await dialog.showOpenDialog(win, { title: 'Elige el programa o archivo', defaultPath: process.env.ProgramFiles || app.getPath('home'), properties: ['openFile'] });
-    if (r.canceled || !r.filePaths[0]) return null;
-    const file = r.filePaths[0];
-    let icon = null;
-    try { icon = saveIcon(id, await app.getFileIcon(file, { size: 'large' })); } catch (e) { /* sin icono */ }
-    return { target: file, name: path.basename(file).replace(/\.(exe|lnk|url|bat|cmd)$/i, ''), icon, iconData: iconData(icon) };
-  });
-  handle('ed:link-pick-icon', async (_e, id) => {
-    const r = await dialog.showOpenDialog(win, { title: 'Elige una imagen para el icono', defaultPath: app.getPath('pictures'), filters: [{ name: 'Imágenes', extensions: ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'ico', 'webp'] }], properties: ['openFile'] });
-    if (r.canceled || !r.filePaths[0]) return null;
-    const { nativeImage } = require('electron');
-    const icon = saveIcon(id, nativeImage.createFromPath(r.filePaths[0]));
-    return icon ? { icon, iconData: iconData(icon) } : { error: 'No he podido leer esa imagen' };
-  });
+  require('./ipc/enlaces').register(ctx); // enlaces del usuario
 
-  // Spansh: sugerencias y ficha (con la distancia desde el sistema actual)
-  handle('ed:suggest', async (_e, q) => {
-    try { return { ok: true, results: await spansh.suggest(String(q || '').slice(0, 80)) }; } catch (e) { return { ok: false, error: e.message }; }
-  });
-  handle('ed:system', async (_e, name) => {
-    const here = last && last.state.location.system;
-    try { return { ok: true, system: withFacts(await spansh.system(String(name || '').slice(0, 120), here || undefined)) }; } catch (e) { return { ok: false, error: e.message }; }
-  });
-  handle('ed:markets', async (_e, q) => {
-    const here = last && last.state.location.system;
-    if (!here) return { ok: false, error: 'Sin sistema actual (abre el juego)' };
-    try {
-      // Spansh solo entiende los nombres en inglés: se traduce desde el símbolo interno
-      const commodity = commodities.englishName(q && q.symbol) || String((q && q.commodity) || '').slice(0, 80);
-      // varias a la vez (Comercio › Dónde comprar): estaciones que venden todas
-      const many = q && Array.isArray(q.symbols) && q.symbols.length > 1 ? q.symbols.slice(0, 5).map((x, i) => commodities.englishName(x) || String((q.names && q.names[i]) || '').slice(0, 80)).filter(Boolean) : null;
-      const list = await spansh.markets({ commodity, commodities: many, reference: here, minSupply: Number(q && q.minSupply) || 1, largePad: !!(q && q.largePad) });
-      return { ok: true, list, reference: here };
-    } catch (e) { return { ok: false, error: e.message }; }
-  });
-  // Trazar ruta en el mapa galáctico
-  const plotStatus = (st) => { broadcast('ed:plot-status', st); };
-  handle('ed:plot', async (_e, name, distance) => {
-    const target = String(name || '').trim().slice(0, 120);
-    if (!target) return { ok: false, error: 'no-target' };
-    if (plotting) return { ok: false, error: 'plot-busy' };
-    plotting = { cancelled: false, target };
-    plotStatus({ running: true, target, text: 'Preparando' });
-    const job = plotting;
-    let res;
-    try {
-      res = await plotRoute(target, Number(distance) || 0, {
-        keys,
-        binds: controls.binds,
-        getState: () => (last || engine.snapshot()).state,
-        clipboard,
-        onStep: (text) => plotStatus({ running: true, target, text }),
-        isCancelled: () => job.cancelled,
-      });
-    } catch (e) {
-      res = { ok: false, error: e.message || 'plot-failed' }; // si algo falla fuera de plotRoute no se queda «ocupado» para siempre
-    } finally {
-      plotting = null;
-    }
-    plotStatus({ running: false, target, ...res });
-    if (!res.ok) { console.warn('[ruta]', target, res); logLine(`[ruta] ${target} ${JSON.stringify(res)}`); }
-    return res;
-  });
+  require('./ipc/navegacion').register(ctx); // búsqueda de sistemas, mercados y trazado de ruta
   // Ajustes guardados (sistema de Powerplay seguido, …)
   const saveSettings = () => { try { fs.writeFileSync(`${SETTINGS_FILE}.tmp`, JSON.stringify(settings, null, 2)); fs.renameSync(`${SETTINGS_FILE}.tmp`, SETTINGS_FILE); } catch (e) { logLine(`[ajustes] ${e.message}`); } };
   persistSettings = saveSettings;
   if (settings.ppTracked) engine.setTrackedSystem(settings.ppTracked);
-  handle('ed:pp-track', (_e, name) => {
-    settings.ppTracked = name ? String(name).slice(0, 120) : null;
-    engine.setTrackedSystem(settings.ppTracked);
-    live.setPowerplaySystems([settings.ppTracked]);
-    saveSettings();
-    return true;
-  });
-  handle('ed:settings', () => prefs());
-  handle('ed:settings-set', (_e, key, value) => {
-    const v = cleanPref(key, value);
-    if (v === undefined) return prefs();
-    const [group, sub] = String(key).split('.');
-    if (sub) settings[group] = { ...(settings[group] || {}), [sub]: v }; else settings[key] = v;
-    saveSettings();
-    if (key === 'fullscreen' && win && !win.isDestroyed()) win.setFullScreen(v);
-    if (group === 'eddn') eddnApply();
-    if (group === 'web') webApply();
-    if (key === 'bgsAuto' && engine) engine.changed();
-    return prefs();
-  });
-  // Pantallas conectadas: para mover la ventana a otra
-  const displayList = () => {
-    const prim = screen.getPrimaryDisplay().id;
-    const cur = win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()).id : null;
-    return screen.getAllDisplays().sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y)
-      .map((d, i) => ({ id: d.id, n: i + 1, label: d.label || '', width: d.size.width, height: d.size.height, scale: d.scaleFactor, primary: d.id === prim, current: d.id === cur }));
-  };
-  handle('ed:displays', () => displayList());
-  handle('ed:display-move', (_e, id) => {
-    const d = screen.getAllDisplays().find((x) => x.id === Number(id));
-    if (!d || !win || win.isDestroyed()) return displayList();
-    const full = win.isFullScreen();
-    if (full) win.setFullScreen(false);
-    if (win.isMaximized()) win.unmaximize();
-    win.setBounds(d.workArea);
-    win.maximize();
-    if (full) setTimeout(() => win.setFullScreen(true), 300);
-    saveBounds(win);
-    return displayList();
-  });
-  // Controles: importar un .binds, volver al preset activo del juego, releer, abrir carpeta
-  handle('ed:binds-import', async () => {
-    const def = controls.folder || binds.defaultBindingsFolder();
-    const r = await dialog.showOpenDialog(win, { title: 'Elige tu archivo de controles de Elite Dangerous', defaultPath: fs.existsSync(def) ? def : app.getPath('home'), filters: [{ name: 'Controles de Elite Dangerous', extensions: ['binds'] }], properties: ['openFile'] });
-    if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
-    const test = binds.loadFile(r.filePaths[0]);
-    if (test.error) return { ok: false, error: test.error };
-    settings.bindsFile = r.filePaths[0]; saveSettings(); loadControls();
-    return { ok: true };
-  });
-  handle('ed:binds-auto', () => { delete settings.bindsFile; saveSettings(); loadControls(); return true; });
-  handle('ed:binds-reload', () => { loadControls(); return true; });
-  handle('ed:binds-folder', () => {
-    const f = controls.folder || binds.defaultBindingsFolder();
-    return fs.existsSync(f) ? shell.openPath(f) : 'No existe la carpeta';
-  });
-  handle('ed:bodies', () => bodyInfo);
-  // recetas de ingeniería de nave (datos fijos; el renderer las pide una vez)
-  // naves y módulos (datos fijos: coriolis-data + EDCD FDevIDs), con nombres en español de los módulos conocidos
-  handle('ed:shipdata', () => {
-    const d = require('../core/data/shipdata.json');
-    const norm = (x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, '');
-    const es = {};
-    for (const [en, v] of Object.entries(require('../core/shipengineers').MODULES)) es[norm(en)] = v.es;
-    return { ships: d.ships, modules: d.modules, es };
-  });
-  // Builds importadas y su lista de deseos: se guardan en builds.json hasta que el usuario las borre
-  const builds = require('../core/builds');
-  const BUILDS_FILE = path.join(app.getPath('userData'), 'builds.json');
-  const readBuilds = () => { try { const b = JSON.parse(fs.readFileSync(BUILDS_FILE, 'utf8')); return Array.isArray(b) ? b : []; } catch (e) { return []; } };
-  const writeBuilds = (b) => { try { fs.writeFileSync(BUILDS_FILE, JSON.stringify(b)); } catch (e) { logLine(`[builds] no se pudo guardar: ${e.message}`); } };
-  handle('ed:builds', () => readBuilds());
-  handle('ed:build-import', async (e) => {
-    const text = String((await clipboard.readText()) || '').slice(0, 2000000);
-    // Desde la tablet solo se importa si lo copiado en el PC parece una build válida; si no, un error neutro (sin contenido)
-    if (e && e.web && !builds.looksLikeBuild(text)) return { ok: false, error: 'En el portapapeles del PC no hay una build válida. Copia en el PC el texto SLEF (EDSY o Coriolis: Export › SLEF) o el enlace de la build y vuelve a pulsar.' };
-    try {
-      const b = builds.parse(text);
-      const st = engine.snapshot().state;
-      const mine = require('../core/model').fleetOfType(st.fleet, b.ship);
-      const wish = builds.diff(b, mine ? mine.modules : []);
-      const item = { id: `b${Date.now().toString(36)}`, at: new Date().toISOString(), ...b, against: mine ? { name: mine.name, ident: mine.ident } : null, wish };
-      const list = readBuilds(); list.unshift(item); writeBuilds(list.slice(0, 50));
-      return { ok: true, build: item };
-    } catch (e) { return { ok: false, error: e.message }; }
-  });
-  handle('ed:build-delete', (_e, id) => { writeBuilds(readBuilds().filter((b) => b.id !== id)); return true; });
-  handle('ed:ship-export', async (_e, kind) => {
-    const L = engine.snapshot().state.ship.loadout;
-    if (!L) return { ok: false, error: 'El diario aún no ha escrito los módulos de tu nave.' };
-    if (kind === 'slef') { await clipboard.writeText(builds.toSlef(L, require('./package.json').version)); return { ok: true, copied: true }; }
-    const url = builds.exportUrl(kind, L);
-    if (!url) return { ok: false, error: 'No se pudo crear el enlace.' };
-    shell.openExternal(url);
-    return { ok: true };
-  });
-  handle('ed:buy-search', async (_e, item) => {
-    const info = builds.moduleInfo(item);
-    const st = engine.snapshot().state;
-    const ref = st.location && st.location.system;
-    if (!info) return { ok: false, error: 'No conozco ese módulo.' };
-    if (!ref) return { ok: false, error: 'Aún no sé en qué sistema estás.' };
-    try { return { ok: true, ref, info, results: await spansh.outfitting({ item: String(item).toLowerCase(), info, reference: ref }) }; } catch (e) { return { ok: false, error: e.message }; }
-  });
-  // mercancías por tipo de construcción de colonización (datos fijos de SrvSurvey / Raven Colonial)
-  handle('ed:colcosts', () => require('../core/colcosts').costList());
-  handle('ed:recipes', () => {
-    const b = require('../core/shipblueprints');
-    // Nombres del juego en español y máximo que se puede llevar (core/data/materials.json); por símbolo y, si falta, por nombre en inglés.
-    const M = require('../core/data/materials.json').materials;
-    const byEn = {}; for (const v of Object.values(M)) byEn[String(v.en).toLowerCase()] = v;
-    const mats = {};
-    for (const [k, m] of Object.entries(b.MATS)) { const x = M[k] || byEn[String(m.name).toLowerCase()]; mats[k] = x ? { ...m, es: x.es, max: x.max } : m; }
-    return { mats, blueprints: b.BLUEPRINTS, specials: b.SPECIALS, modules: b.MODULE_RECIPES };
-  });
-  handle('ed:here', () => hereView());
-  // Minería (Skull Mining)
-  handle('ed:skull', () => { skullRead(); return skullInfo(); });
-  handle('ed:skull-connect', () => {
-    const r = readEdmcSkull();
-    if (r.ok) { settings.skull = { url: r.url, token: r.token }; saveSettings(); if (engine) skullSites(engine.snapshot(), true); }
-    return r.ok ? { ok: true } : r;
-  });
-  handle('ed:skull-disconnect', () => { delete settings.skull; saveSettings(); skull.sites = null; skull.sitesStatus = ''; sendSkull(); return true; });
-  handle('ed:rig', (_e, op) => {
-    const pos = minePos((last || engine.snapshot()).state);
-    if (op === 'add' && pos) { if (rigs.body !== pos.body) rigs = { body: pos.body, list: [] }; rigs.list.push({ lat: pos.lat, lon: pos.lon, t: Date.now() }); if (rigs.list.length > 50) rigs.list.shift(); }
-    else if (op === 'undo') rigs.list.pop();
-    else if (op === 'clear') rigs.list = [];
-    if (last) { last.view.mine = mineView(last); broadcast('ed:update', last); }
-    return rigs.list.length;
-  });
-  handle('ed:skull-refresh', () => { if (engine) skullSites(engine.snapshot(), true); return true; });
-  handle('ed:open-skull-web', () => shell.openExternal('https://skullflota.github.io/SkullMining/'));
-  // relectura de los archivos del plugin cada 5 s (los guarda cada 20 s durante una sesión)
-  skullRead(); setInterval(() => { skullRead(); sendSkull(); }, 5000);
-  handle('ed:open-data', () => shell.openPath(app.getPath('userData')));
-  // Coordenadas de destino en un planeta (se guardan entre sesiones)
-  const TARGET_FILE = path.join(app.getPath('userData'), 'surface-target.json');
-  try { engine.setSurfaceTarget(JSON.parse(fs.readFileSync(TARGET_FILE, 'utf8'))); } catch (e) { /* sin destino guardado */ }
-  // Desde la tablet solo se entrega el portapapeles del PC si es una coordenada (nunca texto arbitrario: podría ser una contraseña)
-  handle('ed:clipboard-read', async (e) => {
-    const text = String((await clipboard.readText()) || '');
-    if (e && e.web) return geo.coordsOnly(text) || '';
-    return text.slice(0, 200);
-  });
-  handle('ed:target-set', (_e, text) => {
-    const c = geo.parseCoords(String(text || '').slice(0, 200));
-    if (!c) return { ok: false, error: 'No entiendo esas coordenadas. Ejemplo: 12.345, -67.89' };
-    const st = (last || engine.snapshot()).state;
-    const t = { ...c, body: st.status.bodyName || null, at: new Date().toISOString() };
-    engine.setSurfaceTarget(t);
-    try { fs.writeFileSync(TARGET_FILE, JSON.stringify(t)); } catch (e) { /* no se guarda */ }
-    return { ok: true, target: t };
-  });
-  handle('ed:target-clear', () => { engine.setSurfaceTarget(null); try { fs.unlinkSync(TARGET_FILE); } catch (e) { /* ya no estaba */ } return true; });
-  handle('ed:plot-cancel', () => { if (plotting) plotting.cancelled = true; return true; });
-  handle('ed:info', () => ({ version: require('./package.json').version, journalFolder: engine.folder, log: LOG_FILE() }));
+  require('./ipc/ajustes').register(ctx); // ajustes, pantallas y controles del juego
+  require('./ipc/datos').register(ctx); // datos de naves, builds y recetas
+  require('./ipc/mineria').register(ctx); // minería (Skull Mining)
+  require('./ipc/utilidades').register(ctx); // destino en planeta, portapapeles e información
   logLine(`[inicio] ED BUBBLE ${require('./package.json').version} · Journal: ${engine.folder}`);
   webApply();
   createWindow();

@@ -15,6 +15,15 @@ const asyncTests = [];
 function testAsync(name, fn) { asyncTests.push([name, fn]); }
 const ev = (event, extra = {}) => ({ timestamp: '2026-11-22T14:00:00Z', event, ...extra });
 const statusRaw = (flags, extra = {}) => ({ Flags: flags, Flags2: 0, Pips: [4, 4, 4], Fuel: { FuelMain: 10, FuelReservoir: 0.5 }, Cargo: 0, LegalState: 'Clean', ...extra });
+/** main.js y los módulos de app/ipc/ juntos: varias pruebas comprueban el código fuente como texto. */
+function readMainAll() {
+  const fsx = require('fs'); const pth = require('path');
+  const dir = pth.join(__dirname, '..');
+  const parts = [fsx.readFileSync(pth.join(dir, 'main.js'), 'utf8')];
+  const ipc = pth.join(dir, 'ipc');
+  if (fsx.existsSync(ipc)) for (const f of fsx.readdirSync(ipc).sort()) if (f.endsWith('.js')) parts.push(fsx.readFileSync(pth.join(ipc, f), 'utf8'));
+  return parts.join('\n');
+}
 function decoded(raw) { return require('../../core/services/status-reader').decode(raw); }
 
 test('combustible recogible: KGB FOAM y gigantes sí; enanas blancas, neutrones y T Tauri no', () => {
@@ -2172,7 +2181,7 @@ test('#89 ed:run exige confirmación en el servidor para las acciones con confir
   const fs = require('fs'); const path = require('path');
   const actions = require('../../core/actions');
   assert.ok(actions.ACTIONS.eject.confirm && actions.ACTIONS.srv_eject.confirm);
-  const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const main = readMainAll();
   assert.ok(main.includes("confirmed !== true) return { ok: false, error: 'needs-confirm' }"));
   assert.ok(fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8').includes("'ed:run', id, confirmed === true"));
   assert.ok(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app.js'), 'utf8').includes('window.edbubble.run(id, !!a.confirm)'));
@@ -2213,7 +2222,7 @@ test('#99 buscador: al bajar de 3 caracteres se invalida la petición en vuelo',
 });
 
 test('#100 BGS Discord: el reintento reanuda desde la parte que falló (comprobación del código)', () => {
-  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  const src = readMainAll();
   assert.ok(src.includes('const bgsSend = async (text, label, from = 0)') && src.includes('bgsNet.autoSent'));
 });
 
@@ -2251,7 +2260,7 @@ test('#104 alertas: se ordenan por gravedad (peligro, aviso, información) conse
 
 test('#105 ajustes: «A pie» tiene su propio salto automático y hereda el de Vuelo hasta que se toque', () => {
   const fsx = require('fs'); const pth = require('path');
-  const main = fsx.readFileSync(pth.join(__dirname, '..', 'main.js'), 'utf8');
+  const main = readMainAll();
   const app = fsx.readFileSync(pth.join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
   assert.ok(main.includes('srv: true, apie: true') && main.includes('p.jump.apie = p.jump.vuelo'));
   assert.ok(app.includes("key === 'onfoot' ? 'apie'") && app.includes("setRow('jump.apie'"));
@@ -2458,7 +2467,7 @@ test('BGS: el historial al arrancar recupera las acciones de diarios anteriores'
 test('BGS: sección junto a Powerplay, canales en la ventana y en la tablet, y el webhook solo desde el PC', () => {
   const fs = require('fs'); const path = require('path');
   const rd = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
-  const app = rd('renderer', 'app.js'); const main = rd('main.js'); const pre = rd('preload.js'); const shim = rd('renderer', 'web', 'shim.js');
+  const app = rd('renderer', 'app.js'); const main = readMainAll(); const pre = rd('preload.js'); const shim = rd('renderer', 'web', 'shim.js');
   assert.ok(/\{ id: 'powerplay', label: 'Powerplay', built: true \}, \{ id: 'bgs', label: 'BGS', built: true \}/.test(app));
   assert.ok(/ui\.section === 'bgs' \? screenBgs\(s, v\)/.test(app));
   assert.ok(/const SECTION_IDS = \[[^\]]*'bgs'/.test(main));
@@ -2537,10 +2546,10 @@ test('BGS historial: informe de un tick antiguo por su número', () => {
 });
 
 test('BGS: envío automático a Discord con su ajuste, una vez por tick', () => {
-  const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  const main = readMainAll();
   assert.ok(/key === 'bgsAuto'( \|\| key === '\w+')*\) return bool\(value\)/.test(main));
-  assert.ok(/settings\.bgsAutoLast && settings\.bgsAutoLast\.tick === t/.test(main));
-  assert.ok(/if \(settings\.bgsAuto\) bgsNet\.autoPending = t;/.test(main));
+  assert.ok(/(?:ctx\.)?settings\.bgsAutoLast && (?:ctx\.)?settings\.bgsAutoLast\.tick === t/.test(main));
+  assert.ok(/if \((?:ctx\.)?settings\.bgsAuto\) bgsNet\.autoPending = t;/.test(main));
 });
 
 test('BGS: informe solo de tu facción (aunque esté quitada del informe general)', () => {
@@ -2554,8 +2563,8 @@ test('BGS: informe solo de tu facción (aunque esté quitada del informe general
   assert.ok(/\*\*BGS · desde el tick .* · B · CMDR Adder/.test(txt), txt);
   assert.ok(/\*\*B\*\*.*Cartografía 2 M CR/.test(txt)); assert.ok(!/\*\*A\*\*/.test(txt));
   assert.strictEqual(bgs.report(v, 'cur', { only: 'C' }), '');
-  const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
-  assert.ok(/const only = opts && opts\.mine \? engine\.state\.bgs\.my : null;/.test(main));
+  const main = readMainAll();
+  assert.ok(/const only = opts && opts\.mine \? (?:ctx\.)?engine\.state\.bgs\.my : null;/.test(main));
 });
 
 testAsync('#117 webserver: arrancar dos veces seguidas no deja un segundo servidor, y parar durante el arranque no deja uno suelto', async () => {
@@ -2609,7 +2618,7 @@ test('#119 acciones: ids como «constructor» o «toString» no son acciones', (
     assert.deepStrictEqual(actions.build(id, {}), { error: 'unknown-action' });
   }
   assert.ok(actions.getAction('gear'));
-  const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  const main = readMainAll();
   assert.ok(main.includes('actions.getAction(String(id))') && !main.includes('actions.ACTIONS[String(id)]'));
 });
 
@@ -2650,7 +2659,7 @@ test('#121 instalador: todo lo que core/ y app/ cargan de src/ y definitions/ es
       const t = resolveReq(f, m[1]); if (!t) continue;
       const rel = path.relative(repo, t).split(path.sep).join('/');
       if (!/^(src|definitions)\//.test(rel) && !/^app\/(?!node_modules)/.test(rel) && !rel.startsWith('core/')) continue;
-      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver|updater)\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
+      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver|updater)\.js$|^app\/ipc\/[a-z]+\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
       if (!inStage(rel)) missing.push(`${path.relative(repo, f).split(path.sep).join('/')} -> ${rel}`);
       queue.push(t);
     }
