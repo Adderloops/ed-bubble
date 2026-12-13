@@ -33,7 +33,7 @@ function register(ctx) {
       bgsBackoff.ok('bgs-tick');
       bgsNet.fetchedAt = new Date().toISOString(); bgsNet.error = null;
       if (ctx.engine.addBgsTick(t)) {
-        try { fs.writeFileSync(BGS_TICKS_FILE, JSON.stringify(ctx.engine.state.bgs.ticks)); } catch (e) { /* no se guarda */ }
+        try { fs.writeFileSync(BGS_TICKS_FILE, JSON.stringify(ctx.engine.state.bgs.ticks)); } catch (e) { ctx.warnSave(BGS_TICKS_FILE, e); }
         logLine(`[bgs] tick nuevo: ${t}`);
         if (ctx.settings.bgsAuto) bgsNet.autoPending = t; // informe del tick que acaba de terminar
       } else ctx.engine.changed();

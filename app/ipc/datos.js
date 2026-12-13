@@ -21,7 +21,7 @@ function register(ctx) {
   // Builds importadas y su lista de deseos: se guardan en builds.json hasta que el usuario las borre
   const builds = require('../../core/builds');
   const BUILDS_FILE = path.join(app.getPath('userData'), 'builds.json');
-  const readBuilds = () => { try { const b = JSON.parse(fs.readFileSync(BUILDS_FILE, 'utf8')); return Array.isArray(b) ? b : []; } catch (e) { return []; } };
+  const readBuilds = () => { try { const b = JSON.parse(fs.readFileSync(BUILDS_FILE, 'utf8')); return Array.isArray(b) ? b : []; } catch (e) { ctx.warnLoad(BUILDS_FILE, e); return []; } };
   const writeBuilds = (b) => { try { fs.writeFileSync(BUILDS_FILE, JSON.stringify(b)); } catch (e) { logLine(`[builds] no se pudo guardar: ${e.message}`); } };
   handle('ed:builds', () => readBuilds());
   handle('ed:build-import', async (e) => {

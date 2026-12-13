@@ -114,7 +114,7 @@ class Engine extends EventEmitter {
     let n = 0;
     let histSys = { system: null, address: null }; // sistema de cada evento antiguo (para lo minado)
     for (const f of picked) {
-      let text; try { text = fs.readFileSync(path.join(this.folder, f), 'utf8'); } catch (e) { continue; }
+      let text; try { text = fs.readFileSync(path.join(this.folder, f), 'utf8'); } catch (e) { this.emit('warning', `no se pudo leer ${f}: ${e.message}`); continue; }
       for (const line of text.split(/\r?\n/)) {
         // el nombre del evento se saca con una expresión y se busca en un Set (antes se recorría KEEP entero por cada línea: segundos al arrancar)
         const em = line && EVENT_RE.exec(line);
@@ -238,7 +238,7 @@ class Engine extends EventEmitter {
     const want = C && C.own && C.own.id;
     for (const f of files) {
       let txt;
-      try { txt = fs.readFileSync(path.join(this.folder, f), 'utf8'); } catch (e) { continue; }
+      try { txt = fs.readFileSync(path.join(this.folder, f), 'utf8'); } catch (e) { this.emit('warning', `no se pudo leer ${f}: ${e.message}`); continue; }
       if (!txt.includes('"CarrierStats"')) continue;
       const lines = txt.split('\n').filter((l) => l.includes('"event":"CarrierStats"')).reverse();
       for (const l of lines) {
