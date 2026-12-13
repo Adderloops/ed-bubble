@@ -47,7 +47,7 @@ const MIME = {
 /** Direcciones IPv4 de la red local del PC (la wifi o el cable de casa primero; ver core/lan.js). */
 function lanAddresses() { return rankAddresses(os.networkInterfaces()); }
 
-/** Prepara index.html para el navegador: viewport, manifiesto, estilos táctiles y el shim antes de app.js. */
+/** Prepara index.html para el navegador: viewport, manifiesto, estilos táctiles y el shim antes de los scripts de la interfaz. */
 function webIndex(html) {
   let h = String(html);
   // CSP: además de lo de siempre, permitir el WebSocket a este mismo PC
@@ -64,7 +64,8 @@ function webIndex(html) {
   ].join('\n');
   h = h.replace(/<meta charset="utf-8">/i, (m) => `${m}\n${head}`);
   h = h.replace(/(<link rel="stylesheet" href="styles\.css">)/i, '$1\n<link rel="stylesheet" href="web/web.css">');
-  if (/<script src="app\.js"><\/script>/i.test(h)) h = h.replace(/<script src="app\.js"><\/script>/i, '<script src="web/shim.js"></script>\n<script src="app.js"></script>');
+  // el shim va antes del primer script de la interfaz (la interfaz son varios ficheros en orden: ver index.html)
+  if (/<script src="/i.test(h)) h = h.replace(/<script src="/i, '<script src="web/shim.js"></script>\n<script src="');
   else h = h.replace(/<\/body>/i, '<script src="web/shim.js"></script>\n</body>');
   return h.replace('<html lang="es">', '<html lang="es" class="web">');
 }

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Prueba de humo de la interfaz (C7): carga app/renderer (index.html + app.js) en jsdom con un snapshot de ejemplo del
+ * Prueba de humo de la interfaz (C7): carga app/renderer (index.html y todos sus scripts) en jsdom con un snapshot de ejemplo del
  * motor y pinta TODAS las secciones de SECTIONS en cada skin, sin Electron ni el juego.
  *
  * Falla si:
@@ -170,7 +170,10 @@ function load(snap, size) {
   if (!w.matchMedia) w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
   const ctx = dom.getInternalVMContext();
   const run = (code, file) => new vm.Script(code, { filename: file }).runInContext(ctx);
-  run(fs.readFileSync(path.join(RENDERER, 'app.js'), 'utf8'), 'app.js');
+  // Los scripts de la interfaz, en el orden de index.html (comparten el ámbito global como en el navegador)
+  const scripts = [...fs.readFileSync(path.join(RENDERER, 'index.html'), 'utf8').matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]).filter((f) => !/^web\//.test(f));
+  if (!scripts.length) throw new Error('index.html no carga ningún script');
+  for (const f of scripts) run(fs.readFileSync(path.join(RENDERER, f), 'utf8'), f);
   return { dom, w, run, errors, log, loops };
 }
 
