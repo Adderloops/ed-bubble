@@ -7,6 +7,7 @@ const commodities = require('../../core/commodities');
 const fs = require('fs');
 const spansh = require('../../core/spansh');
 const { app } = require('electron');
+const shipdata = require('../../core/data/shipdata.json');
 
 function register(ctx) {
   const { handle, logLine } = ctx;
@@ -29,7 +30,7 @@ function register(ctx) {
   // Comercio: dónde vender (Spansh) y ruta de comercio (planificador de Spansh)
   const TRADE_FILE = path.join(app.getPath('userData'), 'traderoute.json');
   try { ctx.engine.setTradeRoute(JSON.parse(fs.readFileSync(TRADE_FILE, 'utf8'))); } catch (e) { ctx.warnLoad(TRADE_FILE, e); }
-  const shipPad = (st) => { try { const sd = require('../../core/data/shipdata.json').ships[st.ship.type]; return sd && sd.spec && sd.spec.class === 3 ? 'L' : 'M'; } catch (e) { return 'M'; } };
+  const shipPad = (st) => { try { const sd = shipdata.ships[st.ship.type]; return sd && sd.spec && sd.spec.class === 3 ? 'L' : 'M'; } catch (e) { return 'M'; } };
   handle('ed:trade-sell', async (_e, q) => {
     const st = (ctx.last || ctx.engine.snapshot()).state;
     const here = st.location.system;

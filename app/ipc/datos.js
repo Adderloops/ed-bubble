@@ -5,21 +5,27 @@
 const path = require('path');
 const fs = require('fs');
 const spansh = require('../../core/spansh');
+const builds = require('../../core/builds');
 const { app, clipboard, shell } = require('electron');
+const shipdata = require('../../core/data/shipdata.json');
+const materialsData = require('../../core/data/materials.json');
+const shipengineers = require('../../core/shipengineers');
+const model = require('../../core/model');
+const colcosts = require('../../core/colcosts');
+const pkg = require('../package.json');
 
 function register(ctx) {
   const { handle, hereView, logLine } = ctx;
   // recetas de ingeniería de nave (datos fijos; el renderer las pide una vez)
   // naves y módulos (datos fijos: coriolis-data + EDCD FDevIDs), con nombres en español de los módulos conocidos
   handle('ed:shipdata', () => {
-    const d = require('../../core/data/shipdata.json');
+    const d = shipdata;
     const norm = (x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, '');
     const es = {};
-    for (const [en, v] of Object.entries(require('../../core/shipengineers').MODULES)) es[norm(en)] = v.es;
+    for (const [en, v] of Object.entries(shipengineers.MODULES)) es[norm(en)] = v.es;
     return { ships: d.ships, modules: d.modules, es };
   });
   // Builds importadas y su lista de deseos: se guardan en builds.json hasta que el usuario las borre
-  const builds = require('../../core/builds');
   const BUILDS_FILE = path.join(app.getPath('userData'), 'builds.json');
   const readBuilds = () => { try { const b = JSON.parse(fs.readFileSync(BUILDS_FILE, 'utf8')); return Array.isArray(b) ? b : []; } catch (e) { ctx.warnLoad(BUILDS_FILE, e); return []; } };
   const writeBuilds = (b) => { try { fs.writeFileSync(BUILDS_FILE, JSON.stringify(b)); } catch (e) { logLine(`[builds] no se pudo guardar: ${e.message}`); } };
@@ -31,7 +37,7 @@ function register(ctx) {
     try {
       const b = builds.parse(text);
       const st = ctx.engine.snapshot().state;
-      const mine = require('../../core/model').fleetOfType(st.fleet, b.ship);
+      const mine = model.fleetOfType(st.fleet, b.ship);
       const wish = builds.diff(b, mine ? mine.modules : []);
       const item = { id: `b${Date.now().toString(36)}`, at: new Date().toISOString(), ...b, against: mine ? { name: mine.name, ident: mine.ident } : null, wish };
       const list = readBuilds(); list.unshift(item); writeBuilds(list.slice(0, 50));
@@ -42,7 +48,7 @@ function register(ctx) {
   handle('ed:ship-export', async (_e, kind) => {
     const L = ctx.engine.snapshot().state.ship.loadout;
     if (!L) return { ok: false, error: 'El diario aún no ha escrito los módulos de tu nave.' };
-    if (kind === 'slef') { await clipboard.writeText(builds.toSlef(L, require('../package.json').version)); return { ok: true, copied: true }; }
+    if (kind === 'slef') { await clipboard.writeText(builds.toSlef(L, pkg.version)); return { ok: true, copied: true }; }
     const url = builds.exportUrl(kind, L);
     if (!url) return { ok: false, error: 'No se pudo crear el enlace.' };
     shell.openExternal(url);
@@ -57,11 +63,11 @@ function register(ctx) {
     try { return { ok: true, ref, info, results: await spansh.outfitting({ item: String(item).toLowerCase(), info, reference: ref }) }; } catch (e) { return { ok: false, error: e.message }; }
   });
   // mercancías por tipo de construcción de colonización (datos fijos de SrvSurvey / Raven Colonial)
-  handle('ed:colcosts', () => require('../../core/colcosts').costList());
+  handle('ed:colcosts', () => colcosts.costList());
   handle('ed:recipes', () => {
     const b = require('../../core/shipblueprints');
     // Nombres del juego en español y máximo que se puede llevar (core/data/materials.json); por símbolo y, si falta, por nombre en inglés.
-    const M = require('../../core/data/materials.json').materials;
+    const M = materialsData.materials;
     const byEn = {}; for (const v of Object.values(M)) byEn[String(v.en).toLowerCase()] = v;
     const mats = {};
     for (const [k, m] of Object.entries(b.MATS)) { const x = M[k] || byEn[String(m.name).toLowerCase()]; mats[k] = x ? { ...m, es: x.es, max: x.max } : m; }

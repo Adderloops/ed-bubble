@@ -11,6 +11,9 @@ const { app, BrowserWindow, ipcMain, screen, clipboard, shell, net, dialog } = r
 if (process.platform === 'win32') app.setAppUserModelId('com.adder.edbubble'); // la barra de tareas agrupa y muestra el icono propio, también en desarrollo
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
+const { execFileSync, spawn } = require('child_process');
+const pkg = require('./package.json');
 const { Engine } = require('../core/engine');
 const binds = require('../core/binds');
 const actions = require('../core/actions');
@@ -27,6 +30,11 @@ const { EddnReceiver } = require('../core/eddn');
 const { LiveData, commodityKey: liveKey } = require('../core/live');
 const { WebClientServer } = require('./webserver');
 const webAuth = require('../core/sessions'); // PIN de 8 cifras y sesiones de la tablet
+const { fleetOfType, fleetTypes } = require('../core/model');
+const builds = require('../core/builds');
+const odymods = require('../core/odymods');
+const derive = require('../core/derive');
+const exploration = require('../core/exploration');
 
 /* ---------- Canales con la ventana (y con la tablet) ---------- */
 // Cada canal de ipcMain.handle se guarda también aquí para que el cliente web de la tablet
@@ -171,7 +179,7 @@ const fuelStops = { key: null, busy: false, systems: {} };
 // Carpeta del plugin: la que tenga skull_tracker.py dentro de los plugins de EDMC
 function findSkullDir() {
   if (process.env.ED_BUBBLE_SKULL_DIR) return process.env.ED_BUBBLE_SKULL_DIR;
-  const base = path.join(process.env.LOCALAPPDATA || path.join(require('os').homedir(), 'AppData', 'Local'), 'EDMarketConnector', 'plugins');
+  const base = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'EDMarketConnector', 'plugins');
   try {
     for (const d of fs.readdirSync(base)) {
       if (fs.existsSync(path.join(base, d, 'skull_tracker.py'))) return path.join(base, d);
@@ -300,7 +308,7 @@ function tomlSetting(text, name) {
 function readEdmcSkull() {
   if (process.platform !== 'win32' && !process.env.ED_BUBBLE_EDMC_CONFIG) return { ok: false, error: 'Solo en Windows' };
   // EDMC 6 y posteriores: %LOCALAPPDATA%\EDMarketConnector\config.toml
-  const tomlFile = process.env.ED_BUBBLE_EDMC_CONFIG || path.join(process.env.LOCALAPPDATA || path.join(require('os').homedir(), 'AppData', 'Local'), 'EDMarketConnector', 'config.toml');
+  const tomlFile = process.env.ED_BUBBLE_EDMC_CONFIG || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'EDMarketConnector', 'config.toml');
   try {
     const text = fs.readFileSync(tomlFile, 'utf8');
     const url = tomlSetting(text, 'skullmining_url').trim(); const token = tomlSetting(text, 'skullmining_token').trim();
@@ -308,7 +316,6 @@ function readEdmcSkull() {
   } catch (e) { /* sin config.toml: EDMC antiguo */ }
   if (process.platform !== 'win32') return { ok: false, error: 'No encuentro la URL o la clave en los ajustes de Skull Mining en EDMC.' };
   // EDMC 5: registro de Windows
-  const { execFileSync } = require('child_process');
   const get = (name) => {
     try {
       const out = execFileSync('reg', ['query', 'HKCU\\Software\\Marginal\\EDMarketConnector', '/v', name], { encoding: 'utf8', windowsHide: true });
@@ -342,7 +349,6 @@ function wishFor(st) {
   let list = [];
   try { list = JSON.parse(fs.readFileSync(buildsFile, 'utf8')); } catch (e) { list = []; }
   const fleet = st.fleet || {};
-  const { fleetOfType, fleetTypes } = require('../core/model');
   const owned = new Set([...fleetTypes(fleet), ...(((st.cmdr.extra || {}).fleet) || []).map((x) => String(x.type || '').toLowerCase())]);
   const mods = new Map(); const ships = new Map();
   for (const b of Array.isArray(list) ? list : []) {
@@ -352,7 +358,7 @@ function wishFor(st) {
       const h = f && (f.modules || []).find((m) => m.slot && String(m.slot).toLowerCase() === String(it.slot).toLowerCase());
       if (h && h.item === it.item) continue;
       const sym = String(it.item).toLowerCase();
-      if (!mods.has(sym)) { const i = require('../core/builds').moduleInfo(it.item); mods.set(sym, i ? `${i.cls != null ? i.cls : ''}${i.rating || ''} ${i.name}`.trim() : it.item); }
+      if (!mods.has(sym)) { const i = builds.moduleInfo(it.item); mods.set(sym, i ? `${i.cls != null ? i.cls : ''}${i.rating || ''} ${i.name}`.trim() : it.item); }
     }
     if (b.ship && !owned.has(String(b.ship).toLowerCase())) ships.set(String(b.ship).toLowerCase(), b.shipName || b.ship);
   }
@@ -430,7 +436,7 @@ function liveViewFor(snap) {
     tradeInfo: st.tradeRoute && st.tradeRoute.hops ? { at: Date.parse(st.tradeRoute.at) || 0, hops: st.tradeRoute.hops, from: Math.max(0, st.tradeRoute.hops.findIndex((h) => String(h.from.station).toLowerCase() === String(st.location.station || '').toLowerCase())) } : null,
     wish: live.x.wishView(origin, now), wishNames: wish.names || {},
     carriers: { followed: live.x.followedView(origin), here: here ? live.x.carriersIn(here, origin, now) : [], dest: dest && dest !== here ? live.x.carriersIn(dest, origin, now) : [], destName: dest && dest !== here ? dest : null },
-    bars: live.x.barsNear(origin, 100, wantMats, now).map((b) => ({ ...b, match: b.match.map((x) => ({ ...x, name: require('../core/odymods').MAT_NAMES[x.key] || x.key })) })), wantMats,
+    bars: live.x.barsNear(origin, 100, wantMats, now).map((b) => ({ ...b, match: b.match.map((x) => ({ ...x, name: odymods.MAT_NAMES[x.key] || x.key })) })), wantMats,
     signals: live.x.signalsNear(origin, 80, now),
     codexHere: here ? live.x.codexIn(here) : {}, codexNear: live.x.codexNear(origin, 100, now),
     route: live.x.routeView(legs, now),
@@ -482,7 +488,7 @@ function liveAlerts(L) {
   // bartender cerca con un material que te falta
   const b2 = L.bars.find((x) => x.fresh && x.match.length && now - x.rx < 3600000);
   if (b2) {
-    const MAT = require('../core/odymods').MAT_NAMES;
+    const MAT = odymods.MAT_NAMES;
     out.push({ level: 'info', kind: 'bartender', goto: 'carrier', tab: 'others', text: `Bartender: ${MAT[b2.match[0].key] || b2.match[0].key}${b2.match.length > 1 ? ` y ${b2.match.length - 1} más` : ''} (${nf0(b2.dist)} al)`, title: `${b2.name || b2.cs} · ${b2.system} (EDDN)` });
   }
   return out;
@@ -503,7 +509,7 @@ function decorateLive(snap) {
   if (snap.view.bgs) snap.view.bgs.net = bgsStatus(); // BGS: estado del tick y si hay webhook (sin la URL)
   try {
     snap.view.live = liveViewFor(snap);
-    snap.view.alerts = require('../core/derive').sortAlerts([...snap.view.baseAlerts, ...liveAlerts(snap.view.live)]);
+    snap.view.alerts = derive.sortAlerts([...snap.view.baseAlerts, ...liveAlerts(snap.view.live)]);
   } catch (e) { logLine(`[eddn] vista: ${e.message}`); }
   return snap;
 }
@@ -620,7 +626,7 @@ let bioValBusy = false;
 async function lookBioValues(snap) {
   if (bioValBusy || spanshOffline()) return;
   const X = snap.state.exploration;
-  const nk = require('../core/exploration').nameKey;
+  const nk = exploration.nameKey;
   const names = new Set();
   for (const x of X.unsold.bio) if (x.name) names.add(x.name);
   for (const g of Object.values(snap.state.bio || {})) for (const x of Object.values(g)) if (x.species) names.add(x.species);
@@ -749,7 +755,7 @@ async function lookBody(snap) {
   if (!spanshOffline() && !spanshWait(bodyKey)) {
     try { const b = await spansh.body(id); spanshOk(bodyKey); if (b) info = { ...b, body: a.body }; } catch (e) { if (/ 404/.test(e.message)) spanshOk(bodyKey); else { bodyPartial = true; spanshFail(bodyKey, `cuerpo ${a.body}`, e); } }
   } else if (!spanshOffline()) bodyPartial = true;
-  if (info.species) engine.learnBioValues(Object.fromEntries(info.species.filter((x) => x.species && x.value).map((x) => [require('../core/exploration').nameKey(x.species), x.value])));
+  if (info.species) engine.learnBioValues(Object.fromEntries(info.species.filter((x) => x.species && x.value).map((x) => [exploration.nameKey(x.species), x.value])));
   // predicción de exobiología con los datos del diario y, para lo que falte, el volcado de Spansh
   try {
     let dumpSys = null;
@@ -902,7 +908,7 @@ async function webApply() {
       handlers, deny: WEB_DENY, denySettings: new Set(['web.enabled']),
       getPin: () => settings.webPin,
       sessions: getWebSessions(),
-      version: require('./package.json').version,
+      version: pkg.version,
       initial: () => [['ed:update', last], ['ed:controls', controlsInfo()], ['ed:skull', skullInfo()], ['ed:here', hereView()], ['ed:fuelstops', fuelStops.systems]],
       log: (m) => { console.log(m); logLine(m); },
       onChange: () => broadcastWeb(),
@@ -1221,7 +1227,7 @@ app.whenReady().then(() => {
   require('./ipc/mineria').register(ctx); // minería (Skull Mining)
   require('./ipc/utilidades').register(ctx); // destino en planeta, portapapeles e información
   require('./ipc/crimen').register(ctx); // Crimen: Record Cleaner cerca
-  logLine(`[inicio] ED BUBBLE ${require('./package.json').version} · Journal: ${engine.folder}`);
+  logLine(`[inicio] ED BUBBLE ${pkg.version} · Journal: ${engine.folder}`);
   webApply();
   createWindow();
   // Actualizador: avisa en la ventana si hay una release más nueva en GitHub (ver updater.js)
@@ -1229,13 +1235,13 @@ app.whenReady().then(() => {
     const { Updater } = require('./updater');
     const installed = app.isPackaged && process.platform === 'win32';
     const updater = new Updater({
-      current: process.env.ED_BUBBLE_FAKE_VERSION || require('./package.json').version, // la variable solo sirve para probar el aviso
+      current: process.env.ED_BUBBLE_FAKE_VERSION || pkg.version, // la variable solo sirve para probar el aviso
       fetch: (u, o) => net.fetch(u, o),
       canInstall: installed,
       onState: (st) => { if (win && !win.isDestroyed()) win.webContents.send('ed:updater', st); },
       install: (file) => {
         // Instalación silenciosa: el instalador cierra esta app, copia los archivos y la vuelve a abrir
-        require('child_process').spawn(file, ['/S'], { detached: true, stdio: 'ignore' }).unref();
+        spawn(file, ['/S'], { detached: true, stdio: 'ignore' }).unref();
         app.quit();
       },
     });

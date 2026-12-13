@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const geo = require('../../core/geo');
 const { app, clipboard, shell } = require('electron');
+const pkg = require('../package.json');
 
 function register(ctx) {
   const { LOG_FILE, handle } = ctx;
@@ -30,7 +31,7 @@ function register(ctx) {
   });
   handle('ed:target-clear', () => { ctx.engine.setSurfaceTarget(null); try { fs.unlinkSync(TARGET_FILE); } catch (e) { ctx.warnSave(TARGET_FILE, e); } return true; });
   handle('ed:plot-cancel', () => { if (ctx.plotting) ctx.plotting.cancelled = true; return true; });
-  handle('ed:info', () => ({ version: require('../package.json').version, journalFolder: ctx.engine.folder, log: LOG_FILE() }));
+  handle('ed:info', () => ({ version: pkg.version, journalFolder: ctx.engine.folder, log: LOG_FILE() }));
 }
 
 module.exports = { register };
