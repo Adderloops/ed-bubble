@@ -464,4 +464,50 @@ async function neutronRoute({ from, to, range, efficiency = 60, maxWaitMs = 9000
   }
 }
 
-module.exports = { finishedDepot, cleanStations, applyFacts, journalType, inProgress, finalName, body, dump, neutronRoute, speciesValue, sellSearch, tradeRoute, bodyId64, markets, outfitting, setFetch, suggest, system, normalise, stationKind, padSize };
+/**
+ * Estaciones con Record Cleaner cerca (4.5). Spansh ya publica el servicio «UnderworldContact» (verificado
+ * el 12-12-2026: 773 estaciones, todas en sistemas Medium/High Criminal). Además se miran los sistemas de
+ * seguridad Medium/High Criminal cercanos (el Record Cleaner solo existe ahí): sus estaciones con datos
+ * anteriores a 4.5 aún no pueden traer el servicio y salen como «probable».
+ */
+const SINCE_45 = Date.parse('2026-12-09T00:00:00Z');
+const ORBITAL = /^(coriolis|orbis|ocellus|dodec|asteroid base)/i;
+function recordCleaners({ reference }) {
+  if (!reference) return Promise.resolve([]);
+  return cached(`rc:${reference}`, async () => {
+    const post = (url, body) => getJson(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const [st, sy] = await Promise.all([
+      post('https://spansh.co.uk/api/stations/search', { filters: { services: [{ name: 'UnderworldContact' }] }, sort: [{ distance: { direction: 'asc' } }], reference_system: reference, size: 60, page: 0 }),
+      post('https://spansh.co.uk/api/systems/search', { filters: { security: { value: ['High Criminal', 'Medium Criminal'] } }, sort: [{ distance: { direction: 'asc' } }], reference_system: reference, size: 25, page: 0 }).catch(() => ({ results: [] })),
+    ]);
+    const sec = {};
+    for (const y of sy.results || []) sec[String(y.name).toLowerCase()] = y.security || null;
+    const out = []; const seen = new Set();
+    const add = (r, sys, dist, confirmed) => {
+      if (/carrier|construction|mega ?ship/i.test(String(r.type || ''))) return;
+      const k = `${r.name}|${sys}`.toLowerCase();
+      if (seen.has(k)) return; seen.add(k);
+      const kind = stationKind(r.type, r.name, r.services);
+      const orbital = ORBITAL.test(String(r.type || ''));
+      const ty = String(r.type || '');
+      const cat = orbital ? 'orbital' : /^outpost$/i.test(ty) ? 'outpost' : /^planetary/i.test(ty) ? 'planetario' : /settlement/i.test(ty) || r.is_planetary ? 'asentamiento' : 'otro';
+      out.push({ station: r.name, system: sys, type: r.type || null, ...kind, orbital, cat, surface: !!r.is_planetary || kind.surface || /planetary|settlement/i.test(String(r.type || '')),
+        distance: dist ?? null, ls: r.distance_to_arrival ?? null, pad: padSize(r), faction: r.controlling_minor_faction || null,
+        security: sec[String(sys).toLowerCase()] || null, confirmed, updatedAt: r.updated_at || null });
+    };
+    for (const r of st.results || []) add(r, r.system_name, r.distance, true);
+    // estaciones de sistemas criminales que Spansh aún no ha visto desde 4.5 (sin el servicio porque sus datos son viejos)
+    for (const y of sy.results || []) {
+      for (const r of y.stations || []) {
+        const t = Date.parse(r.updated_at || '') || 0;
+        const has = (r.services || []).some((x) => svcName(x) === 'UnderworldContact');
+        if (has) { add(r, y.name, y.distance, true); continue; }
+        if (t && t >= SINCE_45) continue; // visto tras 4.5 sin el servicio: no lo tiene
+        add(r, y.name, y.distance, false);
+      }
+    }
+    return out.sort((a, b) => (a.distance ?? 1e12) - (b.distance ?? 1e12) || (b.orbital - a.orbital));
+  });
+}
+
+module.exports = { recordCleaners, finishedDepot, cleanStations, applyFacts, journalType, inProgress, finalName, body, dump, neutronRoute, speciesValue, sellSearch, tradeRoute, bodyId64, markets, outfitting, setFetch, suggest, system, normalise, stationKind, padSize };

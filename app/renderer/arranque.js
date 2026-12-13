@@ -172,6 +172,12 @@ document.addEventListener('pointerdown', (ev) => {
   if (ui.eqMenu && !ev.target.closest('.eqmenu')) ui.eqMenu = null; // tocar fuera cierra el menú del módulo
   const eqCl = ev.target.closest('[data-eqclose]');
   if (eqCl && (eqCl.dataset.eqclose === 'x' || ev.target === eqCl)) { ev.preventDefault(); ui.eqBuy = null; render(); return; }
+  const clS = ev.target.closest('button[data-cleansearch]');
+  if (clS && !clS.disabled) { ev.preventDefault(); cleanerSearch(); return; }
+  const clO = ev.target.closest('button[data-cleancat]');
+  if (clO) { ev.preventDefault(); ui.cleanerCat = clO.dataset.cleancat; ui.bd_clean = 0; render(); return; }
+  const clP = ev.target.closest('[data-cleanpick]');
+  if (clP) { ev.preventDefault(); ui.cleanerPick = clP.dataset.cleanpick; render(); return; }
   const buyPk = ev.target.closest('[data-buypick]');
   if (buyPk) { ev.preventDefault(); ui.buyPick = buyPk.dataset.buypick; render(); return; }
   const eqAct = ev.target.closest('[data-eqact]');

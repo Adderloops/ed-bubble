@@ -116,7 +116,7 @@ function prefs() {
   delete p.bgsWebhook; delete p.bgsMy; delete p.bgsExclude; delete p.bgsAutoLast; // BGS: van en el snapshot (view.bgs); la URL del webhook nunca sale del proceso principal
   return p;
 }
-const SECTION_IDS = ['puente', 'vuelo', 'orbita', 'combate', 'exploracion', 'exobiologia', 'comercio', 'equipo', 'mineria', 'apie', 'ingenieros', 'navegacion', 'colonizacion', 'estacion', 'powerplay', 'bgs', 'misiones', 'ajustes', 'controles', 'srv', 'cmdr', 'carrier', 'camara', 'utilidades'];
+const SECTION_IDS = ['puente', 'crimen', 'vuelo', 'orbita', 'combate', 'exploracion', 'exobiologia', 'comercio', 'equipo', 'mineria', 'apie', 'ingenieros', 'navegacion', 'colonizacion', 'estacion', 'powerplay', 'bgs', 'misiones', 'ajustes', 'controles', 'srv', 'cmdr', 'carrier', 'camara', 'utilidades'];
 /** Valida un ajuste que llega de la ventana; devuelve el valor limpio o undefined. */
 function cleanPref(key, value) {
   const bool = (x) => (typeof x === 'boolean' ? x : undefined);
@@ -1020,6 +1020,7 @@ app.whenReady().then(() => {
     readJson,
     saveBounds,
     saveSettings: (...a) => saveSettings(...a),
+    spanshOffline,
     seedWatched,
     sendSkull,
     skull,
@@ -1195,6 +1196,7 @@ app.whenReady().then(() => {
   require('./ipc/datos').register(ctx); // datos de naves, builds y recetas
   require('./ipc/mineria').register(ctx); // minería (Skull Mining)
   require('./ipc/utilidades').register(ctx); // destino en planeta, portapapeles e información
+  require('./ipc/crimen').register(ctx); // Crimen: Record Cleaner cerca
   logLine(`[inicio] ED BUBBLE ${require('./package.json').version} · Journal: ${engine.folder}`);
   webApply();
   createWindow();
