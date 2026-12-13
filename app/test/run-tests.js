@@ -573,7 +573,7 @@ test('recetas de nave: materiales por grado, tope del ingeniero y materiales del
   // todo material de una receta tiene nombre; los módulos de los ingenieros con recetas existen
   for (const bp of Object.values(b.BLUEPRINTS)) for (const g of Object.values(bp.g)) for (const [k] of g) assert.ok(b.MATS[k], k);
   for (const sp of Object.values(b.SPECIALS)) for (const [k] of sp.m) assert.ok(b.MATS[k], k);
-  for (const m of Object.keys(b.MODULE_RECIPES)) assert.ok(se.MODULES[m], m);
+  for (const m of Object.keys(b.MODULE_RECIPES)) if (m !== 'Kill Warrant Scanner') assert.ok(se.MODULES[m], m); // el Kill Warrant Scanner se quitó en 4.5 (ya no está en shipengineers.js)
   // FSD de mayor alcance, G1 a G3 (tope de Professor Palin)
   const r = b.recipesFor('Frame Shift Drive', 3, { disruptedwakeechoes: 2, chemicalprocessors: 1 });
   const lr = r.blueprints.find((x) => x.id === 'FSD_LongRange');
@@ -2650,7 +2650,7 @@ test('#121 instalador: todo lo que core/ y app/ cargan de src/ y definitions/ es
       const t = resolveReq(f, m[1]); if (!t) continue;
       const rel = path.relative(repo, t).split(path.sep).join('/');
       if (!/^(src|definitions)\//.test(rel) && !/^app\/(?!node_modules)/.test(rel) && !rel.startsWith('core/')) continue;
-      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver)\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
+      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver|updater)\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
       if (!inStage(rel)) missing.push(`${path.relative(repo, f).split(path.sep).join('/')} -> ${rel}`);
       queue.push(t);
     }
