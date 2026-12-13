@@ -25,6 +25,7 @@ const ui = {
   bodyInfo: {}, // datos de cuerpos desde Spansh (gravedad…), por nombre
   here: null, herePage: 0, hereKinds: [], hereLarge: false, // estaciones y portanaves del sistema actual (Spansh)
   bioPage: 0,
+  prefsLoaded: false, setupDismissed: false, setupT0: 0, // Puesta a punto (shared/puesta-a-punto.js)
   setCat: 'salto', setQ: '', // Ajustes: categoría elegida y texto del buscador
   lockTab: 'items', lockPage: 0, lockSrc: 'locker', // a pie: taquilla
   modTarget: 'suit', modPage: 0, modOpen: null, // a pie: mejoras de ingeniero

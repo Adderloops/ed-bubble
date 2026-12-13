@@ -489,9 +489,11 @@ if (window.edbubble) {
     if (!p.running) setTimeout(render, 8100);
   });
   window.edbubble.controls().then((c) => { ui.controls = c; render(); });
+  if (window.edbubble.info) window.edbubble.info().then((i) => { ui.info = i; render(); }); // la versión y la carpeta del diario también las usa la Puesta a punto
+  if (window.edbubble.webInfo) window.edbubble.webInfo().then((w) => { if (w) ui.web = w; render(); });
   if (window.edbubble.settings) window.edbubble.settings().then((p) => {
     if (!p) return;
-    ui.prefs = p; ui.autoJump = p.autoJump; applySkin();
+    ui.prefs = p; ui.autoJump = p.autoJump; ui.prefsLoaded = true; applySkin();
     if (p.startSection === 'ultima' && BUILT.has(p.lastSection)) { ui.section = p.lastSection; if (p.lastSection === 'ajustes') loadSettingsInfo(); }
     render();
   });

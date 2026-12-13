@@ -64,6 +64,10 @@ function gotoItems() {
   }
   out.push({ type: 'acción', label: ui.pinned === ui.section ? 'Soltar la página fijada' : 'Fijar página actual', detail: 'No salta sola a otra sección', kw: 'pin pinned fijar anclar bloquear', run: () => { ui.pinned = ui.pinned === ui.section ? null : ui.section; render(); } });
   out.push({ type: 'acción', label: ui.autoJump ? 'Desactivar salto automático' : 'Activar salto automático', detail: '', kw: 'saltar automatico seccion', run: () => { if (ui.pinned) { ui.pinned = null; render(); } else setPref('autoJump', !ui.autoJump); } });
+  if (!(window.edbubble && window.edbubble.isWeb)) {
+    out.push({ type: 'ajuste', label: 'Puesta a punto', detail: 'Ajustes', kw: 'bienvenida asistente primer arranque novedades comprobaciones', run: () => gotoGo('ajustes', () => { ui.setCat = 'puesta'; ui.setQ = ''; }) });
+    out.push({ type: 'acción', label: 'Abrir puesta a punto', detail: '', kw: 'bienvenida asistente configurar', run: () => gotoGo('ajustes', () => { ui.setCat = 'puesta'; ui.setQ = ''; }) });
+  }
   out.push({ type: 'acción', label: 'Abrir Ajustes', detail: '', kw: 'configuracion opciones', run: () => gotoGo('ajustes') });
   return out;
 }
@@ -169,7 +173,7 @@ function gotoRun(i) {
 
 // Capturan antes que los demás para que Esc, las flechas y Enter de la paleta no se mezclen con los del resto de la interfaz.
 document.addEventListener('keydown', (ev) => {
-  if (ev.isComposing) return;
+  if (ev.isComposing || (typeof SETUP !== 'undefined' && SETUP.open)) return; // con la ventana de Puesta a punto abierta no se abre la paleta
   const k = ev.key;
   if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ((k === 'k' || k === 'K') && !ev.shiftKey || (k === 'p' || k === 'P') && ev.shiftKey)) {
     ev.preventDefault(); ev.stopPropagation();

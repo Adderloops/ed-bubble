@@ -54,6 +54,7 @@ function renderNow() {
     fitScreen(s, v);
   }
   if (sel) { const el = $(typingId); if (el) { el.focus(); el.setSelectionRange(sel[0], sel[1]); } }
+  setupTick(); // ventana de Puesta a punto (primer arranque o novedades de una versión)
 }
 
 function screenHtml(s, v) {
