@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="scify-fx.css">
 <link rel="stylesheet" href="vertical.css">
+<link rel="stylesheet" href="paleta.css">
 <link rel="stylesheet" href="updater.css">
 </head>
 <body>
@@ -23,7 +24,7 @@
     <div class="in hdr-alerts" id="hdr-alerts"></div>
     <div class="hdr-lamps" id="hdr-lamps"></div>
     <span class="num hdr-clock" id="hdr-clock">--:-- UTC</span>
-    <button type="button" class="bt" disabled title="Llega más adelante">Audio</button>
+    <button type="button" class="bt" id="hdr-goto" title="Buscar secciones, pestañas, ajustes y acciones (Ctrl K)" aria-haspopup="dialog" aria-expanded="false" aria-label="Ir a…"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l6 6"/></svg><span>Ir a…</span><span class="goto-kbd" aria-hidden="true">Ctrl K</span></button>
     <button type="button" class="bt" id="hdr-settings" title="Ajustes de ED BUBBLE">Ajustes</button>
   </header>
   <div class="pn upd" id="upd" hidden></div>
@@ -62,6 +63,7 @@
 <script src="screens/ajustes.js"></script>
 <script src="shared/render.js"></script>
 <script src="shared/medidas.js"></script>
+<script src="shared/paleta.js"></script>
 <script src="arranque.js"></script>
 <script src="updater-ui.js"></script>
 </body>
