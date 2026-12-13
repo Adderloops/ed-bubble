@@ -31,12 +31,12 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Pruebas
-        run: npm test
-
       - name: Dependencias
         working-directory: app
         run: npm ci --no-audit --no-fund
+
+      - name: Pruebas
+        run: npm test
 
       - name: Empaquetar (win-unpacked)
         working-directory: app
