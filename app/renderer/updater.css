@@ -1,0 +1,12 @@
+/* Aviso de actualización: franja entre la cabecera y el contenido */
+.upd { flex: none; display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 8px 20px; border-color: var(--amber, #f0a443); background: linear-gradient(90deg, rgba(240,164,67,.16), transparent 70%); }
+.upd[hidden] { display: none; }
+.upd .upd-ic { color: var(--amber, #f0a443); font-size: 26px; line-height: 1; }
+.upd .upd-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.upd .upd-tx b { color: var(--amber, #f0a443); font-size: 19px; font-weight: 600; letter-spacing: .02em; }
+.upd .upd-tx span { color: var(--soft); font-size: 14px; }
+.upd .upd-sp { flex: 1; }
+.upd .upd-bar { width: 260px; height: 8px; background: var(--off, #142a44); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+.upd .upd-bar i { display: block; height: 100%; width: 0; background: var(--amber, #f0a443); transition: width .2s; }
+.upd .bt { height: 36px; padding: 0 16px; font-size: 15px; }
+.upd .bt.pri { border-color: var(--amber, #f0a443); color: var(--amber, #f0a443); }

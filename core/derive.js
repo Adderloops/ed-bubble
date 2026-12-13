@@ -141,6 +141,13 @@ function alerts(state) {
     const left = fp.jumpsOk;
     out.unshift({ kind: 'fuelRoute', level: left <= 1 ? 'danger' : 'warn', text: left <= 0 ? 'Sin combustible para el siguiente salto' : `Combustible: solo ${left} salto${left === 1 ? '' : 's'} · reposta antes` });
   }
+  // misiones a las que les queda menos de una hora (se abre Misiones)
+  const ms = require('./missions').soon(state);
+  if (ms.length) {
+    const min = (x) => Math.max(1, Math.ceil(x.leftMs / 60000));
+    const nm = (x) => String(x.name || x.label || 'Misión').replace(/\s+/g, ' ').slice(0, 42);
+    out.push({ kind: 'mission', level: 'danger', goto: 'misiones', title: 'Abrir Misiones', text: ms.length === 1 ? `Misión: ${nm(ms[0])} caduca en ${min(ms[0])} min` : `${ms.length} misiones caducan en menos de 1 h · la primera en ${min(ms[0])} min` });
+  }
   // atraque concedido: visible desde cualquier sección
   if (state.docking && state.docking.active && state.docking.pad) out.unshift({ kind: 'dock', level: 'info', text: `Atraque · plataforma ${state.docking.pad}` });
   return sortAlerts(out);
@@ -367,6 +374,7 @@ function view(state) {
     dockPad,
     mode: flightMode(state),
     combat: require('./combat').view(state),
+    missions: require('./missions').view(state),
     exploration: require('./exploration').view(state),
     exobio: require('./exobio').view(state),
     trade: require('./trade').view(state),

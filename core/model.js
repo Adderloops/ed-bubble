@@ -9,6 +9,7 @@
 
 const { computeControl } = require('./services/powerplay-control');
 const combat = require('./combat');
+const missions = require('./missions');
 const exploration = require('./exploration');
 const trade = require('./trade');
 
@@ -68,6 +69,7 @@ function createState() {
     neutron: null, // ruta de neutrones de Spansh: { from, to, range, at, jumps: [{ system, jumps, neutron, left }] }
     trade: trade.create(), // comercio: coste de la bodega, minado, sesión, rango (core/trade.js)
     exploration: exploration.create(), // sistema actual (FSS/DSS) y datos de exploración sin vender (core/exploration.js)
+    missions: missions.create(), // misiones activas (core/missions.js)
     combat: combat.create(), // objetivo, zona de combate, bajas, bonos por cobrar, masacres (core/combat.js)
     session: { startedAt: null, jumps: 0, distance: 0, merits: 0, bounties: 0, mined: 0, deliveredToConstruction: 0 },
     log: [],
@@ -705,6 +707,7 @@ function applyEvent(state, e) {
   }
   state.connection.lastEventAt = e.timestamp || state.connection.lastEventAt;
   combat.apply(state, e);
+  missions.apply(state, e);
   const xc = exploration.apply(state, e);
   const tc = trade.apply(state, e);
   const cc = require('./cmdr').apply(state, e);
