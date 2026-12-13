@@ -275,6 +275,8 @@ async function tick(w) { await new Promise((r) => w.setTimeout(r, 0)); }
           key(doc.body, { key: 'k', ctrlKey: true }); if (doc.getElementById('goto') && !doc.getElementById('goto').hidden) problems.push(`${tag} Ctrl K abre la paleta con la ventana abierta`);
           key(doc.activeElement, { key: 'Escape' });
           if (open()) problems.push(`${tag} Esc no cierra la ventana`);
+          const ov = doc.getElementById('setup'); // cerrada, no puede quedar un velo que tape la app (un display en línea gana al atributo hidden)
+          if (!ov.hidden || ov.style.display || ov.children.length) problems.push(`${tag} tras cerrar queda el velo: hidden=${ov.hidden}, display en línea='${ov.style.display}', hijos=${ov.children.length}`);
           if (run('ui.prefs.setupSeenVersion') !== '0.7.0') problems.push(`${tag} «Completar más tarde» no guarda la versión (${run('ui.prefs.setupSeenVersion')})`);
           run('render()'); if (open()) problems.push(`${tag} vuelve a salir tras cerrarla`);
         }

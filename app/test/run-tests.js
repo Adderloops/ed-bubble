@@ -859,6 +859,9 @@ test('Puesta a punto: el ajuste setupSeenVersion se valida, nace vacío y la ven
   for (const mal of [7, null, undefined, {}, [], '0.7.0; rm -rf', '<b>', 'a b', 'x'.repeat(41)]) assert.strictEqual(clean('setupSeenVersion', mal), undefined, String(mal));
   assert.ok(/setupSeenVersion: ''/.test(main), 'valor por defecto vacío');
   assert.ok(/hadSettings \? '0\.7\.0' : ''/.test(main), 'quien ya usaba la app no ve la bienvenida');
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'paleta.css'), 'utf8');
+  assert.ok(/#setup\[hidden\]\s*\{\s*display:\s*none/.test(css), 'paleta.css debe ocultar #setup[hidden]');
+  assert.ok(!/#setup[\s\S]{0,40}style\.cssText[^;]*display/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'shared', 'puesta-a-punto.js'), 'utf8')) && !/style\.cssText[^\n]*display:/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'shared', 'puesta-a-punto.js'), 'utf8')), 'no poner display en línea en #setup (anula hidden)');
   const order = rendererScripts();
   assert.ok(order.indexOf('shared/puesta-a-punto.js') > order.indexOf('shared/render.js') && order.indexOf('shared/puesta-a-punto.js') < order.indexOf('arranque.js'));
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'shared', 'puesta-a-punto.js'), 'utf8');

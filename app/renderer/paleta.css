@@ -22,3 +22,7 @@
 .goto-foot { display: flex; gap: 18px; justify-content: flex-end; font-size: 13px; color: var(--dim); }
 html.portrait .goto-back { padding-top: 120px; }
 @media (hover: none) { .goto-foot { display: none; } }
+
+/* Puesta a punto: ventana modal sobre el escenario (shared/puesta-a-punto.js) */
+#setup { position: absolute; inset: 0; z-index: 80; display: flex; justify-content: center; align-items: center; background: rgba(2, 6, 12, .72); }
+#setup[hidden] { display: none; }
