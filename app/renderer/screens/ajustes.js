@@ -39,6 +39,7 @@ function screenAjustes(s, v) {
       </div>`; })();
   const fontPick = `<select id="font-select" class="skin-select" aria-label="Fuente de los títulos">${SKIN_FONTS.map((f) => `<option value="${f.id}"${f.id === (p.skinFont || 'rajdhani') ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select>`;
   const btnPick = `<select id="btn-select" class="skin-select" aria-label="Forma de los botones">${SKIN_BTNS.map((f) => `<option value="${f.id}"${f.id === (p.skinBtn || 'actual') ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select>`;
+  const pickers = `<div style="display:flex;gap:10px;align-items:center"><div style="flex:1.5;min-width:0">${skinPick}</div><div style="flex:1;min-width:0;display:flex">${fontPick}</div><div style="flex:1;min-width:0;display:flex">${btnPick}</div></div>`;
   const layoutPick = `<label class="soft" style="display:flex;align-items:center;gap:8px;font-size:13px">Orientación<select id="layout-select" class="skin-select" style="flex:none;height:32px;font-size:14px" aria-label="Orientación de la ventana">${[['auto', 'Automática'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical']].map(([id, l]) => `<option value="${id}"${id === (p.layoutMode || 'auto') ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
   // Tablet: el PC enseña la dirección y el PIN; la tablet, sus propios ajustes de pantalla
   const W = ui.web; const webOn = !!(p.web && p.web.enabled);
@@ -46,7 +47,6 @@ function screenAjustes(s, v) {
     : !W ? 'Arrancando…' : W.error ? esc(W.error) : !W.running ? 'Arrancando…'
     : W.clients.length ? `${W.clients.length === 1 ? 'Una tablet conectada' : `${W.clients.length} tablets conectadas`} (${esc(W.clients.map((c) => c.ip).join(', '))})` : 'Esperando a la tablet: abre la dirección en su navegador';
   const webBlock = isWeb ? '' : `
-      <span class="eb" style="margin-top:4px">Tablet</span>
       ${setRow('web.enabled', 'Cliente web para tablet', webSub, webOn)}
       ${webOn && W && W.running ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:4px 0" class="in" >
         <span style="display:flex;flex-direction:column;gap:2px;min-width:0;padding:6px 0 6px 12px"><span class="eb" style="font-size:10px">Dirección en el navegador de la tablet</span><span class="num cyan nowrap" style="font-size:15px;letter-spacing:-.01em">${esc((W.qrUrl || W.urls[0] || `http://localhost:${W.port}`).replace('http://', ''))}</span>${W.urls.length > 1 ? `<span style="display:flex;flex-wrap:wrap;gap:4px;align-items:center"><span class="soft" style="font-size:12px">Otras direcciones (pulsa una para usarla en el QR):</span>${W.urls.filter((u) => u !== (W.qrUrl || W.urls[0])).slice(0, 4).map((u) => `<button type="button" class="tab small" data-webqrurl="${esc(u)}" title="Genera el QR con esta dirección (por si la primera es de una VPN o una red virtual)">${esc(u.replace('http://', ''))}</button>`).join('')}</span>` : ''}</span>
@@ -62,8 +62,6 @@ function screenAjustes(s, v) {
       ${L0 && L0.app ? '' : setRow('fullscreen', 'Pantalla completa', L0 && !L0.fullscreenAvailable ? 'Este navegador no la permite: añade la página a la pantalla de inicio' : 'Sin barras del navegador (se activa al tocar la pantalla)', p.fullscreen)}
       ${setRow('keepAwake', 'Mantener la pantalla encendida', 'Mientras ED BUBBLE está abierto en la tablet', p.keepAwake !== false)}
       ${setRow('haptics', 'Vibrar al pulsar', 'Al tocar un botón que envía una tecla al juego', p.haptics !== false)}
-      <span class="eb" style="margin-top:4px">Aspecto · fuente · botones (solo Scify)</span>
-      <div style="display:flex;gap:10px;align-items:center"><div style="flex:1.5;min-width:0">${skinPick}</div><div style="flex:1;min-width:0;display:flex">${fontPick}</div><div style="flex:1;min-width:0;display:flex">${btnPick}</div></div>
       <span style="display:flex;gap:8px">${L0 && L0.app ? '<button type="button" class="tab small" data-webpc="1" title="Buscar ED BUBBLE en otro PC de la wifi">Cambiar de PC</button>' : ''}<button type="button" class="tab small" data-webforget="1" title="Cierra la sesión de esta tablet: pedirá el PIN otra vez">Cerrar sesión</button></span>
     </section>`;
   const screens = isWeb ? tabletScreens : `
@@ -79,8 +77,6 @@ function screenAjustes(s, v) {
       ${ds && ds.length > 3 ? `<span class="soft" style="font-size:13px">Hay ${ds.length} pantallas; se muestran las tres primeras.</span>` : ''}
       ${setRow('fullscreen', 'Pantalla completa', 'Sin bordes ni barra de título', p.fullscreen)}
       ${setRow('onlyActive', 'Mostrar solo indicadores activos', 'Estado de Vuelo y SRV: solo los encendidos, más grandes', p.onlyActive !== false)}
-      <span class="eb" style="margin-top:4px">Aspecto · fuente · botones (solo Scify)</span>
-      <div style="display:flex;gap:10px;align-items:center"><div style="flex:1.5;min-width:0">${skinPick}</div><div style="flex:1;min-width:0;display:flex">${fontPick}</div><div style="flex:1;min-width:0;display:flex">${btnPick}</div></div>${webBlock}
     </section>`;
 
   const start = `
@@ -91,7 +87,6 @@ function screenAjustes(s, v) {
         <button type="button" class="tab${p.startSection !== 'ultima' ? ' on' : ''}" data-set="startSection" data-val="puente">Puente de mando</button>
         <button type="button" class="tab${p.startSection === 'ultima' ? ' on' : ''}" data-set="startSection" data-val="ultima">Última sección</button>
       </div>
-      ${isWeb ? '' : setRow('autoUpdate', 'Buscar actualizaciones al iniciar', 'Comprueba en GitHub si hay una versión nueva y te avisa', p.autoUpdate !== false)}
       <span class="eb" style="margin-top:6px">Avisos en la cabecera</span>
       ${setRow('alerts.dock', 'Atraque concedido', 'Número de plataforma, desde cualquier sección', p.alerts.dock)}
       ${setRow('alerts.fuelRoute', 'Combustible en ruta', 'Naves sin recolector: avisa antes de quedarte sin combustible', p.alerts.fuelRoute)}
@@ -152,7 +147,6 @@ function screenAjustes(s, v) {
         return `<button type="button" class="set-row${on ? ' on' : ''}" data-set="alerts.${k}" title="${tip}" style="min-height:40px;height:40px;padding:0 10px"><span class="va nowrap" style="font-size:14px">${t}</span><span class="sw${on ? ' on' : ''}"></span></button>`;
       }).join('')}</div>
     </section>`;
-  const col = (x) => `<div class="set-col" style="display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0">${x}</div>`;
   // QR de la tablet, grande y encima de todo; se cierra con un clic (lleva el PIN: no se queda a la vista)
   // tamaño del QR: un número entero de píxeles por módulo (sin escalar a fracciones, que los lectores no aguantan), y que quepa en la ventana
   const qrN = W && W.qr ? Number((W.qr.match(/viewBox="0 0 ([0-9]+)/) || [])[1]) || 41 : 41;
@@ -166,5 +160,54 @@ function screenAjustes(s, v) {
         <span class="eb dim" style="font-size:11px">Clic para cerrar</span>
       </div>
     </div>` : '';
-  return `${qrOverlay}<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,0.9fr);gap:12px;min-height:0;height:100%">${col(jump + about)}${col(screens + start)}${col(eddnCard + keys.replace('<section class="pn card" style="min-height:0;overflow:hidden">', '<section class="pn card" style="min-height:0;overflow:hidden;flex:1">'))}</div>`;
+  // ---- Categorías: cada una agrupa los bloques de siempre (mismos data-set, ids y manejadores)
+  const upd = `<section class="pn card"><span class="ti" style="font-size:16px">Actualizaciones</span>
+      <span class="soft" style="font-size:14px">ED BUBBLE puede mirar en GitHub, al abrirse, si hay una versión nueva, y avisarte en la ventana.</span>
+      ${setRow('autoUpdate', 'Buscar actualizaciones al iniciar', 'Comprueba en GitHub si hay una versión nueva y te avisa', p.autoUpdate !== false)}
+    </section>`;
+  const aspect = `<section class="pn card"><span class="ti" style="font-size:16px">Aspecto · fuente · botones</span>
+      <span class="soft" style="font-size:14px">La fuente de los títulos y la forma de los botones solo cambian las skins Scify.</span>
+      ${pickers}
+    </section>`;
+  const tabletBlock = `<section class="pn card"><span class="ti" style="font-size:16px">Tablet</span>${webBlock}</section>`;
+  const nUnbound = probs.filter((x) => x.status === 'unbound').length;
+  const nClients = W && W.clients ? W.clients.length : 0;
+  const CATS = [
+    { id: 'salto', label: 'Salto automático', html: jump, kw: 'saltar seccion cambiar solo automatico' },
+    { id: 'aspecto', label: 'Aspecto', html: aspect, kw: 'skin tema color fuente tipografia letra botones forma scify estilo' },
+    ...(isWeb ? [{ id: 'tablet', label: 'Esta tablet', html: tabletScreens, kw: 'pantalla completa vibrar encendida sesion pc cerrar' }]
+      : [{ id: 'pantalla', label: 'Pantalla y orientación', html: screens, kw: 'monitor ventana vertical horizontal automatica completa indicadores' },
+        { id: 'tablet', label: 'Tablet', html: tabletBlock, tag: webOn && nClients ? `${nClients} ${nClients === 1 ? 'conectada' : 'conectadas'}` : '', kw: 'movil navegador pin qr wifi cliente web' }]),
+    { id: 'avisos', label: 'Al abrir y avisos', html: start, kw: 'alertas cabecera inicio abrir arrancar' },
+    { id: 'eddn', label: 'Datos en vivo (EDDN)', html: eddnCard, kw: 'eddn comunidad vigilados radio colonizacion' },
+    { id: 'teclas', label: 'Teclas del juego', html: keys, tag: nUnbound ? `${nUnbound} sin asignar` : probs.length ? `${probs.length} pendientes` : '', kw: 'controles binds asignar pendientes preset' },
+    { id: 'datos', label: 'Datos y registro', html: about, kw: 'idioma version journal registro carpeta informacion' },
+    ...(isWeb ? [] : [{ id: 'actualizaciones', label: 'Actualizaciones', html: upd, kw: 'version github actualizar' }]),
+  ];
+  const cat = CATS.find((x) => x.id === ui.setCat) || CATS[0];
+  // el título propio del bloque ya lo dice la categoría: se quita el primero de cada bloque (y las tarjetas anidadas pierden marco)
+  const flat = (h) => h.replace(/<span class="ti" style="font-size:16px">[^<]*<\/span>/, '').replace(/<section class="pn card"[^>]*>/g, '<section class="set-blk" style="display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;flex:1">');
+  // buscador: filas de ajustes (los interruptores) y categorías enteras, sin tildes ni mayúsculas
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const toks = norm(ui.setQ).split(/\s+/).filter(Boolean);
+  let body;
+  if (toks.length) {
+    const groups = [];
+    for (const k of CATS) {
+      if (toks.every((t) => norm(`${k.label} ${k.kw}`).includes(t))) { groups.push(`<span class="eb" style="margin-top:4px">${esc(k.label)}</span>${flat(k.html)}`); continue; }
+      const rows = (k.html.match(/<button type="button" class="set-row[\s\S]*?<\/button>/g) || []).filter((r) => { const tx = norm(r.replace(/<[^>]+>/g, ' ')); return toks.every((t) => tx.includes(t)); });
+      if (rows.length) groups.push(`<span class="eb" style="margin-top:4px">${esc(k.label)}</span>${rows.join('')}`);
+    }
+    body = groups.length ? groups.join('') : `<div class="empty" style="flex:1">Ningún ajuste coincide con «${esc(ui.setQ.trim())}»</div>`;
+  } else body = flat(cat.html);
+  const portrait = !!ui.portrait;
+  const head = toks.length ? `<span class="ti" style="font-size:18px">Resultados de la búsqueda</span>` : `<span class="ti" style="font-size:18px">${esc(cat.label)}</span>`;
+  const catBtns = CATS.map((k) => `<button type="button" class="tab${!toks.length && k.id === cat.id ? ' on' : ''}" data-setcat="${k.id}" aria-pressed="${!toks.length && k.id === cat.id}" style="${portrait ? 'padding:0 12px;white-space:nowrap' : 'width:100%;height:42px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left'}"><span>${esc(k.label)}</span>${k.tag ? `<span class="amber" style="font-size:12px;letter-spacing:.06em;white-space:nowrap">${esc(k.tag)}</span>` : ''}</button>`).join('');
+  const left = `<section class="pn card" style="${portrait ? 'gap:10px;padding:14px 16px' : 'gap:12px;overflow-y:auto'}">
+      <span class="ti" style="font-size:18px">Ajustes</span>
+      <input id="set-search" class="search" type="search" spellcheck="false" autocomplete="off" aria-label="Buscar ajuste" placeholder="Buscar ajuste…" value="${esc(ui.setQ || '')}" style="${portrait ? 'height:40px' : ''}">
+      <nav aria-label="Categorías de ajustes" style="${portrait ? 'display:flex;flex-wrap:wrap;gap:6px' : 'display:flex;flex-direction:column;gap:6px'}">${catBtns}</nav>
+    </section>`;
+  const right = `<section class="pn card" id="set-pane" style="overflow-y:auto;gap:12px">${head}${body}</section>`;
+  return `${qrOverlay}<div style="display:grid;${portrait ? 'grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)' : 'grid-template-columns:420px minmax(0,1fr)'};gap:12px;min-height:0;height:100%">${left}${right}</div>`;
 }
