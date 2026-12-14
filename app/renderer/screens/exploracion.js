@@ -80,9 +80,46 @@ function screenExploracion(s, v) {
     <div style="display:flex;flex-direction:column;gap:4px">${bioRows}</div>
     <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">Estimación con tus diarios de los últimos 45 días. Si mueres, se pierde todo lo que no hayas vendido.</span>
   </section>`;
-  return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 400px 420px;gap:12px;min-height:0;height:100%">${left}${mid}${neutronCard(s, v)}</div>`;
+  return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 400px 420px;gap:12px;min-height:0;height:100%">${left}${mid}${rightColumn(s, v)}</div>`;
 }
 
+/** Columna derecha de Exploración: rutas (neutrones / importadas) o exobiología del sistema (Spansh). */
+function rightColumn(s, v) {
+  const exo = ui.xRight === 'exo';
+  const tabs = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><button type="button" class="tab small ${exo ? '' : 'on'}" data-xright="nr">Ruta</button><button type="button" class="tab small ${exo ? 'on' : ''}" data-xright="exo">Exobiología del sistema</button></div>`;
+  return `<div style="display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0">${tabs}${exo ? exoSystemCard(s) : neutronCard(s, v)}</div>`;
+}
+function exoSystemCard(s) {
+  const E = ui.exoSys || {};
+  if (!E.data && !E.busy && !E.error && !E.asked) { E.asked = true; ui.exoSys = E; setTimeout(() => exoLoad(''), 0); }
+  const plan = s.exoPlan;
+  const head = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="ti" style="font-size:16px">Exobiología · Spansh</span><span class="eb dim nowrap">${E.data ? esc(clean(E.data.system)) : ''}</span></div>
+    <input id="exo-sys" class="search" type="text" spellcheck="false" autocomplete="off" placeholder="Otro sistema… (vacío = el actual)" value="${esc(ui.exoSysQ || '')}">`;
+  const msg = E.busy ? '<span class="eb cyan">Consultando Spansh…</span>' : E.error ? `<span class="eb red">${esc(E.error)}</span>` : '';
+  const bodies = (E.data && E.data.bodies) || [];
+  const per = fitN('xexo', 3); const pages = Math.max(1, Math.ceil(bodies.length / per)); ui.xExoPage = Math.min(ui.xExoPage || 0, pages - 1);
+  const rows = bodies.slice(ui.xExoPage * per, (ui.xExoPage + 1) * per).map((b, bi) => {
+    const sys = clean(E.data.system) || '';
+    const short = String(b.name).startsWith(sys) ? String(b.name).slice(sys.length).trim() || b.name : b.name;
+    const sp = b.species.map((x, xi) => {
+      const pt = x.points[0]; const on = plan && pt && plan.body === b.name && plan.lat === pt.lat && plan.lon === pt.lon;
+      return `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:5px 10px;${on ? 'border-color:#ff5ac8' : ''}"><span class="nowrap">${esc(x.species)} <span class="soft" style="font-size:11px">· ${pt ? `${nf(x.count)} ubicación${x.count === 1 ? '' : 'es'}` : 'sin ubicación'}</span></span><span class="num ${x.value ? '' : 'soft'}" style="font-size:13px">${x.value ? fmtCr(x.value) : '¿?'}</span>${pt ? `<button type="button" class="nav-btn" style="width:110px" data-exoplan="${ui.xExoPage * per + bi}:${xi}">${on ? '★ Destino' : 'Destino'}</button>` : '<span style="width:110px"></span>'}</div>`;
+    }).join('') || `<span class="soft" style="font-size:12px">Sin especies conocidas en Spansh.</span>`;
+    return `<div class="in" style="padding:8px 10px;display:flex;flex-direction:column;gap:5px"><span style="display:flex;justify-content:space-between"><span class="va nowrap">${esc(short)}</span><span class="eb cyan nowrap">${nf(b.bio)} señal${b.bio === 1 ? '' : 'es'} bio</span></span>${sp}</div>`;
+  }).join('') || (E.data ? '<div class="empty">Spansh no tiene cuerpos con vida ni ubicaciones en este sistema.</div>' : '');
+  const planBox = plan ? `<div class="in" style="padding:8px 12px;border-color:#ff5ac8;display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="display:flex;flex-direction:column;min-width:0"><span class="eb" style="color:#ff5ac8">Destino preparado</span><span class="nowrap">${esc(plan.species)} · ${esc(plan.body)}</span><span class="soft" style="font-size:12px">Se fija solo al entrar en órbita de ese cuerpo.</span></span><button type="button" class="nav-btn" style="width:90px" data-exoplanclear="1">Quitar</button></div>` : '';
+  return `<section class="pn card" style="min-height:0;overflow:hidden">${head}${msg}<div style="display:flex;justify-content:flex-end">${bodies.length > per ? pager2('xexo', ui.xExoPage, pages) : ''}</div><div style="display:flex;flex-direction:column;gap:6px">${rows}</div>${planBox}</section>`;
+}
+async function exoLoad(name) {
+  ui.exoSys = { busy: true, asked: true, data: (ui.exoSys && ui.exoSys.data) || null }; render();
+  const r = await window.edbubble.exoSystem(name);
+  ui.exoSys = r.ok ? { data: r, asked: true } : { error: r.error, asked: true }; ui.xExoPage = 0; render();
+}
+async function exoPlanSet(bi, xi) {
+  const E = ui.exoSys && ui.exoSys.data; const b = E && E.bodies[bi]; const x = b && b.species[xi]; const pt = x && x.points[0];
+  if (!pt) return;
+  await window.edbubble.exoPlan({ system: E.system, body: b.name, species: x.species, lat: pt.lat, lon: pt.lon });
+}
 function neutronCard(s, v) {
   const N = v.neutron;
   const busy = ui.nr && ui.nr.busy;
@@ -97,6 +134,7 @@ function neutronCard(s, v) {
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${statName('Desde', clean(s.location.system) || '—', 16)}${stat('Alcance de salto', s.ship.maxJumpRange ? `${nf(s.ship.maxJumpRange, 2)} al` : '—')}</div>
       <button type="button" class="act" data-nrplot="1" ${busy || !(ui.nrDest || '').trim() ? 'disabled' : ''} style="height:56px">${busy ? 'Calculando…' : 'Calcular ruta'}</button>
       ${msg}
+      <button type="button" class="tab" data-routeimport="1" style="height:46px" title="Archivo CSV o JSON exportado de Spansh (Neutron Plotter, Exact Plotter…) u otros programas">Importar ruta de Spansh…</button>
       <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">Usa el alcance de tu nave actual y una eficiencia del 60 %. La ruta se guarda hasta que la borres.</span>
     </section>`;
   }

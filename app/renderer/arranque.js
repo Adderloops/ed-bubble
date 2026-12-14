@@ -74,6 +74,7 @@ document.addEventListener('input', (ev) => {
   if (ev.target.id === 'tr-buy') { ui.trBuy.q = ev.target.value; render(); return; }
   if (ev.target.id === 'set-search') { ui.setQ = ev.target.value; render(); return; } // Ajustes: buscador
   if (ev.target.id === 'fc-follow') { ui.fcFollowText = ev.target.value.toUpperCase(); render(); return; }
+  if (ev.target.id === 'exo-sys') { ui.exoSysQ = ev.target.value; return; }
   if (ev.target.id === 'nr-dest') {
     ui.nrDest = ev.target.value; clearTimeout(searchTimer);
     const q = ui.nrDest.trim();
@@ -102,6 +103,7 @@ document.addEventListener('keydown', (ev) => {
   if (ev.target.id === 'coord-input' && ev.key === 'Enter') { coordAction('set'); return; }
   if ((ev.target.id === 'calc-a' || ev.target.id === 'calc-b') && ev.key === 'Enter' && ui.snap) { calcDistance(ui.snap.state); return; }
   if (ev.target.id === 'tr-buy' && ev.key === 'Enter') { const c = commodityMatches(ui.trBuy.q, 8).find((x) => !ui.trBuy.sels.some((y) => y.key === x.key)); if (c) { buyAdd(c); render(); } return; }
+  if (ev.target.id === 'exo-sys' && ev.key === 'Enter') { ui.exoSysQ = ev.target.value; exoLoad(ev.target.value.trim()); return; }
   if (ev.target.id === 'nr-dest' && ev.key === 'Enter') { neutronPlot((ui.nrDest || '').trim()); return; }
   if (ev.target.id === 'nav-search' && ev.key === 'Enter') {
     const q = ui.search.q.trim();
@@ -259,7 +261,7 @@ document.addEventListener('pointerdown', (ev) => {
     if (d.trroute) { tradeRoutePlot(); return; }
     if (d.trrouteclear) { window.edbubble.tradeRouteClear(); ui.trRoute = null; return; }
   }
-  const xBtn = ev.target.closest('[data-xtab], [data-nrplot], [data-nrpick], [data-nrreplot], [data-nrclear]');
+  const xBtn = ev.target.closest('[data-xtab], [data-nrplot], [data-nrpick], [data-nrreplot], [data-nrclear], [data-xright], [data-exoplan], [data-exoplanclear], [data-routeimport]');
   if (xBtn && !xBtn.disabled) {
     ev.preventDefault(); const d = xBtn.dataset;
     if (d.xtab) { ui.xTab = d.xtab; ui.xBodyPage = 0; render(); return; }
@@ -267,9 +269,13 @@ document.addEventListener('pointerdown', (ev) => {
     if (d.nrplot) { neutronPlot((ui.nrDest || '').trim()); return; }
     if (d.nrreplot) { const N = ui.snap && ui.snap.view.neutron; if (N) neutronPlot(N.to); return; }
     if (d.nrclear) { window.edbubble.neutronClear(); ui.nr = null; return; }
+    if (d.xright) { ui.xRight = d.xright; render(); return; }
+    if (d.exoplan) { const [bi, xi] = d.exoplan.split(':').map(Number); exoPlanSet(bi, xi); return; }
+    if (d.exoplanclear) { window.edbubble.exoPlan(null); return; }
+    if (d.routeimport) { window.edbubble.routeImport().then((r) => { if (r && r.canceled) return; ui.nr = r && r.ok ? null : { error: (r && r.error) || 'No se pudo importar' }; ui.xRight = 'nr'; render(); }); return; }
   }
   const minPgBtn = ev.target.closest('button[data-mpager]');
-  if (minPgBtn && !minPgBtn.disabled) { ev.preventDefault(); const k = { sites: 'sitesPage', prosp: 'prospPage', lock: 'lockPage', mod: 'modPage', eng: 'engPage', plan: 'planPage', eqship: 'eqShipPage', eqgrp: 'eqGrpPage', engexp: 'engExpPage', xbody: 'xBodyPage', xcarto: 'xCartoPage', xbio: 'xBioPage', xnr: 'xNrPage', exobody: 'exoBodyPage', exoknown: 'exoKnownPage', exosys: 'exoSysPage', trade: 'trPage', trwhere: 'trWherePage', trroute: 'trRoutePage', trbuy: 'trBuyPage', ppmine: 'ppMinePage', cmdrfleet: 'cmdrFleetPage', fclog: 'fcLogPage', links: 'linkPage', keys: 'keysPage', watch: 'watchPage', watchlog: 'watchLogPage', bgssys: 'bgsPage', bgsfac: 'bgsFacPage', live: 'livePage', fcfol: 'fcFolPage', fcbar: 'fcBarPage', exonear: 'exoNearPage' }[minPgBtn.dataset.mpager];
+  if (minPgBtn && !minPgBtn.disabled) { ev.preventDefault(); const k = { sites: 'sitesPage', prosp: 'prospPage', lock: 'lockPage', mod: 'modPage', eng: 'engPage', plan: 'planPage', eqship: 'eqShipPage', eqgrp: 'eqGrpPage', engexp: 'engExpPage', xbody: 'xBodyPage', xcarto: 'xCartoPage', xbio: 'xBioPage', xnr: 'xNrPage', xexo: 'xExoPage', exobody: 'exoBodyPage', exoknown: 'exoKnownPage', exosys: 'exoSysPage', trade: 'trPage', trwhere: 'trWherePage', trroute: 'trRoutePage', trbuy: 'trBuyPage', ppmine: 'ppMinePage', cmdrfleet: 'cmdrFleetPage', fclog: 'fcLogPage', links: 'linkPage', keys: 'keysPage', watch: 'watchPage', watchlog: 'watchLogPage', bgssys: 'bgsPage', bgsfac: 'bgsFacPage', live: 'livePage', fcfol: 'fcFolPage', fcbar: 'fcBarPage', exonear: 'exoNearPage' }[minPgBtn.dataset.mpager];
     if (!k && /^eq(core|hard|opt)$/.test(minPgBtn.dataset.mpager)) { const kk = minPgBtn.dataset.mpager.slice(2); ui.eqPages[kk] = Math.max(0, (ui.eqPages[kk] || 0) + Number(minPgBtn.dataset.d)); render(); return; } ui[k] = Math.max(0, ui[k] + Number(minPgBtn.dataset.d)); render(); return; }
   const rigBtn = ev.target.closest('button[data-rig]');
   if (rigBtn && !rigBtn.disabled) {

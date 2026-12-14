@@ -49,6 +49,7 @@ function createState() {
     powerplay: { power: null, rank: null, merits: null, system: null, control: null, controlAt: null, systems: {}, tracked: null, conflicts: {}, earned: [], lastExploreSale: null },
     colonisation: { depots: {}, current: null, contributions: [] },
     jumpFuel: [], // saltos recientes { ship, fsd, dist, fuel } para calcular el consumo
+    exoPlan: null, // exobiología preparada: { system, body, species, lat, lon, at }; al entrar en órbita de ese cuerpo pasa a surfaceTarget
     surfaceTarget: null, // coordenadas fijadas en un planeta: { lat, lon, body, at }
     settlements: {}, // puertos y asentamientos de superficie de este sistema (ApproachSettlement): { nombre en minúsculas: { name, body, lat, lon, marketId } }
     station: null, // última estación en la que has atracado (datos del evento Docked / Location)

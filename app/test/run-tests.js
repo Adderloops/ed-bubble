@@ -1249,6 +1249,24 @@ test('importar rutas: Exact Plotter de Spansh (CSV y JSON), Neutron Plotter, CSV
   const nv = require('../../core/derive').view(s).neutron; assert.strictEqual(nv.at, 1); assert.strictEqual(nv.next.system, 'C');
 });
 
+test('exobiología del sistema: cuerpos con vida desde el volcado de Spansh, pago de respaldo y destino al llegar al cuerpo', () => {
+  const ex = require('../../core/exosys');
+  assert.strictEqual(ex.basePayout('Aleoida Arcus'), 7252500);
+  const d = { name: 'Sis', bodies: [
+    { bodyId: 5, name: 'Sis A 5', subtype: 'Rocky body', signals: { signals: { '$SAA_SignalType_Biological;': 2 } }, landmarks: [{ subtype: 'Aleoida Arcus', type: 'Aleoida', latitude: 10, longitude: 20 }, { subtype: 'Aleoida Arcus', latitude: 11, longitude: 21 }, { subtype: 'Bacterium Aurasus', value: 1000, latitude: 1, longitude: 2 }] },
+    { bodyId: 6, name: 'Sis A 6', signals: [{ name: '$SAA_SignalType_Geological;', count: 3 }] },
+    { bodyId: 7, name: 'Sis A 7', signals: [{ name: '$SAA_SignalType_Biological;', count: 1 }], landmarks: [] },
+  ] };
+  const r = ex.fromDump(d);
+  assert.strictEqual(r.length, 2); assert.strictEqual(r[0].name, 'Sis A 5'); assert.strictEqual(r[0].bio, 2);
+  assert.strictEqual(r[0].species[0].species, 'Aleoida Arcus'); assert.strictEqual(r[0].species[0].count, 2); assert.strictEqual(r[0].species[0].value, 7252500); assert.strictEqual(r[0].species[0].points[1].lat, 11);
+  const st = { exoPlan: { body: 'Sis A 5', lat: 10, lon: 20 }, status: {}, location: { approach: null } };
+  assert.strictEqual(ex.planTarget(st), null);
+  st.location.approach = { body: 'Sis A 5' };
+  const t = ex.planTarget(st); assert.strictEqual(t.lat, 10); assert.strictEqual(t.body, 'Sis A 5');
+  st.location.approach = { body: 'Otro' }; assert.strictEqual(ex.planTarget(st), null);
+});
+
 test('#30: Spansh da como construcción un puerto ya terminado: sin «Construction Site» ni «Construction Services» es una estación normal', () => {
   const sp = require('../../core/spansh');
   const y = sp.normalise({ name: 'Pegasi Sector IH-V c2-28', stations: [
