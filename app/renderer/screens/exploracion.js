@@ -139,22 +139,26 @@ function neutronCard(s, v) {
     </section>`;
   }
   const rest = N.jumps.slice(N.at + 1);
+  const pdis = !!(ui.plot && ui.plot.running) || !plotReady();
+  const ptip = plotReady() ? '' : 'Tienes que asignar en el juego las teclas para trazar ruta: mira Teclas pendientes en Ajustes';
+  const plotBtn = (name, label) => `<button type="button" class="tab small" data-impplot="${esc(name)}" ${pdis ? 'disabled' : ''} title="${esc(ptip || `Trazar ruta a ${name}`)}">${label}</button>`;
   const nPer = fitN('xnr', 6); const pages = Math.max(1, Math.ceil(Math.max(0, rest.length - 1) / nPer)); ui.xNrPage = Math.min(ui.xNrPage || 0, pages - 1);
-  const up = rest.slice(1).slice(ui.xNrPage * nPer, ui.xNrPage * nPer + nPer).map((j) => `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 10px"><span class="va nowrap" style="font-size:14px">${esc(j.system)}</span><span style="display:flex;gap:6px;align-items:center">${j.neutron ? '<span class="eb cyan" style="font-size:9px">Neutrones</span>' : ''}<span class="num soft" style="font-size:13px">${nf(j.jumps)} saltos</span></span></div>`).join('');
+  const up = rest.slice(1).slice(ui.xNrPage * nPer, ui.xNrPage * nPer + nPer).map((j) => `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 10px"><span class="va nowrap" style="font-size:14px">${esc(j.system)}</span><span style="display:flex;gap:6px;align-items:center">${j.neutron ? '<span class="eb cyan" style="font-size:9px">Neutrones</span>' : ''}<span class="num soft" style="font-size:13px">${nf(j.jumps)} saltos</span>${plotBtn(j.system, 'Trazar aquí')}</span></div>`).join('');
   const nx = N.next;
   const next = N.arrived ? '<div class="in" style="padding:14px;display:flex;flex-direction:column;gap:4px"><span class="eb cyan">Has llegado</span><span class="va" style="font-size:20px">' + esc(N.to) + '</span></div>'
     : nx ? `<div class="in" style="padding:12px 14px;display:flex;flex-direction:column;gap:6px;border-color:var(--amber)">
         <span class="eb amber">${N.here ? 'Siguiente punto' : 'Vas hacia'}</span>
-        <span style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="va nowrap" style="font-size:22px">${esc(nx.system)}</span><button type="button" class="nav-btn" style="width:110px" data-copy="1" data-name="${esc(nx.system)}">Copiar</button></span>
+        <span style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="va nowrap" style="font-size:22px">${esc(nx.system)}</span><span style="display:flex;gap:6px"><button type="button" class="nav-btn" style="width:90px" data-copy="1" data-name="${esc(nx.system)}">Copiar</button>${plotBtn(nx.system, 'Trazar aquí')}</span></span>
         <span style="display:flex;gap:6px">${nx.neutron ? '<span class="eb cyan">Estrella de neutrones</span>' : '<span class="eb dim">Sin neutrones</span>'}<span class="eb dim">${nf(nx.jumps)} saltos</span>${nx.dist != null ? `<span class="eb dim">${nf(nx.dist)} al</span>` : ''}</span>
       </div>` : '';
   return `<section class="pn card" style="min-height:0;overflow:hidden">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="ti nowrap" style="font-size:16px">Ruta a ${esc(N.to)}</span><span class="eb dim">${nf(N.range, 2)} al</span></div>
     ${meter('Recorrido', `${nf(N.done * 100)} %`, N.done, 'on')}
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Saltos que quedan', nf(N.jumpsLeft))}${stat('Quedan', N.left != null ? `${nf(N.left)} al` : '—')}${stat('Punto', `${nf(N.at + 1)} / ${nf(N.jumps.length)}`)}</div>
+    <button type="button" class="act" data-impplot="${esc(N.to)}" ${pdis || N.arrived ? 'disabled' : ''} style="height:44px" title="${esc(ptip)}">${N.arrived ? 'Has llegado' : `Trazar ruta hasta el destino final · ${esc(N.to)}`}</button>
     ${next}
     ${up ? `<div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">Después</span>${pager2('xnr', ui.xNrPage, pages)}</div><div style="display:flex;flex-direction:column;gap:4px">${up}</div>` : ''}
-    ${msg}
+    ${msg}${plotLine()}
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:auto"><button type="button" class="tab" data-nrreplot="1" ${busy ? 'disabled' : ''}>Recalcular</button><button type="button" class="tab" data-nrclear="1">Borrar ruta</button></div>
   </section>`;
 }

@@ -261,7 +261,7 @@ document.addEventListener('pointerdown', (ev) => {
     if (d.trroute) { tradeRoutePlot(); return; }
     if (d.trrouteclear) { window.edbubble.tradeRouteClear(); ui.trRoute = null; return; }
   }
-  const xBtn = ev.target.closest('[data-xtab], [data-nrplot], [data-nrpick], [data-nrreplot], [data-nrclear], [data-xright], [data-exoplan], [data-exoplanclear], [data-routeimport]');
+  const xBtn = ev.target.closest('[data-xtab], [data-nrplot], [data-nrpick], [data-nrreplot], [data-nrclear], [data-xright], [data-exoplan], [data-exoplanclear], [data-routeimport], [data-impplot]');
   if (xBtn && !xBtn.disabled) {
     ev.preventDefault(); const d = xBtn.dataset;
     if (d.xtab) { ui.xTab = d.xtab; ui.xBodyPage = 0; render(); return; }
@@ -269,6 +269,7 @@ document.addEventListener('pointerdown', (ev) => {
     if (d.nrplot) { neutronPlot((ui.nrDest || '').trim()); return; }
     if (d.nrreplot) { const N = ui.snap && ui.snap.view.neutron; if (N) neutronPlot(N.to); return; }
     if (d.nrclear) { window.edbubble.neutronClear(); ui.nr = null; return; }
+    if (d.impplot) { window.edbubble.plot(d.impplot, 0); return; }
     if (d.xright) { ui.xRight = d.xright; render(); return; }
     if (d.exoplan) { const [bi, xi] = d.exoplan.split(':').map(Number); exoPlanSet(bi, xi); return; }
     if (d.exoplanclear) { window.edbubble.exoPlan(null); return; }
