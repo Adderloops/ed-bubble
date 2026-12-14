@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld('edbubble', {
   buySearch: (item) => ipcRenderer.invoke('ed:buy-search', item),
   cleanerSearch: () => ipcRenderer.invoke('ed:cleaner-search'),
   neutronPlot: (opts) => ipcRenderer.invoke('ed:neutron-plot', opts),
+  routeImport: () => ipcRenderer.invoke('ed:route-import'),
   neutronClear: () => ipcRenderer.invoke('ed:neutron-clear'),
   tradeSell: (q) => ipcRenderer.invoke('ed:trade-sell', q),
   tradeRoute: (q) => ipcRenderer.invoke('ed:trade-route', q),

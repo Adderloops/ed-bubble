@@ -1227,6 +1227,28 @@ test('ruta de neutrones: recuerda el último punto alcanzado y el siguiente', ()
   assert.strictEqual(n.at, 1); assert.strictEqual(n.next.system, 'C'); assert.strictEqual(n.jumpsLeft, 5); assert.ok(Math.abs(n.done - 0.4) < 1e-9);
 });
 
+test('importar rutas: Exact Plotter de Spansh (CSV y JSON), Neutron Plotter, CSV libre y lista de nombres', () => {
+  const { parseRoute } = require('../../core/routeimport');
+  const csv = '"System Name","Distance","Distance Remaining","Fuel Left","Fuel Used","Refuel","Neutron Star","Inject"\r\n"A","0","100","128","0","No","No","No"\r\n"B, con coma","40","60","120","8","Yes","Yes","No"\r\n"C","60","0","110","9","No","No","Yes"\r\n';
+  const c = parseRoute(csv, 'x.csv');
+  assert.ok(c.ok); assert.strictEqual(c.format, 'spansh-exact'); assert.strictEqual(c.route.jumps.length, 3);
+  assert.strictEqual(c.route.from, 'A'); assert.strictEqual(c.route.to, 'C'); assert.strictEqual(c.route.jumps[1].system, 'B, con coma');
+  assert.strictEqual(c.route.jumps[1].neutron, true); assert.strictEqual(c.route.jumps[1].refuel, true); assert.strictEqual(c.route.jumps[2].inject, true); assert.strictEqual(c.route.jumps[1].left, 60);
+  const j = parseRoute(JSON.stringify({ result: { jumps: [{ name: 'A', distance: 0, distance_to_destination: 50, has_neutron: false, x: 0, y: 0, z: 0 }, { name: 'B', distance: 50, distance_to_destination: 0, has_neutron: true, x: 50, y: 0, z: 0, must_refuel: true }] } }));
+  assert.ok(j.ok); assert.strictEqual(j.route.jumps[1].neutron, true); assert.strictEqual(j.route.jumps[1].dist, 50);
+  const n = parseRoute(JSON.stringify({ result: { range: 40, system_jumps: [{ system: 'A', jumps: 0, neutron_star: false, distance_left: 90 }, { system: 'B', jumps: 3, neutron_star: true, distance_left: 0 }] } }));
+  assert.ok(n.ok); assert.strictEqual(n.format, 'spansh-neutron'); assert.strictEqual(n.route.range, 40); assert.strictEqual(n.route.jumps[1].jumps, 3);
+  const g = parseRoute(JSON.stringify([{ name: 'A', x: 0, y: 0, z: 0 }, { name: 'B', x: 3, y: 4, z: 0 }]), 'r.json');
+  assert.ok(g.ok); assert.strictEqual(g.route.jumps[0].left, 5);
+  const l = parseRoute('Sol\nAlpha Centauri\nBarnard\'s Star\n');
+  assert.ok(l.ok); assert.strictEqual(l.route.to, "Barnard's Star");
+  assert.strictEqual(parseRoute('').ok, false); assert.strictEqual(parseRoute('{"a":1}', 'x.json').ok, false); assert.strictEqual(parseRoute('Sol').ok, false);
+  // la ruta importada se sigue sola al saltar, igual que la de neutrones
+  const m = require('../../core/model'); const s = m.createState(); s.neutron = { ...c.route, reached: 0 };
+  m.applyEvent(s, { timestamp: '2026-11-20T10:00:00Z', event: 'FSDJump', StarSystem: 'B, con coma', SystemAddress: 2 });
+  const nv = require('../../core/derive').view(s).neutron; assert.strictEqual(nv.at, 1); assert.strictEqual(nv.next.system, 'C');
+});
+
 test('#30: Spansh da como construcción un puerto ya terminado: sin «Construction Site» ni «Construction Services» es una estación normal', () => {
   const sp = require('../../core/spansh');
   const y = sp.normalise({ name: 'Pegasi Sector IH-V c2-28', stations: [
