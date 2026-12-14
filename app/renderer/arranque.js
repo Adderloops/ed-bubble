@@ -288,6 +288,8 @@ document.addEventListener('pointerdown', (ev) => {
   if (mz) { ev.preventDefault(); const z = Number(mz.dataset.minezone); ui.mineZone = !z || ui.mineZone === z ? null : z; ui.sitesPage = 0; render(); return; }
   const skullBtn = ev.target.closest('button[data-skull]');
   if (skullBtn) { ev.preventDefault(); skullAction(skullBtn.dataset.skull); return; }
+  const spotc = ev.target.closest('button[data-spotcopy]');
+  if (spotc) { ev.preventDefault(); const t = spotc.dataset.spotcopy.replace(',', ', '); window.edbubble.copy(t); ui.exoMsg = { text: `Copiado: ${t}`, at: Date.now() }; render(); return; }
   const spot = ev.target.closest('button[data-spot]');
   if (spot) { ev.preventDefault(); ui.coordText = spot.dataset.spot.replace(',', ', '); coordAction('set'); return; }
   const npk = ev.target.closest('[data-navpick]');
