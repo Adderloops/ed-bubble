@@ -211,19 +211,9 @@ function sendSkull() { broadcast('ed:skull', skullInfo()); }
 
 /** Sitios de la flota del cuerpo actual, de la web Skullmining (la misma consulta que hace el plugin). */
 /**
- * Cuerpo en el que vas a minar: en el que estás, al que te acercas o, en supercrucero, el que tienes
- * fijado como destino en este sistema (así se ven las zonas y los sitios antes de bajar).
+ * Cuerpo en el que vas a minar (ver core/mining.js › mineBody).
  */
-function mineBody(st) {
-  const here = clean(st.status.bodyName) || (st.location.approach && st.location.approach.body);
-  if (here) return here;
-  const d = st.destination || {};
-  if (d.body == null || d.system == null || d.system !== st.location.systemAddress) return null;
-  const hit = Object.entries(st.bodies || {}).find(([, b]) => b.id === d.body);
-  if (hit) return hit[0];
-  const sp = ((st.exploration && st.exploration.spansh && st.exploration.spansh.bodies) || []).find((b) => b.bodyId === d.body);
-  return sp ? sp.name : clean(d.name);
-}
+const mineBody = (st) => mining.mineBody(st);
 /** Zonas de minería de un cuerpo: cuántas hay (tu escaneo o Spansh) y cuál tienes fijada en el juego. */
 function mineZones(st, body) {
   if (!body) return null;

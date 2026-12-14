@@ -1267,6 +1267,18 @@ test('exobiología del sistema: cuerpos con vida desde el volcado de Spansh, pag
   st.location.approach = { body: 'Otro' }; assert.strictEqual(ex.planTarget(st), null);
 });
 
+test('minería: antes de bajar manda el planeta fijado como destino; en la superficie, el cuerpo donde estás', () => {
+  const { mineBody } = require('../../core/mining');
+  const st = { status: { bodyName: 'Sis A 1', flags: {} }, location: { systemAddress: 7, approach: { body: 'Sis A 1' } }, destination: { system: 7, body: 4, name: 'Sis A 4' }, bodies: { 'Sis A 4': { id: 4 } } };
+  assert.strictEqual(mineBody(st), 'Sis A 4');           // cerca de A 1 pero con A 4 fijado
+  st.status.flags = { hasLatLong: true };
+  assert.strictEqual(mineBody(st), 'Sis A 1');           // ya en el Rhino sobre A 1
+  st.status.flags = {}; st.destination = {};
+  assert.strictEqual(mineBody(st), 'Sis A 1');           // sin destino: donde estás
+  st.destination = { system: 9, body: 4, name: 'Otro' }; // destino en otro sistema: se ignora
+  assert.strictEqual(mineBody(st), 'Sis A 1');
+});
+
 test('#30: Spansh da como construcción un puerto ya terminado: sin «Construction Site» ni «Construction Services» es una estación normal', () => {
   const sp = require('../../core/spansh');
   const y = sp.normalise({ name: 'Pegasi Sector IH-V c2-28', stations: [
