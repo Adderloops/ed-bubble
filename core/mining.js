@@ -73,4 +73,25 @@ function sitesView(sites, pos, radius) {
   return list.sort((a, b) => (a.dist ?? 1e12) - (b.dist ?? 1e12));
 }
 
-module.exports = { zoneAt, liveView, rigGuide, sitesView };
+/**
+ * Cuerpo en el que vas a minar. En la superficie (con latitud y longitud) manda el cuerpo donde estás; antes de bajar,
+ * manda el planeta que tienes fijado como destino en este sistema, aunque sigas cerca de otro; sin destino, el cuerpo
+ * en el que estás o al que te acercas.
+ */
+function mineBody(st) {
+  const clean = (x) => (x ? String(x).trim() : null);
+  const here = clean(st.status.bodyName) || (st.location.approach && st.location.approach.body) || null;
+  const onSurface = !!(st.status.flags && st.status.flags.hasLatLong);
+  if (here && onSurface) return here;
+  const d = st.destination || {};
+  if (d.body != null && d.system != null && d.system === st.location.systemAddress) {
+    const hit = Object.entries(st.bodies || {}).find(([, b]) => b.id === d.body);
+    if (hit) return hit[0];
+    const sp = ((st.exploration && st.exploration.spansh && st.exploration.spansh.bodies) || []).find((b) => b.bodyId === d.body);
+    const name = sp ? sp.name : clean(d.name);
+    if (name) return name;
+  }
+  return here;
+}
+
+module.exports = { mineBody, zoneAt, liveView, rigGuide, sitesView };
