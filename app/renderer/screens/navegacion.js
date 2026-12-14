@@ -98,10 +98,12 @@ function screenNavegacion(s, v) {
     <section class="pn card" style="min-height:0;overflow:hidden">
       <div style="display:flex;gap:8px;align-items:center">
         <button type="button" class="tab ${ui.navTab === 'route' ? 'on' : ''}" data-navtab="route">Ruta trazada</button>
+        <button type="button" class="tab ${ui.navTab === 'explo' ? 'on' : ''}" data-navtab="explo">Exploración</button>
+        <button type="button" class="tab ${ui.navTab === 'spansh' ? 'on' : ''}" data-navtab="spansh">Rutas de Spansh</button>
         ${ui.sel ? `<button type="button" class="tab ${ui.navTab === 'system' ? 'on' : ''}" data-navtab="system"><span class="nowrap" style="max-width:420px;display:inline-block;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom">${esc(ui.sel.name)}</span></button>` : ''}
         <span style="margin-left:auto">${plotLine()}</span>
       </div>
-      ${ui.navTab === 'system' && ui.sel ? systemDetail(s) : routeBody}
+      ${ui.navTab === 'system' && ui.sel ? systemDetail(s) : ui.navTab === 'spansh' ? neutronBody(s, v) : ui.navTab === 'explo' ? exploTab(s, v) : routeBody}
     </section>
   </div>`;
 }

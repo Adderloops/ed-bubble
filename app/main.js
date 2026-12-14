@@ -1113,6 +1113,13 @@ app.whenReady().then(() => {
     lookSystemBio(snap);
     saveExplore(snap);
     skullSites(snap);
+    // exobiología preparada: al llegar al cuerpo elegido se fija como destino de la brújula
+    const pt = require('../core/exosys').planTarget(snap.state);
+    if (pt) {
+      engine.setSurfaceTarget(pt); engine.setExoPlan(null);
+      try { fs.writeFileSync(path.join(app.getPath('userData'), 'surface-target.json'), JSON.stringify(pt)); } catch (e) { warnSave('surface-target.json', e); }
+      logLine(`[exobiología] destino fijado en ${pt.body}`);
+    }
     // destino fijado sin cuerpo: se completa al llegar a uno
     const nt = geo.adoptBody(snap.state.surfaceTarget, snap.state);
     if (nt) {

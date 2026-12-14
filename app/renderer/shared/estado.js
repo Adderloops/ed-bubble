@@ -5,7 +5,7 @@
 const SECTIONS = [
   { id: 'puente', label: 'Puente de mando', home: true, built: true },
   { group: 'Nave' }, { id: 'vuelo', label: 'Vuelo', built: true }, { id: 'orbita', label: 'Órbita planetaria', built: true }, { id: 'combate', label: 'Combate', built: true }, { id: 'equipo', label: 'Equipo', built: true }, { id: 'srv', label: 'SRV', built: true },
-  { group: 'Viaje' }, { id: 'navegacion', label: 'Navegación', built: true }, { id: 'exploracion', label: 'Exploración', built: true }, { id: 'estacion', label: 'Estación', built: true }, { id: 'apie', label: 'A pie', built: true },
+  { group: 'Viaje' }, { id: 'navegacion', label: 'Navegación', built: true }, { id: 'estacion', label: 'Estación', built: true }, { id: 'apie', label: 'A pie', built: true },
   { group: 'Actividades' }, { id: 'powerplay', label: 'Powerplay', built: true }, { id: 'bgs', label: 'BGS', built: true }, { id: 'misiones', label: 'Misiones', built: true }, { id: 'comercio', label: 'Comercio', built: true }, { id: 'mineria', label: 'Minería', built: true }, { id: 'exobiologia', label: 'Exobiología', built: true }, { id: 'colonizacion', label: 'Colonización', built: true },
   { group: 'Comandante' }, { id: 'cmdr', label: 'CMDR', built: true }, { id: 'crimen', label: 'Crimen', built: true }, { id: 'ingenieros', label: 'Ingenieros', built: true }, { id: 'carrier', label: 'Carrier', built: true }, { id: 'camara', label: 'Cámara', built: true }, { id: 'utilidades', label: 'Utilidades', built: true }, { id: 'controles', label: 'Controles', built: true }, { id: 'ajustes', label: 'Ajustes', built: true, hidden: true }, // se abre desde la cabecera
 ];
@@ -137,6 +137,7 @@ function jumpAllowed(key) {
 }
 /** Abre una sección. La recuerda para la próxima vez solo si la elige el usuario (no en saltos automáticos) y no es «ajustes». */
 function goSection(id, auto = false) {
+  if (id === 'exploracion') { id = 'navegacion'; ui.navTab = 'explo'; } // la página Exploración ahora es una pestaña de Navegación
   if (ui.section === id) return;
   ui.eqMenu = null; ui.eqBuy = null;
   if (id === 'ajustes') ui.prevSection = ui.section;

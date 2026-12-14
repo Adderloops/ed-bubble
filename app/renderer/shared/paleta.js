@@ -17,7 +17,7 @@ const GOTO_TABS = [
   { sec: 'equipo', tabs: [['mine', 'Tu nave'], ['builds', 'Builds'], ['wish', 'Lista de deseos']], set: (k) => { ui.eqTab = k; ui.eqMsg = null; ui.eqMenu = null; ui.eqBuy = null; } },
   { sec: 'carrier', tabs: [['mine', 'Tu carrier'], ['others', 'Otros carriers']], set: (k) => { ui.fcTab = k; } },
   { sec: 'comercio', tabs: [['cargo', 'Tu bodega'], ['cheap', 'Barato para comprar'], ['demand', 'Mucha demanda']], set: (k) => { ui.trTab = k; ui.trPage = 0; } },
-  { sec: 'exploracion', tabs: [['all', 'Todos los cuerpos'], ['interest', 'Cuerpos de interés'], ['todo', 'Sin escanear']], set: (k) => { ui.xTab = k; ui.xBodyPage = 0; } },
+  { sec: 'navegacion', tabs: [['all', 'Exploración · todos los cuerpos'], ['interest', 'Exploración · cuerpos de interés'], ['todo', 'Exploración · sin escanear']], set: (k) => { ui.navTab = 'explo'; ui.xTab = k; ui.xBodyPage = 0; } },
   { sec: 'mineria', tabs: [['surface', 'Superficie · Rhino'], ['ship', 'Nave · asteroides']], set: (k) => { ui.mineTab = k; } },
 ];
 

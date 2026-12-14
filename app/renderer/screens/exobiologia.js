@@ -119,13 +119,13 @@ function screenExobiologia(s, v) {
     const _pg_exobody = fitN('exobody', EXO_BODY_PAGE); const pages = Math.max(1, Math.ceil(rows.length / _pg_exobody)); ui.exoBodyPage = Math.min(ui.exoBodyPage || 0, pages - 1);
     // ubicaciones conocidas de otros comandantes (Spansh): la más cercana a ti de cada especie
     const known = (sp.species || []).map((x) => {
-      const pts = x.points && x.points.length ? x.points : x.lat != null ? [{ lat: x.lat, lon: x.lon }] : [];
-      let best = pts[0] || null; let bd = null;
-      if (E.pos && E.radius) for (const p of pts) { const d = haversine(E.pos, p, E.radius); if (bd == null || d < bd) { bd = d; best = p; } }
-      return { ...x, best, bd };
-    }).filter((x) => x.best);
-    const kPer = fitN('exoknown', 3); const kpages = Math.max(1, Math.ceil(known.length / kPer)); ui.exoKnownPage = Math.min(ui.exoKnownPage || 0, kpages - 1);
-    const krows = known.slice(ui.exoKnownPage * kPer, ui.exoKnownPage * kPer + kPer).map((x) => `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.species)}</span><span class="eb dim nowrap" style="font-size:10px">${fmtCr(x.value)} · ${x.count} conocida${x.count === 1 ? '' : 's'}${x.bd != null ? ` · la más cercana a ${fmtM(x.bd)}` : ''}</span></span><span></span><button type="button" class="tab small" data-spot="${x.best.lat},${x.best.lon}" title="Fijar como destino la ubicación más cercana a ti">Fijar</button></div>`).join('');
+      const pts = (x.points && x.points.length ? x.points : x.lat != null ? [{ lat: x.lat, lon: x.lon }] : [])
+        .map((p) => ({ ...p, d: E.pos && E.radius ? haversine(E.pos, p, E.radius) : null }))
+        .sort((a, c) => (a.d ?? 1e18) - (c.d ?? 1e18));
+      return { ...x, pts };
+    }).filter((x) => x.pts.length);
+    const kPer = fitN('exoknown', 2); const kpages = Math.max(1, Math.ceil(known.length / kPer)); ui.exoKnownPage = Math.min(ui.exoKnownPage || 0, kpages - 1);
+    const krows = known.slice(ui.exoKnownPage * kPer, ui.exoKnownPage * kPer + kPer).map((x) => `<div class="in" style="padding:6px 12px;display:flex;flex-direction:column;gap:4px"><span style="display:flex;justify-content:space-between;gap:8px"><span class="va nowrap" style="font-size:14px">${esc(x.species)}</span><span class="eb dim nowrap" style="font-size:10px">${fmtCr(x.value)} · ${x.count} conocida${x.count === 1 ? '' : 's'}</span></span>${x.pts.slice(0, 3).map((p) => `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center"><span class="num amber" style="font-size:13px">${nf(p.lat, 4)} · ${nf(p.lon, 4)}</span><span class="eb dim" style="font-size:10px">${p.d != null ? fmtM(p.d) : ''}</span><button type="button" class="tab small" data-spotcopy="${p.lat},${p.lon}">Copiar</button><button type="button" class="tab small" data-spot="${p.lat},${p.lon}" title="Fija estas coordenadas como destino de la brújula en Órbita planetaria">A Órbita</button></div>`).join('')}${x.pts.length > 3 ? `<span class="soft" style="font-size:11px">+${nf(x.pts.length - 3)} ubicaciones más en Spansh</span>` : ''}</div>`).join('');
     const sysN = clean(X.system.name || s.location.system) || '';
     const others = X.bodies.filter((y) => y.bio > 0 && y.name !== b.name).map((y) => shortBodyName(y.name, sysN));
     const nav = v.surfaceNav && v.surfaceNav.sameBody ? v.surfaceNav : null;
@@ -136,6 +136,7 @@ function screenExobiologia(s, v) {
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Señales biológicas', b.bio != null ? nf(b.bio) : '—', b.bio ? 'cyan' : '')}${stat('Analizadas', `${scans.filter((x) => x.step >= 3).length}${b.bio ? ` / ${b.bio}` : ''}`)}${stat('Primera pisada', xb && xb.wasFootfalled != null ? (xb.wasFootfalled ? 'No' : 'Sí · ×5') : '—', firstFoot ? 'cyan' : '')}</div>
       <div style="display:flex;flex-direction:column;gap:4px">${rows.slice(ui.exoBodyPage * _pg_exobody, (ui.exoBodyPage + 1) * _pg_exobody).map((r) => r.html).join('') || `<span class="soft" style="font-size:14px">${b.bio ? 'Escanea el cuerpo con el DSS (sondas) para ver los géneros.' : b.bio === 0 ? `Este cuerpo no tiene señales biológicas.${others.length ? ` En este sistema las hay en ${others.map(esc).join(', ')}.` : ''}` : 'Sin señales biológicas conocidas.'}</span>`}</div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><span class="eb">Ubicaciones de otros comandantes · Spansh</span>${pager2('exoknown', ui.exoKnownPage, kpages)}</div>
+      ${ui.exoMsg && Date.now() - ui.exoMsg.at < 4000 ? `<span class="eb cyan">${esc(ui.exoMsg.text)}</span>` : ''}
       <div style="display:flex;flex-direction:column;gap:4px">${krows || '<span class="soft" style="font-size:13px">Nadie ha subido ubicaciones de plantas de este cuerpo.</span>'}</div>
       ${navLine}
       <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">Valores base (Spansh o tus ventas); si eres el primero en pisar el cuerpo, el juego paga hasta 5 veces más. Especies posibles: reglas de SrvSurvey.</span>
@@ -155,12 +156,12 @@ function screenExobiologia(s, v) {
   }).join('') || '<span class="soft" style="font-size:13px">Ningún cuerpo con señales biológicas conocidas en este sistema.</span>';
   const U = X.unsold.bio;
   const right = `<section class="pn card" style="min-height:0;overflow:hidden">
-    <div style="display:flex;justify-content:space-between;align-items:center"><span style="display:flex;gap:6px"><button type="button" class="tab small ${ui.exoRight !== 'near' ? 'on' : ''}" data-exoright="sys">Este sistema</button><button type="button" class="tab small ${ui.exoRight === 'near' ? 'on' : ''}" data-exoright="near">Cerca · EDDN</button></span>${ui.exoRight === 'near' ? pager2('exonear', ui.exoNearPage || 0, Math.max(1, Math.ceil(((v.live && v.live.codexNear) || []).length / fitN('exonear', 7)))) : pager2('exosys', ui.exoSysPage, spages)}</div>
-    ${ui.exoRight === 'near' ? exoNearList(v) : `<div style="display:flex;flex-direction:column;gap:4px">${srows}</div>`}
+    <div style="display:flex;justify-content:space-between;align-items:center"><span style="display:flex;gap:6px"><button type="button" class="tab small ${!ui.exoRight || ui.exoRight === 'spansh' ? 'on' : ''}" data-exoright="spansh">Spansh</button><button type="button" class="tab small ${ui.exoRight === 'sys' ? 'on' : ''}" data-exoright="sys">Este sistema</button><button type="button" class="tab small ${ui.exoRight === 'near' ? 'on' : ''}" data-exoright="near">Cerca · EDDN</button></span>${ui.exoRight === 'spansh' || !ui.exoRight ? '' : ui.exoRight === 'near' ? pager2('exonear', ui.exoNearPage || 0, Math.max(1, Math.ceil(((v.live && v.live.codexNear) || []).length / fitN('exonear', 7)))) : pager2('exosys', ui.exoSysPage, spages)}</div>
+    ${ui.exoRight === 'near' ? exoNearList(v) : ui.exoRight === 'sys' ? `<div style="display:flex;flex-direction:column;gap:4px">${srows}</div>` : exoSystemBody(s)}
     <span class="ti" style="font-size:16px;margin-top:8px">Lo que llevas</span>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${stat('Muestras sin vender', nf(U.list.length), U.list.length ? 'cyan' : '')}${stat('Valor base', U.list.length ? fmtCr(U.value) + (U.unknown ? ' +¿?' : '') : '—', U.value ? 'cyan' : '')}</div>
     <div style="display:flex;flex-direction:column;gap:4px">${U.list.slice(0, 3).map((x) => `<div class="in" style="display:flex;justify-content:space-between;gap:8px;padding:5px 10px"><span class="va nowrap" style="font-size:13px">${esc(x.name)}</span><span class="num" style="font-size:13px">${fmtCrShortM(x.value)}</span></div>`).join('')}</div>
-    ${U.list.length > 3 ? '<button type="button" class="tab small" data-goto="exploracion" style="align-self:flex-start">Ver todas en Exploración</button>' : ''}
+    ${U.list.length > 3 ? '<button type="button" class="tab small" data-goto="exploracion" style="align-self:flex-start">Ver todas en Navegación › Exploración</button>' : ''}
     <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">Se venden en Vista Genomics. Si mueres, se pierden.</span>
   </section>`;
   return `<div style="display:grid;grid-template-columns:600px minmax(0,1fr) 400px;gap:12px;min-height:0;height:100%">${left}${mid}${right}</div>`;
@@ -177,4 +178,53 @@ function exoNearList(v) {
       ${trRowBtns({ system: x.system, distance: x.dist }, { label: 'Exobiología' })}</div>`).join('');
   return `<div style="display:flex;flex-direction:column;gap:4px">${rows || '<span class="soft" style="font-size:13px;line-height:1.4">Nada todavía a menos de 100 al. Aparece lo que otros comandantes registran en el Códice (EDDN) mientras la app está abierta.</span>'}</div>
     <span class="eb dim" style="font-size:10px">Nombres: los que ha visto tu diario; si no, género y número del Códice</span>`;
+}
+
+/** Exobiología en vivo (Spansh): al llegar a un sistema se consulta sola; cada ubicación se puede copiar o mandar a Órbita planetaria. */
+/** Contenido de la pestaña «Spansh» de la columna derecha: especies y ubicaciones de cada cuerpo del sistema. */
+function exoSystemBody(s) {
+  const E = ui.exoSys || {};
+  const addr = s.location.systemAddress;
+  if (addr != null && E.addr !== addr && !E.busy) setTimeout(() => exoLoad(addr), 0);
+  const plan = s.exoPlan;
+  const sysName = clean((E.data && E.data.system) || s.location.system) || '—';
+  const head = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="ti nowrap" style="font-size:16px">Exobiología</span><span class="eb ${E.busy ? 'cyan' : 'dim'} nowrap">${E.busy ? 'Consultando Spansh…' : 'En vivo · Spansh'}</span></div><span class="va nowrap" style="font-size:15px">${esc(sysName)}</span>`;
+  const msg = E.error ? `<span class="eb red">${esc(E.error)}</span> <button type="button" class="tab small" data-exoretry="1" style="align-self:flex-start">Reintentar</button>` : addr == null ? '<span class="soft" style="font-size:13px">Aún no sé en qué sistema estás. Aparecerá al cargar la partida.</span>' : '';
+  const fb = ui.exoMsg && Date.now() - ui.exoMsg.at < 4000 ? `<span class="eb cyan">${esc(ui.exoMsg.text)}</span>` : '';
+  const bodies = (E.data && E.data.bodies) || [];
+  const per = fitN('xexo', 2); const pages = Math.max(1, Math.ceil(bodies.length / per)); ui.xExoPage = Math.min(ui.xExoPage || 0, pages - 1);
+  const rows = bodies.slice(ui.xExoPage * per, (ui.xExoPage + 1) * per).map((b, k) => {
+    const bi = ui.xExoPage * per + k;
+    const short = String(b.name).startsWith(sysName) ? String(b.name).slice(sysName.length).trim() || b.name : b.name;
+    const sp = b.species.map((x, xi) => {
+      const locs = x.points.slice(0, 3).map((pt, pi) => {
+        const on = plan && plan.body === b.name && plan.lat === pt.lat && plan.lon === pt.lon;
+        return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center"><span class="num amber" style="font-size:13px">${nf(pt.lat, 4)} · ${nf(pt.lon, 4)}</span><button type="button" class="tab small" data-exocopy="${bi}:${xi}:${pi}">Copiar</button><button type="button" class="tab small ${on ? 'on' : ''}" data-exoplan="${bi}:${xi}:${pi}" title="Fija estas coordenadas en Órbita planetaria (si aún no estás en ese planeta, al entrar en su órbita)">${on ? '★ En Órbita' : 'A Órbita'}</button></div>`;
+      }).join('');
+      return `<div class="in" style="padding:6px 10px;display:flex;flex-direction:column;gap:4px"><span style="display:flex;justify-content:space-between;gap:8px"><span class="nowrap">${esc(x.species)}</span><span class="num ${x.value ? '' : 'soft'}" style="font-size:13px">${x.value ? fmtCr(x.value) : '¿?'}</span></span>${locs || '<span class="soft" style="font-size:12px">Sin ubicación conocida</span>'}${x.points.length > 3 ? `<span class="soft" style="font-size:11px">+${nf(x.points.length - 3)} ubicaciones más en Spansh</span>` : ''}</div>`;
+    }).join('') || '<span class="soft" style="font-size:12px">Spansh aún no conoce especies aquí.</span>';
+    return `<div class="in" style="padding:8px 10px;display:flex;flex-direction:column;gap:5px"><span style="display:flex;justify-content:space-between"><span class="va nowrap">${esc(short)}</span><span class="eb cyan nowrap">${nf(b.bio)} señal${b.bio === 1 ? '' : 'es'} bio</span></span>${sp}</div>`;
+  }).join('') || (E.data ? '<div class="empty">Spansh no tiene cuerpos con vida ni ubicaciones en este sistema.</div>' : '');
+  const planBox = plan ? `<div class="in" style="padding:8px 12px;border-color:#ff5ac8;display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="display:flex;flex-direction:column;min-width:0"><span class="eb" style="color:#ff5ac8">Enviado a Órbita planetaria</span><span class="nowrap">${esc(plan.species)} · ${esc(plan.body)}</span></span><button type="button" class="nav-btn" style="width:90px" data-exoplanclear="1">Quitar</button></div>` : '';
+  return `${head}${msg}${fb}<div style="display:flex;justify-content:space-between;align-items:center"><span class="soft" style="font-size:12px">${bodies.length ? `${nf(bodies.length)} cuerpo${bodies.length === 1 ? '' : 's'} con vida` : ''}</span>${bodies.length > per ? pager2('xexo', ui.xExoPage, pages) : ''}</div><div style="display:flex;flex-direction:column;gap:6px">${rows}</div>${planBox}<span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">«Copiar» deja «lat, lon» para pegarlo con «Pegar» en Órbita planetaria; «A Órbita» lo fija directo como destino de la brújula.</span>`;
+}
+async function exoLoad(addr) {
+  ui.exoSys = { busy: true, addr, data: null }; render();
+  const r = await window.edbubble.exoSystem('');
+  if (!ui.exoSys || ui.exoSys.addr !== addr) return;
+  ui.exoSys = r && r.ok ? { data: r, addr } : { error: (r && r.error) || 'Sin respuesta de Spansh', addr }; ui.xExoPage = 0; render();
+}
+function exoPoint(bi, xi, pi) {
+  const E = ui.exoSys && ui.exoSys.data; const b = E && E.bodies[bi]; const x = b && b.species[xi];
+  return x && x.points[pi] ? { E, b, x, pt: x.points[pi] } : null;
+}
+async function exoPlanSet(bi, xi, pi) {
+  const o = exoPoint(bi, xi, pi); if (!o) return;
+  await window.edbubble.exoPlan({ system: o.E.system, body: o.b.name, species: o.x.species, lat: o.pt.lat, lon: o.pt.lon });
+  ui.exoMsg = { text: `${o.x.species}: enviado a Órbita planetaria`, at: Date.now() }; render();
+}
+async function exoCopy(bi, xi, pi) {
+  const o = exoPoint(bi, xi, pi); if (!o) return;
+  await window.edbubble.copy(`${o.pt.lat.toFixed(4)}, ${o.pt.lon.toFixed(4)}`);
+  ui.exoMsg = { text: `Copiado: ${o.pt.lat.toFixed(4)}, ${o.pt.lon.toFixed(4)}`, at: Date.now() }; render();
 }

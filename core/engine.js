@@ -273,6 +273,7 @@ class Engine extends EventEmitter {
   }
 
   /** Fija (o quita, con null) las coordenadas de destino en un planeta. */
+  setExoPlan(p) { this.state.exoPlan = p || null; this.changed(); }
   setSurfaceTarget(t) { this.state.surfaceTarget = t || null; this.changed(); }
 
   snapshot() {

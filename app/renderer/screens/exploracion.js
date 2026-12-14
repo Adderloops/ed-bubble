@@ -23,7 +23,8 @@ const shortBodyName = (name, system) => { const n = String(name || ''); const sy
 const X_BODY_PAGE = 10;
 const fmtWhen = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)} ${String(iso).slice(11, 16)}` : '—');
 
-function screenExploracion(s, v) {
+/** Datos de exploración (cuerpos del sistema y datos sin vender), ahora dentro de Navegación › Exploración. */
+function exploTab(s, v) {
   const X = v.exploration;
   const sys = X.system;
   const sysName = clean(sys.name || s.location.system) || '—';
@@ -54,14 +55,14 @@ function screenExploracion(s, v) {
     </div>`;
   }).join('') || `<div class="empty">${tab === 'todo' ? 'Has escaneado todos los cuerpos que se conocen.' : tab === 'interest' ? 'Ningún cuerpo de mucho valor ni con señales biológicas.' : X.spansh === 'pending' ? 'Buscando el sistema en Spansh…' : 'Escanea el sistema con el FSS para ver sus cuerpos.'}</div>`;
   const found = sys.total != null ? `${nf(sys.found)} / ${nf(sys.total)}` : sys.scanned ? nf(sys.scanned) : '—';
-  const left = `<section class="pn card" style="min-height:0;overflow:hidden">
+  const left = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="ti nowrap" style="font-size:20px">${esc(sysName)}</span><span style="display:flex;gap:6px">${sys.allFound ? '<span class="eb cyan">Sistema completo</span>' : ''}${spChip}</span></div>
-    <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px">${stat('Cuerpos escaneados', found, sys.allFound ? 'cyan' : '')}${stat('Valor escaneado', sys.value ? fmtCr(sys.value) : '—')}${stat('Por cartografiar', nf(sys.mapLeft), sys.mapLeft ? 'amber' : '')}${stat('Ganas cartografiando', sys.mapGain ? `+${fmtCr(sys.mapGain)}` : '—', sys.mapGain ? 'cyan' : '')}${stat('Otras señales', sys.nonBodyCount != null ? nf(sys.nonBodyCount) : '—')}</div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Cuerpos escaneados', found, sys.allFound ? 'cyan' : '')}${stat('Valor escaneado', sys.value ? fmtCr(sys.value) : '—')}${stat('Por cartografiar', nf(sys.mapLeft), sys.mapLeft ? 'amber' : '')}${stat('Ganas cartografiando', sys.mapGain ? `+${fmtCr(sys.mapGain)}` : '—', sys.mapGain ? 'cyan' : '')}${stat('Otras señales', sys.nonBodyCount != null ? nf(sys.nonBodyCount) : '—')}</div>
     ${!sys.honked && X.spansh !== 'ok' ? '<span class="eb amber">Haz el escaneo de descubrimiento (claxon del FSS) para saber cuántos cuerpos hay</span>' : ''}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="display:flex;gap:6px">${tabs.map(([k, t, n]) => `<button type="button" class="tab small ${tab === k ? 'on' : ''}" data-xtab="${k}">${t} · ${n}</button>`).join('')}</span>${pager2('xbody', ui.xBodyPage, pages)}</div>
     <div style="display:flex;flex-direction:column;gap:5px">${rows}</div>
     <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">Valores estimados con la fórmula de la comunidad (primer descubrimiento ×2,6; cartografiar con las sondas objetivo, +25 %). «De interés»: vale más de 300.000 CR cartografiado o tiene señales biológicas. Los cuerpos sin escanear salen de Spansh.</span>
-  </section>`;
+  `;
 
   // datos sin vender
   const U = X.unsold;
@@ -70,7 +71,7 @@ function screenExploracion(s, v) {
   const cartoRows = U.carto.systems.slice(ui.xCartoPage * cPer, ui.xCartoPage * cPer + cPer).map((x) => `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.name || '—')}</span><span class="soft" style="font-size:11px">${nf(x.bodies)} cuerpos${x.first ? ` · ${nf(x.first)} primeros` : ''}${x.mapped ? ` · ${nf(x.mapped)} cartografiados` : ''}</span></span><span class="num" style="font-size:14px">${fmtCr(x.value)}</span></div>`).join('') || '<span class="soft" style="font-size:13px">Nada pendiente de vender.</span>';
   const bioRows = U.bio.list.slice(ui.xBioPage * bPer, ui.xBioPage * bPer + bPer).map((x) => `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.name)}</span><span class="soft nowrap" style="font-size:11px">${esc([x.variant, x.bodyName || x.systemName].filter(Boolean).join(' · '))}</span></span><span class="num ${x.value ? '' : 'soft'}" style="font-size:14px" title="${x.value ? 'Valor base; si eres el primero en ese cuerpo, el juego paga hasta 5 veces más' : 'Aún no sé su valor: sale al venderla o si Spansh la conoce'}">${x.value ? fmtCr(x.value) : '¿?'}</span></div>`).join('') || '<span class="soft" style="font-size:13px">Ninguna muestra pendiente de vender.</span>';
   const ls = X.lastSale;
-  const mid = `<section class="pn card" style="min-height:0;overflow:hidden">
+  const mid = `
     <span class="ti" style="font-size:16px">Datos sin vender</span>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${stat('Cartografía', fmtCr(U.carto.value), U.carto.value ? 'cyan' : '')}${stat('Exobiología', U.bio.list.length ? fmtCr(U.bio.value) + (U.bio.unknown ? ' +¿?' : '') : '—', U.bio.value ? 'cyan' : '')}</div>
     <span class="soft" style="font-size:12px">${U.since ? `Desde el ${fmtWhen(U.since)} UTC` : 'Sin datos pendientes'}${ls ? ` · última venta: ${ls.kind === 'bio' ? 'exobiología' : 'cartografía'}${ls.total != null ? ` por ${fmtCr(ls.total)}` : ''} (${fmtWhen(ls.at)})` : ''}</span>
@@ -79,17 +80,19 @@ function screenExploracion(s, v) {
     <div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">Exobiología · ${nf(U.bio.list.length)} muestras</span>${pager2('xbio', ui.xBioPage, bpages)}</div>
     <div style="display:flex;flex-direction:column;gap:4px">${bioRows}</div>
     <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">Estimación con tus diarios de los últimos 45 días. Si mueres, se pierde todo lo que no hayas vendido.</span>
-  </section>`;
-  return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 400px 420px;gap:12px;min-height:0;height:100%">${left}${mid}${neutronCard(s, v)}</div>`;
+  `;
+  return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;min-height:0;flex:1"><div style="display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0">${left}</div><div style="display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0">${mid}</div></div>`;
 }
 
-function neutronCard(s, v) {
+function neutronCard(s, v) { return `<section class="pn card" style="min-height:0;overflow:hidden">${neutronBody(s, v)}</section>`; }
+/** Contenido de la tarjeta de rutas de Spansh (Navegación › Rutas de Spansh). */
+function neutronBody(s, v) {
   const N = v.neutron;
   const busy = ui.nr && ui.nr.busy;
   const msg = ui.nr && ui.nr.error ? `<span class="eb red">${esc(ui.nr.error)}</span>` : busy ? '<span class="eb cyan">Calculando la ruta en Spansh…</span>' : !(ui.nrDest || '').trim() ? '<span class="eb dim">Escribe el sistema de destino para calcular la ruta.</span>' : '';
   if (!N) {
     const sug = (ui.nrSug || []).slice(0, 5).map((r) => `<button type="button" class="pick" data-nrpick="${esc(r.name)}"><span>${esc(r.name)}</span></button>`).join('');
-    return `<section class="pn card" style="min-height:0;overflow:hidden">
+    return `
       <span class="ti" style="font-size:16px">Ruta de neutrones</span>
       <span class="soft" style="font-size:13px;line-height:1.35">Calcula con el Neutron Plotter de Spansh una ruta que pasa por estrellas de neutrones: al cruzar su chorro, el FSD se sobrecarga y salta cuatro veces más lejos.</span>
       <input id="nr-dest" class="search" type="text" spellcheck="false" autocomplete="off" placeholder="Sistema de destino…" value="${esc(ui.nrDest || '')}">
@@ -97,28 +100,32 @@ function neutronCard(s, v) {
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${statName('Desde', clean(s.location.system) || '—', 16)}${stat('Alcance de salto', s.ship.maxJumpRange ? `${nf(s.ship.maxJumpRange, 2)} al` : '—')}</div>
       <button type="button" class="act" data-nrplot="1" ${busy || !(ui.nrDest || '').trim() ? 'disabled' : ''} style="height:56px">${busy ? 'Calculando…' : 'Calcular ruta'}</button>
       ${msg}
+      <button type="button" class="tab" data-routeimport="1" style="height:46px" title="Archivo CSV o JSON exportado de Spansh (Neutron Plotter, Exact Plotter…) u otros programas">Importar ruta de Spansh…</button>
       <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">Usa el alcance de tu nave actual y una eficiencia del 60 %. La ruta se guarda hasta que la borres.</span>
-    </section>`;
+    `;
   }
   const rest = N.jumps.slice(N.at + 1);
+  const pdis = !!(ui.plot && ui.plot.running) || !plotReady();
+  const ptip = plotReady() ? '' : 'Tienes que asignar en el juego las teclas para trazar ruta: mira Teclas pendientes en Ajustes';
+  const plotBtn = (name, label) => `<button type="button" class="tab small" data-impplot="${esc(name)}" ${pdis ? 'disabled' : ''} title="${esc(ptip || `Trazar ruta a ${name}`)}">${label}</button>`;
   const nPer = fitN('xnr', 6); const pages = Math.max(1, Math.ceil(Math.max(0, rest.length - 1) / nPer)); ui.xNrPage = Math.min(ui.xNrPage || 0, pages - 1);
-  const up = rest.slice(1).slice(ui.xNrPage * nPer, ui.xNrPage * nPer + nPer).map((j) => `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 10px"><span class="va nowrap" style="font-size:14px">${esc(j.system)}</span><span style="display:flex;gap:6px;align-items:center">${j.neutron ? '<span class="eb cyan" style="font-size:9px">Neutrones</span>' : ''}<span class="num soft" style="font-size:13px">${nf(j.jumps)} saltos</span></span></div>`).join('');
+  const up = rest.slice(1).slice(ui.xNrPage * nPer, ui.xNrPage * nPer + nPer).map((j) => `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 10px"><span class="va nowrap" style="font-size:14px">${esc(j.system)}</span><span style="display:flex;gap:6px;align-items:center">${j.neutron ? '<span class="eb cyan" style="font-size:9px">Neutrones</span>' : ''}<span class="num soft" style="font-size:13px">${nf(j.jumps)} saltos</span>${plotBtn(j.system, 'Trazar aquí')}</span></div>`).join('');
   const nx = N.next;
   const next = N.arrived ? '<div class="in" style="padding:14px;display:flex;flex-direction:column;gap:4px"><span class="eb cyan">Has llegado</span><span class="va" style="font-size:20px">' + esc(N.to) + '</span></div>'
     : nx ? `<div class="in" style="padding:12px 14px;display:flex;flex-direction:column;gap:6px;border-color:var(--amber)">
         <span class="eb amber">${N.here ? 'Siguiente punto' : 'Vas hacia'}</span>
-        <span style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="va nowrap" style="font-size:22px">${esc(nx.system)}</span><button type="button" class="nav-btn" style="width:110px" data-copy="1" data-name="${esc(nx.system)}">Copiar</button></span>
+        <span style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="va nowrap" style="font-size:22px">${esc(nx.system)}</span><span style="display:flex;gap:6px"><button type="button" class="nav-btn" style="width:90px" data-copy="1" data-name="${esc(nx.system)}">Copiar</button>${plotBtn(nx.system, 'Trazar aquí')}</span></span>
         <span style="display:flex;gap:6px">${nx.neutron ? '<span class="eb cyan">Estrella de neutrones</span>' : '<span class="eb dim">Sin neutrones</span>'}<span class="eb dim">${nf(nx.jumps)} saltos</span>${nx.dist != null ? `<span class="eb dim">${nf(nx.dist)} al</span>` : ''}</span>
       </div>` : '';
-  return `<section class="pn card" style="min-height:0;overflow:hidden">
+  return `
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="ti nowrap" style="font-size:16px">Ruta a ${esc(N.to)}</span><span class="eb dim">${nf(N.range, 2)} al</span></div>
     ${meter('Recorrido', `${nf(N.done * 100)} %`, N.done, 'on')}
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Saltos que quedan', nf(N.jumpsLeft))}${stat('Quedan', N.left != null ? `${nf(N.left)} al` : '—')}${stat('Punto', `${nf(N.at + 1)} / ${nf(N.jumps.length)}`)}</div>
+    <button type="button" class="act" data-impplot="${esc(N.to)}" ${pdis || N.arrived ? 'disabled' : ''} style="height:44px" title="${esc(ptip)}">${N.arrived ? 'Has llegado' : `Trazar ruta hasta el destino final · ${esc(N.to)}`}</button>
     ${next}
     ${up ? `<div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">Después</span>${pager2('xnr', ui.xNrPage, pages)}</div><div style="display:flex;flex-direction:column;gap:4px">${up}</div>` : ''}
-    ${msg}
-    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:auto"><button type="button" class="tab" data-nrreplot="1" ${busy ? 'disabled' : ''}>Recalcular</button><button type="button" class="tab" data-nrclear="1">Borrar ruta</button></div>
-  </section>`;
+    ${ui.nr && (ui.nr.error || ui.nr.busy) ? msg : ''}${plotLine()}
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:auto"><button type="button" class="tab" data-nrreplot="1" ${busy ? 'disabled' : ''}>Recalcular</button><button type="button" class="tab" data-routeimport="1" title="Archivo CSV o JSON exportado de Spansh u otros programas">Importar otra ruta…</button><button type="button" class="tab" data-nrclear="1">Borrar ruta</button></div>`;
 }
 async function neutronPlot(to) {
   if (!to || (ui.nr && ui.nr.busy)) return;

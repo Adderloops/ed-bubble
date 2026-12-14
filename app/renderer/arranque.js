@@ -259,7 +259,7 @@ document.addEventListener('pointerdown', (ev) => {
     if (d.trroute) { tradeRoutePlot(); return; }
     if (d.trrouteclear) { window.edbubble.tradeRouteClear(); ui.trRoute = null; return; }
   }
-  const xBtn = ev.target.closest('[data-xtab], [data-nrplot], [data-nrpick], [data-nrreplot], [data-nrclear]');
+  const xBtn = ev.target.closest('[data-xtab], [data-nrplot], [data-nrpick], [data-nrreplot], [data-nrclear], [data-exocopy], [data-exoretry], [data-exoplan], [data-exoplanclear], [data-routeimport], [data-impplot]');
   if (xBtn && !xBtn.disabled) {
     ev.preventDefault(); const d = xBtn.dataset;
     if (d.xtab) { ui.xTab = d.xtab; ui.xBodyPage = 0; render(); return; }
@@ -267,9 +267,15 @@ document.addEventListener('pointerdown', (ev) => {
     if (d.nrplot) { neutronPlot((ui.nrDest || '').trim()); return; }
     if (d.nrreplot) { const N = ui.snap && ui.snap.view.neutron; if (N) neutronPlot(N.to); return; }
     if (d.nrclear) { window.edbubble.neutronClear(); ui.nr = null; return; }
+    if (d.impplot) { window.edbubble.plot(d.impplot, 0); return; }
+    if (d.exoretry) { ui.exoSys = null; render(); return; }
+    if (d.exocopy) { exoCopy(...d.exocopy.split(':').map(Number)); return; }
+    if (d.exoplan) { exoPlanSet(...d.exoplan.split(':').map(Number)); return; }
+    if (d.exoplanclear) { window.edbubble.exoPlan(null); return; }
+    if (d.routeimport) { window.edbubble.routeImport().then((r) => { if (r && r.canceled) return; ui.nr = r && r.ok ? null : { error: (r && r.error) || 'No se pudo importar' }; if (r && r.ok) ui.navTab = 'spansh'; render(); }); return; }
   }
   const minPgBtn = ev.target.closest('button[data-mpager]');
-  if (minPgBtn && !minPgBtn.disabled) { ev.preventDefault(); const k = { sites: 'sitesPage', prosp: 'prospPage', lock: 'lockPage', mod: 'modPage', eng: 'engPage', plan: 'planPage', eqship: 'eqShipPage', eqgrp: 'eqGrpPage', engexp: 'engExpPage', xbody: 'xBodyPage', xcarto: 'xCartoPage', xbio: 'xBioPage', xnr: 'xNrPage', exobody: 'exoBodyPage', exoknown: 'exoKnownPage', exosys: 'exoSysPage', trade: 'trPage', trwhere: 'trWherePage', trroute: 'trRoutePage', trbuy: 'trBuyPage', ppmine: 'ppMinePage', cmdrfleet: 'cmdrFleetPage', fclog: 'fcLogPage', links: 'linkPage', keys: 'keysPage', watch: 'watchPage', watchlog: 'watchLogPage', bgssys: 'bgsPage', bgsfac: 'bgsFacPage', live: 'livePage', fcfol: 'fcFolPage', fcbar: 'fcBarPage', exonear: 'exoNearPage' }[minPgBtn.dataset.mpager];
+  if (minPgBtn && !minPgBtn.disabled) { ev.preventDefault(); const k = { sites: 'sitesPage', prosp: 'prospPage', lock: 'lockPage', mod: 'modPage', eng: 'engPage', plan: 'planPage', eqship: 'eqShipPage', eqgrp: 'eqGrpPage', engexp: 'engExpPage', xbody: 'xBodyPage', xcarto: 'xCartoPage', xbio: 'xBioPage', xnr: 'xNrPage', xexo: 'xExoPage', exobody: 'exoBodyPage', exoknown: 'exoKnownPage', exosys: 'exoSysPage', trade: 'trPage', trwhere: 'trWherePage', trroute: 'trRoutePage', trbuy: 'trBuyPage', ppmine: 'ppMinePage', cmdrfleet: 'cmdrFleetPage', fclog: 'fcLogPage', links: 'linkPage', keys: 'keysPage', watch: 'watchPage', watchlog: 'watchLogPage', bgssys: 'bgsPage', bgsfac: 'bgsFacPage', live: 'livePage', fcfol: 'fcFolPage', fcbar: 'fcBarPage', exonear: 'exoNearPage' }[minPgBtn.dataset.mpager];
     if (!k && /^eq(core|hard|opt)$/.test(minPgBtn.dataset.mpager)) { const kk = minPgBtn.dataset.mpager.slice(2); ui.eqPages[kk] = Math.max(0, (ui.eqPages[kk] || 0) + Number(minPgBtn.dataset.d)); render(); return; } ui[k] = Math.max(0, ui[k] + Number(minPgBtn.dataset.d)); render(); return; }
   const rigBtn = ev.target.closest('button[data-rig]');
   if (rigBtn && !rigBtn.disabled) {
@@ -282,6 +288,8 @@ document.addEventListener('pointerdown', (ev) => {
   if (mz) { ev.preventDefault(); const z = Number(mz.dataset.minezone); ui.mineZone = !z || ui.mineZone === z ? null : z; ui.sitesPage = 0; render(); return; }
   const skullBtn = ev.target.closest('button[data-skull]');
   if (skullBtn) { ev.preventDefault(); skullAction(skullBtn.dataset.skull); return; }
+  const spotc = ev.target.closest('button[data-spotcopy]');
+  if (spotc) { ev.preventDefault(); const t = spotc.dataset.spotcopy.replace(',', ', '); window.edbubble.copy(t); ui.exoMsg = { text: `Copiado: ${t}`, at: Date.now() }; render(); return; }
   const spot = ev.target.closest('button[data-spot]');
   if (spot) { ev.preventDefault(); ui.coordText = spot.dataset.spot.replace(',', ', '); coordAction('set'); return; }
   const npk = ev.target.closest('[data-navpick]');

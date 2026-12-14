@@ -6,7 +6,8 @@ const path = require('path');
 const commodities = require('../../core/commodities');
 const fs = require('fs');
 const spansh = require('../../core/spansh');
-const { app } = require('electron');
+const { app, dialog } = require('electron');
+const { parseRoute } = require('../../core/routeimport');
 const shipdata = require('../../core/data/shipdata.json');
 
 function register(ctx) {
@@ -25,6 +26,37 @@ function register(ctx) {
       ctx.engine.setNeutronRoute({ ...r, at: new Date().toISOString(), reached: 0 });
       return { ok: true };
     } catch (e) { logLine(`[spansh] ruta de neutrones: ${e.message}`); return { ok: false, error: /400|422/.test(e.message) ? 'Spansh no conoce ese sistema' : e.message }; }
+  });
+  // Importar una ruta exportada por otro programa (Spansh, SrvSurvey, OD Explorer…) en CSV o JSON
+  handle('ed:route-import', async () => {
+    const r = await dialog.showOpenDialog(ctx.win, { title: 'Elige el archivo de la ruta', defaultPath: app.getPath('downloads'), filters: [{ name: 'Rutas (CSV, JSON)', extensions: ['csv', 'json', 'txt'] }], properties: ['openFile'] });
+    if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+    let text;
+    try { if (fs.statSync(r.filePaths[0]).size > 20 * 1024 * 1024) return { ok: false, error: 'El archivo es demasiado grande' }; text = fs.readFileSync(r.filePaths[0], 'utf8'); } catch (e) { return { ok: false, error: `No he podido leer el archivo: ${e.message}` }; }
+    const p = parseRoute(text, path.basename(r.filePaths[0]));
+    if (!p.ok) return p;
+    ctx.engine.setNeutronRoute({ ...p.route, at: new Date().toISOString(), reached: 0 });
+    return { ok: true, format: p.format, count: p.route.jumps.length, to: p.route.to };
+  });
+  // Exobiología del sistema (Spansh): cuerpos con vida, especies y ubicaciones conocidas; y destino preparado
+  handle('ed:exo-system', async (_e, name) => {
+    const st = (ctx.last || ctx.engine.snapshot()).state;
+    const q = String(name || '').trim().slice(0, 120);
+    try {
+      let addr = st.location.systemAddress; let sysName = st.location.system;
+      if (q && q.toLowerCase() !== String(sysName || '').toLowerCase()) { const sy = await spansh.system(q); if (!sy || sy.id64 == null) return { ok: false, error: 'Spansh no conoce ese sistema' }; addr = sy.id64; sysName = sy.name; }
+      if (addr == null) return { ok: false, error: 'Aún no sé en qué sistema estás' };
+      const d = await spansh.dump(addr);
+      if (!d) return { ok: false, error: 'Spansh no tiene datos de ese sistema' };
+      return { ok: true, system: d.name || sysName, bodies: require('../../core/exosys').fromDump(d) };
+    } catch (e) { logLine(`[spansh] exobiología del sistema: ${e.message}`); return { ok: false, error: e.message }; }
+  });
+  handle('ed:exo-plan', (_e, p) => {
+    if (!p) { ctx.engine.setExoPlan(null); return { ok: true }; }
+    const lat = Number(p.lat); const lon = Number(p.lon);
+    if (!p.body || !Number.isFinite(lat) || !Number.isFinite(lon)) return { ok: false, error: 'Ubicación no válida' };
+    ctx.engine.setExoPlan({ system: String(p.system || '').slice(0, 120), body: String(p.body).slice(0, 120), species: String(p.species || '').slice(0, 80), lat, lon, at: new Date().toISOString() });
+    return { ok: true };
   });
   handle('ed:neutron-clear', () => { ctx.engine.setNeutronRoute(null); return true; });
   // Comercio: dónde vender (Spansh) y ruta de comercio (planificador de Spansh)
