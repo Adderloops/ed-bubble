@@ -3,6 +3,7 @@
   "version": "0.1.0-alpha",
   "description": "ED BUBBLE - companion app for Elite Dangerous: live game data and generated images.",
   "scripts": {
+    "start": "npm --prefix app start",
     "test": "node app/test/run-tests.js && node app/test/smoke-ui.js"
   },
   "author": "Adder",
