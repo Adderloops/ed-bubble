@@ -47,7 +47,7 @@ function rigMap(g, gh) {
     return `<circle cx="${x}" cy="${y}" r="${minM * k}" fill="none" stroke="var(--amber, #ffc857)" stroke-width="2" stroke-dasharray="7 6"/><rect x="${x - 5}" y="${y - 5}" width="10" height="10" fill="none" stroke="var(--amber, #ffc857)"/>`;
   }).join('');
   const toNext = gh[0] && gh[0].dist <= range ? `<line x1="${c}" y1="${c}" x2="${c + Math.sin((gh[0].rel * Math.PI) / 180) * gh[0].dist * k}" y2="${c - Math.cos((gh[0].rel * Math.PI) / 180) * gh[0].dist * k}" stroke="var(--amber, #ffc857)" stroke-dasharray="4 4"/>` : '';
-  return `<svg viewBox="0 0 ${S} ${S}" style="width:100%;max-width:420px;aspect-ratio:1;align-self:center;background:#0b1626;border:1px solid var(--line, #1f3350);border-radius:6px">
+  return `<svg viewBox="0 0 ${S} ${S}" style="width:100%;max-width:420px;aspect-ratio:1;align-self:center;background:rgba(4,14,26,.75);border:1px solid var(--line, #1f3350);border-radius:6px">
     ${grid}${ghosts}${items}${toNext}
     <polygon points="${c},${c - 12} ${c - 9},${c + 9} ${c},${c + 4} ${c + 9},${c + 9}" fill="var(--amber, #ffc857)" stroke="#000"/>
     <text x="8" y="16" fill="var(--soft, #8aa)" font-size="12" font-family="inherit">${g.northUp ? 'Norte arriba' : 'Arriba = hacia donde miras'}</text>
