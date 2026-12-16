@@ -2855,6 +2855,33 @@ test('taladros recogidos por el plugin: «quitar último», «×» y «borrar to
   assert.strictEqual(rigs.visibleKnown(rigs.apply(rigs.fresh('B 3'), 'delk:0', null, {}, 1, known).st, known).length, 1, '× quita solo ese');
 });
 
+test('taladro que marcas y luego recoges: el plugin lo registra en el mismo sitio y no sale duplicado', () => {
+  const rigs = require('../../core/rigs');
+  const m = 1 / 30316; const R = 1737000;
+  const pos = { lat: 100 * m, lon: 0, radius: R };
+  const st = rigs.apply(rigs.fresh('B 4'), 'add', pos, {}, 1, []).st;
+  const known = [{ lat: 103 * m, lon: 0 }, { lat: 300 * m, lon: 0 }];
+  assert.strictEqual(rigs.visibleKnown(st, known, R).length, 1, 'el de 3 m del marcado es el mismo');
+  assert.strictEqual(rigs.visibleKnown(st, known).length, 2, 'sin radio no se compara');
+});
+
+test('recogidos del plugin: no se dibujan, pero se guardan para cargar los sitios anteriores (sin repetir ni volver tras olvidar)', () => {
+  const rigs = require('../../core/rigs');
+  const m = 1 / 30316; const R = 1737000;
+  const seen = [{ lat: 10 * m, lon: 0 }, { lat: 12 * m, lon: 0 }, { lat: 200 * m, lon: 0 }];
+  let st = rigs.fresh('B 5');
+  let h = rigs.mergeSeen(st, {}, seen, R, 5);
+  assert.strictEqual(h['B 5'].rigs.length, 2, 'dos a menos de 35 m son uno');
+  assert.strictEqual(rigs.mergeSeen(st, h, seen, R, 6), h, 'sin novedades no cambia');
+  const pos = { lat: 10 * m, lon: 0, radius: R };
+  st = rigs.apply(st, 'add', pos, h, 7).st;
+  assert.strictEqual(rigs.visibleKnown(st, [], R).length, 0);
+  const f = rigs.apply(rigs.fresh('B 5'), 'forget', pos, h, 8);
+  assert.strictEqual(f.hist['B 5'], undefined);
+  f.st.hidden = seen.map(rigs.keyOf);
+  assert.strictEqual(rigs.mergeSeen(f.st, f.hist, seen, R, 9)['B 5'], undefined, 'olvidados no vuelven');
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }

@@ -44,6 +44,8 @@ function register(ctx) {
     if (pos && ctx.rigs.body !== pos.body) ctx.rigs = ctx.rigsCore.fresh(pos.body);
     const r = ctx.rigsCore.apply(ctx.rigs, String(op), pos, ctx.getRigHist(), Date.now(), ctx.knownRigs(pos));
     ctx.rigs = r.st; ctx.setRigHist(r.hist);
+    if (String(op) === 'forget') ctx.rigs.hidden = [...ctx.rigs.hidden, ...ctx.seenRigs(pos).map(ctx.rigsCore.keyOf)]; // olvidado: que no vuelvan a entrar solos
+    else if (pos) ctx.saveSeen(pos);
     if (ctx.last) { ctx.last.view.mine = mineView(ctx.last); broadcast('ed:update', ctx.last); }
     return ctx.rigs.list.length;
   });

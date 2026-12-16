@@ -15,7 +15,9 @@ const DAY = 86400000;
 const fresh = (body) => ({ body: body || null, list: [], ghosts: [], hidden: [] });
 const keyOf = (r) => `${Number(r.lat).toFixed(6)},${Number(r.lon).toFixed(6)}`;
 /** Taladros que el plugin ya conoce (recogidos) y que no has quitado de la pantalla. */
-const visibleKnown = (st, known) => (known || []).filter((r) => !(st.hidden || []).includes(keyOf(r)));
+const visibleKnown = (st, known, radius) => (known || []).filter((r) => !(st.hidden || []).includes(keyOf(r))
+  // el que ya marcaste tú en ese mismo sitio no se cuenta dos veces cuando el plugin lo registra al recolectar
+  && !(radius && st.list.some((m) => geo.distance(m.lat, m.lon, r.lat, r.lon, radius) <= HIT_M)));
 
 function saveOf(st, hist, now) {
   const pts = [...st.list, ...st.ghosts].map((r) => ({ lat: r.lat, lon: r.lon }));
@@ -27,7 +29,7 @@ function saveOf(st, hist, now) {
 function apply(st, op, pos, hist, now, known) {
   hist = hist || {};
   st = { ...st, list: [...st.list], ghosts: [...st.ghosts], hidden: [...(st.hidden || [])] };
-  const vis = visibleKnown(st, known);
+  const vis = visibleKnown(st, known, pos && pos.radius);
   if (op === 'add' && pos) {
     st.list.push({ lat: pos.lat, lon: pos.lon, t: now });
     if (st.list.length > MAX_RIGS) st.list.shift();
@@ -63,4 +65,19 @@ function savedInfo(hist, body, now) {
   return { at: h.at, count: h.rigs.length, days, ready: days >= 21, late: days > 28 };
 }
 
-module.exports = { fresh, apply, savedInfo, visibleKnown, keyOf, HIT_M, MAX_RIGS };
+/** Suma al historial del cuerpo los taladros que el plugin ha visto recoger (no se dibujan; sirven para «cargar sitios anteriores»).
+ *  Devuelve el mismo objeto si no hay nada nuevo. Los que olvidaste (st.hidden) no vuelven. */
+function mergeSeen(st, hist, seen, radius, now) {
+  hist = hist || {};
+  if (!st.body || !radius) return hist;
+  const h = hist[st.body];
+  const have = h ? h.rigs : [];
+  const add = (seen || []).filter((r) => !(st.hidden || []).includes(keyOf(r)));
+  if (!add.length) return hist;
+  const out = [...have];
+  for (const r of add) if (!out.some((g) => geo.distance(g.lat, g.lon, r.lat, r.lon, radius) <= HIT_M)) out.push({ lat: r.lat, lon: r.lon });
+  if (out.length === have.length) return hist;
+  return { ...hist, [st.body]: { at: now, rigs: out.slice(-MAX_RIGS) } };
+}
+
+module.exports = { fresh, apply, savedInfo, mergeSeen, visibleKnown, keyOf, HIT_M, MAX_RIGS };
