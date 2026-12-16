@@ -54,24 +54,65 @@ function rigMap(g, gh) {
     <text x="${S - 8}" y="${S - 8}" text-anchor="end" fill="var(--soft, #8aa)" font-size="12" font-family="inherit">círculo = ${minM} m</text></svg>`;
 }
 
-/** Radar de sitios de la flota (como el minimapa de Skull Mining): tú en el centro, arriba = hacia donde miras. */
+/** Paleta de minerales del radar (la misma del overlay de Skull Mining). */
+const MINE_COLORS = ['#4fd1ff', '#b28dff', '#45d483', '#ff9de2', '#7cf0e0', '#9fb8ff', '#c7f08a', '#f0a3ff'];
+const mineColor = (x) => (x.depleted ? '#8c8c8c' : x.notWorth ? '#ff5d5d' : MINE_COLORS[[...String(x.mineral || x.type || '')].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 8]);
+const ACCENT = '#ff4d6d';
+
+/**
+ * Radar de sitios de la flota (como el minimapa de Skull Mining): tú en el centro, arriba = hacia donde miras.
+ * big = versión grande con anillos, marcas de rumbo, etiquetas y barrido animado; si no, la pequeña del modo Rhino.
+ */
 function siteRadar(list, sel, pos, big) {
-  const S = 300, c = S / 2, R = 138;
+  const S = 500, c = 250, R = 208;
   const withD = list.filter((x) => x.dist != null);
   const near = big ? withD.filter((x) => x.dist <= 5000).slice(0, 30) : withD.slice(0, 6);
   const range = Math.max(big ? 400 : 120, Math.min(5000, Math.ceil(Math.max(...near.map((x) => x.dist), sel && sel.dist || 0) * 1.1 / 50) * 50));
-  const pt = (x) => { const a = ((x.rel != null ? x.rel : x.bearing) * Math.PI) / 180, k = Math.min(x.dist / range, 1) * (R - 8); return [c + Math.sin(a) * k, c - Math.cos(a) * k, x.dist > range]; };
-  const col = (x) => (x.depleted ? '#8c8c8c' : x.notWorth ? '#ff5d5d' : ['#4fd1ff', '#b28dff', '#45d483', '#ff9de2', '#7cf0e0', '#9fb8ff', '#c7f08a', '#f0a3ff'][[...String(x.mineral || x.type || '')].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 8]);
-  let dots = '';
+  const ang = (x) => (((x.rel != null ? x.rel : x.bearing) * Math.PI) / 180);
+  const pt = (x) => { const a = ang(x), k = Math.min(x.dist / range, 1) * (R - 12); return [c + Math.sin(a) * k, c - Math.cos(a) * k, x.dist > range]; };
+  let g = '';
+  for (let i = 1; i <= 4; i++) g += `<circle cx="${c}" cy="${c}" r="${(R * i) / 4}" fill="none" stroke="var(--cyan)" stroke-opacity="${i === 4 ? 0 : 0.35}" stroke-dasharray="3 6"/>${big || i === 2 ? `<text x="${c + 4}" y="${c - (R * i) / 4 - 4}" fill="var(--nv-hi, var(--soft))" font-size="${big ? 11 : 18}" font-family="inherit">${fmtDist((range * i) / 4)}</text>` : ''}`;
+  for (let a = 0; a < 360; a += 10) {
+    const l = a % 30 ? 6 : 12, sx = Math.sin((a * Math.PI) / 180), cy = Math.cos((a * Math.PI) / 180);
+    g += `<line x1="${c + sx * R}" y1="${c - cy * R}" x2="${c + sx * (R - l)}" y2="${c - cy * (R - l)}" stroke="var(--cyan)" stroke-opacity=".7"/>`;
+  }
+  g += `<line x1="${c}" y1="${c - R}" x2="${c}" y2="${c + R}" stroke="var(--cyan)" stroke-opacity=".25"/><line x1="${c - R}" y1="${c}" x2="${c + R}" y2="${c}" stroke="var(--cyan)" stroke-opacity=".25"/>`;
+  if (big) g += `<g class="rd-sweep"><path d="M${c} ${c} L${c + Math.sin(-1.05) * R} ${c - Math.cos(-1.05) * R} A${R} ${R} 0 0 1 ${c + Math.sin(-0.35) * R} ${c - Math.cos(-0.35) * R} Z" fill="url(#rdsw)"/><line x1="${c}" y1="${c}" x2="${c + Math.sin(-0.35) * R}" y2="${c - Math.cos(-0.35) * R}" stroke="var(--nv-hi, var(--cyan))" stroke-width="2"/></g>`;
+  let dots = '', labels = '', n = 0;
   [...withD].reverse().forEach((x) => {
-    const [px, py, out] = pt(x), cl = col(x), isSel = sel && x.lat === sel.lat && x.lon === sel.lon;
-    if (isSel) dots += `<line x1="${c}" y1="${c}" x2="${px}" y2="${py}" stroke="#ffd23f" stroke-width="2" stroke-dasharray="6 3"/><circle cx="${px}" cy="${py}" r="11" fill="none" stroke="#ffd23f" stroke-width="2"/>`;
-    dots += `<circle cx="${px}" cy="${py}" r="${out ? 4 : 6}" fill="${out ? 'none' : cl}" stroke="${cl}" stroke-width="2"/>`;
-    if (!out || isSel) dots += `<text x="${px + 13}" y="${py + 4}" fill="${cl}" font-size="12" font-family="inherit">${esc(x.mineral || x.type || '?')}${x.zone != null ? ` z${x.zone}` : ''}</text>`;
+    const [px, py, out] = pt(x), cl = mineColor(x), isSel = sel && x.lat === sel.lat && x.lon === sel.lon;
+    if (isSel) dots += `<line x1="${c}" y1="${c}" x2="${px}" y2="${py}" stroke="${ACCENT}" stroke-width="2" stroke-dasharray="5 4"/>`;
+    if (out) { dots += `<circle cx="${px}" cy="${py}" r="4" fill="none" stroke="${cl}" stroke-width="2"/>`; return; }
+    dots += big ? `<circle class="rd-ping" cx="${px}" cy="${py}" r="10" fill="none" stroke="${cl}" style="animation-delay:${(n % 7) / 4}s"/><circle cx="${px}" cy="${py}" r="${isSel ? 20 : 15}" fill="${cl}" fill-opacity=".18"/><circle cx="${px}" cy="${py}" r="${isSel ? 9 : 7}" fill="none" stroke="${isSel ? ACCENT : cl}" stroke-width="2"/><circle cx="${px}" cy="${py}" r="3.5" fill="#fff"/>`
+      : `<circle cx="${px}" cy="${py}" r="6" fill="${cl}" stroke="${cl}" stroke-width="2"/>${isSel ? `<circle cx="${px}" cy="${py}" r="11" fill="none" stroke="${ACCENT}" stroke-width="2"/>` : ''}`;
+    n += 1;
+    if (!big) { labels += `<text x="${px + 13}" y="${py + 4}" fill="${cl}" font-size="21" font-family="inherit">${esc(x.mineral || x.type || '?')}${x.zone != null ? ` z${x.zone}` : ''}</text>`; return; }
+    if (isSel || n <= 6) {
+      const lx = Math.min(Math.max(px + 14, 6), S - 128), ly = Math.max(py - 36, 4), deg = Math.round(((((x.rel != null ? x.rel : x.bearing) % 360) + 360) % 360));
+      labels += `<g transform="translate(${lx},${ly})"><rect width="118" height="34" fill="var(--bg, #031322)" fill-opacity=".88" stroke="${isSel ? ACCENT : cl}" stroke-width="1.2"/><text x="8" y="14" fill="#fff" font-size="12" font-weight="700" font-family="inherit">${esc(x.mineral || x.type || '?')}${x.rigs ? ` ×${x.rigs}` : ''}</text><text x="8" y="28" fill="${isSel ? ACCENT : cl}" font-size="11" font-family="inherit">${fmtDist(x.dist)} · ${deg}°</text></g>`;
+    }
   });
-  const north = pos && pos.heading != null ? '' : '';
-  return `<svg viewBox="0 0 ${S} ${S}" style="width:100%;max-width:${big ? 500 : 330}px;aspect-ratio:1;align-self:center"><circle cx="${c}" cy="${c}" r="${R}" fill="rgba(6,20,34,.72)" stroke="var(--nv-hi, var(--amber, #ffc857))" stroke-width="2"/><circle cx="${c}" cy="${c}" r="${(R - 8) / 2}" fill="none" stroke="var(--nv-hi, var(--amber, #ffc857))" stroke-dasharray="2 6"/><text x="${c + 5}" y="${c - (R - 8) / 2 - 4}" fill="#fff" font-size="11" font-family="inherit">${fmtDist(range / 2)}</text>${dots}${north}<polygon points="${c},${c - 11} ${c - 8},${c + 8} ${c},${c + 3} ${c + 8},${c + 8}" fill="#fff" stroke="#000"/></svg>`;
+  const rose = big ? `<g fill="var(--text, #fff)" font-size="13" text-anchor="middle" font-family="inherit"><text x="${c}" y="20">0° N</text><text x="${c}" y="${S - 8}">180° S</text><text x="26" y="${c + 5}">270° O</text><text x="${S - 28}" y="${c + 5}">90° E</text></g>` : '';
+  const defs = big ? `<defs><filter id="rdgl" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><radialGradient id="rdsw" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(${c} ${c}) scale(${R})"><stop offset="0" stop-color="var(--cyan)" stop-opacity=".55"/><stop offset="1" stop-color="var(--cyan)" stop-opacity="0"/></radialGradient><radialGradient id="rdbg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="var(--pn1, #0a3a55)"/><stop offset="1" stop-color="var(--bg, #020c18)"/></radialGradient></defs>` : '';
+  return `<svg viewBox="0 0 ${S} ${S}" style="width:100%;max-width:${big ? 500 : 330}px;aspect-ratio:1;align-self:center">${defs}<circle cx="${c}" cy="${c}" r="${R + 4}" fill="${big ? 'url(#rdbg)' : 'rgba(6,20,34,.72)'}" stroke="var(--nv-hi, var(--amber, #ffc857))" stroke-width="3"${big ? ' filter="url(#rdgl)"' : ''}/>${g}${dots}${labels}${rose}<polygon points="${c},${c - 14} ${c - 10},${c + 11} ${c},${c + 5} ${c + 10},${c + 11}" fill="#fff" stroke="#000"/></svg>`;
 }
+
+/** Cuadro con esquinas cortadas (el de la brújula): hereda el color de cada skin; accent = borde coral (seleccionado). */
+const chamfBox = (inner, accent, pad) => `<div class="chamf"${accent ? ` style="background:${ACCENT};filter:drop-shadow(0 0 6px rgba(255,77,109,.55))"` : ''}><div style="padding:${pad || '8px 12px'}">${inner}</div></div>`;
+
+/** Paneles laterales del radar grande: sitio seleccionado, minerales y leyenda. */
+function radarSide(list, sel) {
+  const byMin = {};
+  list.forEach((x) => { const k = x.mineral || x.type || '?'; (byMin[k] = byMin[k] || { n: 0, x }).n += 1; });
+  const stat = (l, v, c) => `<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="soft" style="font-size:12px">${l}</span><span class="num ${c || ''}" style="font-size:15px">${v}</span></div>`;
+  const selBox = sel ? chamfBox(`<span class="eb" style="color:${ACCENT}">Sitio seleccionado</span><br><span class="va" style="font-size:17px">${esc(sel.mineral || sel.type || '?')}${sel.rigs ? ` ×${sel.rigs}` : ''}</span><br><span class="soft" style="font-size:12px">${sel.zone != null ? `Zona ${sel.zone}` : ''}</span><div style="margin-top:4px">${stat('Distancia', sel.dist != null ? fmtDist(sel.dist) : '—')}${stat('Rumbo', sel.rel != null ? `${Math.round(Math.abs(sel.rel))}° ${turnArrow(sel.rel)}` : '—')}${sel.perCollection ? stat('Producción', `${nf(sel.perCollection, 1)} t`, 'cyan') : ''}</div>`, true)
+    : chamfBox('<span class="eb">Sitio seleccionado</span><br><span class="soft" style="font-size:13px">Elige uno de la lista.</span>');
+  const mins = chamfBox(`<span class="eb">Minerales</span>${Object.entries(byMin).slice(0, 5).map(([k, v]) => `<div style="display:flex;justify-content:space-between"><span style="color:${mineColor(v.x)}">◆ ${esc(k)}</span><span class="num">${v.n}</span></div>`).join('')}`);
+  const leg = chamfBox(`<span class="eb">Leyenda</span><br><span style="font-size:12px;color:${ACCENT}">◉ objetivo elegido</span><br><span style="font-size:12px;color:#8c8c8c">◉ agotado</span><br><span style="font-size:12px;color:#ff5d5d">◉ no rentable</span>`);
+  return `<div style="display:flex;flex-direction:column;gap:8px">${selBox}${mins}${leg}</div>`;
+}
+
+const bigRadarOn = (h) => /rd-sweep/.test(h || '');
 
 function mineSurface(s, v) {
   const k = ui.skull || {};
@@ -170,21 +211,22 @@ function mineSurface(s, v) {
     const list = ui.mineZone != null ? mv.sites.filter((x) => x.zone === ui.mineZone) : mv.sites;
     const key = (x) => `${x.lat},${x.lon}`;
     const sel = list.find((x) => key(x) === ui.mineSite) || null;
-    if (list.some((x) => x.dist != null)) radar = siteRadar(list, sel, pos, !(s.status.flags && s.status.flags.isInSRV));
+    const bigRadar = !(s.status.flags && s.status.flags.isInSRV);
+    if (list.some((x) => x.dist != null)) radar = bigRadar ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;align-items:start">${siteRadar(list, sel, pos, true)}${radarSide(list, sel)}</div>` : siteRadar(list, sel, pos, false);
     if (sel && sel.dist != null) pickedInfo = `<div class="in" style="padding:8px 12px;border-color:#ffd23f"><span class="eb" style="color:#ffd23f">→ ${esc(sel.mineral || sel.type || '?')}${sel.zone != null ? ` · zona ${sel.zone}` : ''}</span><br><span class="va">${fmtDist(sel.dist)}</span> <span class="soft" style="font-size:14px">· ${turnText(sel.rel)} ${turnArrow(sel.rel)}</span></div>`;
     const _pg_sites = fitN('sites', SKULL_PAGE); const pages = Math.max(1, Math.ceil(list.length / _pg_sites));
     ui.sitesPage = Math.min(ui.sitesPage, pages - 1);
     sitesBody = list.length ? list.slice(ui.sitesPage * _pg_sites, (ui.sitesPage + 1) * _pg_sites).map((x) => `
-      <div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 12px;${x.usable ? '' : 'opacity:.55'}${sel && key(x) === key(sel) ? ';border-color:#ffd23f' : ''}">
+      <div class="chamf" style="${sel && key(x) === key(sel) ? `background:${ACCENT};filter:drop-shadow(0 0 6px rgba(255,77,109,.55))` : ''}${x.usable ? '' : ';opacity:.55'}"><div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 14px">
         <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:16px">${sel && key(x) === key(sel) ? '★ ' : ''}${esc(x.mineral || x.type || '?')}${x.rigs ? ` ×${x.rigs}` : ''}</span><span class="eb dim nowrap" style="font-size:10px">${x.depleted ? 'Agotado' : x.notWorth ? 'No rentable' : x.zone != null ? `Zona ${x.zone}` : ''}${x.dist != null ? ` · ${turnText(x.rel)}` : ''}</span></span>
         <span class="num" style="font-size:16px">${x.dist != null ? `${fmtDist(x.dist)} ${turnArrow(x.rel)}` : '—'}</span>
         <button type="button" class="tab small ${sel && key(x) === key(sel) ? 'on' : ''}" data-minesite="${x.lat},${x.lon}" title="Elegir este sitio: el radar lo marca y la brújula de la nave apunta a él">${sel && key(x) === key(sel) ? 'Objetivo' : 'Elegir'}</button>
-      </div>`).join('') + `<span style="display:flex;justify-content:flex-end">${pager2('sites', ui.sitesPage, pages)}</span>` : '<div class="empty">La flota no tiene sitios en este cuerpo todavía.</div>';
+      </div></div>`).join('') + `<span style="display:flex;justify-content:flex-end">${pager2('sites', ui.sitesPage, pages)}</span>` : '<div class="empty">La flota no tiene sitios en este cuerpo todavía.</div>';
   }
   const zoneChips = ui.mineZone != null ? '<button type="button" class="tab small" data-minezone="0">Todas las zonas</button>' : '';
   const sitesCard = `<section class="pn card" style="min-height:0;overflow:auto">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:34px"><span class="ti" style="font-size:16px">Sitios de la flota${ui.mineZone != null ? ` · zona ${ui.mineZone}` : ''}</span>${zoneChips}${web.configured ? '<button type="button" class="tab small" data-skull="web">Web Skullmining</button>' : ''}</div>
-      ${radar}${pickedInfo}
+      ${radar}${bigRadarOn(radar) ? '' : pickedInfo}
       <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${sitesBody}</div>
       ${web.configured ? '<button type="button" class="tab small" data-skull="disconnect" style="margin-top:auto;align-self:flex-start">Desconectar</button>' : ''}
     </section>`;

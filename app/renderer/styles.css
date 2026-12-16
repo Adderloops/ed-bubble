@@ -1266,3 +1266,11 @@ button.mrow.on{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset
 button.mrow.urg{border-color:var(--red);box-shadow:0 0 0 1px var(--red) inset}
 button.mrow.urg .mic{color:var(--red)}
 .mtag{display:inline-block;border:1px solid var(--cyan);color:var(--cyan);padding:0 6px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;margin-right:4px;line-height:15px}
+
+/* ---------- Minería: radar de sitios (barrido y pulsos) ---------- */
+.rd-sweep { transform-origin: 250px 250px; animation: rd-sw 5s linear infinite; }
+.rd-ping { transform-box: fill-box; transform-origin: center; animation: rd-pg 2.4s ease-out infinite; }
+@keyframes rd-sw { to { transform: rotate(360deg); } }
+@keyframes rd-pg { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rd-sweep, .rd-ping { animation: none; } }
+html.web .rd-sweep, html.web .rd-ping { animation: none; }
