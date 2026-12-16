@@ -243,17 +243,19 @@ async function skullSites(snap, force) {
   if (!due || skull.sitesBusy) return;
   if (key !== skull.sitesKey) { skull.sites = null; skull.sitesKey = key; }
   skull.sitesBusy = true;
+  let failed = false;
   try {
     const u = new URL(conf.url);
     for (const [k, v] of Object.entries({ view: 'body', system: sys, body, cmdr, key: conf.token })) u.searchParams.set(k, v);
-    const r = await net.fetch(u.toString(), { signal: AbortSignal.timeout(15000) }); // sin respuesta no se queda «ocupado» para siempre
+    const r = await net.fetch(u.toString(), { signal: AbortSignal.timeout(30000) }); // sin respuesta no se queda «ocupado» para siempre
     const txt = await r.text();
     let d = null; try { d = JSON.parse(txt); } catch (e) { /* HTML */ }
     if (!d) skull.sitesStatus = `La URL de la flota no devuelve datos (respuesta ${r.status})`;
     else if (!d.ok) skull.sitesStatus = { auth: 'Clave incorrecta', member: 'Tu CMDR no está en la lista de la flota', token: 'La URL de la flota es antigua' }[d.error] || `La web respondió ${d.error}`;
     else { skull.sites = d.sites || []; skull.sitesStatus = ''; }
-  } catch (e) { skull.sitesStatus = `Sin conexión con la web (${e.message})`; logLine(`[skull] sitios: ${e.message}`); }
-  skull.sitesAt = Date.now(); skull.sitesBusy = false;
+  } catch (e) { skull.sitesStatus = `Sin conexión con la web (${e.message})`; logLine(`[skull] sitios: ${e.message}`); failed = true; }
+  skull.sitesAt = failed ? Date.now() - (2 * 60 * 1000 - 20000) : Date.now(); // si falla, reintenta a los 20 s
+  skull.sitesBusy = false;
   sendSkull();
 }
 const clean = (x) => (x ? String(x).trim() : null);
@@ -270,18 +272,23 @@ function minePos(st) {
   if (!s.flags || !s.flags.hasLatLong || s.latitude == null || !s.planetRadius) return null;
   return { lat: s.latitude, lon: s.longitude, heading: s.heading, body: clean(s.bodyName), radius: s.planetRadius };
 }
+/** Taladros que el plugin ya conoce en el cuerpo donde estás. */
+function knownRigs(pos) {
+  const live = mining.liveView(skull.live);
+  return live && pos && live.body === pos.body ? live.rigList : [];
+}
 /** Lo que la pantalla de Minería necesita en cada actualización (posición, guía, zona, sitios). */
 function mineView(snap) {
   const pos = minePos(snap.state);
   if (pos && rigs.body !== pos.body) rigs = rigsCore.fresh(pos.body);
   const live = mining.liveView(skull.live);
-  const known = live && pos && live.body === pos.body ? live.rigList : [];
+  const known = rigsCore.visibleKnown(rigs, knownRigs(pos));
   const target = pos ? pos.body : mineBody(snap.state);
   const sameBody = target && skull.sitesKey && skull.sitesKey.endsWith(`|${target}`);
   return {
     target: mineZones(snap.state, target),
     pos: pos ? { lat: pos.lat, lon: pos.lon, body: pos.body } : null,
-    marked: rigs.list.length, known: known.length,
+    marked: rigs.list.length, known: known.length, knownList: known.length,
     guide: pos ? mining.rigGuide([...rigs.list, ...known], pos, pos.radius, settings.rigMin || 75) : null,
     ghosts: pos ? mining.ghostView(rigs.ghosts, pos, pos.radius) : [],
     saved: pos ? rigsCore.savedInfo(getRigHist(), pos.body, Date.now()) : null,
@@ -1071,7 +1078,7 @@ app.whenReady().then(() => {
     get persistSettings() { return persistSettings; }, set persistSettings(v) { persistSettings = v; },
     get plotting() { return plotting; }, set plotting(v) { plotting = v; },
     get rigs() { return rigs; }, set rigs(v) { rigs = v; },
-    getRigHist, setRigHist, rigsCore,
+    getRigHist, setRigHist, rigsCore, knownRigs,
     get settings() { return settings; }, set settings(v) { settings = v; },
     get web() { return web; }, set web(v) { web = v; },
     get webQrUrl() { return webQrUrl; }, set webQrUrl(v) { webQrUrl = v; },

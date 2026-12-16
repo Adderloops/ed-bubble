@@ -12,7 +12,10 @@ const HIT_M = 35;          // colocar un taladro a menos de esto de un sitio ant
 const MAX_RIGS = 50;
 const DAY = 86400000;
 
-const fresh = (body) => ({ body: body || null, list: [], ghosts: [] });
+const fresh = (body) => ({ body: body || null, list: [], ghosts: [], hidden: [] });
+const keyOf = (r) => `${Number(r.lat).toFixed(6)},${Number(r.lon).toFixed(6)}`;
+/** Taladros que el plugin ya conoce (recogidos) y que no has quitado de la pantalla. */
+const visibleKnown = (st, known) => (known || []).filter((r) => !(st.hidden || []).includes(keyOf(r)));
 
 function saveOf(st, hist, now) {
   const pts = [...st.list, ...st.ghosts].map((r) => ({ lat: r.lat, lon: r.lon }));
@@ -21,9 +24,10 @@ function saveOf(st, hist, now) {
 }
 
 /** Aplica una operación ('add' | 'undo' | 'clear' | 'load' | 'forget' | 'del:N') y devuelve { st, hist }. */
-function apply(st, op, pos, hist, now) {
+function apply(st, op, pos, hist, now, known) {
   hist = hist || {};
-  st = { ...st, list: [...st.list], ghosts: [...st.ghosts] };
+  st = { ...st, list: [...st.list], ghosts: [...st.ghosts], hidden: [...(st.hidden || [])] };
+  const vis = visibleKnown(st, known);
   if (op === 'add' && pos) {
     st.list.push({ lat: pos.lat, lon: pos.lon, t: now });
     if (st.list.length > MAX_RIGS) st.list.shift();
@@ -31,12 +35,17 @@ function apply(st, op, pos, hist, now) {
     st.ghosts.forEach((g, i) => { const d = geo.distance(pos.lat, pos.lon, g.lat, g.lon, pos.radius); if (d < bd) { bd = d; best = i; } });
     if (best >= 0 && bd <= HIT_M) st.ghosts.splice(best, 1);
     hist = saveOf(st, hist, now);
-  } else if (op === 'undo') { st.list.pop(); hist = saveOf(st, hist, now); }
-  else if (/^del:\d+$/.test(String(op))) {
+  } else if (op === 'undo') {
+    if (st.list.length) { st.list.pop(); hist = saveOf(st, hist, now); }
+    else if (vis.length) st.hidden.push(keyOf(vis[vis.length - 1]));
+  } else if (/^delk:\d+$/.test(String(op))) {
+    const r = vis[Number(String(op).slice(5))];
+    if (r) st.hidden.push(keyOf(r));
+  } else if (/^del:\d+$/.test(String(op))) {
     const i = Number(String(op).slice(4));
     if (i >= 0 && i < st.list.length) st.list.splice(i, 1);
     hist = saveOf(st, hist, now);
-  } else if (op === 'clear') { st.list = []; st.ghosts = []; }
+  } else if (op === 'clear') { st.list = []; st.ghosts = []; vis.forEach((r) => st.hidden.push(keyOf(r))); }
   else if (op === 'load') {
     const h = hist[st.body];
     if (h) st.ghosts = h.rigs.filter((g) => !(pos && st.list.some((r) => geo.distance(r.lat, r.lon, g.lat, g.lon, pos.radius) <= HIT_M))).map((g) => ({ lat: g.lat, lon: g.lon }));
@@ -54,4 +63,4 @@ function savedInfo(hist, body, now) {
   return { at: h.at, count: h.rigs.length, days, ready: days >= 21, late: days > 28 };
 }
 
-module.exports = { fresh, apply, savedInfo, HIT_M, MAX_RIGS };
+module.exports = { fresh, apply, savedInfo, visibleKnown, keyOf, HIT_M, MAX_RIGS };

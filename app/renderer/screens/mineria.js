@@ -177,7 +177,9 @@ function mineSurface(s, v) {
     guide = `<div style="display:flex;flex-direction:column;gap:8px;min-height:0">${rigMap(g || { rigs: [], minM: ui.prefs.rigMin || 75, northUp: false }, gh)}
       ${chamfBox(`<div style="display:flex;flex-direction:column">${info}</div>`, !!(!near && g && g.nearest && !g.ok))}</div>`;
   }
-  const rows = (mv.marked ? Array.from({ length: mv.marked }, (_, i) => chamfBox(`<div style="display:flex;align-items:center;justify-content:space-between"><span class="va" style="font-size:14px">Taladro ${i + 1}</span><span class="soft" style="font-size:12px">colocado</span><button type="button" class="pg" data-rig="del:${i}" title="Quitar este taladro y su círculo">×</button></div>`, false, '3px 12px')).join('') : '');
+  const rowOf = (n, label, op) => chamfBox(`<div style="display:flex;align-items:center;justify-content:space-between"><span class="va" style="font-size:14px">Taladro ${n}</span><span class="soft" style="font-size:12px">${label}</span><button type="button" class="pg" data-rig="${op}" title="Quitar este taladro y su círculo">×</button></div>`, false, '3px 12px');
+  const rows = Array.from({ length: mv.marked || 0 }, (_, i) => rowOf(i + 1, 'colocado', `del:${i}`)).join('')
+    + Array.from({ length: mv.known || 0 }, (_, i) => rowOf((mv.marked || 0) + i + 1, 'recogido', `delk:${i}`)).join('');
   const savedBox = pos && sv ? chamfBox(`<div style="display:flex;flex-direction:column;gap:6px"><span class="eb">Última vez en este cuerpo</span>
       <span class="soft" style="font-size:13px">${sv.count} taladro${sv.count === 1 ? '' : 's'} guardados hace ${sv.days} día${sv.days === 1 ? '' : 's'} · el yacimiento se recupera entre 21 y 28 días ${sv.ready ? '<b style="color:var(--cyan)">(ya puede estar listo)</b>' : `<b style="color:var(--amber)">(aún faltan ~${21 - sv.days} días)</b>`}</span>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="tab ${gh.length ? '' : 'on'}" data-rig="load">Cargar sitios anteriores</button><button type="button" class="tab" data-rig="forget">Olvidar</button></div></div>`) : '';
@@ -186,7 +188,7 @@ function mineSurface(s, v) {
       ${guide}
       <button type="button" class="plot-btn" data-rig="add" style="width:100%" ${pos ? '' : 'disabled'}>Taladro colocado aquí</button>
       ${rows}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="tab" data-rig="undo" ${mv.marked ? '' : 'disabled'}>Quitar último</button><button type="button" class="tab" data-rig="clear" ${mv.marked || gh.length ? '' : 'disabled'}>Borrar todos los círculos</button></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="tab" data-rig="undo" ${mv.marked || mv.known ? '' : 'disabled'}>Quitar último</button><button type="button" class="tab" data-rig="clear" ${mv.marked || mv.known || gh.length ? '' : 'disabled'}>Borrar todos los círculos</button></div>
       ${savedBox}
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
         <span class="eb dim">Distancia mínima</span>
@@ -203,7 +205,7 @@ function mineSurface(s, v) {
     sitesBody = `<div class="empty" style="flex-direction:column;gap:10px"><span style="font-size:14px">Para ver los sitios de la flota, ED BUBBLE usa la misma URL y clave que tienes en Skull Mining.</span><button type="button" class="tab" data-skull="connect">Usar la conexión de Skull Mining (EDMC)</button>${ui.skullMsg ? `<span class="red" style="font-size:13px">${esc(ui.skullMsg)}</span>` : ''}</div>`;
   } else if (!pos && !T) {
     sitesBody = '<div class="empty">Aparecen al acercarte a un planeta o al fijarlo como destino.</div>';
-  } else if (web.status) {
+  } else if (web.status && !mv.sites) {
     sitesBody = `<div class="empty" style="flex-direction:column;gap:8px"><span class="red">${esc(web.status)}</span><button type="button" class="tab small" data-skull="refresh">Reintentar</button></div>`;
   } else if (!mv.sites) {
     sitesBody = '<div class="empty">Buscando los sitios de la flota…</div>';
