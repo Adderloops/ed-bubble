@@ -165,6 +165,18 @@ function screenAjustes(s, v) {
       <span class="soft" style="font-size:14px">ED BUBBLE puede mirar en GitHub, al abrirse, si hay una versión nueva, y avisarte en la ventana.</span>
       ${setRow('autoUpdate', 'Buscar actualizaciones al iniciar', 'Comprueba en GitHub si hay una versión nueva y te avisa', p.autoUpdate !== false)}
     </section>`;
+  const SW = (ui.skull && ui.skull.web) || {};
+  const skullCard = `<section class="pn card"><span class="ti" style="font-size:16px">Skull Mining · web de la flota</span>
+      <span class="soft" style="font-size:14px">Opcional. Con la conexión a la web de tu flota, Minería muestra los sitios de la flota (radar y lista) y deja marcar un sitio nuevo desde la app. Sin ella, nada de eso aparece.</span>
+      <div class="in" style="display:flex;flex-direction:column;gap:6px;padding:10px 14px"><span class="eb ${SW.configured ? 'cyan' : 'dim'}">${SW.configured ? `Conectado${SW.host ? ' · ' + esc(SW.host) : ''}` : 'Sin configurar'}</span>${SW.status ? `<span class="red" style="font-size:13px">${esc(SW.status)}</span>` : ''}</div>
+      ${isWeb ? '<span class="soft" style="font-size:14px">Se configura desde el PC.</span>' : `
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tab" data-skull="connect">Usar la conexión de Skull Mining (EDMC)</button>${SW.configured ? '<button type="button" class="tab" data-skull="refresh">Probar ahora</button><button type="button" class="tab" data-skull="disconnect">Desconectar</button>' : ''}</div>
+      ${ui.skullMsg ? `<span class="red" style="font-size:13px">${esc(ui.skullMsg)}</span>` : ''}
+      <span class="eb dim">O escríbela a mano</span>
+      <input id="skull-url" class="search" type="text" spellcheck="false" autocomplete="off" placeholder="URL de la flota (https://…)" style="height:38px">
+      <input id="skull-token" class="search" type="password" spellcheck="false" autocomplete="off" placeholder="Clave de la flota" style="height:38px">
+      <button type="button" class="tab" data-skull="save" style="align-self:flex-start">Guardar conexión</button>`}
+    </section>`;
   const aspect = `<section class="pn card"><span class="ti" style="font-size:16px">Aspecto · fuente · botones</span>
       <span class="soft" style="font-size:14px">La fuente de los títulos y la forma de los botones solo cambian las skins Scify.</span>
       ${pickers}
@@ -180,6 +192,7 @@ function screenAjustes(s, v) {
     ...(isWeb ? [{ id: 'tablet', label: 'Esta tablet', html: tabletScreens, kw: 'pantalla completa vibrar encendida sesion pc cerrar' }]
       : [{ id: 'pantalla', label: 'Pantalla y orientación', html: screens, kw: 'monitor ventana vertical horizontal automatica completa indicadores' },
         { id: 'tablet', label: 'Tablet', html: tabletBlock, tag: webOn && nClients ? `${nClients} ${nClients === 1 ? 'conectada' : 'conectadas'}` : '', kw: 'movil navegador pin qr wifi cliente web' }]),
+    { id: 'skull', label: 'Skull Mining (flota)', html: skullCard, tag: SW.configured ? 'conectado' : '', kw: 'skull mining flota web sitios minería url clave marcar' },
     { id: 'avisos', label: 'Al abrir y avisos', html: start, kw: 'alertas cabecera inicio abrir arrancar' },
     { id: 'eddn', label: 'Datos en vivo (EDDN)', html: eddnCard, kw: 'eddn comunidad vigilados radio colonizacion' },
     { id: 'teclas', label: 'Teclas del juego', html: keys, tag: nUnbound ? `${nUnbound} sin asignar` : probs.length ? `${probs.length} pendientes` : '', kw: 'controles binds asignar pendientes preset' },

@@ -2,6 +2,10 @@
 
 /* ---------- Minería ---------- */
 const SKULL_PAGE = 5;
+// Mismos minerales y valores que core/mining.js (la web de la flota los espera con estos ids)
+const MINERALS = [["monazite","Monacita"],["alexandrite","Alejandrita"],["grandidierite","Grandidierita"],["iridium","Iridio"],["periclasedunite","Dunita de periclasa"],["thortveitite","Thortveitita"],["serendibite","Serendibita"],["rhodplumsite","Rhodplumsita"],["diamond","Diamante"],["lowtemperaturediamond","Diamantes de baja temp."],["sapphire","Zafiro"],["ruby","Rubí"],["helium","Helio"],["helium3","Helio-3"],["bastnasite","Bastnasita"],["platinum","Platino"],["osmium","Osmio"],["tritium","Tritio"],["palladium","Paladio"],["gold","Oro"],["quartzpyroxenite","Piroxenita de cuarzo"],["jadeite","Jadeíta"],["deuterium","Deuterio"],["magnesite","Magnesita"],["silver","Plata"],["olivine","Olivino"],["samarium","Samario"],["tantalum","Tantalio"],["thorium","Torio"],["uranium","Uranio"],["titanium","Titanio"],["uraninite","Uraninita"],["methanolmonohydratecrystals","Cristales de metanol"],["hematite","Hematita"],["lithium","Litio"],["copper","Cobre"],["water","Agua"]];
+const AMOUNTS = ["Alta","Media","Baja","Agotado"];
+const DENSITIES = ["Alta","Media","Baja"];
 const fmtDur = (sec) => { if (sec == null) return '—'; const m = Math.round(sec / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 const turnArrow = (rel) => (rel == null ? '' : Math.abs(rel) < 8 ? '↑' : Math.abs(rel) > 165 ? '↓' : rel > 0 ? '↗' : '↖');
 const turnText = (rel) => (rel == null ? '' : Math.abs(rel) < 8 ? 'de frente' : Math.abs(rel) > 165 ? 'detrás' : `${Math.round(Math.abs(rel))}° a la ${rel > 0 ? 'derecha' : 'izquierda'}`);
@@ -210,7 +214,7 @@ function mineSurface(s, v) {
   let radar = '';
   let pickedInfo = '';
   if (!web.configured) {
-    sitesBody = `<div class="empty" style="flex-direction:column;gap:10px"><span style="font-size:14px">Para ver los sitios de la flota, ED BUBBLE usa la misma URL y clave que tienes en Skull Mining.</span><button type="button" class="tab" data-skull="connect">Usar la conexión de Skull Mining (EDMC)</button>${ui.skullMsg ? `<span class="red" style="font-size:13px">${esc(ui.skullMsg)}</span>` : ''}</div>`;
+    sitesBody = '';
   } else if (!pos && !T) {
     sitesBody = '<div class="empty">Aparecen al acercarte a un planeta o al fijarlo como destino.</div>';
   } else if (web.status && !mv.sites) {
@@ -233,12 +237,27 @@ function mineSurface(s, v) {
         <button type="button" class="tab small ${sel && key(x) === key(sel) ? 'on' : ''}" data-minesite="${x.lat},${x.lon}" title="Elegir este sitio: el radar lo marca y la brújula de la nave apunta a él">${sel && key(x) === key(sel) ? 'Objetivo' : 'Elegir'}</button>
       </div></div>`).join('') + `<span style="display:flex;justify-content:flex-end">${pager2('sites', ui.sitesPage, pages)}</span>` : '<div class="empty">La flota no tiene sitios en este cuerpo todavía.</div>';
   }
+  // --- Marcar el sitio donde estás y mandarlo a la web de la flota
+  const mk = ui.mark = ui.mark || { rigs: 3, amount: 'Alta', density: 'Alta', one: false, mineral: '' };
+  const chips = (key, vals) => `<span style="display:flex;gap:6px;flex-wrap:wrap">${vals.map((x) => `<button type="button" class="tab small${String(mk[key]) === String(x) ? ' on' : ''}" data-mark="${key}:${x}">${x}</button>`).join('')}</span>`;
+  const zoneNow = mv.zone ?? (live && live.siteSignal) ?? '';
+  const markForm = `<div style="display:flex;flex-direction:column;gap:8px;min-height:0">
+      <span class="soft" style="font-size:14px">Guarda en la web de la flota el sitio donde estás ahora${pos ? '' : ' (hace falta estar en la superficie)'}.</span>
+      <div class="in" style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center;padding:10px 14px">
+        <span class="eb">Mineral</span><select id="mark-mineral" class="search" style="height:36px">${['<option value="">Elige…</option>'].concat(MINERALS.map(([id, n]) => `<option value="${id}"${mk.mineral === id ? ' selected' : ''}>${esc(n)}</option>`)).join('')}</select>
+        <span class="eb">Zona</span><input id="mark-zone" class="search" type="number" min="1" max="20" value="${ui.markZone != null ? ui.markZone : zoneNow}" placeholder="—" style="height:36px;width:90px">
+        <span class="eb">Taladros</span><span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${chips('rigs', [1, 2, 3, 4, 5, 6])}<button type="button" class="tab small${mk.one ? ' on' : ''}" data-mark="one:${!mk.one}" title="Solo cabe un taladro: se marca sin desplegarlo">Solo cabe 1</button></span>
+        <span class="eb">Cantidad</span>${chips('amount', AMOUNTS)}
+        <span class="eb">Densidad</span>${chips('density', DENSITIES)}
+      </div>
+      ${ui.markMsg ? `<span class="${ui.markMsg.ok ? 'cyan' : 'red'}" style="font-size:13px">${esc(ui.markMsg.text)}</span>` : ''}
+      <div style="display:flex;gap:8px"><button type="button" class="tab" data-mark="send"${pos ? '' : ' disabled'}>Enviar a la web de la flota</button><button type="button" class="tab" data-mark="close">Cancelar</button></div>
+    </div>`;
   const zoneChips = ui.mineZone != null ? '<button type="button" class="tab small" data-minezone="0">Todas las zonas</button>' : '';
-  const sitesCard = `<section class="pn card mine-col" style="min-height:0;overflow:hidden">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:34px"><span class="ti" style="font-size:16px">Sitios de la flota${ui.mineZone != null ? ` · zona ${ui.mineZone}` : ''}</span>${zoneChips}${web.configured ? '<button type="button" class="tab small" data-skull="web">Web Skullmining</button>' : ''}</div>
-      ${radar}${bigRadarOn(radar) ? '' : pickedInfo}
-      <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${sitesBody}</div>
-      ${web.configured ? '<button type="button" class="tab small" data-skull="disconnect" style="margin-top:auto;align-self:flex-start">Desconectar</button>' : ''}
+  const sitesCard = !web.configured ? '' : `<section class="pn card mine-col" style="min-height:0;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:34px"><span class="ti" style="font-size:16px">Sitios de la flota${ui.mineZone != null ? ` · zona ${ui.mineZone}` : ''}</span>${zoneChips}<span style="display:flex;gap:6px"><button type="button" class="tab small${ui.markOpen ? ' on' : ''}" data-mark="${ui.markOpen ? 'close' : 'open'}">Marcar este sitio</button><button type="button" class="tab small" data-skull="web">Web Skullmining</button></span></div>
+      ${ui.markOpen ? markForm : `${radar}${bigRadarOn(radar) ? '' : pickedInfo}
+      <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${sitesBody}</div>`}
     </section>`;
 
   // --- Modo Rhino: franja de sesión + guía de taladros + sitios. Modo nave: brújula + sitios.
@@ -251,12 +270,12 @@ function mineSurface(s, v) {
       : `<section class="pn card" style="min-height:0;padding:10px 14px;gap:8px">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span style="min-width:0"><span class="ti" style="font-size:16px">Sesión con el Rhino</span> <span class="va nowrap" style="font-size:16px;margin-left:12px">${esc(live.body || '—')}</span></span><span class="eb ${zone == null ? 'amber' : 'dim'}">${zone == null ? 'Zona desconocida · fíjala como destino en el juego' : `Zona ${zone}`}${live.terrain ? ` · terreno ${esc(live.terrain)}` : ''}${live.perCollection ? ` · ${nf(live.perCollection, 1)} t por recogida` : ''}</span></div>
         <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.6fr);gap:8px">${st('Taladros', nf(live.rigs ?? 0))}${st('Recogidas', nf(live.collections ?? 0))}${st('Toneladas', nf(live.tonnes), 'cyan')}${st('t / hora', live.perHour != null ? nf(live.perHour, 0) : '—')}<div class="stat" style="padding:6px 12px"><span class="eb">Mineral</span><span class="va nowrap" style="font-size:17px">${live.byType.slice(0, 3).map((x) => `${esc(x.name)} ${nf(x.tonnes)} t`).join(' · ') || 'Aún nada refinado'}</span></div></div></section>`;
-    return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;flex:1;min-height:0"><div style="grid-column:1/-1;display:flex;flex-direction:column">${strip}</div>${guideCard}${sitesCard}</div>`;
+    return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;flex:1;min-height:0"><div style="grid-column:1/-1;display:flex;flex-direction:column">${strip}</div>${guideCard}${sitesCard}</div>`.replace('minmax(0,1fr) minmax(0,1fr);grid-template-rows', web.configured ? 'minmax(0,1fr) minmax(0,1fr);grid-template-rows' : 'minmax(0,1fr);grid-template-rows');
   }
   const nav = v.surfaceNav;
-  const compassCard = `<section class="pn card" style="min-height:0;overflow:hidden"><div style="display:flex;align-items:center;min-height:34px"><span class="ti" style="font-size:16px">Brújula${nav && nav.sameBody ? ' · al sitio elegido' : ''}</span></div>
-      ${nav ? compassBlock(s, nav, 500, true) : '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin destino</span><span style="font-size:14px">Elige un sitio de la flota y la brújula te lleva hasta él al entrar en órbita.</span></div>'}</section>`;
-  return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;flex:1;min-height:0">${compassCard}${sitesCard}</div>`;
+  const compassCard = `<section class="pn card" style="min-height:0;overflow:hidden"><div style="display:flex;align-items:center;min-height:34px"><span class="ti" style="font-size:16px">Brújula${nav && nav.sameBody && web.configured ? ' · al sitio elegido' : ''}</span></div>
+      ${nav ? compassBlock(s, nav, 500, true) : '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin destino</span><span style="font-size:14px">' + (web.configured ? 'Elige un sitio de la flota y la brújula te lleva hasta él al entrar en órbita.' : 'Fija un destino en el juego y la brújula te lleva hasta él al entrar en órbita.') + '</span></div>'}</section>`;
+  return `<div style="display:grid;grid-template-columns:${web.configured ? 'minmax(0,1fr) minmax(0,1fr)' : 'minmax(0,1fr)'};gap:12px;flex:1;min-height:0">${compassCard}${sitesCard}</div>`;
 }
 
 function mineShip(s) {
@@ -294,9 +313,23 @@ function mineShip(s) {
   </div>`;
 }
 
+async function markAction(a) {
+  const mk = ui.mark;
+  const m = document.getElementById('mark-mineral'); if (m) mk.mineral = m.value;
+  const z = document.getElementById('mark-zone'); if (z) ui.markZone = z.value;
+  if (a === 'open') { ui.markOpen = true; ui.markMsg = null; }
+  else if (a === 'close') ui.markOpen = false;
+  else if (a === 'send') {
+    ui.markMsg = { ok: true, text: 'Enviando…' }; render();
+    const r = await window.edbubble.skullMark({ mineral: mk.mineral, zone: ui.markZone, rigs: mk.rigs, amount: mk.amount, density: mk.density, one_rig: mk.one });
+    ui.markMsg = r.ok ? { ok: true, text: 'Sitio enviado a la web de la flota' } : { ok: false, text: r.error };
+  } else { const [k, v] = a.split(':'); mk[k] = k === 'one' ? v === 'true' : k === 'rigs' ? Number(v) : v; }
+  render();
+}
 async function skullAction(a) {
   const api = window.edbubble; ui.skullMsg = null;
   if (a === 'connect') { const r = await api.skullConnect(); if (!r.ok) ui.skullMsg = r.error; ui.skull = await api.skull(); }
+  else if (a === 'save') { const r = await api.skullSet(document.getElementById('skull-url').value, document.getElementById('skull-token').value); if (!r.ok) ui.skullMsg = r.error; ui.skull = await api.skull(); }
   else if (a === 'disconnect') { await api.skullDisconnect(); ui.skull = await api.skull(); }
   else if (a === 'refresh') await api.skullRefresh();
   else if (a === 'web') await api.openSkullWeb();

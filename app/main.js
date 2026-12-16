@@ -203,7 +203,7 @@ function skullInfo() {
     live: mining.liveView(skull.live),
     zoneTarget: skull.zones && skull.zones.zone_target ? skull.zones.zone_target : null,
     anchors: skull.zones && skull.zones.zone_anchors ? skull.zones.zone_anchors : {},
-    web: { configured: !!(settings.skull && settings.skull.url && settings.skull.token), status: skull.sitesStatus },
+    web: { configured: !!(settings.skull && settings.skull.url && settings.skull.token), status: skull.sitesStatus, host: (() => { try { return new URL(settings.skull.url).host; } catch (e) { return ''; } })() },
     sites: skull.sites, sitesKey: skull.sitesKey, sitesAt: skull.sitesAt,
   };
 }
