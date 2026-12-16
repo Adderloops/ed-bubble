@@ -49,16 +49,16 @@ function rigMap(g, gh) {
     return `<circle cx="${x}" cy="${y}" r="${minM * k}" fill="var(--text, #e6f0f5)" fill-opacity=".05" stroke="var(--text, #e6f0f5)" stroke-width="${i === 0 ? 2.4 : 1.6}" stroke-dasharray="${i === 0 ? '9 5' : '3 6'}"/>${ghostMark(x, y, i === 0)}`;
   }).join('');
   const toNext = gh[0] && gh[0].dist <= range ? `<line x1="${c}" y1="${c}" x2="${c + Math.sin((gh[0].rel * Math.PI) / 180) * gh[0].dist * k}" y2="${c - Math.cos((gh[0].rel * Math.PI) / 180) * gh[0].dist * k}" stroke="var(--text, #e6f0f5)" stroke-dasharray="4 4"/>` : '';
-  return `<div class="chamf" style="align-self:center;width:100%;max-width:290px"><div style="padding:0;line-height:0"><svg viewBox="0 0 ${S} ${S}" style="display:block;width:100%;aspect-ratio:1">
+  return `<div style="display:flex;gap:18px;align-items:center;justify-content:center;min-width:0"><div class="chamf" style="flex:0 1 340px;min-width:0"><div style="padding:0;line-height:0"><svg viewBox="0 0 ${S} ${S}" style="display:block;width:100%;aspect-ratio:1">
     ${grid}${ghosts}${items}${toNext}
     <polygon points="${c},${c - 12} ${c - 9},${c + 9} ${c},${c + 4} ${c + 9},${c + 9}" fill="var(--text, #e6f0f5)" stroke="#000"/>
     <text x="8" y="16" fill="var(--soft, #8aa)" font-size="12" font-family="inherit">${g.northUp ? 'Norte arriba' : 'Arriba = hacia donde miras'}</text>
-    <text x="${S - 8}" y="${S - 8}" text-anchor="end" fill="var(--soft, #8aa)" font-size="12" font-family="inherit">círculo = ${minM} m</text></svg></div>
-    <div style="display:flex;gap:4px 10px;flex-wrap:wrap;align-items:center;justify-content:center;padding:4px 6px 6px;line-height:1.2;font-size:12px;color:var(--soft, #8aa)">
-      <span style="display:inline-flex;align-items:center;gap:5px"><svg width="18" height="14" viewBox="0 0 18 14"><circle cx="9" cy="7" r="6" fill="none" stroke="var(--cyan)" stroke-width="2"/><rect x="6" y="4" width="6" height="6" fill="#fff" stroke="#000"/></svg>Colocado</span>
-      <span style="display:inline-flex;align-items:center;gap:5px"><svg width="18" height="14" viewBox="0 0 18 14"><circle cx="9" cy="7" r="6" fill="none" stroke="var(--text, #e6f0f5)" stroke-width="1.6" stroke-dasharray="3 3"/><polygon points="9,3 13,7 9,11 5,7" fill="none" stroke="var(--text, #e6f0f5)" stroke-width="1.4"/></svg>A instalar</span>
-      <span style="display:inline-flex;align-items:center;gap:5px"><svg width="18" height="14" viewBox="0 0 18 14"><circle cx="9" cy="7" r="6" fill="none" stroke="var(--text, #e6f0f5)" stroke-width="2.2" stroke-dasharray="5 3"/><polygon points="9,3 13,7 9,11 5,7" fill="var(--text, #e6f0f5)"/></svg>Siguiente</span>
-      <span style="display:inline-flex;align-items:center;gap:5px"><svg width="18" height="14" viewBox="0 0 18 14"><circle cx="9" cy="7" r="6" fill="rgba(255,93,93,.2)" stroke="var(--red, #ff5d5d)" stroke-width="2.2"/></svg>Muy cerca</span>
+    <text x="${S - 8}" y="${S - 8}" text-anchor="end" fill="var(--soft, #8aa)" font-size="12" font-family="inherit">círculo = ${minM} m</text></svg></div></div>
+<div style="display:flex;flex-direction:column;gap:10px;justify-content:center;line-height:1.2;font-size:15px;color:var(--soft, #8aa)">
+      <span style="display:inline-flex;align-items:center;gap:10px"><svg width="30" height="22" viewBox="0 0 18 14"><circle cx="9" cy="7" r="6" fill="none" stroke="var(--cyan)" stroke-width="2"/><rect x="6" y="4" width="6" height="6" fill="#fff" stroke="#000"/></svg>Colocado</span>
+      <span style="display:inline-flex;align-items:center;gap:10px"><svg width="30" height="22" viewBox="0 0 18 14"><circle cx="9" cy="7" r="6" fill="none" stroke="var(--text, #e6f0f5)" stroke-width="1.6" stroke-dasharray="3 3"/><polygon points="9,3 13,7 9,11 5,7" fill="none" stroke="var(--text, #e6f0f5)" stroke-width="1.4"/></svg>A instalar</span>
+      <span style="display:inline-flex;align-items:center;gap:10px"><svg width="30" height="22" viewBox="0 0 18 14"><circle cx="9" cy="7" r="6" fill="none" stroke="var(--text, #e6f0f5)" stroke-width="2.2" stroke-dasharray="5 3"/><polygon points="9,3 13,7 9,11 5,7" fill="var(--text, #e6f0f5)"/></svg>Siguiente</span>
+      <span style="display:inline-flex;align-items:center;gap:10px"><svg width="30" height="22" viewBox="0 0 18 14"><circle cx="9" cy="7" r="6" fill="rgba(255,93,93,.2)" stroke="var(--red, #ff5d5d)" stroke-width="2.2"/></svg>Muy cerca</span>
     </div></div>`;
 }
 
