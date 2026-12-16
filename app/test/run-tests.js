@@ -2803,6 +2803,35 @@ test('#121 instalador: todo lo que core/ y app/ cargan de src/ y definitions/ es
   assert.deepStrictEqual(missing, [], `faltan en scripts/stage.js: ${missing.join(' | ')}`);
 });
 
+test('taladros: colocar, quitar uno, borrar todos y recordar la ubicación para la vez siguiente', () => {
+  const rigs = require('../../core/rigs'); const mining = require('../../core/mining');
+  const R = 1737000, k = 1 / 30316; // grados por metro
+  const at = (n, e) => ({ lat: n * k, lon: e * k, radius: R, body: 'B 1' });
+  let st = rigs.fresh('B 1'), hist = {};
+  const step = (op, pos) => { const r = rigs.apply(st, op, pos, hist, 1000); st = r.st; hist = r.hist; };
+  step('add', at(0, 0)); step('add', at(90, 0)); step('add', at(0, 90));
+  assert.strictEqual(st.list.length, 3);
+  step('del:1');
+  assert.strictEqual(st.list.length, 2, 'quitar uno');
+  assert.strictEqual(hist['B 1'].rigs.length, 2, 'lo guardado sigue al día');
+  step('clear');
+  assert.strictEqual(st.list.length, 0);
+  assert.strictEqual(hist['B 1'].rigs.length, 2, 'borrar los círculos no borra lo guardado');
+  step('load', at(500, 500));
+  assert.strictEqual(st.ghosts.length, 2, 'se cargan los sitios anteriores');
+  step('add', at(1, 1)); // junto al primero: lo da por cumplido
+  assert.strictEqual(st.ghosts.length, 1);
+  assert.strictEqual(hist['B 1'].rigs.length, 2, 'lo guardado conserva los que faltan por colocar');
+  const info = rigs.savedInfo(hist, 'B 1', 1000 + 22 * 86400000);
+  assert.strictEqual(info.days, 22); assert.ok(info.ready && !info.late);
+  step('forget');
+  assert.strictEqual(hist['B 1'], undefined);
+  const g = mining.rigGuide([{ lat: 0, lon: 0 }], { lat: 50 * k, lon: 0, heading: 0 }, R, 75);
+  assert.strictEqual(g.rigs.length, 1); assert.ok(!g.ok);
+  const gv = mining.ghostView([{ lat: 0, lon: 0 }, { lat: 10 * k, lon: 0 }], { lat: 50 * k, lon: 0, heading: 0 }, R);
+  assert.ok(gv[0].dist < gv[1].dist);
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }

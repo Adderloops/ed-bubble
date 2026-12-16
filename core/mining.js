@@ -49,14 +49,27 @@ function liveView(live, now = Date.now() / 1000) {
  */
 function rigGuide(rigs, pos, radius, minM) {
   if (!pos || pos.lat == null || pos.lon == null || !radius) return null;
-  if (!rigs || !rigs.length) return { count: 0, nearest: null, ok: true, minM };
+  if (!rigs || !rigs.length) return { count: 0, nearest: null, ok: true, minM, rigs: [], northUp: pos.heading == null };
   let nearest = null;
+  const all = [];
   rigs.forEach((r, i) => {
     const d = geo.distance(pos.lat, pos.lon, r.lat, r.lon, radius);
-    if (!nearest || d < nearest.dist) nearest = { index: i + 1, dist: d, bearing: geo.bearing(pos.lat, pos.lon, r.lat, r.lon) };
+    const bearing = geo.bearing(pos.lat, pos.lon, r.lat, r.lon);
+    all.push({ index: i + 1, dist: d, rel: pos.heading != null ? geo.relative(bearing, pos.heading) : bearing });
+    if (!nearest || d < nearest.dist) nearest = { index: i + 1, dist: d, bearing };
   });
   if (pos.heading != null) nearest.rel = geo.relative(nearest.bearing, pos.heading);
-  return { count: rigs.length, nearest, ok: nearest.dist >= minM, missing: Math.max(0, minM - nearest.dist), minM };
+  // rigs: todos los taladros con distancia y ángulo respecto a tu rumbo (para dibujar el mapa de la guía)
+  return { count: rigs.length, nearest, ok: nearest.dist >= minM, missing: Math.max(0, minM - nearest.dist), minM, rigs: all, northUp: pos.heading == null };
+}
+
+/** Sitios de la vez anterior por colocar: distancia y ángulo desde tu posición, el más cercano primero. */
+function ghostView(ghosts, pos, radius) {
+  if (!ghosts || !ghosts.length || !pos || pos.lat == null || !radius) return [];
+  return ghosts.map((g, i) => {
+    const bearing = geo.bearing(pos.lat, pos.lon, g.lat, g.lon);
+    return { index: i + 1, lat: g.lat, lon: g.lon, dist: geo.distance(pos.lat, pos.lon, g.lat, g.lon, radius), rel: pos.heading != null ? geo.relative(bearing, pos.heading) : bearing };
+  }).sort((a, b) => a.dist - b.dist);
 }
 
 /** Sitios de la flota con distancia y dirección desde tu posición, del más cercano al más lejano. */
@@ -94,4 +107,4 @@ function mineBody(st) {
   return here;
 }
 
-module.exports = { mineBody, zoneAt, liveView, rigGuide, sitesView };
+module.exports = { mineBody, zoneAt, liveView, rigGuide, ghostView, sitesView };

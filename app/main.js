@@ -259,7 +259,12 @@ async function skullSites(snap, force) {
 const clean = (x) => (x ? String(x).trim() : null);
 
 // Guía de taladros: taladros marcados en la app (se borran al cambiar de cuerpo)
-let rigs = { body: null, list: [] };
+const rigsCore = require('../core/rigs');
+const RIGHIST_FILE = () => path.join(app.getPath('userData'), 'rig-history.json');
+let rigs = rigsCore.fresh(null);
+let rigHist = null;
+function getRigHist() { if (!rigHist) rigHist = readJson(RIGHIST_FILE()) || {}; return rigHist; }
+function setRigHist(h) { if (h === rigHist) return; rigHist = h; try { fs.writeFileSync(RIGHIST_FILE(), JSON.stringify(h)); } catch (e) { warnSave('rig-history.json', e); } }
 function minePos(st) {
   const s = st.status;
   if (!s.flags || !s.flags.hasLatLong || s.latitude == null || !s.planetRadius) return null;
@@ -268,7 +273,7 @@ function minePos(st) {
 /** Lo que la pantalla de Minería necesita en cada actualización (posición, guía, zona, sitios). */
 function mineView(snap) {
   const pos = minePos(snap.state);
-  if (pos && rigs.body !== pos.body) rigs = { body: pos.body, list: [] };
+  if (pos && rigs.body !== pos.body) rigs = rigsCore.fresh(pos.body);
   const live = mining.liveView(skull.live);
   const known = live && pos && live.body === pos.body ? live.rigList : [];
   const target = pos ? pos.body : mineBody(snap.state);
@@ -278,6 +283,8 @@ function mineView(snap) {
     pos: pos ? { lat: pos.lat, lon: pos.lon, body: pos.body } : null,
     marked: rigs.list.length, known: known.length,
     guide: pos ? mining.rigGuide([...rigs.list, ...known], pos, pos.radius, settings.rigMin || 75) : null,
+    ghosts: pos ? mining.ghostView(rigs.ghosts, pos, pos.radius) : [],
+    saved: pos ? rigsCore.savedInfo(getRigHist(), pos.body, Date.now()) : null,
     zone: pos && live ? mining.zoneAt(skull.zones && skull.zones.zone_anchors, pos.body, pos.lat, pos.lon, pos.radius) : null,
     sites: sameBody && skull.sites ? mining.sitesView(skull.sites, pos, pos ? pos.radius : null) : null,
   };
@@ -1064,6 +1071,7 @@ app.whenReady().then(() => {
     get persistSettings() { return persistSettings; }, set persistSettings(v) { persistSettings = v; },
     get plotting() { return plotting; }, set plotting(v) { plotting = v; },
     get rigs() { return rigs; }, set rigs(v) { rigs = v; },
+    getRigHist, setRigHist, rigsCore,
     get settings() { return settings; }, set settings(v) { settings = v; },
     get web() { return web; }, set web(v) { web = v; },
     get webQrUrl() { return webQrUrl; }, set webQrUrl(v) { webQrUrl = v; },

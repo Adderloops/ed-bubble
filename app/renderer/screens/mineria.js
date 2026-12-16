@@ -18,6 +18,102 @@ function screenMineria(s, v) {
   return `<div style="display:flex;flex-direction:column;gap:12px;min-height:0;height:100%">${tabs}${tab === 'ship' ? mineShip(s) : mineSurface(s, v)}</div>`;
 }
 
+/** Mapa de la guía de taladros: tú en el centro mirando arriba; cada taladro con su círculo de distancia mínima. */
+function rigMap(g, gh) {
+  gh = gh || [];
+  const S = 300, c = S / 2, minM = g.minM;
+  const far = Math.max(0, ...g.rigs.map((r) => r.dist), ...gh.map((r) => r.dist));
+  const range = Math.max(minM * 1.6, Math.min(far * 1.15, minM * 3.2));
+  const k = (c - 8) / range;
+  let grid = '';
+  const step = minM >= 60 ? 50 : 25;
+  for (let m = step; m < range; m += step) grid += `<circle cx="${c}" cy="${c}" r="${m * k}" fill="none" stroke="var(--line, #1f3350)" stroke-width="1" stroke-dasharray="2 5" opacity=".7"/>`;
+  const items = g.rigs.map((r) => {
+    const a = (r.rel * Math.PI) / 180, d = r.dist;
+    const x = c + Math.sin(a) * d * k, y = c - Math.cos(a) * d * k;
+    const out = d > range;
+    const inside = d < minM;
+    const col = inside ? 'var(--red, #ff5d5d)' : 'var(--cyan)';
+    if (out) {
+      const e = (c - 10) / d;
+      return `<rect x="${c + Math.sin(a) * d * e - 3}" y="${c - Math.cos(a) * d * e - 3}" width="6" height="6" fill="none" stroke="#fff"/>`;
+    }
+    return `<circle cx="${x}" cy="${y}" r="${minM * k}" fill="${inside ? 'rgba(255,93,93,.10)' : 'none'}" stroke="${col}" stroke-width="${inside ? 2.5 : 2}"/>
+      <rect x="${x - 5}" y="${y - 5}" width="10" height="10" fill="#fff" stroke="#000"/><text x="${x}" y="${y - 10}" text-anchor="middle" fill="#fff" font-size="14" font-family="inherit">${r.index}</text>`;
+  }).join('');
+  const ghosts = gh.map((r) => {
+    const a = (r.rel * Math.PI) / 180, x = c + Math.sin(a) * r.dist * k, y = c - Math.cos(a) * r.dist * k;
+    if (r.dist > range) return '';
+    return `<circle cx="${x}" cy="${y}" r="${minM * k}" fill="none" stroke="var(--text, #e6f0f5)" stroke-width="2" stroke-dasharray="7 6"/><rect x="${x - 5}" y="${y - 5}" width="10" height="10" fill="none" stroke="var(--text, #e6f0f5)"/>`;
+  }).join('');
+  const toNext = gh[0] && gh[0].dist <= range ? `<line x1="${c}" y1="${c}" x2="${c + Math.sin((gh[0].rel * Math.PI) / 180) * gh[0].dist * k}" y2="${c - Math.cos((gh[0].rel * Math.PI) / 180) * gh[0].dist * k}" stroke="var(--text, #e6f0f5)" stroke-dasharray="4 4"/>` : '';
+  return `<div class="chamf" style="align-self:center;width:100%;max-width:310px"><div style="padding:0;line-height:0"><svg viewBox="0 0 ${S} ${S}" style="display:block;width:100%;aspect-ratio:1">
+    ${grid}${ghosts}${items}${toNext}
+    <polygon points="${c},${c - 12} ${c - 9},${c + 9} ${c},${c + 4} ${c + 9},${c + 9}" fill="var(--text, #e6f0f5)" stroke="#000"/>
+    <text x="8" y="16" fill="var(--soft, #8aa)" font-size="12" font-family="inherit">${g.northUp ? 'Norte arriba' : 'Arriba = hacia donde miras'}</text>
+    <text x="${S - 8}" y="${S - 8}" text-anchor="end" fill="var(--soft, #8aa)" font-size="12" font-family="inherit">círculo = ${minM} m</text></svg></div></div>`;
+}
+
+/** Paleta de minerales del radar (la misma del overlay de Skull Mining). */
+const MINE_COLORS = ['#4fd1ff', '#b28dff', '#45d483', '#ff9de2', '#7cf0e0', '#9fb8ff', '#c7f08a', '#f0a3ff'];
+const mineColor = (x) => (x.depleted ? '#8c8c8c' : x.notWorth ? '#ff5d5d' : MINE_COLORS[[...String(x.mineral || x.type || '')].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 8]);
+const ACCENT = '#ff4d6d';
+
+/**
+ * Radar de sitios de la flota (como el minimapa de Skull Mining): tú en el centro, arriba = hacia donde miras.
+ * big = versión grande con anillos, marcas de rumbo, etiquetas y barrido animado; si no, la pequeña del modo Rhino.
+ */
+function siteRadar(list, sel, pos, big, maxW) {
+  const S = 500, c = 250, R = 208;
+  const withD = list.filter((x) => x.dist != null);
+  const near = big ? withD.filter((x) => x.dist <= 5000).slice(0, 30) : withD.slice(0, 6);
+  const range = Math.max(big ? 400 : 120, Math.min(5000, Math.ceil(Math.max(...near.map((x) => x.dist), sel && sel.dist || 0) * 1.1 / 50) * 50));
+  const ang = (x) => (((x.rel != null ? x.rel : x.bearing) * Math.PI) / 180);
+  const pt = (x) => { const a = ang(x), k = Math.min(x.dist / range, 1) * (R - 12); return [c + Math.sin(a) * k, c - Math.cos(a) * k, x.dist > range]; };
+  let g = '';
+  for (let i = 1; i <= 4; i++) g += `<circle cx="${c}" cy="${c}" r="${(R * i) / 4}" fill="none" stroke="var(--cyan)" stroke-opacity="${i === 4 ? 0 : 0.35}" stroke-dasharray="3 6"/>${big || i === 2 ? `<text x="${c + 4}" y="${c - (R * i) / 4 - 4}" fill="var(--nv-hi, var(--soft))" font-size="${big ? 11 : 18}" font-family="inherit">${fmtDist((range * i) / 4)}</text>` : ''}`;
+  for (let a = 0; a < 360; a += 10) {
+    const l = a % 30 ? 6 : 12, sx = Math.sin((a * Math.PI) / 180), cy = Math.cos((a * Math.PI) / 180);
+    g += `<line x1="${c + sx * R}" y1="${c - cy * R}" x2="${c + sx * (R - l)}" y2="${c - cy * (R - l)}" stroke="var(--cyan)" stroke-opacity=".7"/>`;
+  }
+  g += `<line x1="${c}" y1="${c - R}" x2="${c}" y2="${c + R}" stroke="var(--cyan)" stroke-opacity=".25"/><line x1="${c - R}" y1="${c}" x2="${c + R}" y2="${c}" stroke="var(--cyan)" stroke-opacity=".25"/>`;
+  if (big) g += `<g class="rd-sweep"><path d="M${c} ${c} L${c + Math.sin(-1.05) * R} ${c - Math.cos(-1.05) * R} A${R} ${R} 0 0 1 ${c + Math.sin(-0.35) * R} ${c - Math.cos(-0.35) * R} Z" fill="url(#rdsw)"/><line x1="${c}" y1="${c}" x2="${c + Math.sin(-0.35) * R}" y2="${c - Math.cos(-0.35) * R}" stroke="var(--nv-hi, var(--cyan))" stroke-width="2"/></g>`;
+  let dots = '', labels = '', n = 0;
+  [...withD].reverse().forEach((x) => {
+    const [px, py, out] = pt(x), cl = mineColor(x), isSel = sel && x.lat === sel.lat && x.lon === sel.lon;
+    if (isSel) dots += `<line x1="${c}" y1="${c}" x2="${px}" y2="${py}" stroke="${ACCENT}" stroke-width="2" stroke-dasharray="5 4"/>`;
+    if (out) { dots += `<circle cx="${px}" cy="${py}" r="4" fill="none" stroke="${cl}" stroke-width="2"/>`; return; }
+    dots += big ? `<circle class="rd-ping" cx="${px}" cy="${py}" r="10" fill="none" stroke="${cl}" style="animation-delay:${(n % 7) / 4}s"/><circle cx="${px}" cy="${py}" r="${isSel ? 20 : 15}" fill="${cl}" fill-opacity=".18"/><circle cx="${px}" cy="${py}" r="${isSel ? 9 : 7}" fill="none" stroke="${isSel ? ACCENT : cl}" stroke-width="2"/><circle cx="${px}" cy="${py}" r="3.5" fill="#fff"/>`
+      : `<circle cx="${px}" cy="${py}" r="6" fill="${cl}" stroke="${cl}" stroke-width="2"/>${isSel ? `<circle cx="${px}" cy="${py}" r="11" fill="none" stroke="${ACCENT}" stroke-width="2"/>` : ''}`;
+    n += 1;
+    if (!big) { labels += `<text x="${px + 13}" y="${py + 4}" fill="${cl}" font-size="21" font-family="inherit">${esc(x.mineral || x.type || '?')}${x.zone != null ? ` z${x.zone}` : ''}</text>`; return; }
+    if (isSel || n <= 6) {
+      const lx = Math.min(Math.max(px + 14, 6), S - 128), ly = Math.max(py - 36, 4), deg = Math.round(((((x.rel != null ? x.rel : x.bearing) % 360) + 360) % 360));
+      labels += `<g transform="translate(${lx},${ly})"><polygon points="9,0 118,0 118,25 109,34 0,34 0,9" fill="var(--bg, #031322)" fill-opacity=".88" stroke="${isSel ? ACCENT : cl}" stroke-width="1.4" stroke-linejoin="round"/><text x="8" y="14" fill="#fff" font-size="12" font-weight="700" font-family="inherit">${esc(x.mineral || x.type || '?')}${x.rigs ? ` ×${x.rigs}` : ''}</text><text x="8" y="28" fill="${isSel ? ACCENT : cl}" font-size="11" font-family="inherit">${fmtDist(x.dist)} · ${deg}°</text></g>`;
+    }
+  });
+  const rose = big ? `<g fill="var(--text, #fff)" font-size="13" text-anchor="middle" font-family="inherit"><text x="${c}" y="20">0° N</text><text x="${c}" y="${S - 8}">180° S</text><text x="26" y="${c + 5}">270° O</text><text x="${S - 28}" y="${c + 5}">90° E</text></g>` : '';
+  const defs = big ? `<defs><filter id="rdgl" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><radialGradient id="rdsw" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(${c} ${c}) scale(${R})"><stop offset="0" stop-color="var(--cyan)" stop-opacity=".55"/><stop offset="1" stop-color="var(--cyan)" stop-opacity="0"/></radialGradient><radialGradient id="rdbg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="var(--pn1, #0a3a55)"/><stop offset="1" stop-color="var(--bg, #020c18)"/></radialGradient></defs>` : '';
+  return `<svg viewBox="0 0 ${S} ${S}" style="width:100%;max-width:${maxW || (big ? 500 : 330)}px;aspect-ratio:1;align-self:center;justify-self:center;margin:0 auto;display:block">${defs}<circle cx="${c}" cy="${c}" r="${R + 4}" fill="${big ? 'url(#rdbg)' : 'rgba(6,20,34,.72)'}" stroke="var(--nv-hi, var(--amber, #ffc857))" stroke-width="3"${big ? ' filter="url(#rdgl)"' : ''}/>${g}${dots}${labels}${rose}<polygon points="${c},${c - 14} ${c - 10},${c + 11} ${c},${c + 5} ${c + 10},${c + 11}" fill="#fff" stroke="#000"/></svg>`;
+}
+
+/** Cuadro con esquinas cortadas (el de la brújula): hereda el color de cada skin; accent = borde coral (seleccionado). */
+const chamfBox = (inner, accent, pad) => `<div class="chamf"${accent ? ` style="background:${ACCENT};filter:drop-shadow(0 0 6px rgba(255,77,109,.55))"` : ''}><div style="padding:${pad || '8px 12px'}">${inner}</div></div>`;
+
+/** Paneles laterales del radar grande: sitio seleccionado, minerales y leyenda. */
+function radarSide(list, sel) {
+  const byMin = {};
+  list.forEach((x) => { const k = x.mineral || x.type || '?'; (byMin[k] = byMin[k] || { n: 0, x }).n += 1; });
+  const stat = (l, v, c) => `<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="soft" style="font-size:12px">${l}</span><span class="num ${c || ''}" style="font-size:15px">${v}</span></div>`;
+  const selBox = sel ? chamfBox(`<span class="eb" style="color:${ACCENT}">Sitio seleccionado</span><br><span class="va" style="font-size:17px">${esc(sel.mineral || sel.type || '?')}${sel.rigs ? ` ×${sel.rigs}` : ''}</span><br><span class="soft" style="font-size:12px">${sel.zone != null ? `Zona ${sel.zone}` : ''}</span><div style="margin-top:4px">${stat('Distancia', sel.dist != null ? fmtDist(sel.dist) : '—')}${stat('Rumbo', sel.rel != null ? `${Math.round(Math.abs(sel.rel))}° ${turnArrow(sel.rel)}` : '—')}${sel.perCollection ? stat('Producción', `${nf(sel.perCollection, 1)} t`, 'cyan') : ''}</div>`, true)
+    : chamfBox('<span class="eb">Sitio seleccionado</span><br><span class="soft" style="font-size:13px">Elige uno de la lista.</span>');
+  const mins = chamfBox(`<span class="eb">Minerales</span>${Object.entries(byMin).slice(0, 5).map(([k, v]) => `<div style="display:flex;justify-content:space-between"><span style="color:${mineColor(v.x)}">◆ ${esc(k)}</span><span class="num">${v.n}</span></div>`).join('')}`);
+  const leg = chamfBox(`<span class="eb">Leyenda</span><br><span style="font-size:12px;color:${ACCENT}">◉ objetivo elegido</span><br><span style="font-size:12px;color:#8c8c8c">◉ agotado</span><br><span style="font-size:12px;color:#ff5d5d">◉ no rentable</span>`);
+  return `<div style="display:flex;flex-direction:column;gap:8px">${selBox}${mins}${leg}</div>`;
+}
+
+const bigRadarOn = (h) => /rd-sweep/.test(h || '');
+
 function mineSurface(s, v) {
   const k = ui.skull || {};
   const mv = v.mine || {};
@@ -67,35 +163,42 @@ function mineSurface(s, v) {
     </section>`;
   }
 
-  // --- Guía de taladros
+  // --- Guía de taladros (Rhino): mapa con círculos, colocar / quitar / borrar y sitios de la vez anterior
   const g = mv.guide;
+  const gh = mv.ghosts || [];
+  const sv = mv.saved;
   let guide;
   if (!pos) guide = '<div class="empty" style="flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin posición</span><span style="font-size:14px">La guía funciona en la superficie de un planeta.</span></div>';
-  else if (!g || !g.nearest) guide = `<div class="in" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px"><span class="num cyan" style="font-size:44px">Libre</span><span class="soft">Sin taladros marcados en este cuerpo</span></div>`;
-  else guide = `<div class="in" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-color:${g.ok ? 'var(--cyan)' : 'var(--amber)'}">
-      <span class="eb ${g.ok ? 'cyan' : 'amber'}">${g.ok ? 'Puedes colocar el taladro' : 'Demasiado cerca'}</span>
-      <span class="num ${g.ok ? 'cyan' : 'amber'}" style="font-size:52px">${fmtDist(g.nearest.dist)}</span>
-      <span class="soft" style="font-size:15px">${g.ok ? `del taladro ${g.nearest.index} (mínimo ${g.minM} m)` : `aléjate ${fmtDist(g.missing)} más del taladro ${g.nearest.index}`}</span>
-      <span class="soft" style="font-size:14px">${g.nearest.rel != null ? `Está ${turnText(g.nearest.rel)} ${turnArrow(g.nearest.rel)}` : ''}</span>
-    </div>`;
-  const guideCard = `<section class="pn card" style="min-height:0">
-      <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Guía de taladros</span><span class="eb dim">${mv.marked || 0} marcados${mv.known ? ` · ${mv.known} recogidos` : ''}</span></div>
+  else {
+    const near = gh[0];
+    const info = near ? `<span class="eb cyan">Siguiente: sitio de la vez anterior</span><span class="soft" style="font-size:14px">a ${fmtDist(near.dist)}, ${turnText(near.rel)} ${turnArrow(near.rel)}${g && g.nearest ? (g.ok ? ' · aquí se puede colocar ✔' : ` · aquí aún no: aléjate ${fmtDist(g.missing)} del taladro ${g.nearest.index}`) : ''}</span>`
+      : g && g.nearest ? `<span class="eb ${g.ok ? 'cyan' : 'amber'}">${g.ok ? 'Puedes colocar aquí ✔' : 'Demasiado cerca ✖'}</span><span class="soft" style="font-size:14px">${g.ok ? `taladro ${g.nearest.index} a ${fmtDist(g.nearest.dist)} (mínimo ${g.minM} m)` : `aléjate ${fmtDist(g.missing)} del taladro ${g.nearest.index} (está a ${fmtDist(g.nearest.dist)})`}</span>`
+      : '<span class="eb cyan">Sin taladros marcados</span><span class="soft" style="font-size:14px">Coloca el primero y pulsa «Taladro colocado aquí».</span>';
+    guide = `<div style="display:flex;flex-direction:column;gap:8px;min-height:0">${rigMap(g || { rigs: [], minM: ui.prefs.rigMin || 75, northUp: false }, gh)}
+      ${chamfBox(`<div style="display:flex;flex-direction:column">${info}</div>`, !!(!near && g && g.nearest && !g.ok))}</div>`;
+  }
+  const rows = (mv.marked ? Array.from({ length: mv.marked }, (_, i) => chamfBox(`<div style="display:flex;align-items:center;justify-content:space-between"><span class="va" style="font-size:14px">Taladro ${i + 1}</span><span class="soft" style="font-size:12px">colocado</span><button type="button" class="pg" data-rig="del:${i}" title="Quitar este taladro y su círculo">×</button></div>`, false, '3px 12px')).join('') : '');
+  const savedBox = pos && sv ? chamfBox(`<div style="display:flex;flex-direction:column;gap:6px"><span class="eb">Última vez en este cuerpo</span>
+      <span class="soft" style="font-size:13px">${sv.count} taladro${sv.count === 1 ? '' : 's'} guardados hace ${sv.days} día${sv.days === 1 ? '' : 's'} · el yacimiento se recupera entre 21 y 28 días ${sv.ready ? '<b style="color:var(--cyan)">(ya puede estar listo)</b>' : `<b style="color:var(--amber)">(aún faltan ~${21 - sv.days} días)</b>`}</span>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="tab ${gh.length ? '' : 'on'}" data-rig="load">Cargar sitios anteriores</button><button type="button" class="tab" data-rig="forget">Olvidar</button></div></div>`) : '';
+  const guideCard = `<section class="pn card mine-col" style="min-height:0;overflow:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Guía de taladros</span><span class="eb dim">${mv.marked || 0} colocados${gh.length ? ` · ${gh.length} por colocar` : ''}${mv.known ? ` · ${mv.known} recogidos` : ''}</span></div>
       ${guide}
-      <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px">
-        <button type="button" class="plot-btn" data-rig="add" style="width:100%" ${pos ? '' : 'disabled'}>Taladro aquí</button>
-        <button type="button" class="tab" data-rig="undo" ${mv.marked ? '' : 'disabled'}>Deshacer</button>
-        <button type="button" class="tab" data-rig="clear" ${mv.marked ? '' : 'disabled'}>Borrar</button>
-      </div>
-      ${pos ? (mv.marked ? '' : '<span class="eb dim">Aún no hay taladros marcados: «Deshacer» y «Borrar» se activan al marcar el primero.</span>') : '<span class="eb dim">Sin posición todavía: aparece al estar en un anillo con el juego abierto.</span>'}
+      <button type="button" class="plot-btn" data-rig="add" style="width:100%" ${pos ? '' : 'disabled'}>Taladro colocado aquí</button>
+      ${rows}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="tab" data-rig="undo" ${mv.marked ? '' : 'disabled'}>Quitar último</button><button type="button" class="tab" data-rig="clear" ${mv.marked || gh.length ? '' : 'disabled'}>Borrar todos los círculos</button></div>
+      ${savedBox}
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
         <span class="eb dim">Distancia mínima</span>
         <span style="display:flex;align-items:center;gap:8px"><button type="button" class="pg" data-rigmin="-5">−</button><span class="num" style="font-size:18px;min-width:60px;text-align:center">${ui.prefs.rigMin || 75} m</span><button type="button" class="pg" data-rigmin="5">+</button></span>
       </div>
     </section>`;
 
-  // --- Sitios de la flota
+  // --- Sitios de la flota: radar + lista para elegir
   const web = k.web || {};
   let sitesBody;
+  let radar = '';
+  let pickedInfo = '';
   if (!web.configured) {
     sitesBody = `<div class="empty" style="flex-direction:column;gap:10px"><span style="font-size:14px">Para ver los sitios de la flota, ED BUBBLE usa la misma URL y clave que tienes en Skull Mining.</span><button type="button" class="tab" data-skull="connect">Usar la conexión de Skull Mining (EDMC)</button>${ui.skullMsg ? `<span class="red" style="font-size:13px">${esc(ui.skullMsg)}</span>` : ''}</div>`;
   } else if (!pos && !T) {
@@ -106,21 +209,44 @@ function mineSurface(s, v) {
     sitesBody = '<div class="empty">Buscando los sitios de la flota…</div>';
   } else {
     const list = ui.mineZone != null ? mv.sites.filter((x) => x.zone === ui.mineZone) : mv.sites;
+    const key = (x) => `${x.lat},${x.lon}`;
+    const sel = list.find((x) => key(x) === ui.mineSite) || null;
+    const bigRadar = true;
+    if (list.some((x) => x.dist != null)) radar = bigRadar ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;align-items:start">${siteRadar(list, sel, pos, true, (s.status.flags && s.status.flags.isInSRV) ? 360 : 500)}${radarSide(list, sel)}</div>` : siteRadar(list, sel, pos, false);
+    if (sel && sel.dist != null) pickedInfo = `<div class="in" style="padding:8px 12px;border-color:#ffd23f"><span class="eb" style="color:#ffd23f">→ ${esc(sel.mineral || sel.type || '?')}${sel.zone != null ? ` · zona ${sel.zone}` : ''}</span><br><span class="va">${fmtDist(sel.dist)}</span> <span class="soft" style="font-size:14px">· ${turnText(sel.rel)} ${turnArrow(sel.rel)}</span></div>`;
     const _pg_sites = fitN('sites', SKULL_PAGE); const pages = Math.max(1, Math.ceil(list.length / _pg_sites));
     ui.sitesPage = Math.min(ui.sitesPage, pages - 1);
     sitesBody = list.length ? list.slice(ui.sitesPage * _pg_sites, (ui.sitesPage + 1) * _pg_sites).map((x) => `
-      <div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 12px;${x.usable ? '' : 'opacity:.55'}">
-        <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:16px">${esc(x.mineral || x.type || '?')}${x.rigs ? ` ×${x.rigs}` : ''}</span><span class="eb dim nowrap" style="font-size:10px">${x.depleted ? 'Agotado' : x.notWorth ? 'No rentable' : x.zone != null ? `Zona ${x.zone}` : ''}${x.dist != null ? ` · ${turnText(x.rel)}` : ''}</span></span>
+      <div class="chamf" style="${sel && key(x) === key(sel) ? `background:${ACCENT};filter:drop-shadow(0 0 6px rgba(255,77,109,.55))` : ''}${x.usable ? '' : ';opacity:.55'}"><div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 14px">
+        <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:16px">${sel && key(x) === key(sel) ? '★ ' : ''}${esc(x.mineral || x.type || '?')}${x.rigs ? ` ×${x.rigs}` : ''}</span><span class="eb dim nowrap" style="font-size:10px">${x.depleted ? 'Agotado' : x.notWorth ? 'No rentable' : x.zone != null ? `Zona ${x.zone}` : ''}${x.dist != null ? ` · ${turnText(x.rel)}` : ''}</span></span>
         <span class="num" style="font-size:16px">${x.dist != null ? `${fmtDist(x.dist)} ${turnArrow(x.rel)}` : '—'}</span>
-        <button type="button" class="tab small" data-spot="${x.lat},${x.lon}" title="Fijar como destino de la brújula (Órbita planetaria)">Fijar</button>
-      </div>`).join('') + `<span style="display:flex;justify-content:flex-end">${pager2('sites', ui.sitesPage, pages)}</span>` : '<div class="empty">La flota no tiene sitios en este cuerpo todavía.</div>';
+        <button type="button" class="tab small ${sel && key(x) === key(sel) ? 'on' : ''}" data-minesite="${x.lat},${x.lon}" title="Elegir este sitio: el radar lo marca y la brújula de la nave apunta a él">${sel && key(x) === key(sel) ? 'Objetivo' : 'Elegir'}</button>
+      </div></div>`).join('') + `<span style="display:flex;justify-content:flex-end">${pager2('sites', ui.sitesPage, pages)}</span>` : '<div class="empty">La flota no tiene sitios en este cuerpo todavía.</div>';
   }
-  const sitesCard = `<section class="pn card" style="min-height:0">
-      <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Sitios de la flota${ui.mineZone != null ? ` · zona ${ui.mineZone}` : ''}</span>${ui.mineZone != null ? '<button type="button" class="tab small" data-minezone="0">Todas</button>' : ''}${web.configured ? '<button type="button" class="tab small" data-skull="web">Web Skullmining</button>' : ''}</div>
+  const zoneChips = ui.mineZone != null ? '<button type="button" class="tab small" data-minezone="0">Todas las zonas</button>' : '';
+  const sitesCard = `<section class="pn card mine-col" style="min-height:0;overflow:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:34px"><span class="ti" style="font-size:16px">Sitios de la flota${ui.mineZone != null ? ` · zona ${ui.mineZone}` : ''}</span>${zoneChips}${web.configured ? '<button type="button" class="tab small" data-skull="web">Web Skullmining</button>' : ''}</div>
+      ${radar}${bigRadarOn(radar) ? '' : pickedInfo}
       <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${sitesBody}</div>
       ${web.configured ? '<button type="button" class="tab small" data-skull="disconnect" style="margin-top:auto;align-self:flex-start">Desconectar</button>' : ''}
     </section>`;
-  return `<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;flex:1;min-height:0">${sessCard}${guideCard}${sitesCard}</div>`;
+
+  // --- Modo Rhino: franja de sesión + guía de taladros + sitios. Modo nave: brújula + sitios.
+  const inRhino = !!(s.status.flags && s.status.flags.isInSRV);
+  if (inRhino) {
+    const zone = live ? (mv.zone ?? live.siteSignal ?? (k.zoneTarget && k.zoneTarget.body === live.body ? k.zoneTarget.index : null)) : null;
+    const st = (l, v2, c) => `<div class="stat" style="padding:6px 12px"><span class="eb">${l}</span><span class="num ${c || ''}" style="font-size:22px">${v2}</span></div>`;
+    const strip = !k.found || !live
+      ? `<section class="pn card" style="min-height:0;padding:10px 14px;display:flex;flex-direction:row;align-items:center;gap:14px"><span class="ti" style="font-size:16px">Sesión con el Rhino</span><span class="soft" style="font-size:14px">${!k.found ? 'No encuentro Skull Mining: instala el plugin en EDMC y ábrelo.' : 'Sin sesión en curso: empieza a minar y aparece aquí (Skull Mining la guarda cada 20 s).'}</span></section>`
+      : `<section class="pn card" style="min-height:0;padding:10px 14px;gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span style="min-width:0"><span class="ti" style="font-size:16px">Sesión con el Rhino</span> <span class="va nowrap" style="font-size:16px;margin-left:12px">${esc(live.body || '—')}</span></span><span class="eb ${zone == null ? 'amber' : 'dim'}">${zone == null ? 'Zona desconocida · fíjala como destino en el juego' : `Zona ${zone}`}${live.terrain ? ` · terreno ${esc(live.terrain)}` : ''}${live.perCollection ? ` · ${nf(live.perCollection, 1)} t por recogida` : ''}</span></div>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.6fr);gap:8px">${st('Taladros', nf(live.rigs ?? 0))}${st('Recogidas', nf(live.collections ?? 0))}${st('Toneladas', nf(live.tonnes), 'cyan')}${st('t / hora', live.perHour != null ? nf(live.perHour, 0) : '—')}<div class="stat" style="padding:6px 12px"><span class="eb">Mineral</span><span class="va nowrap" style="font-size:17px">${live.byType.slice(0, 3).map((x) => `${esc(x.name)} ${nf(x.tonnes)} t`).join(' · ') || 'Aún nada refinado'}</span></div></div></section>`;
+    return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;flex:1;min-height:0"><div style="grid-column:1/-1;display:flex;flex-direction:column">${strip}</div>${guideCard}${sitesCard}</div>`;
+  }
+  const nav = v.surfaceNav;
+  const compassCard = `<section class="pn card" style="min-height:0;overflow:hidden"><div style="display:flex;align-items:center;min-height:34px"><span class="ti" style="font-size:16px">Brújula${nav && nav.sameBody ? ' · al sitio elegido' : ''}</span></div>
+      ${nav ? compassBlock(s, nav, 500, true) : '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin destino</span><span style="font-size:14px">Elige un sitio de la flota y la brújula te lleva hasta él al entrar en órbita.</span></div>'}</section>`;
+  return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;flex:1;min-height:0">${compassCard}${sitesCard}</div>`;
 }
 
 function mineShip(s) {
