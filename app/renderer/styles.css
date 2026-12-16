@@ -1273,5 +1273,4 @@ button.mrow.urg .mic{color:var(--red)}
 @keyframes rd-sw { to { transform: rotate(360deg); } }
 @keyframes rd-pg { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rd-sweep, .rd-ping { animation: none; } }
-html.web .rd-sweep, html.web .rd-ping { animation: none; }
 .mine-col > * { flex-shrink: 0; }

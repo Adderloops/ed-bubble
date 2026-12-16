@@ -17,7 +17,7 @@ function register(ctx) {
   handle('ed:rig', (_e, op) => {
     const pos = minePos((ctx.last || ctx.engine.snapshot()).state);
     if (pos && ctx.rigs.body !== pos.body) ctx.rigs = ctx.rigsCore.fresh(pos.body);
-    const r = ctx.rigsCore.apply(ctx.rigs, String(op), pos, ctx.getRigHist(), Date.now());
+    const r = ctx.rigsCore.apply(ctx.rigs, String(op), pos, ctx.getRigHist(), Date.now(), ctx.knownRigs(pos));
     ctx.rigs = r.st; ctx.setRigHist(r.hist);
     if (ctx.last) { ctx.last.view.mine = mineView(ctx.last); broadcast('ed:update', ctx.last); }
     return ctx.rigs.list.length;

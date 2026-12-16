@@ -2832,6 +2832,17 @@ test('taladros: colocar, quitar uno, borrar todos y recordar la ubicación para 
   assert.ok(gv[0].dist < gv[1].dist);
 });
 
+test('taladros recogidos por el plugin: «quitar último», «×» y «borrar todos» los quitan de la pantalla', () => {
+  const rigs = require('../../core/rigs');
+  const m = 1 / 30316;
+  const known = [{ lat: 5 * m, lon: 0 }, { lat: 200 * m, lon: 0 }];
+  let r = rigs.apply(rigs.fresh('B 2'), 'undo', null, {}, 1, known);
+  assert.strictEqual(rigs.visibleKnown(r.st, known).length, 1, 'quitar último oculta el último recogido');
+  r = rigs.apply(r.st, 'clear', null, r.hist, 1, known);
+  assert.strictEqual(rigs.visibleKnown(r.st, known).length, 0, 'borrar todos oculta los recogidos');
+  assert.strictEqual(rigs.visibleKnown(rigs.apply(rigs.fresh('B 3'), 'delk:0', null, {}, 1, known).st, known).length, 1, '× quita solo ese');
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }
