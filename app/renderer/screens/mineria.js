@@ -23,7 +23,7 @@ function screenMineria(s, v) {
 }
 
 /** Mapa de la guía de taladros: tú en el centro mirando arriba; cada taladro con su círculo de distancia mínima. */
-function rigMap(g, gh, maxW) {
+function rigMap(g, gh, maxW, ctl) {
   gh = gh || [];
   const S = 300, c = S / 2, minM = g.minM;
   const far = Math.max(0, ...g.rigs.map((r) => r.dist), ...gh.map((r) => r.dist));
@@ -43,7 +43,8 @@ function rigMap(g, gh, maxW) {
       return `<rect x="${c + Math.sin(a) * d * e - 3}" y="${c - Math.cos(a) * d * e - 3}" width="6" height="6" fill="none" stroke="#fff"/>`;
     }
     return `<circle cx="${x}" cy="${y}" r="${minM * k}" fill="${inside ? 'rgba(255,93,93,.10)' : 'none'}" stroke="${col}" stroke-width="${inside ? 2.5 : 2}"/>
-      <rect x="${x - 5}" y="${y - 5}" width="10" height="10" fill="#fff" stroke="#000"/><text x="${x}" y="${y - 10}" text-anchor="middle" fill="#fff" font-size="14" font-family="inherit">${r.index}</text>`;
+      <rect x="${x - 5}" y="${y - 5}" width="10" height="10" fill="#fff" stroke="#000"/><text x="${x}" y="${y - 10}" text-anchor="middle" fill="#fff" font-size="14" font-family="inherit">${r.index}</text>
+      <g data-rigdel="${r.index - 1}" style="cursor:pointer"><title>Quitar el taladro ${r.index}</title><circle cx="${x + 14}" cy="${y + 14}" r="11" fill="rgba(0,0,0,.55)" stroke="${col}" stroke-width="1.5"/><path d="M${x + 10} ${y + 10}l8 8m0-8l-8 8" stroke="#fff" stroke-width="2"/></g>`;
   }).join('');
   // «A instalar»: círculo discontinuo + rombo con mira (distinto del taladro ya colocado: círculo continuo + cuadrado); el siguiente va relleno
   const ghostMark = (x, y, fill) => `<polygon points="${x},${y - 8} ${x + 8},${y} ${x},${y + 8} ${x - 8},${y}" fill="${fill ? 'var(--text, #e6f0f5)' : 'none'}" stroke="var(--text, #e6f0f5)" stroke-width="1.6"/><path d="M${x - 13} ${y}H${x - 8}M${x + 8} ${y}H${x + 13}M${x} ${y - 13}V${y - 8}M${x} ${y + 8}V${y + 13}" stroke="var(--text, #e6f0f5)" stroke-width="1.6"/>`;
@@ -53,7 +54,7 @@ function rigMap(g, gh, maxW) {
     return `<circle cx="${x}" cy="${y}" r="${minM * k}" fill="var(--text, #e6f0f5)" fill-opacity=".05" stroke="var(--text, #e6f0f5)" stroke-width="${i === 0 ? 2.4 : 1.6}" stroke-dasharray="${i === 0 ? '9 5' : '3 6'}"/>${ghostMark(x, y, i === 0)}`;
   }).join('');
   const toNext = gh[0] && gh[0].dist <= range ? `<line x1="${c}" y1="${c}" x2="${c + Math.sin((gh[0].rel * Math.PI) / 180) * gh[0].dist * k}" y2="${c - Math.cos((gh[0].rel * Math.PI) / 180) * gh[0].dist * k}" stroke="var(--text, #e6f0f5)" stroke-dasharray="4 4"/>` : '';
-  return `<div style="display:flex;gap:18px;align-items:center;justify-content:center;min-width:0"><div class="chamf" style="flex:0 1 ${maxW || 340}px;min-width:0"><div style="padding:0;line-height:0"><svg viewBox="0 0 ${S} ${S}" style="display:block;width:100%;aspect-ratio:1">
+  return `<div style="display:flex;gap:18px;align-items:center;justify-content:center;min-width:0">${ctl || ''}<div class="chamf" style="flex:0 1 ${maxW || 340}px;min-width:0"><div style="padding:0;line-height:0"><svg viewBox="0 0 ${S} ${S}" style="display:block;width:100%;aspect-ratio:1">
     ${grid}${ghosts}${items}${toNext}
     <polygon points="${c},${c - 12} ${c - 9},${c + 9} ${c},${c + 4} ${c + 9},${c + 9}" fill="var(--text, #e6f0f5)" stroke="#000"/>
     <text x="8" y="16" fill="var(--soft, #8aa)" font-size="12" font-family="inherit">${g.northUp ? 'Norte arriba' : 'Arriba = hacia donde miras'}</text>
@@ -179,6 +180,7 @@ function mineSurface(s, v) {
   const g = mv.guide;
   const gh = mv.ghosts || [];
   const sv = mv.saved;
+  const rigCtl = `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;flex:none;width:92px"><span class="eb dim" style="text-align:center;white-space:normal;line-height:1.3">Distancia<br>mínima</span><button type="button" class="pg" data-rigmin="5">+</button><span class="num" style="font-size:22px;text-align:center">${ui.prefs.rigMin || 75} m</span><button type="button" class="pg" data-rigmin="-5">−</button></div>`;
   let guide;
   if (!pos) guide = '<div class="empty" style="flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin posición</span><span style="font-size:14px">La guía funciona en la superficie de un planeta.</span></div>';
   else {
@@ -186,12 +188,9 @@ function mineSurface(s, v) {
     const info = near ? `<span class="eb cyan">Siguiente: sitio de la vez anterior</span><span class="soft" style="font-size:14px">a ${fmtDist(near.dist)}, ${turnText(near.rel)} ${turnArrow(near.rel)}${g && g.nearest ? (g.ok ? ' · aquí se puede colocar ✔' : ` · aquí aún no: aléjate ${fmtDist(g.missing)} del taladro ${g.nearest.index}`) : ''}</span>`
       : g && g.nearest ? `<span class="eb ${g.ok ? 'cyan' : 'amber'}">${g.ok ? 'Puedes colocar aquí ✔' : 'Demasiado cerca ✖'}</span><span class="soft" style="font-size:14px">${g.ok ? `taladro ${g.nearest.index} a ${fmtDist(g.nearest.dist)} (mínimo ${g.minM} m)` : `aléjate ${fmtDist(g.missing)} del taladro ${g.nearest.index} (está a ${fmtDist(g.nearest.dist)})`}</span>`
       : '<span class="eb cyan">Sin taladros marcados</span><span class="soft" style="font-size:14px">Coloca el primero y pulsa «Taladro colocado aquí».</span>';
-    guide = `<div style="display:flex;flex-direction:column;gap:8px;min-height:0">${rigMap(g || { rigs: [], minM: ui.prefs.rigMin || 75, northUp: false }, gh, mv.analysis && mv.analysis.tips.length ? 290 : 340)}
+    guide = `<div style="display:flex;flex-direction:column;gap:8px;min-height:0">${rigMap(g || { rigs: [], minM: ui.prefs.rigMin || 75, northUp: false }, gh, mv.analysis && mv.analysis.tips.length ? 405 : 450, rigCtl)}
       ${chamfBox(`<div style="display:flex;flex-direction:column">${info}</div>`, !!(!near && g && g.nearest && !g.ok))}</div>`;
   }
-  const rowOf = (n, label, op) => chamfBox(`<div style="display:flex;align-items:center;justify-content:space-between"><span class="va" style="font-size:14px">Taladro ${n}</span><span class="soft" style="font-size:12px">${label}</span><button type="button" class="pg" data-rig="${op}" title="Quitar este taladro y su círculo">×</button></div>`, false, '3px 12px');
-  const rows = Array.from({ length: mv.marked || 0 }, (_, i) => rowOf(i + 1, 'colocado', `del:${i}`)).join('')
-    + Array.from({ length: mv.known || 0 }, (_, i) => rowOf((mv.marked || 0) + i + 1, 'recogido', `delk:${i}`)).join('');
   const savedBox = pos && sv ? chamfBox(`<div style="display:flex;flex-direction:column;gap:6px"><span class="eb">Última vez en este cuerpo</span>
       <span class="soft" style="font-size:13px">${sv.count} taladro${sv.count === 1 ? '' : 's'} guardados hace ${sv.days} día${sv.days === 1 ? '' : 's'} · el yacimiento se recupera entre 21 y 28 días ${sv.ready ? '<b style="color:var(--cyan)">(ya puede estar listo)</b>' : `<b style="color:var(--amber)">(aún faltan ~${21 - sv.days} días)</b>`}</span>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="tab ${gh.length ? '' : 'on'}" data-rig="load">Cargar sitios anteriores</button><button type="button" class="tab" data-rig="forget">Olvidar</button></div></div>`) : '';
@@ -199,13 +198,8 @@ function mineSurface(s, v) {
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Guía de taladros</span><span class="eb dim">${mv.marked || 0} colocados${gh.length ? ` · ${gh.length} por colocar` : ''}${mv.known ? ` · ${mv.known} recogidos` : ''}</span></div>
       ${guide}
       <button type="button" class="plot-btn" data-rig="add" style="width:100%" ${pos ? '' : 'disabled'}>Taladro colocado aquí</button>
-      ${rows}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="tab" data-rig="undo" ${mv.marked || mv.known ? '' : 'disabled'}>Quitar último</button><button type="button" class="tab" data-rig="clear" ${mv.marked || mv.known || gh.length ? '' : 'disabled'}>Borrar todos los círculos</button></div>
       ${savedBox}
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <span class="eb dim">Distancia mínima</span>
-        <span style="display:flex;align-items:center;gap:8px"><button type="button" class="pg" data-rigmin="-5">−</button><span class="num" style="font-size:18px;min-width:60px;text-align:center">${ui.prefs.rigMin || 75} m</span><button type="button" class="pg" data-rigmin="5">+</button></span>
-      </div>
     </section>`;
 
   // --- Sitios de la flota: radar + lista para elegir
