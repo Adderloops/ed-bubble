@@ -282,6 +282,8 @@ document.addEventListener('pointerdown', (ev) => {
     ev.preventDefault();
     window.edbubble.rig(rigBtn.dataset.rig); return;
   }
+  const rigDel = ev.target.closest('[data-rigdel]');
+  if (rigDel) { ev.preventDefault(); window.edbubble.rig('del:' + rigDel.dataset.rigdel); return; }
   const siteBtn = ev.target.closest('button[data-minesite]');
   if (siteBtn) { ev.preventDefault(); ui.mineSite = siteBtn.dataset.minesite; ui.coordText = siteBtn.dataset.minesite.replace(',', ', '); coordAction('set'); render(); return; }
   const rigMinBtn = ev.target.closest('button[data-rigmin]');
