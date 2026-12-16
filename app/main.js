@@ -274,8 +274,8 @@ function minePos(st) {
 }
 /** Taladros que el plugin ya conoce en el cuerpo donde estás. */
 function knownRigs(pos) {
-  const live = mining.liveView(skull.live);
-  return live && pos && live.body === pos.body ? live.rigList : [];
+  // Decisión del usuario: la guía solo dibuja los taladros que marca él con «Taladro colocado aquí»; los «recogidos» del plugin no se pintan.
+  return [];
 }
 /** Lo que la pantalla de Minería necesita en cada actualización (posición, guía, zona, sitios). */
 function mineView(snap) {
