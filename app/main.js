@@ -277,11 +277,22 @@ function knownRigs(pos) {
   // Decisión del usuario: la guía solo dibuja los taladros que marca él con «Taladro colocado aquí»; los «recogidos» del plugin no se pintan.
   return [];
 }
+/** Taladros que el plugin ha visto recoger: no se dibujan, pero se guardan para «cargar sitios anteriores». */
+function seenRigs(pos) {
+  const live = mining.liveView(skull.live);
+  return live && pos && live.body === pos.body ? live.rigList : [];
+}
+function saveSeen(pos) {
+  if (!pos) return;
+  const h = rigsCore.mergeSeen(rigs, getRigHist(), seenRigs(pos), pos.radius, Date.now());
+  setRigHist(h);
+}
 /** Lo que la pantalla de Minería necesita en cada actualización (posición, guía, zona, sitios). */
 function mineView(snap) {
   const pos = minePos(snap.state);
   if (pos && rigs.body !== pos.body) rigs = rigsCore.fresh(pos.body);
   const live = mining.liveView(skull.live);
+  saveSeen(pos);
   const known = rigsCore.visibleKnown(rigs, knownRigs(pos), pos && pos.radius);
   const target = pos ? pos.body : mineBody(snap.state);
   const sameBody = target && skull.sitesKey && skull.sitesKey.endsWith(`|${target}`);
@@ -1078,7 +1089,7 @@ app.whenReady().then(() => {
     get persistSettings() { return persistSettings; }, set persistSettings(v) { persistSettings = v; },
     get plotting() { return plotting; }, set plotting(v) { plotting = v; },
     get rigs() { return rigs; }, set rigs(v) { rigs = v; },
-    getRigHist, setRigHist, rigsCore, knownRigs,
+    getRigHist, setRigHist, rigsCore, knownRigs, seenRigs, saveSeen,
     get settings() { return settings; }, set settings(v) { settings = v; },
     get web() { return web; }, set web(v) { web = v; },
     get webQrUrl() { return webQrUrl; }, set webQrUrl(v) { webQrUrl = v; },

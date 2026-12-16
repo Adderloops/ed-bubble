@@ -65,4 +65,19 @@ function savedInfo(hist, body, now) {
   return { at: h.at, count: h.rigs.length, days, ready: days >= 21, late: days > 28 };
 }
 
-module.exports = { fresh, apply, savedInfo, visibleKnown, keyOf, HIT_M, MAX_RIGS };
+/** Suma al historial del cuerpo los taladros que el plugin ha visto recoger (no se dibujan; sirven para «cargar sitios anteriores»).
+ *  Devuelve el mismo objeto si no hay nada nuevo. Los que olvidaste (st.hidden) no vuelven. */
+function mergeSeen(st, hist, seen, radius, now) {
+  hist = hist || {};
+  if (!st.body || !radius) return hist;
+  const h = hist[st.body];
+  const have = h ? h.rigs : [];
+  const add = (seen || []).filter((r) => !(st.hidden || []).includes(keyOf(r)));
+  if (!add.length) return hist;
+  const out = [...have];
+  for (const r of add) if (!out.some((g) => geo.distance(g.lat, g.lon, r.lat, r.lon, radius) <= HIT_M)) out.push({ lat: r.lat, lon: r.lon });
+  if (out.length === have.length) return hist;
+  return { ...hist, [st.body]: { at: now, rigs: out.slice(-MAX_RIGS) } };
+}
+
+module.exports = { fresh, apply, savedInfo, mergeSeen, visibleKnown, keyOf, HIT_M, MAX_RIGS };
