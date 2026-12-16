@@ -55,11 +55,11 @@ function rigMap(g, gh) {
 }
 
 /** Radar de sitios de la flota (como el minimapa de Skull Mining): tú en el centro, arriba = hacia donde miras. */
-function siteRadar(list, sel, pos) {
+function siteRadar(list, sel, pos, big) {
   const S = 300, c = S / 2, R = 138;
   const withD = list.filter((x) => x.dist != null);
-  const near = withD.slice(0, 6);
-  const range = Math.max(120, Math.min(5000, Math.ceil(Math.max(...near.map((x) => x.dist), sel && sel.dist || 0) * 1.1 / 50) * 50));
+  const near = big ? withD.filter((x) => x.dist <= 5000).slice(0, 30) : withD.slice(0, 6);
+  const range = Math.max(big ? 400 : 120, Math.min(5000, Math.ceil(Math.max(...near.map((x) => x.dist), sel && sel.dist || 0) * 1.1 / 50) * 50));
   const pt = (x) => { const a = ((x.rel != null ? x.rel : x.bearing) * Math.PI) / 180, k = Math.min(x.dist / range, 1) * (R - 8); return [c + Math.sin(a) * k, c - Math.cos(a) * k, x.dist > range]; };
   const col = (x) => (x.depleted ? '#8c8c8c' : x.notWorth ? '#ff5d5d' : ['#4fd1ff', '#b28dff', '#45d483', '#ff9de2', '#7cf0e0', '#9fb8ff', '#c7f08a', '#f0a3ff'][[...String(x.mineral || x.type || '')].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 8]);
   let dots = '';
@@ -70,7 +70,7 @@ function siteRadar(list, sel, pos) {
     if (!out || isSel) dots += `<text x="${px + 13}" y="${py + 4}" fill="${cl}" font-size="12" font-family="inherit">${esc(x.mineral || x.type || '?')}${x.zone != null ? ` z${x.zone}` : ''}</text>`;
   });
   const north = pos && pos.heading != null ? '' : '';
-  return `<svg viewBox="0 0 ${S} ${S}" style="width:100%;max-width:330px;aspect-ratio:1;align-self:center"><circle cx="${c}" cy="${c}" r="${R}" fill="#0b1626" stroke="var(--amber, #ffc857)" stroke-width="2"/><circle cx="${c}" cy="${c}" r="${(R - 8) / 2}" fill="none" stroke="var(--amber, #ffc857)" stroke-dasharray="2 6"/><text x="${c + 5}" y="${c - (R - 8) / 2 - 4}" fill="#fff" font-size="11" font-family="inherit">${fmtDist(range / 2)}</text>${dots}${north}<polygon points="${c},${c - 11} ${c - 8},${c + 8} ${c},${c + 3} ${c + 8},${c + 8}" fill="#fff" stroke="#000"/></svg>`;
+  return `<svg viewBox="0 0 ${S} ${S}" style="width:100%;max-width:${big ? 500 : 330}px;aspect-ratio:1;align-self:center"><circle cx="${c}" cy="${c}" r="${R}" fill="#0b1626" stroke="var(--amber, #ffc857)" stroke-width="2"/><circle cx="${c}" cy="${c}" r="${(R - 8) / 2}" fill="none" stroke="var(--amber, #ffc857)" stroke-dasharray="2 6"/><text x="${c + 5}" y="${c - (R - 8) / 2 - 4}" fill="#fff" font-size="11" font-family="inherit">${fmtDist(range / 2)}</text>${dots}${north}<polygon points="${c},${c - 11} ${c - 8},${c + 8} ${c},${c + 3} ${c + 8},${c + 8}" fill="#fff" stroke="#000"/></svg>`;
 }
 
 function mineSurface(s, v) {
@@ -170,7 +170,7 @@ function mineSurface(s, v) {
     const list = ui.mineZone != null ? mv.sites.filter((x) => x.zone === ui.mineZone) : mv.sites;
     const key = (x) => `${x.lat},${x.lon}`;
     const sel = list.find((x) => key(x) === ui.mineSite) || null;
-    if (list.some((x) => x.dist != null)) radar = siteRadar(list, sel, pos);
+    if (list.some((x) => x.dist != null)) radar = siteRadar(list, sel, pos, !(s.status.flags && s.status.flags.isInSRV));
     if (sel && sel.dist != null) pickedInfo = `<div class="in" style="padding:8px 12px;border-color:#ffd23f"><span class="eb" style="color:#ffd23f">→ ${esc(sel.mineral || sel.type || '?')}${sel.zone != null ? ` · zona ${sel.zone}` : ''}</span><br><span class="va">${fmtDist(sel.dist)}</span> <span class="soft" style="font-size:14px">· ${turnText(sel.rel)} ${turnArrow(sel.rel)}</span></div>`;
     const _pg_sites = fitN('sites', SKULL_PAGE); const pages = Math.max(1, Math.ceil(list.length / _pg_sites));
     ui.sitesPage = Math.min(ui.sitesPage, pages - 1);
