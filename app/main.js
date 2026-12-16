@@ -290,7 +290,7 @@ function saveSeen(pos) {
 /** Lo que la pantalla de Minería necesita en cada actualización (posición, guía, zona, sitios). */
 function mineView(snap) {
   const pos = minePos(snap.state);
-  if (pos && rigs.body !== pos.body) rigs = rigsCore.fresh(pos.body);
+  if (pos && rigs.body !== pos.body) { rigs = rigsCore.fresh(pos.body); saveSeen(pos); rigs = rigsCore.apply(rigs, 'load', pos, getRigHist(), Date.now()).st; } // al volver a un cuerpo, ya salen los sitios de la última vez
   const live = mining.liveView(skull.live);
   saveSeen(pos);
   const known = rigsCore.visibleKnown(rigs, knownRigs(pos), pos && pos.radius);
