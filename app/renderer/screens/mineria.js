@@ -183,7 +183,7 @@ function mineSurface(s, v) {
   }
   const zoneChips = ui.mineZone != null ? '<button type="button" class="tab small" data-minezone="0">Todas las zonas</button>' : '';
   const sitesCard = `<section class="pn card" style="min-height:0;overflow:auto">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="ti" style="font-size:16px">Sitios de la flota${ui.mineZone != null ? ` · zona ${ui.mineZone}` : ''}</span>${zoneChips}${web.configured ? '<button type="button" class="tab small" data-skull="web">Web Skullmining</button>' : ''}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:34px"><span class="ti" style="font-size:16px">Sitios de la flota${ui.mineZone != null ? ` · zona ${ui.mineZone}` : ''}</span>${zoneChips}${web.configured ? '<button type="button" class="tab small" data-skull="web">Web Skullmining</button>' : ''}</div>
       ${radar}${pickedInfo}
       <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${sitesBody}</div>
       ${web.configured ? '<button type="button" class="tab small" data-skull="disconnect" style="margin-top:auto;align-self:flex-start">Desconectar</button>' : ''}
@@ -202,8 +202,8 @@ function mineSurface(s, v) {
     return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;flex:1;min-height:0"><div style="grid-column:1/-1;display:flex;flex-direction:column">${strip}</div>${guideCard}${sitesCard}</div>`;
   }
   const nav = v.surfaceNav;
-  const compassCard = `<section class="pn card" style="min-height:0;overflow:hidden"><span class="ti" style="font-size:16px">Brújula${nav && nav.sameBody ? ' · al sitio elegido' : ''}</span>
-      ${nav ? compassBlock(s, nav, 500) : '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin destino</span><span style="font-size:14px">Elige un sitio de la flota y la brújula te lleva hasta él al entrar en órbita.</span></div>'}</section>`;
+  const compassCard = `<section class="pn card" style="min-height:0;overflow:hidden"><div style="display:flex;align-items:center;min-height:34px"><span class="ti" style="font-size:16px">Brújula${nav && nav.sameBody ? ' · al sitio elegido' : ''}</span></div>
+      ${nav ? compassBlock(s, nav, 500, true) : '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin destino</span><span style="font-size:14px">Elige un sitio de la flota y la brújula te lleva hasta él al entrar en órbita.</span></div>'}</section>`;
   return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;flex:1;min-height:0">${compassCard}${sitesCard}</div>`;
 }
 
