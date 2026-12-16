@@ -70,7 +70,7 @@ function siteRadar(list, sel, pos, big) {
     if (!out || isSel) dots += `<text x="${px + 13}" y="${py + 4}" fill="${cl}" font-size="12" font-family="inherit">${esc(x.mineral || x.type || '?')}${x.zone != null ? ` z${x.zone}` : ''}</text>`;
   });
   const north = pos && pos.heading != null ? '' : '';
-  return `<svg viewBox="0 0 ${S} ${S}" style="width:100%;max-width:${big ? 500 : 330}px;aspect-ratio:1;align-self:center"><circle cx="${c}" cy="${c}" r="${R}" fill="#0b1626" stroke="var(--amber, #ffc857)" stroke-width="2"/><circle cx="${c}" cy="${c}" r="${(R - 8) / 2}" fill="none" stroke="var(--amber, #ffc857)" stroke-dasharray="2 6"/><text x="${c + 5}" y="${c - (R - 8) / 2 - 4}" fill="#fff" font-size="11" font-family="inherit">${fmtDist(range / 2)}</text>${dots}${north}<polygon points="${c},${c - 11} ${c - 8},${c + 8} ${c},${c + 3} ${c + 8},${c + 8}" fill="#fff" stroke="#000"/></svg>`;
+  return `<svg viewBox="0 0 ${S} ${S}" style="width:100%;max-width:${big ? 500 : 330}px;aspect-ratio:1;align-self:center"><circle cx="${c}" cy="${c}" r="${R}" fill="rgba(6,20,34,.72)" stroke="var(--nv-hi, var(--amber, #ffc857))" stroke-width="2"/><circle cx="${c}" cy="${c}" r="${(R - 8) / 2}" fill="none" stroke="var(--nv-hi, var(--amber, #ffc857))" stroke-dasharray="2 6"/><text x="${c + 5}" y="${c - (R - 8) / 2 - 4}" fill="#fff" font-size="11" font-family="inherit">${fmtDist(range / 2)}</text>${dots}${north}<polygon points="${c},${c - 11} ${c - 8},${c + 8} ${c},${c + 3} ${c + 8},${c + 8}" fill="#fff" stroke="#000"/></svg>`;
 }
 
 function mineSurface(s, v) {
@@ -203,7 +203,7 @@ function mineSurface(s, v) {
   }
   const nav = v.surfaceNav;
   const compassCard = `<section class="pn card" style="min-height:0;overflow:hidden"><span class="ti" style="font-size:16px">Brújula${nav && nav.sameBody ? ' · al sitio elegido' : ''}</span>
-      ${nav ? compassBlock(s, nav) : '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin destino</span><span style="font-size:14px">Elige un sitio de la flota y la brújula te lleva hasta él al entrar en órbita.</span></div>'}</section>`;
+      ${nav ? compassBlock(s, nav, 500) : '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin destino</span><span style="font-size:14px">Elige un sitio de la flota y la brújula te lleva hasta él al entrar en órbita.</span></div>'}</section>`;
   return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;flex:1;min-height:0">${compassCard}${sitesCard}</div>`;
 }
 
