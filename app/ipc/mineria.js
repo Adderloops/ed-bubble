@@ -2,7 +2,8 @@
 
 /* ED BUBBLE · canales IPC: minería (Skull Mining). Código movido tal cual desde main.js (C2: trocear main.js); lo compartido llega por ctx. */
 
-const { shell } = require('electron');
+const { shell, net } = require('electron');
+const mining = require('../../core/mining');
 
 function register(ctx) {
   const { broadcast, handle, minePos, mineView, readEdmcSkull, saveSettings, sendSkull, skull, skullInfo, skullRead, skullSites } = ctx;
@@ -14,6 +15,30 @@ function register(ctx) {
     return r.ok ? { ok: true } : r;
   });
   handle('ed:skull-disconnect', () => { delete ctx.settings.skull; saveSettings(); skull.sites = null; skull.sitesStatus = ''; sendSkull(); return true; });
+  // Conexión escrita a mano (para quien no usa EDMC en este PC); la clave nunca vuelve a la pantalla
+  handle('ed:skull-set', (_e, url, token) => {
+    url = String(url || '').trim(); token = String(token || '').trim();
+    let ok = false; try { ok = new URL(url).protocol === 'https:'; } catch (e) { /* no es una URL */ }
+    if (!ok) return { ok: false, error: 'La URL de la flota tiene que empezar por https://' };
+    if (!token) return { ok: false, error: 'Falta la clave de la flota' };
+    ctx.settings.skull = { url, token }; saveSettings(); skull.sites = null; skull.sitesStatus = ''; sendSkull();
+    if (ctx.engine) skullSites(ctx.engine.snapshot(), true);
+    return { ok: true };
+  });
+  // Marcar el sitio donde estás y enviarlo a la web de la flota (mismo registro que el formulario del plugin)
+  handle('ed:skull-mark', async (_e, f) => {
+    const conf = ctx.settings.skull || {};
+    if (!conf.url || !conf.token) return { ok: false, error: 'La flota no está configurada (Ajustes › Skull Mining)' };
+    const st = (ctx.last || ctx.engine.snapshot()).state;
+    const r = mining.markRecord(f, minePos(st), { cmdr: st.cmdr.name, system: st.location.system }, Date.now());
+    if (r.error) return { ok: false, error: r.error };
+    try {
+      const res = await net.fetch(conf.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: conf.token, kind: 'mark', data: r.rec }), signal: AbortSignal.timeout(30000) });
+      const txt = await res.text();
+      if (res.status === 200 && txt.replace(/ /g, '').includes('"ok":true')) { if (ctx.engine) skullSites(ctx.engine.snapshot(), true); return { ok: true }; }
+      return { ok: false, error: txt.replace(/ /g, '').includes('"error":"token"') ? 'Clave de la flota incorrecta' : `La web respondió ${res.status}` };
+    } catch (e) { return { ok: false, error: `Sin conexión con la web (${e.message})` }; }
+  });
   handle('ed:rig', (_e, op) => {
     const pos = minePos((ctx.last || ctx.engine.snapshot()).state);
     if (pos && ctx.rigs.body !== pos.body) ctx.rigs = ctx.rigsCore.fresh(pos.body);

@@ -18,7 +18,7 @@
   const LOCAL_DEFAULTS = { fullscreen: true, keepAwake: true, haptics: true };
   // Si no hay conexión, estas llamadas no se guardan para luego: una tecla pulsada tarde es peor que ninguna
   // Canales cuya respuesta es { ok, ... }: sin conexión devuelven { ok:false } (si no, la pantalla lanza TypeError y se queda «cargando»)
-  const OK_CH = new Set(['ed:run', 'ed:plot', 'ed:neutron-plot', 'ed:target-set', 'ed:markets', 'ed:suggest', 'ed:system', 'ed:trade-sell', 'ed:trade-route', 'ed:buy-search', 'ed:cleaner-search', 'ed:link-open', 'ed:link-save', 'ed:skull-connect']);
+  const OK_CH = new Set(['ed:run', 'ed:plot', 'ed:neutron-plot', 'ed:target-set', 'ed:markets', 'ed:suggest', 'ed:system', 'ed:trade-sell', 'ed:trade-route', 'ed:buy-search', 'ed:cleaner-search', 'ed:link-open', 'ed:link-save', 'ed:skull-connect', 'ed:skull-mark']);
   const lost = (ch) => (OK_CH.has(ch) ? { ok: false, error: 'Sin conexión con el PC' } : null);
   const NO_QUEUE = new Set(['ed:run', 'ed:plot', 'ed:neutron-plot', 'ed:rig', 'ed:target-set']);
   // Las llamadas en cola caducan: al reconectar, una búsqueda de hace minutos ya no interesa (los ajustes sí se conservan)
@@ -323,6 +323,7 @@
     skull: c('ed:skull'),
     onSkull: on('ed:skull'),
     skullConnect: c('ed:skull-connect'),
+    skullMark: c('ed:skull-mark'),
     skullDisconnect: c('ed:skull-disconnect'),
     rig: c('ed:rig'),
     skullRefresh: c('ed:skull-refresh'),

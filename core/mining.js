@@ -107,4 +107,30 @@ function mineBody(st) {
   return here;
 }
 
-module.exports = { mineBody, zoneAt, liveView, rigGuide, ghostView, sitesView };
+/** Minerales que acepta la web de la flota (mismos ids que el plugin Skull Mining). */
+const MINERALS = [['monazite', 'Monacita'], ['alexandrite', 'Alejandrita'], ['grandidierite', 'Grandidierita'], ['iridium', 'Iridio'],
+  ['periclasedunite', 'Dunita de periclasa'], ['thortveitite', 'Thortveitita'], ['serendibite', 'Serendibita'], ['rhodplumsite', 'Rhodplumsita'],
+  ['diamond', 'Diamante'], ['lowtemperaturediamond', 'Diamantes de baja temp.'], ['sapphire', 'Zafiro'], ['ruby', 'Rubí'], ['helium', 'Helio'],
+  ['helium3', 'Helio-3'], ['bastnasite', 'Bastnasita'], ['platinum', 'Platino'], ['osmium', 'Osmio'], ['tritium', 'Tritio'], ['palladium', 'Paladio'],
+  ['gold', 'Oro'], ['quartzpyroxenite', 'Piroxenita de cuarzo'], ['jadeite', 'Jadeíta'], ['deuterium', 'Deuterio'], ['magnesite', 'Magnesita'],
+  ['silver', 'Plata'], ['olivine', 'Olivino'], ['samarium', 'Samario'], ['tantalum', 'Tantalio'], ['thorium', 'Torio'], ['uranium', 'Uranio'],
+  ['titanium', 'Titanio'], ['uraninite', 'Uraninita'], ['methanolmonohydratecrystals', 'Cristales de metanol'], ['hematite', 'Hematita'],
+  ['lithium', 'Litio'], ['copper', 'Cobre'], ['water', 'Agua']];
+const AMOUNTS = ['Alta', 'Media', 'Baja', 'Agotado'];
+const DENSITIES = ['Alta', 'Media', 'Baja'];
+
+/** Registro «mark» que espera la web de la flota (como el formulario del plugin). null + error si algo no vale. */
+function markRecord(f, pos, ctx, now) {
+  if (!pos) return { error: 'Para marcar el sitio tienes que estar en la superficie' };
+  if (!f || !MINERALS.some((m) => m[0] === f.mineral)) return { error: 'Elige el mineral del sitio' };
+  if ((f.amount && !AMOUNTS.includes(f.amount)) || (f.density && !DENSITIES.includes(f.density))) return { error: 'Valor no válido' };
+  const one = !!f.one_rig;
+  const rigs = one ? 1 : Math.max(0, Math.min(9, Math.round(Number(f.rigs) || 0))) || null;
+  const zone = f.zone === '' || f.zone == null ? null : Number(f.zone);
+  return { rec: { time: new Date(now).toISOString().replace(/\.\d+Z$/, 'Z'), cmdr: ctx.cmdr, system: ctx.system, body: pos.body,
+    zone: Number.isFinite(zone) ? zone : null, lat: pos.lat, lon: pos.lon, planet_radius_m: pos.radius, type: f.mineral, rigs,
+    amount: f.amount || null, density: f.density || null, session_tonnes: 0, one_rig: one,
+    planet_class: null, gravity_g: null, temp_k: null, volcanism: null, mining_locations_on_body: null, site_signal: null } };
+}
+
+module.exports = { mineBody, zoneAt, liveView, rigGuide, ghostView, sitesView, MINERALS, AMOUNTS, DENSITIES, markRecord };

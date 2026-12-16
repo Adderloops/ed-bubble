@@ -36,6 +36,18 @@ function readMainAll() {
 }
 function decoded(raw) { return require('../../core/services/status-reader').decode(raw); }
 
+test('marcar sitio de la flota: registro como el del plugin; sin superficie, sin mineral o con valores raros se rechaza', () => {
+  const mining = require('../../core/mining');
+  const pos = { lat: 1.5, lon: -2.5, body: 'X 1', radius: 1737000 };
+  const c = { cmdr: 'Adder', system: 'X' };
+  const r = mining.markRecord({ mineral: 'iridium', zone: '3', rigs: 4, amount: 'Alta', density: 'Media' }, pos, c, Date.UTC(2026, 11, 1, 12, 0, 0));
+  assert.strictEqual(r.rec.time, '2026-12-01T12:00:00Z');
+  assert.strictEqual(r.rec.type, 'iridium'); assert.strictEqual(r.rec.zone, 3); assert.strictEqual(r.rec.rigs, 4); assert.strictEqual(r.rec.planet_radius_m, 1737000);
+  assert.strictEqual(mining.markRecord({ mineral: 'iridium', one_rig: true, rigs: 5 }, pos, c, 0).rec.rigs, 1);
+  assert.ok(mining.markRecord({ mineral: 'iridium' }, null, c, 0).error);
+  assert.ok(mining.markRecord({ mineral: '' }, pos, c, 0).error);
+  assert.ok(mining.markRecord({ mineral: 'iridium', amount: 'Enorme' }, pos, c, 0).error);
+});
 test('combustible recogible: KGB FOAM y gigantes sí; enanas blancas, neutrones y T Tauri no', () => {
   for (const c of ['K', 'G', 'B', 'F', 'O', 'A', 'M', 'M_RedGiant', 'K_OrangeGiant']) assert.strictEqual(derive.isScoopable(c), true, c);
   for (const c of ['DA', 'DB', 'N', 'H', 'TTS', 'AeBe', 'L', 'T', 'Y', 'W', 'C', 'MS', 'S']) assert.strictEqual(derive.isScoopable(c), false, c);
