@@ -23,7 +23,7 @@ function screenMineria(s, v) {
 }
 
 /** Mapa de la guía de taladros: tú en el centro mirando arriba; cada taladro con su círculo de distancia mínima. */
-function rigMap(g, gh) {
+function rigMap(g, gh, maxW) {
   gh = gh || [];
   const S = 300, c = S / 2, minM = g.minM;
   const far = Math.max(0, ...g.rigs.map((r) => r.dist), ...gh.map((r) => r.dist));
@@ -53,7 +53,7 @@ function rigMap(g, gh) {
     return `<circle cx="${x}" cy="${y}" r="${minM * k}" fill="var(--text, #e6f0f5)" fill-opacity=".05" stroke="var(--text, #e6f0f5)" stroke-width="${i === 0 ? 2.4 : 1.6}" stroke-dasharray="${i === 0 ? '9 5' : '3 6'}"/>${ghostMark(x, y, i === 0)}`;
   }).join('');
   const toNext = gh[0] && gh[0].dist <= range ? `<line x1="${c}" y1="${c}" x2="${c + Math.sin((gh[0].rel * Math.PI) / 180) * gh[0].dist * k}" y2="${c - Math.cos((gh[0].rel * Math.PI) / 180) * gh[0].dist * k}" stroke="var(--text, #e6f0f5)" stroke-dasharray="4 4"/>` : '';
-  return `<div style="display:flex;gap:18px;align-items:center;justify-content:center;min-width:0"><div class="chamf" style="flex:0 1 340px;min-width:0"><div style="padding:0;line-height:0"><svg viewBox="0 0 ${S} ${S}" style="display:block;width:100%;aspect-ratio:1">
+  return `<div style="display:flex;gap:18px;align-items:center;justify-content:center;min-width:0"><div class="chamf" style="flex:0 1 ${maxW || 340}px;min-width:0"><div style="padding:0;line-height:0"><svg viewBox="0 0 ${S} ${S}" style="display:block;width:100%;aspect-ratio:1">
     ${grid}${ghosts}${items}${toNext}
     <polygon points="${c},${c - 12} ${c - 9},${c + 9} ${c},${c + 4} ${c + 9},${c + 9}" fill="var(--text, #e6f0f5)" stroke="#000"/>
     <text x="8" y="16" fill="var(--soft, #8aa)" font-size="12" font-family="inherit">${g.northUp ? 'Norte arriba' : 'Arriba = hacia donde miras'}</text>
@@ -186,7 +186,7 @@ function mineSurface(s, v) {
     const info = near ? `<span class="eb cyan">Siguiente: sitio de la vez anterior</span><span class="soft" style="font-size:14px">a ${fmtDist(near.dist)}, ${turnText(near.rel)} ${turnArrow(near.rel)}${g && g.nearest ? (g.ok ? ' · aquí se puede colocar ✔' : ` · aquí aún no: aléjate ${fmtDist(g.missing)} del taladro ${g.nearest.index}`) : ''}</span>`
       : g && g.nearest ? `<span class="eb ${g.ok ? 'cyan' : 'amber'}">${g.ok ? 'Puedes colocar aquí ✔' : 'Demasiado cerca ✖'}</span><span class="soft" style="font-size:14px">${g.ok ? `taladro ${g.nearest.index} a ${fmtDist(g.nearest.dist)} (mínimo ${g.minM} m)` : `aléjate ${fmtDist(g.missing)} del taladro ${g.nearest.index} (está a ${fmtDist(g.nearest.dist)})`}</span>`
       : '<span class="eb cyan">Sin taladros marcados</span><span class="soft" style="font-size:14px">Coloca el primero y pulsa «Taladro colocado aquí».</span>';
-    guide = `<div style="display:flex;flex-direction:column;gap:8px;min-height:0">${rigMap(g || { rigs: [], minM: ui.prefs.rigMin || 75, northUp: false }, gh)}
+    guide = `<div style="display:flex;flex-direction:column;gap:8px;min-height:0">${rigMap(g || { rigs: [], minM: ui.prefs.rigMin || 75, northUp: false }, gh, mv.analysis && mv.analysis.tips.length ? 290 : 340)}
       ${chamfBox(`<div style="display:flex;flex-direction:column">${info}</div>`, !!(!near && g && g.nearest && !g.ok))}</div>`;
   }
   const rowOf = (n, label, op) => chamfBox(`<div style="display:flex;align-items:center;justify-content:space-between"><span class="va" style="font-size:14px">Taladro ${n}</span><span class="soft" style="font-size:12px">${label}</span><button type="button" class="pg" data-rig="${op}" title="Quitar este taladro y su círculo">×</button></div>`, false, '3px 12px');
@@ -264,12 +264,15 @@ function mineSurface(s, v) {
   const inRhino = !!(s.status.flags && s.status.flags.isInSRV);
   if (inRhino) {
     const zone = live ? (mv.zone ?? live.siteSignal ?? (k.zoneTarget && k.zoneTarget.body === live.body ? k.zoneTarget.index : null)) : null;
+    const an = mv.analysis;
     const st = (l, v2, c) => `<div class="stat" style="padding:6px 12px"><span class="eb">${l}</span><span class="num ${c || ''}" style="font-size:22px">${v2}</span></div>`;
     const strip = !k.found || !live
       ? `<section class="pn card" style="min-height:0;padding:10px 14px;display:flex;flex-direction:row;align-items:center;gap:14px"><span class="ti" style="font-size:16px">Sesión con el Rhino</span><span class="soft" style="font-size:14px">${!k.found ? 'No encuentro Skull Mining: instala el plugin en EDMC y ábrelo.' : 'Sin sesión en curso: empieza a minar y aparece aquí (Skull Mining la guarda cada 20 s).'}</span></section>`
       : `<section class="pn card" style="min-height:0;padding:10px 14px;gap:8px">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span style="min-width:0"><span class="ti" style="font-size:16px">Sesión con el Rhino</span> <span class="va nowrap" style="font-size:16px;margin-left:12px">${esc(live.body || '—')}</span></span><span class="eb ${zone == null ? 'amber' : 'dim'}">${zone == null ? 'Zona desconocida · fíjala como destino en el juego' : `Zona ${zone}`}${live.terrain ? ` · terreno ${esc(live.terrain)}` : ''}${live.perCollection ? ` · ${nf(live.perCollection, 1)} t por recogida` : ''}</span></div>
-        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.6fr);gap:8px">${st('Taladros', nf(live.rigs ?? 0))}${st('Recogidas', nf(live.collections ?? 0))}${st('Toneladas', nf(live.tonnes), 'cyan')}${st('t / hora', live.perHour != null ? nf(live.perHour, 0) : '—')}<div class="stat" style="padding:6px 12px"><span class="eb">Mineral</span><span class="va nowrap" style="font-size:17px">${live.byType.slice(0, 3).map((x) => `${esc(x.name)} ${nf(x.tonnes)} t`).join(' · ') || 'Aún nada refinado'}</span></div></div></section>`;
+        <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.5fr);gap:8px">${st('Taladros', nf(live.rigs ?? 0))}${st('Recogidas', nf(live.collections ?? 0))}${st('Toneladas', nf(live.tonnes), 'cyan')}${st('t / hora', live.perHour != null ? nf(live.perHour, 0) : '—')}${st('Últimos 10 min', an ? `+${nf(an.last10)} t` : '—', 'cyan')}${st('Ciclo', an && an.cycleS ? `${nf(an.cycleS / 60, 1)} min` : '—')}${st('Traspasos', an ? nf(an.transfers) : '—')}<div class="stat" style="padding:6px 12px"><span class="eb">Mineral</span><span class="va nowrap" style="font-size:17px">${live.byType.slice(0, 3).map((x) => `${esc(x.name)} ${nf(x.tonnes)} t`).join(' · ') || 'Aún nada refinado'}</span></div></div>
+        ${an && an.tips.length ? `<div style="display:grid;grid-template-columns:repeat(${an.tips.length},minmax(0,1fr));gap:8px">${an.tips.map((t) => `<div class="chamf" style="display:flex${t.warn ? `;background:${ACCENT}` : ''}"><div style="flex:1;padding:6px 12px;display:flex;gap:10px;align-items:center"><span style="color:${t.warn ? ACCENT : 'var(--cyan)'};font-size:16px">${t.kind === 'route' ? '◆' : t.kind === 'pause' ? '●' : '▲'}</span><span style="font-size:14px">${esc(t.text)}</span></div></div>`).join('')}</div>` : ''}
+      </section>`;
     return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;flex:1;min-height:0"><div style="grid-column:1/-1;display:flex;flex-direction:column">${strip}</div>${guideCard}${sitesCard}</div>`.replace('minmax(0,1fr) minmax(0,1fr);grid-template-rows', web.configured ? 'minmax(0,1fr) minmax(0,1fr);grid-template-rows' : 'minmax(0,1fr);grid-template-rows');
   }
   const nav = v.surfaceNav;
