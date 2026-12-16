@@ -119,6 +119,29 @@ const MINERALS = [['monazite', 'Monacita'], ['alexandrite', 'Alejandrita'], ['gr
 const AMOUNTS = ['Alta', 'Media', 'Baja', 'Agotado'];
 const DENSITIES = ['Alta', 'Media', 'Baja'];
 
+/**
+ * Análisis de la sesión a partir del archivo del plugin (no repite su seguimiento: solo lo que la franja y los consejos necesitan).
+ * minM = distancia mínima entre taladros de la guía.
+ */
+function analysis(live, minM) {
+  if (!live || !live.session) return null;
+  const s = live.session, sum = live.summary || {};
+  const ref = live.saved_at || Date.now() / 1000;
+  const ts = (s.refined || []).map((r) => r.t).filter((t) => Number.isFinite(t)).sort((a, b) => a - b);
+  const last10 = ts.filter((t) => t >= ref - 600).length;
+  const gaps = ts.slice(1).map((t, i) => t - ts[i]).filter((g) => g >= 300);
+  const loads = s.loads || [];
+  const sp = sum.spacing || {};
+  const segs = (sum.segments || []).filter((x) => x.sinuosity);
+  const worst = segs.reduce((m, x) => (!m || x.sinuosity > m.sinuosity ? x : m), null);
+  const tips = [];
+  if (sp.nn_mean_m != null && minM && sp.nn_mean_m > minM * 1.25) tips.push({ kind: 'rigs', text: `Taladros a ${Math.round(sp.nn_mean_m)} m de media: puedes acercarlos a ~${Math.round(minM * 1.15)} m y acortar cada vuelta.` });
+  else if (sp.nn_min_m != null && minM && sp.nn_min_m < minM * 0.9) tips.push({ kind: 'rigs', text: `Hay taladros a ${Math.round(sp.nn_min_m)} m: por debajo de tu mínimo de ${minM} m.`, warn: true });
+  if (sum.sinuosity_median != null && sum.sinuosity_median > 1.4 && worst) tips.push({ kind: 'route', text: `La vuelta da rodeos (${String(sum.sinuosity_median).replace('.', ',')}× la línea recta; hasta ${String(worst.sinuosity).replace('.', ',')}× del taladro ${worst.from} al ${worst.to}).`, warn: true });
+  if (gaps.length) tips.push({ kind: 'pause', text: `${gaps.length === 1 ? 'Una pausa' : `${gaps.length} pausas`} de más de 5 min (la mayor, ${Math.round(Math.max(...gaps) / 60)} min): traspasos de carga o paradas.` });
+  return { last10, cycleS: sum.cycle_s_median ?? null, transfers: loads.length, transferT: loads.reduce((a, b) => a + b, 0), tips: tips.slice(0, 3) };
+}
+
 /** Registro «mark» que espera la web de la flota (como el formulario del plugin). null + error si algo no vale. */
 function markRecord(f, pos, ctx, now) {
   if (!pos) return { error: 'Para marcar el sitio tienes que estar en la superficie' };
@@ -133,4 +156,4 @@ function markRecord(f, pos, ctx, now) {
     planet_class: null, gravity_g: null, temp_k: null, volcanism: null, mining_locations_on_body: null, site_signal: null } };
 }
 
-module.exports = { mineBody, zoneAt, liveView, rigGuide, ghostView, sitesView, MINERALS, AMOUNTS, DENSITIES, markRecord };
+module.exports = { mineBody, zoneAt, liveView, analysis, rigGuide, ghostView, sitesView, MINERALS, AMOUNTS, DENSITIES, markRecord };

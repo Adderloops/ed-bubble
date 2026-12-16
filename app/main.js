@@ -302,6 +302,7 @@ function mineView(snap) {
     marked: rigs.list.length, known: known.length, knownList: known.length,
     guide: pos ? mining.rigGuide([...rigs.list, ...known], pos, pos.radius, settings.rigMin || 75) : null,
     ghosts: pos ? mining.ghostView(rigs.ghosts, pos, pos.radius) : [],
+    analysis: mining.analysis(skull.live, settings.rigMin || 75),
     saved: pos ? rigsCore.savedInfo(getRigHist(), pos.body, Date.now()) : null,
     zone: pos && live ? mining.zoneAt(skull.zones && skull.zones.zone_anchors, pos.body, pos.lat, pos.lon, pos.radius) : null,
     sites: sameBody && skull.sites ? mining.sitesView(skull.sites, pos, pos ? pos.radius : null) : null,

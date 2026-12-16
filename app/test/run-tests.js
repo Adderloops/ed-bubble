@@ -2882,6 +2882,18 @@ test('recogidos del plugin: no se dibujan, pero se guardan para cargar los sitio
   assert.strictEqual(rigs.mergeSeen(f.st, f.hist, seen, R, 9)['B 5'], undefined, 'olvidados no vuelven');
 });
 
+test('análisis de la sesión: últimos 10 min, traspasos y consejos de taladros, rodeos y pausas', () => {
+  const mining = require('../../core/mining');
+  const t0 = 1000000;
+  const live = { saved_at: t0, session: { refined: [{ t: t0 - 1200 }, { t: t0 - 900 }, { t: t0 - 500 }, { t: t0 - 100 }], loads: [60, 50] },
+    summary: { cycle_s_median: 380, spacing: { nn_min_m: 80, nn_mean_m: 100 }, sinuosity_median: 1.9, segments: [{ from: 3, to: 1, sinuosity: 4.1 }] } };
+  const a = mining.analysis(live, 75);
+  assert.strictEqual(a.last10, 2); assert.strictEqual(a.transfers, 2); assert.strictEqual(a.transferT, 110); assert.strictEqual(a.cycleS, 380);
+  assert.deepStrictEqual(a.tips.map((x) => x.kind), ['rigs', 'route', 'pause']);
+  assert.strictEqual(mining.analysis({ saved_at: t0, session: { refined: [], loads: [] }, summary: {} }, 75).tips.length, 0);
+  assert.strictEqual(mining.analysis(null, 75), null);
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }
