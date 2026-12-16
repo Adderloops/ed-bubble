@@ -15,7 +15,9 @@ const DAY = 86400000;
 const fresh = (body) => ({ body: body || null, list: [], ghosts: [], hidden: [] });
 const keyOf = (r) => `${Number(r.lat).toFixed(6)},${Number(r.lon).toFixed(6)}`;
 /** Taladros que el plugin ya conoce (recogidos) y que no has quitado de la pantalla. */
-const visibleKnown = (st, known) => (known || []).filter((r) => !(st.hidden || []).includes(keyOf(r)));
+const visibleKnown = (st, known, radius) => (known || []).filter((r) => !(st.hidden || []).includes(keyOf(r))
+  // el que ya marcaste tú en ese mismo sitio no se cuenta dos veces cuando el plugin lo registra al recolectar
+  && !(radius && st.list.some((m) => geo.distance(m.lat, m.lon, r.lat, r.lon, radius) <= HIT_M)));
 
 function saveOf(st, hist, now) {
   const pts = [...st.list, ...st.ghosts].map((r) => ({ lat: r.lat, lon: r.lon }));
@@ -27,7 +29,7 @@ function saveOf(st, hist, now) {
 function apply(st, op, pos, hist, now, known) {
   hist = hist || {};
   st = { ...st, list: [...st.list], ghosts: [...st.ghosts], hidden: [...(st.hidden || [])] };
-  const vis = visibleKnown(st, known);
+  const vis = visibleKnown(st, known, pos && pos.radius);
   if (op === 'add' && pos) {
     st.list.push({ lat: pos.lat, lon: pos.lon, t: now });
     if (st.list.length > MAX_RIGS) st.list.shift();

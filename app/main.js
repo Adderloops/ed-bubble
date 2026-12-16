@@ -282,7 +282,7 @@ function mineView(snap) {
   const pos = minePos(snap.state);
   if (pos && rigs.body !== pos.body) rigs = rigsCore.fresh(pos.body);
   const live = mining.liveView(skull.live);
-  const known = rigsCore.visibleKnown(rigs, knownRigs(pos));
+  const known = rigsCore.visibleKnown(rigs, knownRigs(pos), pos && pos.radius);
   const target = pos ? pos.body : mineBody(snap.state);
   const sameBody = target && skull.sitesKey && skull.sitesKey.endsWith(`|${target}`);
   return {

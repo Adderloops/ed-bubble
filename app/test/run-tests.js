@@ -2843,6 +2843,16 @@ test('taladros recogidos por el plugin: «quitar último», «×» y «borrar to
   assert.strictEqual(rigs.visibleKnown(rigs.apply(rigs.fresh('B 3'), 'delk:0', null, {}, 1, known).st, known).length, 1, '× quita solo ese');
 });
 
+test('taladro que marcas y luego recoges: el plugin lo registra en el mismo sitio y no sale duplicado', () => {
+  const rigs = require('../../core/rigs');
+  const m = 1 / 30316; const R = 1737000;
+  const pos = { lat: 100 * m, lon: 0, radius: R };
+  const st = rigs.apply(rigs.fresh('B 4'), 'add', pos, {}, 1, []).st;
+  const known = [{ lat: 103 * m, lon: 0 }, { lat: 300 * m, lon: 0 }];
+  assert.strictEqual(rigs.visibleKnown(st, known, R).length, 1, 'el de 3 m del marcado es el mismo');
+  assert.strictEqual(rigs.visibleKnown(st, known).length, 2, 'sin radio no se compara');
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }
