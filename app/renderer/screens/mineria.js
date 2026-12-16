@@ -89,7 +89,7 @@ function siteRadar(list, sel, pos, big) {
     if (!big) { labels += `<text x="${px + 13}" y="${py + 4}" fill="${cl}" font-size="21" font-family="inherit">${esc(x.mineral || x.type || '?')}${x.zone != null ? ` z${x.zone}` : ''}</text>`; return; }
     if (isSel || n <= 6) {
       const lx = Math.min(Math.max(px + 14, 6), S - 128), ly = Math.max(py - 36, 4), deg = Math.round(((((x.rel != null ? x.rel : x.bearing) % 360) + 360) % 360));
-      labels += `<g transform="translate(${lx},${ly})"><rect width="118" height="34" fill="var(--bg, #031322)" fill-opacity=".88" stroke="${isSel ? ACCENT : cl}" stroke-width="1.2"/><text x="8" y="14" fill="#fff" font-size="12" font-weight="700" font-family="inherit">${esc(x.mineral || x.type || '?')}${x.rigs ? ` ×${x.rigs}` : ''}</text><text x="8" y="28" fill="${isSel ? ACCENT : cl}" font-size="11" font-family="inherit">${fmtDist(x.dist)} · ${deg}°</text></g>`;
+      labels += `<g transform="translate(${lx},${ly})"><polygon points="9,0 118,0 118,25 109,34 0,34 0,9" fill="var(--bg, #031322)" fill-opacity=".88" stroke="${isSel ? ACCENT : cl}" stroke-width="1.4" stroke-linejoin="round"/><text x="8" y="14" fill="#fff" font-size="12" font-weight="700" font-family="inherit">${esc(x.mineral || x.type || '?')}${x.rigs ? ` ×${x.rigs}` : ''}</text><text x="8" y="28" fill="${isSel ? ACCENT : cl}" font-size="11" font-family="inherit">${fmtDist(x.dist)} · ${deg}°</text></g>`;
     }
   });
   const rose = big ? `<g fill="var(--text, #fff)" font-size="13" text-anchor="middle" font-family="inherit"><text x="${c}" y="20">0° N</text><text x="${c}" y="${S - 8}">180° S</text><text x="26" y="${c + 5}">270° O</text><text x="${S - 28}" y="${c + 5}">90° E</text></g>` : '';
