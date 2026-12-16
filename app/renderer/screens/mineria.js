@@ -181,7 +181,7 @@ function mineSurface(s, v) {
   const savedBox = pos && sv ? chamfBox(`<div style="display:flex;flex-direction:column;gap:6px"><span class="eb">Última vez en este cuerpo</span>
       <span class="soft" style="font-size:13px">${sv.count} taladro${sv.count === 1 ? '' : 's'} guardados hace ${sv.days} día${sv.days === 1 ? '' : 's'} · el yacimiento se recupera entre 21 y 28 días ${sv.ready ? '<b style="color:var(--cyan)">(ya puede estar listo)</b>' : `<b style="color:var(--amber)">(aún faltan ~${21 - sv.days} días)</b>`}</span>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="tab ${gh.length ? '' : 'on'}" data-rig="load">Cargar sitios anteriores</button><button type="button" class="tab" data-rig="forget">Olvidar</button></div></div>`) : '';
-  const guideCard = `<section class="pn card mine-col" style="min-height:0;overflow:auto">
+  const guideCard = `<section class="pn card mine-col" style="min-height:0;overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable">
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Guía de taladros</span><span class="eb dim">${mv.marked || 0} colocados${gh.length ? ` · ${gh.length} por colocar` : ''}${mv.known ? ` · ${mv.known} recogidos` : ''}</span></div>
       ${guide}
       <button type="button" class="plot-btn" data-rig="add" style="width:100%" ${pos ? '' : 'disabled'}>Taladro colocado aquí</button>
@@ -212,7 +212,7 @@ function mineSurface(s, v) {
     const key = (x) => `${x.lat},${x.lon}`;
     const sel = list.find((x) => key(x) === ui.mineSite) || null;
     const bigRadar = true;
-    if (list.some((x) => x.dist != null)) radar = bigRadar ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;align-items:start">${siteRadar(list, sel, pos, true, (s.status.flags && s.status.flags.isInSRV) ? 360 : 500)}${radarSide(list, sel)}</div>` : siteRadar(list, sel, pos, false);
+    if (list.some((x) => x.dist != null)) radar = bigRadar ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;align-items:start;min-width:0">${siteRadar(list, sel, pos, true, (s.status.flags && s.status.flags.isInSRV) ? 360 : 500)}${radarSide(list, sel)}</div>` : siteRadar(list, sel, pos, false);
     if (sel && sel.dist != null) pickedInfo = `<div class="in" style="padding:8px 12px;border-color:#ffd23f"><span class="eb" style="color:#ffd23f">→ ${esc(sel.mineral || sel.type || '?')}${sel.zone != null ? ` · zona ${sel.zone}` : ''}</span><br><span class="va">${fmtDist(sel.dist)}</span> <span class="soft" style="font-size:14px">· ${turnText(sel.rel)} ${turnArrow(sel.rel)}</span></div>`;
     const _pg_sites = fitN('sites', SKULL_PAGE); const pages = Math.max(1, Math.ceil(list.length / _pg_sites));
     ui.sitesPage = Math.min(ui.sitesPage, pages - 1);
@@ -224,7 +224,7 @@ function mineSurface(s, v) {
       </div></div>`).join('') + `<span style="display:flex;justify-content:flex-end">${pager2('sites', ui.sitesPage, pages)}</span>` : '<div class="empty">La flota no tiene sitios en este cuerpo todavía.</div>';
   }
   const zoneChips = ui.mineZone != null ? '<button type="button" class="tab small" data-minezone="0">Todas las zonas</button>' : '';
-  const sitesCard = `<section class="pn card mine-col" style="min-height:0;overflow:auto">
+  const sitesCard = `<section class="pn card mine-col" style="min-height:0;overflow:hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:34px"><span class="ti" style="font-size:16px">Sitios de la flota${ui.mineZone != null ? ` · zona ${ui.mineZone}` : ''}</span>${zoneChips}${web.configured ? '<button type="button" class="tab small" data-skull="web">Web Skullmining</button>' : ''}</div>
       ${radar}${bigRadarOn(radar) ? '' : pickedInfo}
       <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${sitesBody}</div>
