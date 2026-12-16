@@ -16,9 +16,9 @@ function register(ctx) {
   handle('ed:skull-disconnect', () => { delete ctx.settings.skull; saveSettings(); skull.sites = null; skull.sitesStatus = ''; sendSkull(); return true; });
   handle('ed:rig', (_e, op) => {
     const pos = minePos((ctx.last || ctx.engine.snapshot()).state);
-    if (op === 'add' && pos) { if (ctx.rigs.body !== pos.body) ctx.rigs = { body: pos.body, list: [] }; ctx.rigs.list.push({ lat: pos.lat, lon: pos.lon, t: Date.now() }); if (ctx.rigs.list.length > 50) ctx.rigs.list.shift(); }
-    else if (op === 'undo') ctx.rigs.list.pop();
-    else if (op === 'clear') ctx.rigs.list = [];
+    if (pos && ctx.rigs.body !== pos.body) ctx.rigs = ctx.rigsCore.fresh(pos.body);
+    const r = ctx.rigsCore.apply(ctx.rigs, String(op), pos, ctx.getRigHist(), Date.now());
+    ctx.rigs = r.st; ctx.setRigHist(r.hist);
     if (ctx.last) { ctx.last.view.mine = mineView(ctx.last); broadcast('ed:update', ctx.last); }
     return ctx.rigs.list.length;
   });

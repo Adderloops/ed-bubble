@@ -1,0 +1,57 @@
+'use strict';
+
+/**
+ * ED BUBBLE · taladros del Rhino marcados en la app y sus ubicaciones guardadas.
+ * Estado por cuerpo: { body, list: taladros colocados, ghosts: sitios de la vez anterior por colocar }.
+ * Historial: { [cuerpo]: { at, rigs: [{lat, lon}] } }. Los yacimientos se agotan y se recuperan entre 21 y 28 días.
+ */
+
+const geo = require('./geo');
+
+const HIT_M = 35;          // colocar un taladro a menos de esto de un sitio anterior lo da por cumplido
+const MAX_RIGS = 50;
+const DAY = 86400000;
+
+const fresh = (body) => ({ body: body || null, list: [], ghosts: [] });
+
+function saveOf(st, hist, now) {
+  const pts = [...st.list, ...st.ghosts].map((r) => ({ lat: r.lat, lon: r.lon }));
+  if (!st.body || !pts.length) return hist;
+  return { ...hist, [st.body]: { at: now, rigs: pts } };
+}
+
+/** Aplica una operación ('add' | 'undo' | 'clear' | 'load' | 'forget' | 'del:N') y devuelve { st, hist }. */
+function apply(st, op, pos, hist, now) {
+  hist = hist || {};
+  st = { ...st, list: [...st.list], ghosts: [...st.ghosts] };
+  if (op === 'add' && pos) {
+    st.list.push({ lat: pos.lat, lon: pos.lon, t: now });
+    if (st.list.length > MAX_RIGS) st.list.shift();
+    let best = -1, bd = Infinity;
+    st.ghosts.forEach((g, i) => { const d = geo.distance(pos.lat, pos.lon, g.lat, g.lon, pos.radius); if (d < bd) { bd = d; best = i; } });
+    if (best >= 0 && bd <= HIT_M) st.ghosts.splice(best, 1);
+    hist = saveOf(st, hist, now);
+  } else if (op === 'undo') { st.list.pop(); hist = saveOf(st, hist, now); }
+  else if (/^del:\d+$/.test(String(op))) {
+    const i = Number(String(op).slice(4));
+    if (i >= 0 && i < st.list.length) st.list.splice(i, 1);
+    hist = saveOf(st, hist, now);
+  } else if (op === 'clear') { st.list = []; st.ghosts = []; }
+  else if (op === 'load') {
+    const h = hist[st.body];
+    if (h) st.ghosts = h.rigs.filter((g) => !(pos && st.list.some((r) => geo.distance(r.lat, r.lon, g.lat, g.lon, pos.radius) <= HIT_M))).map((g) => ({ lat: g.lat, lon: g.lon }));
+  } else if (op === 'forget') {
+    hist = { ...hist }; delete hist[st.body]; st.ghosts = [];
+  }
+  return { st, hist };
+}
+
+/** Resumen de lo guardado de un cuerpo para la pantalla. */
+function savedInfo(hist, body, now) {
+  const h = hist && hist[body];
+  if (!h) return null;
+  const days = Math.floor((now - h.at) / DAY);
+  return { at: h.at, count: h.rigs.length, days, ready: days >= 21, late: days > 28 };
+}
+
+module.exports = { fresh, apply, savedInfo, HIT_M, MAX_RIGS };
