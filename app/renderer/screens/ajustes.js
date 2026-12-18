@@ -35,7 +35,7 @@ function screenAjustes(s, v) {
   const isWeb = !!(window.edbubble && window.edbubble.isWeb);
   const skinPick = (() => { const cur = SKINS.find((k) => k.id === (p.skin || 'aura')) || SKINS[0]; return `<div style="display:flex;align-items:center;gap:10px">
         <span class="skin-sw">${cur.sw.map((c) => `<i style="background:${c}"></i>`).join('')}</span>
-        <select id="skin-select" class="skin-select" aria-label="Aspecto de la ventana">${SKINS.map((k) => `<option value="${k.id}"${k.id === cur.id ? ' selected' : ''}>${esc(k.label)} · ${esc(k.sub)}</option>`).join('')}</select>
+        <select id="skin-select" class="skin-select" aria-label="Aspecto de la ventana">${p.skin === 'forge' ? '<option value="forge" selected>Skin Forge (activa)</option>' : ''}${SKINS.map((k) => `<option value="${k.id}"${k.id === cur.id && p.skin !== 'forge' ? ' selected' : ''}>${esc(k.label)} · ${esc(k.sub)}</option>`).join('')}</select>
       </div>`; })();
   const fontPick = `<select id="font-select" class="skin-select" aria-label="Fuente de los títulos">${SKIN_FONTS.map((f) => `<option value="${f.id}"${f.id === (p.skinFont || 'rajdhani') ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select>`;
   const btnPick = `<select id="btn-select" class="skin-select" aria-label="Forma de los botones">${SKIN_BTNS.map((f) => `<option value="${f.id}"${f.id === (p.skinBtn || 'actual') ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select>`;
@@ -177,10 +177,7 @@ function screenAjustes(s, v) {
       <input id="skull-token" class="search" type="password" spellcheck="false" autocomplete="off" placeholder="Clave de la flota" style="height:38px">
       <button type="button" class="tab" data-skull="save" style="align-self:flex-start">Guardar conexión</button>`}
     </section>`;
-  const aspect = `<section class="pn card"><span class="ti" style="font-size:16px">Aspecto · fuente · botones</span>
-      <span class="soft" style="font-size:14px">La fuente de los títulos y la forma de los botones solo cambian las skins Scify.</span>
-      ${pickers}
-    </section>`;
+  const aspect = forgeAspect(p, pickers);
   const tabletBlock = `<section class="pn card"><span class="ti" style="font-size:16px">Tablet</span>${webBlock}</section>`;
   const nUnbound = probs.filter((x) => x.status === 'unbound').length;
   const nClients = W && W.clients ? W.clients.length : 0;

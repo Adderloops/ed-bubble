@@ -2894,6 +2894,31 @@ test('análisis de la sesión: últimos 10 min, traspasos y consejos de taladros
   assert.strictEqual(mining.analysis(null, 75), null);
 });
 
+test('Skin Forge: validación de la elección, favoritas y skins propias', () => {
+  const F = require('../../core/forge');
+  assert.strictEqual(F.cleanForge(null), null);
+  assert.strictEqual(F.cleanForge([]), null);
+  const c = F.cleanForge({ id: 'nope', v: 'x', fb: 'holo', fbtn: 'zz', th: 99, glow: -3, sp: 'a', preset: 'balanced', colors: { a: '#00ffAA', hi: 'red', x: '#000000' }, extra: 1 });
+  assert.deepStrictEqual(c, { id: 'cyberpunk', v: 'dark', fb: 'holo', th: 6, glow: 0, colors: { a: '#00ffAA' } });
+  assert.deepStrictEqual(F.cleanFav(['oled|dark', 'oled|dark', 'zz|dark', 'alien|pastel5', 'alien|nada']), ['oled|dark', 'alien|pastel5']);
+  assert.strictEqual(F.cleanFav('x'), undefined);
+  const m = F.cleanMine([{ name: '  Mi skin  ', cfg: { id: 'oled' } }, { name: '', cfg: { id: 'oled' } }, { name: 'x', cfg: 5 }]);
+  assert.deepStrictEqual(m, [{ name: 'Mi skin', cfg: { id: 'oled', v: 'dark' } }]);
+  assert.strictEqual(F.cleanMine(Array.from({ length: 30 }, (_, i) => ({ name: 'n' + i, cfg: { id: 'oled' } }))).length, 20);
+});
+test('Skin Forge: las 8 skins, 4 variantes y los preajustes se resuelven', () => {
+  const R = require('../renderer/forge.js');
+  for (const id of Object.keys(R.FORGE_SKINS)) for (const v of Object.keys(R.FORGE_VARIANTS)) {
+    const cfg = R.forgeResolve({ id, v });
+    for (const k of ['bg', 'pn1', 'pn2', 'a', 'a2', 'hi', 'text', 'soft', 'dim']) assert.ok(/^#[0-9a-fA-F]{6}$/.test(cfg.colors[k]), `${id}/${v}/${k}`);
+  }
+  assert.ok(!/energy/.test(R.forgeResolve({ id: 'cyberpunk', preset: 'performance' }).fa));
+  assert.strictEqual(R.forgeResolve({ id: 'cyberpunk', preset: 'cinematic' }).fi, 3);
+  assert.strictEqual(R.forgeResolve({ id: 'cyberpunk', anim: false }).fa, '');
+  assert.strictEqual(R.forgeResolve({ id: 'alien', v: 'pastel' }).fbg, 'solid');
+  assert.strictEqual(R.forgeResolve({ id: 'alien', fb: 'armor' }).fb, 'armor');
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }
