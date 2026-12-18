@@ -17,7 +17,8 @@ function cleanForge(v) {
   if (BUTTONS.includes(v.fbtn)) out.fbtn = v.fbtn;
   if (PRESETS.includes(v.preset) && v.preset !== 'balanced') out.preset = v.preset;
   if (typeof v.anim === 'boolean' && v.anim === false) out.anim = false;
-  for (const [k, lo, hi] of [['th', 1, 6], ['op', 0.4, 1], ['sp', 0.4, 2], ['glow', 0, 1]]) { const n = num(v[k], lo, hi); if (n !== undefined) out[k] = n; }
+  for (const [k, lo, hi] of [['th', 1, 6], ['op', 0.4, 1], ['sp', 0.4, 2], ['glow', 0, 1], ['shadow', 0, 1]]) { const n = num(v[k], lo, hi); if (n !== undefined) out[k] = n; }
+  if (['compact', 'wide'].includes(v.dens)) out.dens = v.dens;
   if (v.colors && typeof v.colors === 'object') {
     const c = {}; for (const k of COLOR_KEYS) if (typeof v.colors[k] === 'string' && HEX.test(v.colors[k])) c[k] = v.colors[k];
     if (Object.keys(c).length) out.colors = c;

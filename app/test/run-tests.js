@@ -2900,6 +2900,8 @@ test('Skin Forge: validación de la elección, favoritas y skins propias', () =>
   assert.strictEqual(F.cleanForge([]), null);
   const c = F.cleanForge({ id: 'nope', v: 'x', fb: 'holo', fbtn: 'zz', th: 99, glow: -3, sp: 'a', preset: 'balanced', colors: { a: '#00ffAA', hi: 'red', x: '#000000' }, extra: 1 });
   assert.deepStrictEqual(c, { id: 'cyberpunk', v: 'dark', fb: 'holo', th: 6, glow: 0, colors: { a: '#00ffAA' } });
+  assert.deepStrictEqual(F.cleanForge({ id: 'oled', shadow: 7, dens: 'wide' }), { id: 'oled', v: 'dark', shadow: 1, dens: 'wide' });
+  assert.strictEqual(F.cleanForge({ id: 'oled', dens: 'zz' }).dens, undefined);
   assert.deepStrictEqual(F.cleanFav(['oled|dark', 'oled|dark', 'zz|dark', 'alien|pastel5', 'alien|nada']), ['oled|dark', 'alien|pastel5']);
   assert.strictEqual(F.cleanFav('x'), undefined);
   const m = F.cleanMine([{ name: '  Mi skin  ', cfg: { id: 'oled' } }, { name: '', cfg: { id: 'oled' } }, { name: 'x', cfg: 5 }]);
@@ -2916,6 +2918,7 @@ test('Skin Forge: las 8 skins, 4 variantes y los preajustes se resuelven', () =>
   assert.strictEqual(R.forgeResolve({ id: 'cyberpunk', preset: 'cinematic' }).fi, 3);
   assert.strictEqual(R.forgeResolve({ id: 'cyberpunk', anim: false }).fa, '');
   assert.strictEqual(R.forgeResolve({ id: 'alien', v: 'pastel' }).fbg, 'solid');
+  const rd = R.forgeResolve({ id: 'alien', shadow: 0.5, dens: 'compact' }); assert.ok(rd.shadow === 0.5 && rd.dens === 'compact');
   assert.strictEqual(R.forgeResolve({ id: 'alien', fb: 'armor' }).fb, 'armor');
 });
 

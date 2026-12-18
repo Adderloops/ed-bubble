@@ -80,7 +80,7 @@ function forgeResolve(f) {
   const id = FORGE_SKINS[f.id] ? f.id : 'cyberpunk';
   const b = FORGE_SKINS[id];
   const cfg = { id, v: f.v || 'dark', fb: f.fb || b.fb, fbtn: f.fbtn || b.fbtn, fa: b.fa, fi: b.fi, fbg: b.fbg, colors: { ...forgeColors(id, f.v || 'dark'), ...(f.colors || {}) } };
-  if (f.th != null) cfg.th = f.th; if (f.op != null) cfg.op = f.op; if (f.sp != null) cfg.sp = f.sp; if (f.glow != null) cfg.glow = f.glow;
+  if (f.th != null) cfg.th = f.th; if (f.op != null) cfg.op = f.op; if (f.sp != null) cfg.sp = f.sp; if (f.glow != null) cfg.glow = f.glow; if (f.shadow != null) cfg.shadow = f.shadow; if (f.dens) cfg.dens = f.dens;
   if ((f.v || '').startsWith('pastel')) cfg.fbg = 'solid';
   if (f.anim === false) { cfg.fa = ''; }
   if (f.preset === 'performance') { cfg.fa = cfg.fa.split(' ').filter((x) => !['energy', 'stream', 'flicker', 'scan'].includes(x)).join(' '); cfg.fi = Math.min(cfg.fi, 1); }
@@ -93,7 +93,7 @@ function forgeApply(cfg, body = document.body) {
   const v = { '--f-bg': p.bg, '--f-pn1': p.pn1, '--f-pn2': p.pn2, '--f-a': p.a, '--f-a2': p.a2, '--f-hi': p.hi, '--f-text': p.text, '--f-soft': p.soft, '--f-dim': p.dim };
   for (const [k, x] of Object.entries(v)) body.style.setProperty(k, x);
   const opt = (k, val) => { if (val != null) body.style.setProperty(k, String(val)); else body.style.removeProperty(k); };
-  opt('--f-th', cfg.th != null ? `${cfg.th}px` : null); opt('--f-op', cfg.op); opt('--f-sp', cfg.sp); opt('--f-g', cfg.glow);
+  opt('--f-th', cfg.th != null ? `${cfg.th}px` : null); opt('--f-op', cfg.op); opt('--f-sp', cfg.sp); opt('--f-g', cfg.glow); opt('--f-sd', cfg.shadow); opt('--f-dn', cfg.dens === 'compact' ? 0.8 : cfg.dens === 'wide' ? 1.15 : null);
   // tema claro: oscurece los colores fijos de minerales/estados para que se lean
   const lum = (h) => { const n = parseInt(String(h).slice(1), 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
   if (lum(p.bg) > 0.6) body.dataset.flight = '1'; else delete body.dataset.flight;
@@ -102,7 +102,7 @@ function forgeApply(cfg, body = document.body) {
 }
 /** Quita todo rastro de Forge del <body> (al volver a otra skin). */
 function forgeClear(body = document.body) {
-  for (const k of ['--f-bg', '--f-pn1', '--f-pn2', '--f-a', '--f-a2', '--f-hi', '--f-text', '--f-soft', '--f-dim', '--f-th', '--f-op', '--f-sp', '--f-g']) body.style.removeProperty(k);
+  for (const k of ['--f-bg', '--f-pn1', '--f-pn2', '--f-a', '--f-a2', '--f-hi', '--f-text', '--f-soft', '--f-dim', '--f-th', '--f-op', '--f-sp', '--f-g', '--f-sd', '--f-dn']) body.style.removeProperty(k);
   for (const k of ['flight', 'fb', 'fbtn', 'fa', 'fi', 'fbg', 'fkey']) delete body.dataset[k];
 }
 if (typeof module !== 'undefined') module.exports = { FORGE_PALETTES, FORGE_BORDERS, FORGE_BUTTONS, FORGE_ANIMS, FORGE_INTENSITY, FORGE_BG, FORGE_SKINS, FORGE_VARIANTS, FORGE_PRESETS, forgeColors, forgeResolve };

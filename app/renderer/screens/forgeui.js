@@ -55,6 +55,8 @@ function forgeControls(p) {
     ${forgeSeg('Botones', 'fbtn', Object.entries(FORGE_BUTTONS), cfg.fbtn)}
     ${forgeRange('Brillo (glow)', 'glow', 0, 1, 0.05, f.glow != null ? f.glow : 0.7)}
     ${forgeRange('Transparencia de paneles', 'op', 0.4, 1, 0.05, f.op != null ? f.op : 1)}
+    ${forgeRange('Sombra interior', 'shadow', 0, 1, 0.05, f.shadow != null ? f.shadow : 0)}
+    ${forgeSeg('Densidad', 'dens', [['compact', 'Compacta'], ['normal', 'Normal'], ['wide', 'Amplia']], f.dens || 'normal')}
     ${forgeSeg('Animaciones', 'anim', [['true', 'Sí'], ['false', 'No']], f.anim === false ? 'false' : 'true')}
     ${forgeSeg('Velocidad', 'sp', [[0.6, 'Lenta'], [1, 'Normal'], [1.5, 'Rápida']], near(sp, 0.6) ? 0.6 : near(sp, 1.5) ? 1.5 : 1)}
     ${forgeSeg('Preajuste', 'preset', [['performance', 'Performance'], ['balanced', 'Balanced'], ['cinematic', 'Cinematic']], f.preset || 'balanced')}
@@ -92,6 +94,7 @@ function forgeClick(ev) {
     const i = d.fset.indexOf(':'); const k = d.fset.slice(0, i); let v = d.fset.slice(i + 1); const f = forgeCur();
     if (k === 'anim') { if (v === 'false') f.anim = false; else delete f.anim; }
     else if (k === 'sp') { if (Number(v) === 1) delete f.sp; else f.sp = Number(v); }
+    else if (k === 'dens') { if (v === 'normal') delete f.dens; else f.dens = v; }
     else if (k === 'preset') { if (v === 'balanced') delete f.preset; else f.preset = v; }
     else f[k] = v;
     forgeSetCfg(f); return true;

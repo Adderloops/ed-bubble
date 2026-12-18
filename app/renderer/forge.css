@@ -23,6 +23,8 @@ body[data-tint="forge"] {
   --cyan: var(--f-a); --cyandim: color-mix(in srgb, var(--f-a) 32%, var(--f-pn2)); --off: color-mix(in srgb, var(--f-a) 12%, var(--f-pn2));
   --f-fx-scan: linear-gradient(transparent, transparent); --f-fx-stream: linear-gradient(transparent, transparent);
   --f-pnbg: linear-gradient(transparent, transparent);
+  --f-sd: 0; --f-dn: 1;
+  --f-xsh: inset 0 calc(-26px * var(--f-sd)) calc(34px * var(--f-sd)) calc(-16px * var(--f-sd)) rgba(0,0,0,calc(.4 * var(--f-sd)));
   --f-ink: color-mix(in srgb, var(--f-a) calc(var(--f-g) * 30%), transparent);
 }
 body[data-tint="forge"][data-fi="0"] { --f-g: 0; --f-sp: 1; }
@@ -50,7 +52,7 @@ body[data-tint="forge"] .pn::before { background: none; opacity: 0; animation: n
 /* ---------- bordes ---------- */
 /* A · Tactical Cut: esquinas cortadas a 45° y doble filete */
 body[data-tint="forge"][data-fb="tactical"] { --nv-cut: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px); }
-body[data-tint="forge"][data-fb="tactical"] .pn { box-shadow: inset 0 0 0 3px var(--f-bg), inset 0 0 0 4px color-mix(in srgb, var(--f-a) 38%, transparent), inset 0 0 26px color-mix(in srgb, var(--f-a) calc(var(--f-g) * 14%), transparent); }
+body[data-tint="forge"][data-fb="tactical"] .pn { box-shadow: inset 0 0 0 3px var(--f-bg), inset 0 0 0 4px color-mix(in srgb, var(--f-a) 38%, transparent), inset 0 0 26px color-mix(in srgb, var(--f-a) calc(var(--f-g) * 14%), transparent), var(--f-xsh); }
 body[data-tint="forge"][data-fb="tactical"] .pn::after { background: linear-gradient(var(--f-a), var(--f-a)) 40px 0/84px 3px no-repeat, linear-gradient(var(--f-a2), var(--f-a2)) 132px 0/12px 3px no-repeat, repeating-linear-gradient(115deg, var(--f-a) 0 2px, transparent 2px 7px) right 34px bottom 0/78px 3px no-repeat; }
 /* B · Neon Circuit: contorno de segmentos interrumpidos con nodos */
 body[data-tint="forge"][data-fb="circuit"] { --nv-cut: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px); }
@@ -58,15 +60,15 @@ body[data-tint="forge"][data-fb="circuit"] .pn { border-color: color-mix(in srgb
 body[data-tint="forge"][data-fb="circuit"] .pn::after { background: repeating-linear-gradient(90deg, var(--f-a) 0 14px, transparent 14px 20px) 16px 5px/calc(100% - 32px) 2px no-repeat, repeating-linear-gradient(90deg, var(--f-a2) 0 6px, transparent 6px 16px) 16px calc(100% - 5px)/calc(100% - 32px) 2px no-repeat, radial-gradient(circle, var(--f-a) 0 2.5px, transparent 3.5px) 8px 4px/10px 10px no-repeat, radial-gradient(circle, var(--f-a2) 0 2.5px, transparent 3.5px) calc(100% - 8px) calc(100% - 4px)/10px 10px no-repeat; }
 /* C · Holographic Frame: doble borde con luz interior */
 body[data-tint="forge"][data-fb="holo"] { --nv-cut: inset(0 round 6px); }
-body[data-tint="forge"][data-fb="holo"] .pn { border-radius: 6px; box-shadow: inset 0 0 calc(34px * var(--f-g)) color-mix(in srgb, var(--f-a) 22%, transparent), 0 0 calc(18px * var(--f-g)) color-mix(in srgb, var(--f-a) 22%, transparent); }
+body[data-tint="forge"][data-fb="holo"] .pn { border-radius: 6px; box-shadow: inset 0 0 calc(34px * var(--f-g)) color-mix(in srgb, var(--f-a) 22%, transparent), 0 0 calc(18px * var(--f-g)) color-mix(in srgb, var(--f-a) 22%, transparent), var(--f-xsh); }
 body[data-tint="forge"][data-fb="holo"] .pn::after { inset: 5px; border: 1px solid color-mix(in srgb, var(--f-a2) 60%, transparent); border-radius: 3px; background: linear-gradient(180deg, color-mix(in srgb, var(--f-a) 10%, transparent), transparent 30%); }
 /* D · Industrial Armor: borde grueso con placas */
 body[data-tint="forge"][data-fb="armor"] { --nv-cut: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); --f-th: 5px; }
-body[data-tint="forge"][data-fb="armor"] .pn { border-color: color-mix(in srgb, var(--f-a) 38%, var(--f-pn2)); box-shadow: inset 0 0 0 1px var(--f-bg), inset 0 0 0 2px color-mix(in srgb, var(--f-a) 50%, transparent), inset 0 0 22px color-mix(in srgb, var(--f-a) calc(var(--f-g) * 10%), transparent); }
+body[data-tint="forge"][data-fb="armor"] .pn { border-color: color-mix(in srgb, var(--f-a) 38%, var(--f-pn2)); box-shadow: inset 0 0 0 1px var(--f-bg), inset 0 0 0 2px color-mix(in srgb, var(--f-a) 50%, transparent), inset 0 0 22px color-mix(in srgb, var(--f-a) calc(var(--f-g) * 10%), transparent), var(--f-xsh); }
 body[data-tint="forge"][data-fb="armor"] .pn::after { inset: -5px; background: linear-gradient(var(--f-a), var(--f-a)) 0 0/22px 5px no-repeat, linear-gradient(var(--f-a), var(--f-a)) 0 0/5px 22px no-repeat, linear-gradient(var(--f-a), var(--f-a)) 100% 100%/22px 5px no-repeat, linear-gradient(var(--f-a), var(--f-a)) 100% 100%/5px 22px no-repeat, linear-gradient(var(--f-a2), var(--f-a2)) 50% 0/60px 5px no-repeat, linear-gradient(var(--f-a2), var(--f-a2)) 50% 100%/60px 5px no-repeat; }
 /* E · Quantum Lines: línea fina con puntos luminosos en las esquinas */
 body[data-tint="forge"][data-fb="quantum"] { --nv-cut: inset(0); --f-th: 1px; }
-body[data-tint="forge"][data-fb="quantum"] .pn { border-color: color-mix(in srgb, var(--f-a) 40%, transparent); box-shadow: none; }
+body[data-tint="forge"][data-fb="quantum"] .pn { border-color: color-mix(in srgb, var(--f-a) 40%, transparent); box-shadow: var(--f-xsh); }
 body[data-tint="forge"][data-fb="quantum"] .pn::after { background: radial-gradient(circle, var(--f-hi) 0 2px, transparent 3px) -4px -4px/9px 9px no-repeat, radial-gradient(circle, var(--f-hi) 0 2px, transparent 3px) calc(100% + 4px) -4px/9px 9px no-repeat, radial-gradient(circle, var(--f-hi) 0 2px, transparent 3px) -4px calc(100% + 4px)/9px 9px no-repeat, radial-gradient(circle, var(--f-hi) 0 2px, transparent 3px) calc(100% + 4px) calc(100% + 4px)/9px 9px no-repeat; filter: drop-shadow(0 0 calc(5px * var(--f-g)) var(--f-a)); }
 /* F · Alien Organic: geometría asimétrica y trama hexagonal */
 body[data-tint="forge"][data-fb="organic"] { --nv-cut: inset(0 round 4px 30px 4px 30px); }
@@ -162,3 +164,21 @@ body[data-flight] svg text[fill^="#"], body[data-flight] [style*="color:#"] { fi
 
 /* Campos de texto: siguen la paleta (en pastel no pueden quedar negros) */
 body[data-tint="forge"] input.search, body[data-tint="forge"] .search { background: color-mix(in srgb, var(--f-pn2) 80%, var(--f-bg)); color: var(--f-text); border-color: color-mix(in srgb, var(--f-a) 50%, transparent); }
+
+/* Densidad: escala el aire entre paneles y dentro de ellos (1 = normal) */
+body[data-tint="forge"] .screen, body[data-tint="forge"] .body { gap: calc(12px * var(--f-dn)); }
+body[data-tint="forge"] .card { padding: calc(18px * var(--f-dn)) calc(20px * var(--f-dn)); gap: calc(12px * var(--f-dn)); }
+/* Tablet / APK: el borde de energía (el efecto más caro) gira más despacio */
+html.web body[data-tint="forge"][data-fa~="energy"] .pn::before { animation-duration: calc(24s / var(--f-sp)); }
+
+/* Interruptores (hex): el texto sigue la paleta */
+body[data-tint="forge"] .ctl { color: var(--f-soft); }
+body[data-tint="forge"] .ctl.on { color: var(--f-hi); }
+/* Tema claro: render de la nave, icono del menú activo y botones apagados con contraste */
+body[data-flight] .ship-img { filter: invert(1) hue-rotate(180deg) brightness(.72) contrast(1.25) drop-shadow(0 0 2px var(--f-a)); }
+body[data-flight] .nv.on svg, body[data-flight] .nv.on svg * { stroke: var(--f-hi); }
+body[data-flight] button:disabled:not(.ctl) { background: color-mix(in srgb, var(--f-pn2) 75%, transparent); color: var(--f-dim); }
+body[data-tint="forge"] :is(.ctl, .ctl:disabled) .ctl-lb { color: var(--f-soft); }
+body[data-tint="forge"] .ctl.on .ctl-lb { color: var(--f-hi); }
+body[data-flight] svg text { fill-opacity: 1; }
+body[data-flight] :is(.nv.on, .tab.on) { color: var(--f-hi); text-shadow: none; }
