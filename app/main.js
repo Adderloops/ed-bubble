@@ -14,6 +14,7 @@ const fs = require('fs');
 const os = require('os');
 const { execFileSync, spawn } = require('child_process');
 const pkg = require('./package.json');
+const forgeCore = require('../core/forge');
 const { Engine } = require('../core/engine');
 const binds = require('../core/binds');
 const actions = require('../core/actions');
@@ -126,6 +127,8 @@ const DEFAULT_PREFS = {
   onlyActive: true, // Estado de Vuelo/SRV: solo los indicadores encendidos
   skin: 'aura', // aspecto de la ventana: aura = Start Blue (por defecto), bridge, holo, industrial, phosphor, amethyst, neon, nave = Scify Blue, nave-amber / nave-green / nave-violet / nave-silver = Scify en otros colores, nave-imperial / nave-nebula / nave-emerald / nave-elite = Scify de tres colores
   layoutMode: 'auto', // orientación de la ventana: auto (según la forma de la ventana) | horizontal | vertical
+  forge: { id: 'cyberpunk', v: 'dark' }, // Skin Forge: skin de fábrica + variante + ajustes propios
+  forgeFav: [], forgeLast: null, forgeMine: [], // Forge: favoritas, última usada, skins guardadas por el usuario
   skinBtn: 'actual', // forma de los botones de las skins Scify: actual | pildora | escalon
   skinFont: 'rajdhani', // fuente de títulos de las skins Scify (ver SKIN_FONTS en app.js)
   autoUpdate: true, // buscar una versión nueva en GitHub al iniciar
@@ -154,7 +157,11 @@ function cleanPref(key, value) {
   if (key === 'autoJump' || key === 'autoUpdate' || key === 'fullscreen' || key === 'bgsAuto' || key === 'onlyActive') return bool(value);
   if (key === 'startSection') return ['puente', 'ultima'].includes(value) ? value : undefined;
   if (key === 'lastSection') return SECTION_IDS.includes(value) ? value : undefined;
-  if (key === 'skin') return ['aura', 'bridge', 'holo', 'industrial', 'phosphor', 'amethyst', 'neon', 'nave', 'nave-amber', 'nave-green', 'nave-violet', 'nave-silver', 'nave-imperial', 'nave-nebula', 'nave-emerald', 'nave-elite'].includes(value) ? value : undefined;
+  if (key === 'skin') return ['aura', 'bridge', 'holo', 'industrial', 'phosphor', 'amethyst', 'neon', 'nave', 'nave-amber', 'nave-green', 'nave-violet', 'nave-silver', 'nave-imperial', 'nave-nebula', 'nave-emerald', 'nave-elite', 'forge'].includes(value) ? value : undefined;
+  if (key === 'forge') return forgeCore.cleanForge(value) || undefined;
+  if (key === 'forgeLast') return value === null ? null : (forgeCore.cleanForge(value) || undefined);
+  if (key === 'forgeFav') return forgeCore.cleanFav(value);
+  if (key === 'forgeMine') return forgeCore.cleanMine(value);
   if (key === 'layoutMode') return ['auto', 'horizontal', 'vertical'].includes(value) ? value : undefined;
   if (key === 'skinBtn') return ['actual', 'pildora', 'escalon'].includes(value) ? value : undefined;
   if (key === 'skinFont') return ['rajdhani', 'orbitron', 'saira-condensed', 'michroma', 'audiowide', 'oxanium', 'chakra-petch', 'quantico', 'electrolize', 'aldrich', 'goldman', 'tomorrow', 'turret-road', 'jura', 'bai-jamjuree', 'russo-one', 'syncopate'].includes(value) ? value : undefined;

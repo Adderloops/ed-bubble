@@ -61,12 +61,14 @@ document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && (ui.eq
 // Buscador: sugerencias de Spansh mientras se escribe (con pausa de 300 ms)
 let searchTimer = null;
 document.addEventListener('change', (ev) => {
+  if (forgeInput(ev, true)) return;
   if (ev.target && ev.target.id === 'skin-select') { const v = ev.target.value; ev.target.blur(); setPref('skin', v); }
   if (ev.target && ev.target.id === 'font-select') { const v = ev.target.value; ev.target.blur(); setPref('skinFont', v); }
   if (ev.target && ev.target.id === 'btn-select') { const v = ev.target.value; ev.target.blur(); setPref('skinBtn', v); }
   if (ev.target && ev.target.id === 'layout-select') { const v = ev.target.value; ev.target.blur(); setPref('layoutMode', v); }
 });
 document.addEventListener('input', (ev) => {
+  if (forgeInput(ev, false)) return;
   if (ev.target.id === 'coord-input') { ui.coordText = ev.target.value; return; }
   if (ev.target.id === 'link-name' && ui.linkEdit) { ui.linkEdit.name = ev.target.value; return; }
   if (ev.target.id === 'link-target' && ui.linkEdit) { ui.linkEdit.target = ev.target.value; return; }
@@ -455,6 +457,7 @@ document.addEventListener('pointerdown', (ev) => {
   if (bd) { ev.preventDefault(); bindsAction(bd.dataset.binds); return; }
   const bp = ev.target.closest('button[data-pager="binds"]');
   if (bp && !bp.disabled) { ev.preventDefault(); ui.bindsPage = Math.max(0, (ui.bindsPage || 0) + Number(bp.dataset.d)); render(); return; }
+  if (forgeClick(ev)) return;
   const sc = ev.target.closest('button[data-setcat]'); // Ajustes: cambiar de categoría (vacía la búsqueda)
   if (sc) { ev.preventDefault(); ui.setCat = sc.dataset.setcat; ui.setQ = ''; render(); const pane = $('set-pane'); if (pane) pane.scrollTop = 0; return; }
   const sw = ev.target.closest('button[data-set]');

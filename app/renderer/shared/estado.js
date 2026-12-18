@@ -120,6 +120,13 @@ const SKIN_BTNS = [
  *  Las variantes de color de Scify ('nave-amber', 'nave-green'…) usan las reglas de Scify Blue ('nave') más data-tint. */
 function applySkin() {
   const id = (ui.prefs && ui.prefs.skin) || 'aura';
+  if (id === 'forge' && typeof forgeApply === 'function') { // Skin Forge: capas por variables (se reaplica solo si cambia algo)
+    const cfg = forgeResolve(ui.prefs.forge); const key = JSON.stringify(cfg);
+    if (document.body.dataset.fkey !== key) { forgeApply(cfg); document.body.dataset.fkey = key; }
+    const sf0 = (ui.prefs && ui.prefs.skinFont) || 'rajdhani'; if (document.body.dataset.sfont !== sf0) document.body.dataset.sfont = sf0;
+    return;
+  }
+  if (document.body.dataset.fkey && typeof forgeClear === 'function') { forgeClear(); delete document.body.dataset.skin; delete document.body.dataset.tint; }
   const m = /^nave-(\w+)$/.exec(id);
   const skin = m ? 'nave' : id; const tint = m ? m[1] : null;
   const b = document.body.dataset;
@@ -129,6 +136,13 @@ function applySkin() {
   if (b.sfont !== sf) b.sfont = sf; // fuente de títulos (solo la usan las skins Scify)
   const sb = (ui.prefs && ui.prefs.skinBtn) || 'actual';
   if (b.sbtn !== sb) b.sbtn = sb; // forma de los botones (solo la usan las skins Scify)
+}
+/** Skin Forge: efecto de arranque de panel / parpadeo, solo ~0,9 s al cambiar de sección. */
+let forgeBootT = null;
+function forgeBoot() {
+  if (document.body.dataset.tint !== 'forge') return;
+  document.body.classList.add('f-boot'); clearTimeout(forgeBootT);
+  forgeBootT = setTimeout(() => document.body.classList.remove('f-boot'), 900);
 }
 /** ¿Se salta solo a la sección de esta situación? */
 function jumpAllowed(key) {
@@ -142,6 +156,7 @@ function goSection(id, auto = false) {
   ui.eqMenu = null; ui.eqBuy = null;
   if (id === 'ajustes') ui.prevSection = ui.section;
   ui.section = id;
+  forgeBoot();
   if (id === 'ajustes') loadSettingsInfo();
   if (!auto && id !== 'ajustes' && window.edbubble && window.edbubble.setSetting) window.edbubble.setSetting('lastSection', id);
 }
