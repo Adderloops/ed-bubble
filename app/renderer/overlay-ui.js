@@ -12,9 +12,11 @@ function drawOverlay() {
   applySkin();
   document.body.style.opacity = String(Math.min(100, Math.max(30, Number(o.opacity) || 85)) / 100);
   const c = ui.snap && ui.snap.view && ui.snap.view.col;
-  // Solo con el mercado abierto: el mismo momento en que la app salta a Comercio (atracado y mercado abierto, hasta que despegas)
+  // Solo con el mercado abierto: atracado, mercado abierto desde que atracaste (el mismo criterio con que la app salta a Comercio)
+  // y con el menú de servicios de la estación en pantalla; se oculta al volver a la cabina o al despegar.
   const mode = ui.snap && ui.snap.view && ui.snap.view.mode;
-  const inMarket = !!(mode && mode.key === 'docked-market');
+  const gui = ui.snap && ui.snap.state && ui.snap.state.status && ui.snap.state.status.guiFocus;
+  const inMarket = !!(mode && mode.key === 'docked-market' && gui === 'StationServices');
   const testing = Date.now() < (ui.ovlTestUntil || 0);
   let act = c ? ravenActive() : [];
   let shop = c && act.length ? ravenShop(act, c) : null;

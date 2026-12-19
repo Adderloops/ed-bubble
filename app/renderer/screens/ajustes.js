@@ -188,7 +188,7 @@ function screenAjustes(s, v) {
       <span class="eb">Tamaño</span>${ovBtns('size', OV.size, [['s', 'Pequeño'], ['m', 'Mediano'], ['l', 'Grande']])}
       <span class="eb">Opacidad</span>${ovBtns('opacity', OV.opacity, [[50, '50 %'], [70, '70 %'], [85, '85 %'], [100, '100 %']])}
       <button type="button" class="tab" data-ovltest="1" style="align-self:flex-start" title="Lo muestra 15 segundos con una lista de ejemplo">Probar overlay (15 s)</button>
-      ${setRow('overlay.onlyMarket', 'Solo con el mercado abierto', 'Aparece al abrir el mercado de una estación o puerto (cuando la app salta a Comercio) y se oculta al despegar', OV.onlyMarket !== false)}`}
+      ${setRow('overlay.onlyMarket', 'Solo con el mercado abierto', 'Aparece al abrir el mercado de una estación o puerto y se oculta al cerrar el menú de la estación o al despegar', OV.onlyMarket !== false)}`}
     </section>`;
   const aspect = forgeAspect(p, pickers);
   const tabletBlock = `<section class="pn card"><span class="ti" style="font-size:16px">Tablet</span>${webBlock}</section>`;
