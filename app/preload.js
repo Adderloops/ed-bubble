@@ -25,6 +25,8 @@ contextBridge.exposeInMainWorld('edbubble', {
   bodies: () => ipcRenderer.invoke('ed:bodies'),
   recipes: () => ipcRenderer.invoke('ed:recipes'),
   colCosts: () => ipcRenderer.invoke('ed:colcosts'),
+  overlaySize: (w, h) => ipcRenderer.send('ed:overlay-size', w, h),
+  onOverlayPrefs: (cb) => ipcRenderer.on('ed:overlay-prefs', () => cb()),
   raven: (force) => ipcRenderer.invoke('ed:raven', force),
   shipData: () => ipcRenderer.invoke('ed:shipdata'),
   skull: () => ipcRenderer.invoke('ed:skull'),

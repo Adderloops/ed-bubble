@@ -25,6 +25,7 @@ function register(ctx) {
     if (key === 'fullscreen' && ctx.win && !ctx.win.isDestroyed()) ctx.win.setFullScreen(v);
     if (group === 'eddn') eddnApply();
     if (group === 'web') webApply();
+    if (group === 'overlay' && ctx.overlay) ctx.overlay.apply();
     if (key === 'bgsAuto' && ctx.engine) ctx.engine.changed();
     return prefs();
   });
