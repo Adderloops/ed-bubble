@@ -17,6 +17,7 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
   let win = null;
   let size = { w: 0, h: 0 }; // tamaño del contenido en px CSS (lo manda el propio overlay; 0 = nada que enseñar)
   let hiddenByUser = false;
+  let testing = false; // «Probar overlay»: se enseña 15 s con datos de ejemplo aunque esté desactivado
 
   const cfg = () => (prefs().overlay || {});
   const live = () => win && !win.isDestroyed();
@@ -35,7 +36,7 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
 
   function show() {
     if (!live()) return;
-    if (size.w > 0 && size.h > 0 && cfg().enabled && !hiddenByUser) { place(); if (!win.isVisible()) win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); } else if (win.isVisible()) win.hide();
+    if (size.w > 0 && size.h > 0 && (cfg().enabled || testing) && (!hiddenByUser || testing)) { place(); if (!win.isVisible()) win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); } else if (win.isVisible()) win.hide();
   }
 
   function build() {
@@ -47,13 +48,16 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
     win.removeMenu();
     win.setIgnoreMouseEvents(true); // el overlay nunca se queda con un clic: pasa al juego
     win.setAlwaysOnTop(true, 'screen-saver');
+    win.webContents.on('did-fail-load', (_e, code, desc) => logLine(`[overlay] no se pudo cargar overlay.html: ${desc} (${code})`));
+    win.webContents.on('render-process-gone', (_e, d) => logLine(`[overlay] el proceso de la ventana se cerró: ${d && d.reason}`));
+    win.webContents.on('console-message', (_e, level, msg) => { if (level >= 2) logLine(`[overlay] ${msg}`); });
     win.loadFile(path.join(__dirname, 'renderer', 'overlay.html'));
     win.on('closed', () => { win = null; size = { w: 0, h: 0 }; });
   }
 
   /** Aplica los ajustes: crea o cierra la ventana según «Activado» y la recoloca. */
   function apply() {
-    const on = !!cfg().enabled;
+    const on = !!cfg().enabled || testing;
     if (on && !live()) build();
     else if (!on && live()) { win.close(); win = null; }
     else if (live()) { win.webContents.send('ed:overlay-prefs'); show(); }
@@ -66,6 +70,14 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
     show();
   });
 
+  /** Enseña el overlay 15 s con una lista de ejemplo (para comprobar posición, tamaño y skin sin atracar). */
+  function test() {
+    testing = true; hiddenByUser = false; apply();
+    if (live()) win.webContents.send('ed:overlay-test', Date.now() + 15000);
+    setTimeout(() => { testing = false; apply(); }, 15500);
+    return true;
+  }
+
   function registerHotkey() {
     try {
       if (!globalShortcut.register(HOTKEY, () => { hiddenByUser = !hiddenByUser; show(); })) logLine(`[overlay] no se pudo registrar el atajo ${HOTKEY} (lo usa otra aplicación)`);
@@ -73,7 +85,7 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
   }
   function dispose() { try { globalShortcut.unregister(HOTKEY); } catch (e) { /* nada */ } if (live()) win.close(); }
 
-  return { apply, registerHotkey, dispose };
+  return { apply, test, registerHotkey, dispose };
 }
 
 module.exports = { create, ZOOM };

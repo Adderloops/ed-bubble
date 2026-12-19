@@ -15,6 +15,7 @@ function register(ctx) {
     saveSettings();
     return true;
   });
+  handle('ed:overlay-test', () => (ctx.overlay ? ctx.overlay.test() : false));
   handle('ed:settings', () => prefs());
   handle('ed:settings-set', (_e, key, value) => {
     const v = cleanPref(key, value);
