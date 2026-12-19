@@ -205,7 +205,7 @@ function colonisationView(state) {
       return { ...r, remaining, ratio: r.required ? (r.provided || 0) / r.required : 1, aboard: aboard[r.key] || 0, trips: trips(remaining) };
     }).sort((a, b) => (b.remaining > 0) - (a.remaining > 0) || b.remaining - a.remaining || a.name.localeCompare(b.name));
     return { ...d, resources, trips: trips(d.remaining), done: resources.filter((r) => r.remaining === 0).length, build: require('./colcosts').guessType(d.resources, null) };
-  }).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  }).filter((d) => !(d.complete || d.failed || (d.progress != null && d.progress >= 1))).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
   const cur = state.colonisation.depots[state.colonisation.current];
   const need = new Set(cur ? (cur.resources || []).filter((r) => (r.required || 0) > (r.provided || 0)).map((r) => r.key) : []);
   const cargo = ((state.cargo && state.cargo.inventory) || []).map((i) => ({ ...i, useful: need.has(i.key) }));
