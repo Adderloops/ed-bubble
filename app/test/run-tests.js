@@ -2922,6 +2922,16 @@ test('Skin Forge: las 8 skins, 4 variantes y los preajustes se resuelven', () =>
   assert.strictEqual(R.forgeResolve({ id: 'alien', fb: 'armor' }).fb, 'armor');
 });
 
+test('colonización: atracar en lo que era una obra, ya convertida en estación, la da por terminada', () => {
+  const st = model.createState();
+  model.applyEvent(st, ev('Docked', { StationName: 'Orbital Construction Site: Herodotus Landing', StationType: 'SpaceConstructionDepot', StarSystem: 'X', MarketID: 77 }));
+  model.applyEvent(st, ev('ColonisationConstructionDepot', { MarketID: 77, ConstructionProgress: 0.97, ConstructionComplete: false, ConstructionFailed: false, ResourcesRequired: [{ Name: '$steel_name;', Name_Localised: 'Acero', RequiredAmount: 100, ProvidedAmount: 97, Payment: 1 }] }));
+  assert.strictEqual(derive.view(st).col.depots.length, 1);
+  model.applyEvent(st, ev('Docked', { StationName: 'Herodotus Landing', StationType: 'Coriolis', StarSystem: 'X', MarketID: 77 }));
+  assert.strictEqual(derive.view(st).col.depots.length, 0);
+  assert.deepStrictEqual(derive.view(st).col.finished, ['77']);
+});
+
 testAsync('Raven Colonial: normaliza los proyectos activos, calcula el progreso y un comandante desconocido da lista vacía', async () => {
   const raven = require('../../core/raven');
   const seen = [];

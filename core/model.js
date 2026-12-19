@@ -393,6 +393,9 @@ const HANDLERS = {
     state.location.station = e.StationName || null;
     state.location.stationType = e.StationType || null;
     if (e.StarSystem) state.location.system = e.StarSystem;
+    // Si atracas en una estación que antes era una obra (mismo MarketID) y ya no es «ConstructionDepot», la construcción está terminada
+    const dep = e.MarketID != null ? state.colonisation.depots[String(e.MarketID)] : null;
+    if (dep && e.StationType && !/ConstructionDepot/i.test(e.StationType)) { dep.complete = true; dep.progress = 1; dep.remaining = 0; }
     pushLog(state, e, 'Atracado', e.StationName);
   },
   CommunityGoal(state, e) {
