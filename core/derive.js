@@ -209,7 +209,9 @@ function colonisationView(state) {
   const cur = state.colonisation.depots[state.colonisation.current];
   const need = new Set(cur ? (cur.resources || []).filter((r) => (r.required || 0) > (r.provided || 0)).map((r) => r.key) : []);
   const cargo = ((state.cargo && state.cargo.inventory) || []).map((i) => ({ ...i, useful: need.has(i.key) }));
-  return { depots, current: state.colonisation.current, cargo, cargoCount: (state.cargo && state.cargo.count) || 0, capacity: cap, contributions: state.colonisation.contributions || [] };
+  // construcciones que el juego da por terminadas (para ocultar también su proyecto de Raven)
+  const finished = Object.values(state.colonisation.depots).filter((d) => d.complete || (d.progress != null && d.progress >= 1)).map((d) => String(d.marketId));
+  return { depots, finished, current: state.colonisation.current, cargo, cargoCount: (state.cargo && state.cargo.count) || 0, capacity: cap, contributions: state.colonisation.contributions || [] };
 }
 
 // Servicios de estación que se muestran (clave del Journal -> nombre), en este orden.

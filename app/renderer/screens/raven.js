@@ -24,7 +24,12 @@ function ravenEnsure(force) {
 }
 
 const ravenIds = (k) => (ui.prefs && Array.isArray(ui.prefs[k]) ? ui.prefs[k] : []);
-const ravenList = () => (ui.raven && ui.raven.ok && Array.isArray(ui.raven.list) ? ui.raven.list : []);
+/** Lista de Raven; un proyecto también cuenta como completado si tu juego da por terminada esa construcción (mismo MarketID). */
+function ravenList() {
+  if (!(ui.raven && ui.raven.ok && Array.isArray(ui.raven.list))) return [];
+  const fin = new Set((ui.snap && ui.snap.view.col && ui.snap.view.col.finished) || []);
+  return ui.raven.list.map((p) => (!p.complete && p.marketId && fin.has(String(p.marketId)) ? { ...p, complete: true, progress: 1, remaining: 0 } : p));
+}
 /** Proyectos que haces ahora: marcados, no quitados y no completados. */
 function ravenActive() {
   const on = new Set(ravenIds('ravenActive')); const hid = new Set(ravenIds('ravenHidden'));
@@ -104,7 +109,7 @@ function ravenPanel() {
   if (!R.ok) return `${head('Raven Colonial')}<div class="empty" style="flex-direction:column;gap:10px"><span class="red" style="font-size:14px;text-align:center">${esc(R.error || 'Error')}</span><button type="button" class="tab small" data-ravrefresh="1">Reintentar</button></div>`;
   if (!R.known) return `${head(`CMDR ${esc(R.cmdr)}`)}<div class="empty" style="flex-direction:column;gap:8px"><span style="font-size:14px;line-height:1.4;text-align:center">Raven no conoce al comandante «${esc(R.cmdr)}». Apúntate a un proyecto en ravencolonial.com y aparecerá aquí.</span><button type="button" class="tab small" data-ravrefresh="1">Actualizar</button></div>`;
   const on = new Set(ravenIds('ravenActive')); const hid = new Set(ravenIds('ravenHidden'));
-  const all = R.list;
+  const all = ravenList();
   const live = all.filter((p) => !p.complete && !hid.has(p.buildId));
   const done = all.filter((p) => p.complete && !hid.has(p.buildId));
   const hidden = all.filter((p) => hid.has(p.buildId));

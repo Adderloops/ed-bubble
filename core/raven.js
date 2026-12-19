@@ -42,7 +42,8 @@ function normalize(p) {
     marketId: p.marketId != null ? String(p.marketId) : null,
     body: p.bodyName || null,
     architect: p.architectName || null,
-    complete: !!p.complete,
+    // Raven solo pone «complete» cuando alguien pulsa Completar: también cuenta como terminado lo que ya no pide nada o tiene fecha de fin
+    complete: !!p.complete || !!p.timeCompleted || (total > 0 && remaining === 0),
     total,
     remaining,
     progress: total > 0 ? Math.min(1, Math.max(0, 1 - remaining / total)) : (p.complete ? 1 : 0),

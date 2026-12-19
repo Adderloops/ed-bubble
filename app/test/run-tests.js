@@ -2941,6 +2941,8 @@ testAsync('Raven Colonial: normaliza los proyectos activos, calcula el progreso 
   assert.ok(Math.abs(m.progress - 0.5) < 0.001);
   assert.deepStrictEqual(m.resources.map((x) => x.key), ['aluminium', 'titanium']);
   assert.strictEqual(r.list[1].complete, true); assert.strictEqual(r.list[1].progress, 1);
+  assert.strictEqual(raven.normalize({ buildId: 'x', sumNeed: 0, maxNeed: 5000, complete: false, commodities: {} }).complete, true); // no falta nada: terminado aunque nadie pulsara Completar
+  assert.strictEqual(raven.normalize({ buildId: 'x', sumNeed: 10, maxNeed: 5000, complete: false, timeCompleted: '2026-12-19T10:00:00Z', commodities: {} }).complete, true);
   const n = await raven.projects('Nadie', { force: true });
   assert.deepStrictEqual([n.known, n.list.length], [false, 0]);
   await assert.rejects(() => raven.project('../etc'), /no válido/);
