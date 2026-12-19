@@ -180,7 +180,7 @@ function screenAjustes(s, v) {
   const OV = p.overlay || {};
   const ovBtns = (key, cur, list) => `<div style="display:grid;grid-template-columns:repeat(${list.length},minmax(0,1fr));gap:6px">${list.map(([v, t]) => `<button type="button" class="tab small${String(cur) === String(v) ? ' on' : ''}" data-set="overlay.${key}" data-val="${v}">${t}</button>`).join('')}</div>`;
   const overlayCard = `<section class="pn card">
-      <span class="ti" style="font-size:16px">Overlay de la lista de compra</span>
+      <span class="ti" style="font-size:16px">Overlay de Materiales Colonización</span>
       <span class="soft" style="font-size:13px;line-height:1.35">Una ventana pequeña sobre el juego con lo que falta en los proyectos de Raven que estás haciendo (Colonización › Raven). Usa la skin de la app. Solo se ve con Elite en ventana sin bordes o en ventana; en pantalla completa exclusiva el juego la tapa. No captura el ratón. Atajo para mostrarla u ocultarla: Ctrl + Alt + O.</span>
       ${isWeb ? '<span class="soft" style="font-size:14px">Se configura desde el PC.</span>' : `
       ${setRow('overlay.enabled', 'Mostrar el overlay', OV.enabled ? 'Activado' : 'Desactivado', !!OV.enabled)}
@@ -202,7 +202,7 @@ function screenAjustes(s, v) {
     ...(isWeb ? [{ id: 'tablet', label: 'Esta tablet', html: tabletScreens, kw: 'pantalla completa vibrar encendida sesion pc cerrar' }]
       : [{ id: 'pantalla', label: 'Pantalla y orientación', html: screens, kw: 'monitor ventana vertical horizontal automatica completa indicadores' },
         { id: 'tablet', label: 'Tablet', html: tabletBlock, tag: webOn && nClients ? `${nClients} ${nClients === 1 ? 'conectada' : 'conectadas'}` : '', kw: 'movil navegador pin qr wifi cliente web' }]),
-    { id: 'overlay', label: 'Overlay', html: overlayCard, tag: OV.enabled ? 'activado' : '', kw: 'overlay lista compra colonizacion raven superposicion juego ventana posicion transparencia' },
+    { id: 'overlay', label: 'Overlay', html: overlayCard, tag: OV.enabled ? 'activado' : '', kw: 'overlay materiales lista compra colonizacion raven superposicion juego ventana posicion transparencia' },
     { id: 'skull', label: 'Skull Mining (flota)', html: skullCard, tag: SW.configured ? 'conectado' : '', kw: 'skull mining flota web sitios minería url clave marcar' },
     { id: 'avisos', label: 'Al abrir y avisos', html: start, kw: 'alertas cabecera inicio abrir arrancar' },
     { id: 'eddn', label: 'Datos en vivo (EDDN)', html: eddnCard, kw: 'eddn comunidad vigilados radio colonizacion' },

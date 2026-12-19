@@ -32,7 +32,7 @@ function drawOverlay() {
   const cols = act.slice(0, 3);
   const grid = `minmax(0,1fr) ${cols.map(() => '58px').join(' ')} 66px`;
   const rows = shop.resources.map((r) => `<div class="o-r${r.aboard > 0 ? ' have' : ''}" style="grid-template-columns:${grid}"><span>${esc(r.name)}</span>${cols.map((p) => `<span class="n">${r.by[p.buildId] ? nf(r.by[p.buildId]) : '—'}</span>`).join('')}<span class="t">${nf(r.remaining)}</span></div>`).join('');
-  el.innerHTML = `<div class="o-h ti">Lista de compra</div><div class="o-s">${act.map((p) => esc(ravenDisplayName(p))).join(' · ')}</div>
+  el.innerHTML = `<div class="o-h ti">Materiales Colonización</div><div class="o-s">${act.map((p) => esc(ravenDisplayName(p))).join(' · ')}</div>
     <div class="o-r h" style="grid-template-columns:${grid}"><span>Mercancía</span>${cols.map((p) => `<span class="n">${esc(ravenDisplayName(p).slice(0, 7))}</span>`).join('')}<span class="t">Faltan</span></div>${rows}
     <div class="o-f"><span>▶ ${nf(shop.remaining)} t faltan</span>${shop.trips != null ? `<span>▶ ${nf(shop.trips)} viajes</span>` : ''}</div>`;
   el.hidden = false;

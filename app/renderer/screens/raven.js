@@ -2,7 +2,7 @@
 
 /* ---------- Colonización · Raven Colonial (solo lectura) ----------
  * Trae los proyectos activos del comandante desde ravencolonial.com (canal ed:raven) y deja elegir en la app cuáles se hacen ahora:
- *  - casilla = proyecto activo (entra en la «Lista de compra»); × = quitar de la lista (se recupera con «Mostrar ocultos»);
+ *  - casilla = proyecto activo (entra en la «Materiales Colonización»); × = quitar de la lista (se recupera con «Mostrar ocultos»);
  *  - los proyectos completados (por ti o por otro comandante) salen solos y quedan en «Completados».
  * Nada se envía a Raven. La selección se guarda en los ajustes (ravenActive / ravenHidden). */
 const RAVEN_REFRESH_MS = 5 * 60 * 1000;
@@ -82,7 +82,7 @@ function ravenShop(act, c) {
     .map((r) => ({ ...r, required: r.remaining, provided: 0, ratio: 0, aboard: aboard[r.key] || 0, trips: cap ? Math.ceil(r.remaining / cap) : null }));
   const remaining = resources.reduce((a, r) => a + r.remaining, 0);
   const useful = resources.reduce((a, r) => a + Math.min(r.aboard, r.remaining), 0);
-  return { marketId: 'raven-shop', name: 'Lista de compra', resources, remaining, trips: cap ? Math.ceil(remaining / cap) : null, useful, system: null, type: null, progress: 0, complete: false, done: 0 };
+  return { marketId: 'raven-shop', name: 'Materiales Colonización', resources, remaining, trips: cap ? Math.ceil(remaining / cap) : null, useful, system: null, type: null, progress: 0, complete: false, done: 0 };
 }
 
 function ravenShopHero(d, act, c, tabs) {
@@ -91,7 +91,7 @@ function ravenShopHero(d, act, c, tabs) {
   const cap = c.capacity;
   return `<section class="pn card" style="gap:10px">${tabs}
     <div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:end">
-      <div style="display:flex;flex-direction:column;gap:4px;min-width:0"><span class="eb">Suma de los proyectos que estás haciendo ahora</span><span class="ti nowrap" style="font-size:34px">Lista de compra</span><span class="eb dim nowrap">${names} · Raven ${ui.raven && ui.raven.at ? liveAgo(ui.raven.at) : ''}</span></div>
+      <div style="display:flex;flex-direction:column;gap:4px;min-width:0"><span class="eb">Suma de los proyectos que estás haciendo ahora</span><span class="ti nowrap" style="font-size:34px">Materiales Colonización</span><span class="eb dim nowrap">${names} · Raven ${ui.raven && ui.raven.at ? liveAgo(ui.raven.at) : ''}</span></div>
       <span class="num amber" style="font-size:56px;line-height:1;text-align:right">${nf(d.remaining)}<span style="font-size:28px"> t</span></span></div>
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">
       ${stat('Faltan en total', `${nf(d.remaining)} t`, 'amber')}${stat('Proyectos activos', `${act.length} de ${total}`)}${stat(`Viajes con tu nave${cap ? ` (${nf(cap)} t)` : ''}`, d.trips != null ? nf(d.trips) : '—')}${stat('A bordo útil ahora', `${nf(d.useful)} t`, d.useful ? 'cyan' : '')}
