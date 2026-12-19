@@ -21,15 +21,17 @@ fs.rmSync(stage, { recursive: true, force: true });
 fs.mkdirSync(stage, { recursive: true });
 
 // app/ sin dependencias de desarrollo, pruebas ni salidas de compilación
-for (const f of ['main.js', 'preload.js', 'webserver.js', 'updater.js', 'ipc', 'package.json', 'renderer']) copy(path.join('app', f));
+for (const f of ['main.js', 'preload.js', 'webserver.js', 'updater.js', 'overlay.js', 'ipc', 'package.json', 'renderer']) copy(path.join('app', f));
 // Tipos de letra: dentro de renderer/, porque electron-builder quita de node_modules lo que no
 // está en las dependencias del package.json del stage (y sin ellos la app usa letras más anchas
 // y los paneles se descuadran)
 fs.cpSync(path.join(appDir, 'node_modules', '@fontsource'), path.join(stage, 'app', 'renderer', 'fontsource'), { recursive: true });
-const idx = path.join(stage, 'app', 'renderer', 'index.html');
-const html = fs.readFileSync(idx, 'utf8');
-if (!html.includes('../node_modules/@fontsource/')) throw new Error('[stage] index.html ya no enlaza los tipos de letra de node_modules');
-fs.writeFileSync(idx, html.split('../node_modules/@fontsource/').join('fontsource/'));
+for (const page of ['index.html', 'overlay.html']) { // la ventana principal y la del overlay
+  const idx = path.join(stage, 'app', 'renderer', page);
+  const html = fs.readFileSync(idx, 'utf8');
+  if (!html.includes('../node_modules/@fontsource/')) throw new Error(`[stage] ${page} ya no enlaza los tipos de letra de node_modules`);
+  fs.writeFileSync(idx, html.split('../node_modules/@fontsource/').join('fontsource/'));
+}
 copy('core');
 for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) copy(f);
 

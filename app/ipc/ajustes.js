@@ -15,6 +15,7 @@ function register(ctx) {
     saveSettings();
     return true;
   });
+  handle('ed:overlay-test', () => (ctx.overlay ? ctx.overlay.test() : false));
   handle('ed:settings', () => prefs());
   handle('ed:settings-set', (_e, key, value) => {
     const v = cleanPref(key, value);
@@ -25,6 +26,7 @@ function register(ctx) {
     if (key === 'fullscreen' && ctx.win && !ctx.win.isDestroyed()) ctx.win.setFullScreen(v);
     if (group === 'eddn') eddnApply();
     if (group === 'web') webApply();
+    if (group === 'overlay' && ctx.overlay) ctx.overlay.apply();
     if (key === 'bgsAuto' && ctx.engine) ctx.engine.changed();
     return prefs();
   });

@@ -460,6 +460,7 @@ document.addEventListener('pointerdown', (ev) => {
   if (forgeClick(ev)) return;
   const sc = ev.target.closest('button[data-setcat]'); // Ajustes: cambiar de categoría (vacía la búsqueda)
   if (sc) { ev.preventDefault(); ui.setCat = sc.dataset.setcat; ui.setQ = ''; render(); const pane = $('set-pane'); if (pane) pane.scrollTop = 0; return; }
+  if (ev.target.closest('button[data-ovltest]')) { ev.preventDefault(); window.edbubble.overlayTest(); return; }
   const sw = ev.target.closest('button[data-set]');
   if (sw && !sw.disabled) {
     ev.preventDefault();
