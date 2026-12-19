@@ -12,11 +12,12 @@ function drawOverlay() {
   applySkin();
   document.body.style.opacity = String(Math.min(100, Math.max(30, Number(o.opacity) || 85)) / 100);
   const c = ui.snap && ui.snap.view && ui.snap.view.col;
-  const conn = ui.snap && ui.snap.state && ui.snap.state.connection;
-  const recent = !!(conn && conn.lastEventAt && Date.now() - Date.parse(conn.lastEventAt) < 15 * 60 * 1000);
+  // Solo con el mercado abierto: el mismo momento en que la app salta a Comercio (atracado y mercado abierto, hasta que despegas)
+  const mode = ui.snap && ui.snap.view && ui.snap.view.mode;
+  const inMarket = !!(mode && mode.key === 'docked-market');
   const act = c ? ravenActive() : [];
   const shop = c && act.length ? ravenShop(act, c) : null;
-  if (!shop || !shop.resources.length || (o.onlyGame !== false && !recent)) { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
+  if (!shop || !shop.resources.length || (o.onlyMarket !== false && !inMarket)) { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
   const cols = act.slice(0, 3);
   const grid = `minmax(0,1fr) ${cols.map(() => '58px').join(' ')} 66px`;
   const rows = shop.resources.map((r) => `<div class="o-r${r.aboard > 0 ? ' have' : ''}" style="grid-template-columns:${grid}"><span>${esc(r.name)}</span>${cols.map((p) => `<span class="n">${r.by[p.buildId] ? nf(r.by[p.buildId]) : '—'}</span>`).join('')}<span class="t">${nf(r.remaining)}</span></div>`).join('');

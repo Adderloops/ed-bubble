@@ -122,7 +122,7 @@ const DEFAULT_PREFS = {
   jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true, srv: true, apie: true }, // a qué secciones salta solo
   startSection: 'puente', lastSection: 'puente', // al abrir: Puente o la última sección vista
   alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true }, // avisos opcionales en la cabecera
-  overlay: { enabled: false, pos: 'tr', size: 'm', opacity: 85, onlyGame: true }, // overlay de la lista de compra sobre el juego (ventana aparte)
+  overlay: { enabled: false, pos: 'tr', size: 'm', opacity: 85, onlyMarket: true }, // overlay de la lista de compra sobre el juego (ventana aparte)
   ravenActive: [], ravenHidden: [], // Raven Colonial (solo lectura): proyectos que haces ahora (casilla) y proyectos quitados de la lista (×)
   eddn: { enabled: true, radius: 40 }, // datos en vivo de EDDN: activado y radio (al) de las ofertas de colonización
   fullscreen: false,
@@ -175,7 +175,7 @@ function cleanPref(key, value) {
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // 'in' aceptaba claves heredadas como 'toString'
   if (group === 'jump' && own(DEFAULT_PREFS.jump, sub)) return bool(value);
   if (group === 'alerts' && own(DEFAULT_PREFS.alerts, sub)) return bool(value);
-  if (key === 'overlay.enabled' || key === 'overlay.onlyGame') return bool(value);
+  if (key === 'overlay.enabled' || key === 'overlay.onlyMarket') return bool(value);
   if (key === 'overlay.pos') return ['tl', 'tr', 'bl', 'br'].includes(value) ? value : undefined;
   if (key === 'overlay.size') return ['s', 'm', 'l'].includes(value) ? value : undefined;
   if (key === 'overlay.opacity') { const n = Number(value); return Number.isFinite(n) && n >= 30 && n <= 100 ? Math.round(n) : undefined; }

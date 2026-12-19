@@ -187,7 +187,7 @@ function screenAjustes(s, v) {
       <span class="eb">Posición</span>${ovBtns('pos', OV.pos, [['tl', 'Arriba izquierda'], ['tr', 'Arriba derecha'], ['bl', 'Abajo izquierda'], ['br', 'Abajo derecha']])}
       <span class="eb">Tamaño</span>${ovBtns('size', OV.size, [['s', 'Pequeño'], ['m', 'Mediano'], ['l', 'Grande']])}
       <span class="eb">Opacidad</span>${ovBtns('opacity', OV.opacity, [[50, '50 %'], [70, '70 %'], [85, '85 %'], [100, '100 %']])}
-      ${setRow('overlay.onlyGame', 'Solo mientras juegas', 'Se oculta si no hay eventos del juego en los últimos 15 minutos', OV.onlyGame !== false)}`}
+      ${setRow('overlay.onlyMarket', 'Solo con el mercado abierto', 'Aparece al abrir el mercado de una estación o puerto (cuando la app salta a Comercio) y se oculta al despegar', OV.onlyMarket !== false)}`}
     </section>`;
   const aspect = forgeAspect(p, pickers);
   const tabletBlock = `<section class="pn card"><span class="ti" style="font-size:16px">Tablet</span>${webBlock}</section>`;
