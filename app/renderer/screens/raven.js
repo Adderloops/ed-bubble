@@ -38,6 +38,24 @@ function ravenActive() {
 function ravenSet(key, ids) { setPref(key, [...new Set(ids)]); }
 function ravenName(key) { return (ui.ravenNames && ui.ravenNames[key]) || key.replace(/^./, (c) => c.toUpperCase()); }
 
+/** Nombre de un proyecto: el de la estación en el juego si la has visto (Raven usa el nombre que le puso el arquitecto), si no el de Raven. */
+function ravenDisplayName(p) {
+  const deps = (ui.snap && ui.snap.view.col && ui.snap.view.col.depots) || [];
+  const d = p.marketId && deps.find((x) => String(x.marketId) === String(p.marketId));
+  return (d && siteName(d.name)) || p.name;
+}
+/** Proyecto de Raven de esa construcción del juego (mismo MarketID). */
+const ravenOf = (d) => ravenList().find((x) => x.marketId && String(x.marketId) === String(d.marketId));
+/** Esconder la pestaña de una construcción del juego: Raven la da por terminada, o es un proyecto tuyo que no estás haciendo ahora
+ *  (solo cuando ya has marcado alguno; si aún no has elegido nada, se ven todas). */
+function ravenHideDepot(d) {
+  if (ravenSiteDone(d)) return true;
+  const p = ravenOf(d);
+  if (!p) return false;
+  const act = ravenActive();
+  return !act.length ? p.complete : !act.some((x) => x.buildId === p.buildId);
+}
+
 /** Una construcción del juego que Raven ya da por terminada (por el nombre del sitio). */
 const ravenSiteDone = (d) => !!(ui.raven && Array.isArray(ui.raven.doneSites) && ui.raven.doneSites.includes(String(siteName(d.name) || '').toLowerCase()));
 
@@ -69,7 +87,7 @@ function ravenShop(act, c) {
 
 function ravenShopHero(d, act, c, tabs) {
   const total = ravenList().filter((p) => !p.complete).length;
-  const names = act.map((p) => esc(p.name)).join(' + ');
+  const names = act.map((p) => esc(ravenDisplayName(p))).join(' + ');
   const cap = c.capacity;
   return `<section class="pn card" style="gap:10px">${tabs}
     <div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:end">
@@ -99,7 +117,7 @@ function ravenShopTable(d, act) {
   const pager = pages > 1 ? `<span style="display:flex;align-items:center;gap:8px"><button type="button" class="pg" data-pager="col" data-d="-1" ${ui.colPage === 0 ? 'disabled' : ''}>‹</button><span class="num soft" style="font-size:13px">${ui.colPage + 1}/${pages}</span><button type="button" class="pg" data-pager="col" data-d="1" ${ui.colPage >= pages - 1 ? 'disabled' : ''}>›</button></span>` : '';
   return `<section class="pn card" style="flex:1;min-height:0;overflow:hidden">
     <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Mercancías por comprar</span><span style="display:flex;gap:12px;align-items:center"><span class="eb dim">Pulsa una para ver dónde comprarla</span>${pager}</span></div>
-    <div class="eb dim" style="display:grid;grid-template-columns:${grid};font-size:10px"><span style="padding-left:12px">Mercancía</span>${COLS.map((p) => `<span class="nowrap" style="text-align:right;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</span>`).join('')}${extra.length ? '<span style="text-align:right">Otros</span>' : ''}<span style="text-align:right">Faltan (t)</span><span style="padding-left:16px">Reparto</span><span style="text-align:right;padding-right:12px">A bordo</span></div>
+    <div class="eb dim" style="display:grid;grid-template-columns:${grid};font-size:10px"><span style="padding-left:12px">Mercancía</span>${COLS.map((p) => `<span class="nowrap" style="text-align:right;overflow:hidden;text-overflow:ellipsis">${esc(ravenDisplayName(p))}</span>`).join('')}${extra.length ? '<span style="text-align:right">Otros</span>' : ''}<span style="text-align:right">Faltan (t)</span><span style="padding-left:16px">Reparto</span><span style="text-align:right;padding-right:12px">A bordo</span></div>
     <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${rows}</div></section>`;
 }
 
@@ -120,7 +138,7 @@ function ravenPanel() {
     const a = on.has(p.buildId) && !p.complete;
     return `<div class="in" style="padding:9px 12px;display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:3px 10px;align-items:center;${a ? 'border-color:var(--amber)' : 'opacity:.6'}">
       <button type="button" data-ravtoggle="${esc(p.buildId)}" ${p.complete ? 'disabled' : ''} title="${a ? 'Dejar de hacerlo ahora (pausar)' : 'Estoy haciendo este proyecto'}" style="grid-row:1/4;width:22px;height:22px;border:2px solid ${a ? 'var(--amber)' : 'var(--line, #3b5a78)'};background:none;color:var(--amber);font-size:16px;line-height:1;padding:0;cursor:pointer">${a ? '✓' : ''}</button>
-      <span class="va nowrap" style="font-size:17px">${esc(p.name)}</span>
+      <span class="va nowrap" style="font-size:17px">${esc(ravenDisplayName(p))}</span>
       <span style="display:flex;align-items:center;gap:8px;justify-content:flex-end"><span class="num ${a ? 'amber' : 'soft'}" style="font-size:19px">${nf(p.progress * 100, 0)} %</span><button type="button" class="pg" data-ravhide="${esc(p.buildId)}" title="Quitar de mi lista" style="width:22px;height:22px;padding:0">×</button></span>
       <span class="eb dim nowrap" style="font-size:10px">${esc(p.type || '')}</span><span class="eb dim" style="text-align:right;font-size:10px;padding-right:30px">${p.complete ? 'completado' : `faltan ${nf(p.remaining)} t`}</span>
       <span class="eb dim nowrap" style="font-size:10px;grid-column:2/4">${esc(p.system || '')}</span></div>`;
@@ -129,8 +147,8 @@ function ravenPanel() {
   return `${head(`CMDR ${esc(R.cmdr)} · marca los que estás haciendo ahora`)}
     <div style="display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden">
       ${live.map(row).join('') || '<div class="empty" style="font-size:14px">Sin proyectos activos en Raven.</div>'}
-      ${done.length ? `<button type="button" class="in" data-ravdone="1" style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center;opacity:.85;cursor:pointer"><span class="eb">${ui.ravenDone ? '▾' : '▸'} Completados · ${done.length}</span><span class="eb dim nowrap" style="font-size:10px;overflow:hidden;text-overflow:ellipsis;max-width:240px">${esc(done.map((p) => p.name).join(', '))}</span></button>${ui.ravenDone ? done.map(row).join('') : ''}` : ''}
-      ${hidden.length ? `<div style="display:flex;justify-content:flex-end"><button type="button" class="tab small" data-ravhidden="1">${ui.ravenHidden ? 'Ocultar quitados' : `Mostrar ocultos (${hidden.length})`}</button></div>${ui.ravenHidden ? hidden.map((p) => `<div class="in" style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center;opacity:.7"><span class="nowrap">${esc(p.name)}</span><button type="button" class="tab small" data-ravunhide="${esc(p.buildId)}">Recuperar</button></div>`).join('') : ''}` : ''}
+      ${done.length ? `<button type="button" class="in" data-ravdone="1" style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center;opacity:.85;cursor:pointer"><span class="eb">${ui.ravenDone ? '▾' : '▸'} Completados · ${done.length}</span><span class="eb dim nowrap" style="font-size:10px;overflow:hidden;text-overflow:ellipsis;max-width:240px">${esc(done.map(ravenDisplayName).join(', '))}</span></button>${ui.ravenDone ? done.map(row).join('') : ''}` : ''}
+      ${hidden.length ? `<div style="display:flex;justify-content:flex-end"><button type="button" class="tab small" data-ravhidden="1">${ui.ravenHidden ? 'Ocultar quitados' : `Mostrar ocultos (${hidden.length})`}</button></div>${ui.ravenHidden ? hidden.map((p) => `<div class="in" style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center;opacity:.7"><span class="nowrap">${esc(ravenDisplayName(p))}</span><button type="button" class="tab small" data-ravunhide="${esc(p.buildId)}">Recuperar</button></div>`).join('') : ''}` : ''}
     </div>
     <span class="eb dim" style="font-size:10px;line-height:1.5;white-space:normal;text-transform:none;letter-spacing:.02em">La casilla pausa un proyecto (lo retomas cuando quieras). La × lo quita de tu lista. Los completados salen solos. Nada de esto se envía a Raven.</span>
     <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px">
