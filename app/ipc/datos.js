@@ -71,7 +71,13 @@ function register(ctx) {
       const cmdr = ctx.engine.snapshot().state.cmdr.name;
       if (!cmdr) return { ok: false, error: 'Aún no sé quién eres: entra en el juego.' };
       const r = await raven.projects(cmdr, { force: !!force });
-      return { ok: true, cmdr, known: r.known, list: r.list, at: r.at || null };
+      // construcciones del juego que Raven ya da por terminadas (por nombre de sitio, en los sistemas donde tienes obras)
+      const done = new Set();
+      const addrs = [...new Set(Object.values(ctx.engine.snapshot().state.colonisation.depots).filter((d) => !d.complete && d.systemAddress).map((d) => d.systemAddress))].slice(0, 8);
+      for (const a of addrs) {
+        try { for (const x of await raven.sites(a)) if (x.status === 'complete') done.add(x.name.toLowerCase()); } catch (e) { /* sin esos datos: solo no se ocultan */ }
+      }
+      return { ok: true, cmdr, known: r.known, list: r.list, at: r.at || null, doneSites: [...done] };
     } catch (err) { return { ok: false, error: `No se pudo leer Raven: ${err.message}` }; }
   });
   handle('ed:recipes', () => {

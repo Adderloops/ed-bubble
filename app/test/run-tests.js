@@ -2956,6 +2956,8 @@ testAsync('Raven Colonial: normaliza los proyectos activos, calcula el progreso 
   const n = await raven.projects('Nadie', { force: true });
   assert.deepStrictEqual([n.known, n.list.length], [false, 0]);
   await assert.rejects(() => raven.project('../etc'), /no válido/);
+  raven.setFetch(async () => ({ status: 200, ok: true, json: async () => [{ name: 'Hulse Vision', status: 'complete' }, { name: 'Tesla Town', status: 'build' }, { status: 'plan' }] }));
+  assert.deepStrictEqual((await raven.sites(633138778810)).map((x) => `${x.name}:${x.status}`), ['Hulse Vision:complete', 'Tesla Town:build']);
 });
 
 (async () => {

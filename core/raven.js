@@ -80,4 +80,14 @@ async function project(buildId) {
   return normalize(await getJson(`/api/project/${id}`));
 }
 
-module.exports = { setFetch, normalize, projects, project, API };
+/** Sitios de un sistema (también los ya terminados): { name, status: 'plan' | 'build' | 'complete', buildId }. */
+function sites(systemAddress) {
+  const a = Number(systemAddress);
+  if (!Number.isFinite(a) || a <= 0) return Promise.resolve([]);
+  return cached(`sites:${a}`, async () => {
+    const d = await getJson(`/api/v2/system/${a}/sites`);
+    return (Array.isArray(d) ? d : []).map((x) => ({ name: String(x.name || ''), status: String(x.status || ''), buildId: x.buildId || null })).filter((x) => x.name);
+  });
+}
+
+module.exports = { setFetch, normalize, projects, project, sites, API };

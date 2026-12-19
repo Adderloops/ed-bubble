@@ -5,8 +5,8 @@ const COL_PAGE = 14;
 
 function screenColonizacion(s, v) {
   ravenEnsure();
-  if (ui.colMode !== 'plan' && !v.col.depots.length && ravenActive().length) return screenColObras(s, v);
-  if (ui.colMode === 'plan' || (!v.col.depots.length && ui.colMode !== 'obras')) return screenColPlan(s, v);
+  if (ui.colMode !== 'plan' && !v.col.depots.some((d) => !ravenSiteDone(d)) && ravenActive().length) return screenColObras(s, v);
+  if (ui.colMode === 'plan' || (!v.col.depots.some((d) => !ravenSiteDone(d)) && ui.colMode !== 'obras')) return screenColPlan(s, v);
   return screenColObras(s, v);
 }
 
@@ -51,7 +51,7 @@ function screenColPlan(s, v) {
 }
 
 function screenColObras(s, v) {
-  const c = v.col;
+  const c = { ...v.col, depots: v.col.depots.filter((d) => !ravenSiteDone(d)) }; // sin las que Raven ya da por terminadas
   const act = ravenActive();
   const shop = act.length > 0 && (ui.colView === 'shop' || !c.depots.length);
   if (!c.depots.length && !shop) {

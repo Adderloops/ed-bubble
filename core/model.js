@@ -575,6 +575,7 @@ const HANDLERS = {
     const provided = req.reduce((a, r) => a + (r.provided || 0), 0);
     state.colonisation.depots[id] = {
       marketId: id, name: (state._markets && state._markets[id]) || prev.name || stationNameFor(state, id), system: prev.system || state.location.system,
+      systemAddress: prev.systemAddress || state.location.systemAddress || null,
       type: prev.type || (state.location.docked && state.location.stationType) || null,
       progress: e.ConstructionProgress ?? null, complete: !!e.ConstructionComplete, failed: !!e.ConstructionFailed,
       required, provided, remaining: Math.max(0, required - provided), resources: req, at: e.timestamp || null,

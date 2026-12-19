@@ -38,6 +38,9 @@ function ravenActive() {
 function ravenSet(key, ids) { setPref(key, [...new Set(ids)]); }
 function ravenName(key) { return (ui.ravenNames && ui.ravenNames[key]) || key.replace(/^./, (c) => c.toUpperCase()); }
 
+/** Una construcción del juego que Raven ya da por terminada (por el nombre del sitio). */
+const ravenSiteDone = (d) => !!(ui.raven && Array.isArray(ui.raven.doneSites) && ui.raven.doneSites.includes(String(siteName(d.name) || '').toLowerCase()));
+
 /** Franja bajo el título de una construcción que también existe en Raven (mismo MarketID). */
 function ravenStrip(d) {
   const p = ravenList().find((x) => x.marketId && String(x.marketId) === String(d.marketId));
