@@ -319,6 +319,7 @@
     bodies: c('ed:bodies'),
     recipes: c('ed:recipes'),
     colCosts: c('ed:colcosts'),
+    raven: c('ed:raven'),
     shipData: c('ed:shipdata'),
     skull: c('ed:skull'),
     onSkull: on('ed:skull'),

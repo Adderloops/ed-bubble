@@ -4,6 +4,8 @@
 const COL_PAGE = 14;
 
 function screenColonizacion(s, v) {
+  ravenEnsure();
+  if (ui.colMode !== 'plan' && !v.col.depots.length && ravenActive().length) return screenColObras(s, v);
   if (ui.colMode === 'plan' || (!v.col.depots.length && ui.colMode !== 'obras')) return screenColPlan(s, v);
   return screenColObras(s, v);
 }
@@ -50,17 +52,20 @@ function screenColPlan(s, v) {
 
 function screenColObras(s, v) {
   const c = v.col;
-  if (!c.depots.length) {
+  const act = ravenActive();
+  const shop = act.length > 0 && (ui.colView === 'shop' || !c.depots.length);
+  if (!c.depots.length && !shop) {
     return `<section class="pn card"><span class="ti" style="font-size:16px">Colonización</span>
       <div class="empty" style="flex-direction:column;gap:8px"><span class="va" style="font-size:22px;color:var(--soft)">Sin construcciones todavía</span><span style="font-size:15px">Atraca en una construcción (orbital o de superficie) y aquí aparecerán sus materiales, lo que falta y los viajes.</span></div></section>`;
   }
-  if (!ui.colDepot || !c.depots.find((d) => d.marketId === ui.colDepot)) ui.colDepot = c.current && c.depots.find((d) => d.marketId === c.current) ? c.current : c.depots[0].marketId;
-  const d = c.depots.find((x) => x.marketId === ui.colDepot);
+  if (c.depots.length && (!ui.colDepot || !c.depots.find((d) => d.marketId === ui.colDepot))) ui.colDepot = c.current && c.depots.find((d) => d.marketId === c.current) ? c.current : c.depots[0].marketId;
+  const d = shop ? ravenShop(act, c) : c.depots.find((x) => x.marketId === ui.colDepot);
   const typeLabel = STATION_TYPES[d.type] || (d.type ? d.type : 'Construcción');
-  const tabs = `<div style="display:flex;gap:8px;flex-wrap:nowrap;overflow:hidden;align-items:center">${c.depots.length > 1 ? depotTabs(c.depots, d).map((x) => `<button type="button" class="tab small ${x.marketId === d.marketId ? 'on' : ''}" data-depot="${esc(x.marketId)}"><span class="nowrap" style="max-width:260px;display:inline-block;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom">${esc(siteName(x.name) || x.marketId)}</span> · ${pct(x.progress, 0)}</button>`).join('') : ''}</div>`;
+  const shopTab = act.length ? `<button type="button" class="tab small ${shop ? 'on' : ''}" data-colview="shop" style="color:${RAVEN_C};white-space:nowrap">◆ Lista de compra · ${act.length} ${act.length === 1 ? 'activo' : 'activos'}</button>` : '';
+  const tabs = `<div style="display:flex;gap:8px;flex-wrap:nowrap;overflow:hidden;align-items:center">${shopTab}${c.depots.length && (c.depots.length > 1 || shopTab) ? depotTabs(c.depots, shop ? null : d).map((x) => `<button type="button" class="tab small ${!shop && x.marketId === d.marketId ? 'on' : ''}" data-depot="${esc(x.marketId)}" data-colview="depot"><span class="nowrap" style="max-width:260px;display:inline-block;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom">${esc(siteName(x.name) || x.marketId)}</span> · ${pct(x.progress, 0)}</button>`).join('') : ''}</div>`;
   const shipCap = c.capacity;
   const depotHere = !!(d.system && s.location.system && clean(d.system).toLowerCase() === clean(s.location.system).toLowerCase());
-  const hero = `
+  const hero = shop ? ravenShopHero(d, act, c, tabs) : `
     <section class="pn card" style="gap:10px">
       ${tabs}
       <div style="display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:end">
@@ -78,14 +83,15 @@ function screenColObras(s, v) {
         </div>
       </div>
       ${d.system && !depotHere ? plotLine() : ''}
+      ${ravenStrip(d)}
       <span class="bar" style="height:14px"><span style="width:${(d.progress || 0) * 100}%;background:var(--amber)"></span></span>
       <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px">
         ${stat('Faltan', `${nf(d.remaining)} t`, 'amber')}${stat('Entregado', `${nf(d.provided)} t`)}${stat('Total', `${nf(d.required)} t`)}${stat('Materiales completos', `${d.done} / ${d.resources.length}`)}${stat(`Viajes${shipCap ? ` (${nf(shipCap)} t)` : ''}`, d.trips != null ? `≈ ${nf(d.trips)}` : '—', 'cyan')}
       </div>
     </section>`;
 
-  const _pg_col = fitN('col', COL_PAGE); const pages = Math.max(1, Math.ceil(d.resources.length / _pg_col));
-  ui.colPage = Math.min(ui.colPage || 0, pages - 1);
+  const _pg_col = shop ? 1 : fitN('col', COL_PAGE); const pages = Math.max(1, Math.ceil(d.resources.length / _pg_col));
+  if (!shop) ui.colPage = Math.min(ui.colPage || 0, pages - 1);
   const rows = d.resources.slice(ui.colPage * _pg_col, (ui.colPage + 1) * _pg_col).map((r) => {
     const done = r.remaining === 0;
     const carry = r.aboard > 0 && !done;
@@ -101,7 +107,7 @@ function screenColObras(s, v) {
     </div>`;
   }).join('');
   const pager = pages > 1 ? `<span style="display:flex;align-items:center;gap:8px"><button type="button" class="pg" data-pager="col" data-d="-1" ${ui.colPage === 0 ? 'disabled' : ''}>‹</button><span class="num soft" style="font-size:13px">${ui.colPage + 1}/${pages}</span><button type="button" class="pg" data-pager="col" data-d="1" ${ui.colPage >= pages - 1 ? 'disabled' : ''}>›</button></span>` : '';
-  const table = `
+  const table = shop ? ravenShopTable(d, act) : `
     <section class="pn card" style="flex:1;min-height:0;overflow:hidden">
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Materiales</span><span class="eb dim">Pulsa un material para ver dónde comprarlo</span>${pager}</div>
       <div class="eb dim" style="display:grid;grid-template-columns:minmax(0,1fr) 110px 110px 120px 200px 110px 90px;font-size:10px">
@@ -137,10 +143,10 @@ function screenColObras(s, v) {
     <main style="display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0">${hero}${table}</main>
     <aside class="pn card" style="min-height:0;min-width:0;overflow:hidden">
       <div style="display:flex;gap:5px">
-        ${[['buy', 'Comprar'], ['live', `En vivo${v.live && v.live.colUnseen ? ` · ${v.live.colUnseen}` : ''}`], ['cargo', 'A bordo'], ['log', 'Entregas']].map(([k, t]) => `<button type="button" class="tab small ${ui.colAside === k ? 'on' : ''}" data-colaside="${k}" style="white-space:nowrap;padding:0 9px"${k === 'cargo' ? ` title="${nf(c.cargoCount)} t en la bodega"` : ''}>${t}</button>`).join('')}
-        <button type="button" class="tab small" data-colmode="plan" style="margin-left:auto;white-space:nowrap;padding:0 9px" title="Mercancías de referencia por tipo de construcción">Planificar</button>
+        ${[['raven', '◆ Raven'], ['buy', 'Comprar'], ['live', `En vivo${v.live && v.live.colUnseen ? ` · ${v.live.colUnseen}` : ''}`], ['cargo', 'A bordo'], ['log', 'Entregas']].map(([k, t]) => `<button type="button" class="tab small ${ui.colAside === k ? 'on' : ''}" data-colaside="${k}" style="white-space:nowrap;padding:0 6px;letter-spacing:0"${k === 'cargo' ? ` title="${nf(c.cargoCount)} t en la bodega"` : ''}>${t}</button>`).join('')}
+        <button type="button" class="tab small" data-colmode="plan" style="margin-left:auto;white-space:nowrap;padding:0 6px;letter-spacing:0" title="Mercancías de referencia por tipo de construcción">Planificar</button>
       </div>
-      ${ui.colAside === 'buy' ? buyPanel(s, d, c) : ui.colAside === 'live' ? livePanel(s, d, c, v) : ui.colAside === 'cargo' ? cargoCard : sessionCard}
+      ${ui.colAside === 'raven' ? ravenPanel() : ui.colAside === 'buy' ? buyPanel(s, d, c) : ui.colAside === 'live' ? livePanel(s, d, c, v) : ui.colAside === 'cargo' ? cargoCard : sessionCard}
     </aside>
   </div>`;
 }
