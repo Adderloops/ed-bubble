@@ -45,6 +45,7 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
       skipTaskbar: true, hasShadow: false, alwaysOnTop: true, backgroundColor: '#00000000', title: 'ED BUBBLE · overlay',
       webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
+    logLine('[overlay] ventana creada');
     win.removeMenu();
     win.setIgnoreMouseEvents(true); // el overlay nunca se queda con un clic: pasa al juego
     win.setAlwaysOnTop(true, 'screen-saver');
@@ -66,6 +67,7 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
   ipcMain.on('ed:overlay-size', (e, w, h) => {
     if (!live() || e.sender !== win.webContents) return; // solo lo da por bueno si viene de la ventana del overlay
     const W = Number(w); const H = Number(h);
+    logLine(`[overlay] tamaño del contenido: ${W}x${H}`);
     size = Number.isFinite(W) && Number.isFinite(H) && W > 0 && H > 0 ? { w: Math.min(W, 1200), h: Math.min(H, 2400) } : { w: 0, h: 0 };
     show();
   });
@@ -73,7 +75,11 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
   /** Enseña el overlay 15 s con una lista de ejemplo (para comprobar posición, tamaño y skin sin atracar). */
   function test() {
     testing = true; hiddenByUser = false; apply();
-    if (live()) win.webContents.send('ed:overlay-test', Date.now() + 15000);
+    const until = Date.now() + 15000;
+    if (live()) {
+      const send = () => { if (live()) win.webContents.send('ed:overlay-test', until); };
+      if (win.webContents.isLoading()) win.webContents.once('did-finish-load', () => { send(); setTimeout(send, 1500); }); else { send(); setTimeout(send, 1500); }
+    }
     setTimeout(() => { testing = false; apply(); }, 15500);
     return true;
   }

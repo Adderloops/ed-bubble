@@ -24,6 +24,8 @@ function drawOverlay() {
     const resources = [mk('steel', 'Acero', 3645, 2100), mk('titanium', 'Titanio', 2309, 1650), mk('aluminium', 'Aluminio', 1774, 3200), mk('copper', 'Cobre', 122, 540), mk('water', 'Agua', 31, 420)];
     shop = { resources, remaining: resources.reduce((a, r) => a + r.remaining, 0), trips: 44 };
   }
+  const why = !c ? 'sin datos del juego todavía' : !act.length ? 'ningún proyecto de Raven marcado en Colonización › Raven' : !shop || !shop.resources.length ? 'los proyectos marcados no piden nada' : (o.onlyMarket !== false && !inMarket && !testing) ? 'no estás con el mercado abierto' : 'visible';
+  if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay] ${why}`); }
   if (!shop || !shop.resources.length || (o.onlyMarket !== false && !inMarket && !testing)) { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
   const cols = act.slice(0, 3);
   const grid = `minmax(0,1fr) ${cols.map(() => '58px').join(' ')} 66px`;
@@ -45,11 +47,11 @@ function reportSize(w, h) {
 
 async function loadPrefs() { try { const p = await window.edbubble.settings(); if (p) { ui.prefs = p; drawOverlay(); } } catch (e) { /* sigue con los de antes */ } }
 
+if (window.edbubble.onOverlayTest) window.edbubble.onOverlayTest((until) => { ui.ovlTestUntil = until; drawOverlay(); setTimeout(drawOverlay, 15600); });
 (async () => {
   try { ui.snap = await window.edbubble.snapshot(); } catch (e) { /* sin datos todavía */ }
   await loadPrefs();
   window.edbubble.onUpdate((snap) => { ui.snap = snap; drawOverlay(); });
-  if (window.edbubble.onOverlayTest) window.edbubble.onOverlayTest((until) => { ui.ovlTestUntil = until; drawOverlay(); setTimeout(drawOverlay, 15600); });
   if (window.edbubble.onOverlayPrefs) window.edbubble.onOverlayPrefs(loadPrefs);
   ravenEnsure();
   setInterval(() => { ravenEnsure(); drawOverlay(); }, 30 * 1000);
