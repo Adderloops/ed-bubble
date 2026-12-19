@@ -2922,6 +2922,30 @@ test('Skin Forge: las 8 skins, 4 variantes y los preajustes se resuelven', () =>
   assert.strictEqual(R.forgeResolve({ id: 'alien', fb: 'armor' }).fb, 'armor');
 });
 
+testAsync('Raven Colonial: normaliza los proyectos activos, calcula el progreso y un comandante desconocido da lista vacía', async () => {
+  const raven = require('../../core/raven');
+  const seen = [];
+  raven.setFetch(async (url) => {
+    seen.push(url);
+    if (/Nadie/.test(url)) return { status: 404, ok: false, json: async () => null };
+    return { status: 200, ok: true, json: async () => [
+      { buildId: '7cba5bde-3f14-4ec6-a442-0a16c1fef51f', buildName: 'Morais Horizon', buildType: 'decima', systemName: 'Col 285 Sector AX-R c5-2', sumNeed: 18404, maxNeed: 36829, complete: false, commodities: { aluminium: 7000, steel: 0, titanium: 11404 }, commanders: { Adder: [] } },
+      { buildId: 'a07932ea-2c0a-4214-9fb7-257c3b76d343', buildName: 'Hecha', sumNeed: 0, maxNeed: 1, complete: true, commodities: {} }, { sinId: 1 },
+    ] };
+  });
+  const r = await raven.projects('Adder Test', { force: true });
+  assert.ok(/\/api\/cmdr\/Adder%20Test\/active$/.test(seen[0]));
+  assert.strictEqual(r.list.length, 2);
+  const m = r.list[0];
+  assert.strictEqual(m.name, 'Morais Horizon'); assert.strictEqual(m.remaining, 18404);
+  assert.ok(Math.abs(m.progress - 0.5) < 0.001);
+  assert.deepStrictEqual(m.resources.map((x) => x.key), ['aluminium', 'titanium']);
+  assert.strictEqual(r.list[1].complete, true); assert.strictEqual(r.list[1].progress, 1);
+  const n = await raven.projects('Nadie', { force: true });
+  assert.deepStrictEqual([n.known, n.list.length], [false, 0]);
+  await assert.rejects(() => raven.project('../etc'), /no válido/);
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }

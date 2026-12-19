@@ -12,6 +12,7 @@ const materialsData = require('../../core/data/materials.json');
 const shipengineers = require('../../core/shipengineers');
 const model = require('../../core/model');
 const colcosts = require('../../core/colcosts');
+const raven = require('../../core/raven');
 const pkg = require('../package.json');
 
 function register(ctx) {
@@ -64,6 +65,15 @@ function register(ctx) {
   });
   // mercancías por tipo de construcción de colonización (datos fijos de SrvSurvey / Raven Colonial)
   handle('ed:colcosts', () => colcosts.costList());
+  // Raven Colonial (solo lectura): proyectos activos del comandante que juega ahora
+  handle('ed:raven', async (e, force) => {
+    try {
+      const cmdr = ctx.engine.snapshot().state.cmdr.name;
+      if (!cmdr) return { ok: false, error: 'Aún no sé quién eres: entra en el juego.' };
+      const r = await raven.projects(cmdr, { force: !!force });
+      return { ok: true, cmdr, known: r.known, list: r.list, at: r.at || null };
+    } catch (err) { return { ok: false, error: `No se pudo leer Raven: ${err.message}` }; }
+  });
   handle('ed:recipes', () => {
     const b = require('../../core/shipblueprints');
     // Nombres del juego en español y máximo que se puede llevar (core/data/materials.json); por símbolo y, si falta, por nombre en inglés.

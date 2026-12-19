@@ -122,6 +122,7 @@ const DEFAULT_PREFS = {
   jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true, srv: true, apie: true }, // a qué secciones salta solo
   startSection: 'puente', lastSection: 'puente', // al abrir: Puente o la última sección vista
   alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true }, // avisos opcionales en la cabecera
+  ravenActive: [], ravenHidden: [], // Raven Colonial (solo lectura): proyectos que haces ahora (casilla) y proyectos quitados de la lista (×)
   eddn: { enabled: true, radius: 40 }, // datos en vivo de EDDN: activado y radio (al) de las ofertas de colonización
   fullscreen: false,
   onlyActive: true, // Estado de Vuelo/SRV: solo los indicadores encendidos
@@ -166,6 +167,7 @@ function cleanPref(key, value) {
   if (key === 'skinBtn') return ['actual', 'pildora', 'escalon'].includes(value) ? value : undefined;
   if (key === 'skinFont') return ['rajdhani', 'orbitron', 'saira-condensed', 'michroma', 'audiowide', 'oxanium', 'chakra-petch', 'quantico', 'electrolize', 'aldrich', 'goldman', 'tomorrow', 'turret-road', 'jura', 'bai-jamjuree', 'russo-one', 'syncopate'].includes(value) ? value : undefined;
   if (key === 'setupSeenVersion') return typeof value === 'string' && /^[0-9A-Za-z.+-]{0,40}$/.test(value) ? value : undefined;
+  if (key === 'ravenActive' || key === 'ravenHidden') return Array.isArray(value) ? [...new Set(value.filter((x) => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)))].slice(0, 200) : undefined;
   if (key === 'rigMin') return Number.isFinite(value) && value >= 30 && value <= 200 ? Math.round(value) : undefined;
   const [group, sub] = String(key).split('.');
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // 'in' aceptaba claves heredadas como 'toString'
@@ -1111,6 +1113,7 @@ app.whenReady().then(() => {
   // Puesta a punto: instalación nueva = bienvenida (vacío); quien ya usaba la app no la ve por lo que ya existía, solo por comprobaciones de versiones nuevas
   if (settings.setupSeenVersion === undefined) settings.setupSeenVersion = hadSettings ? '0.7.0' : '';
   spansh.setFetch((url, opts) => net.fetch(url, opts));
+  require('../core/raven').setFetch((url, opts) => net.fetch(url, opts));
   // Solo desarrollo: ED_BUBBLE_SPANSH_FIXTURE=carpeta con search.json y suggest.json (sin red)
   if (process.env.ED_BUBBLE_SPANSH_FIXTURE) {
     const dir = process.env.ED_BUBBLE_SPANSH_FIXTURE;
