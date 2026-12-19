@@ -393,6 +393,9 @@ const HANDLERS = {
     state.location.station = e.StationName || null;
     state.location.stationType = e.StationType || null;
     if (e.StarSystem) state.location.system = e.StarSystem;
+    // Si atracas en una estación que antes era una obra (mismo MarketID) y ya no es «ConstructionDepot», la construcción está terminada
+    const dep = e.MarketID != null ? state.colonisation.depots[String(e.MarketID)] : null;
+    if (dep && e.StationType && !/ConstructionDepot/i.test(e.StationType)) { dep.complete = true; dep.progress = 1; dep.remaining = 0; }
     pushLog(state, e, 'Atracado', e.StationName);
   },
   CommunityGoal(state, e) {
@@ -572,6 +575,7 @@ const HANDLERS = {
     const provided = req.reduce((a, r) => a + (r.provided || 0), 0);
     state.colonisation.depots[id] = {
       marketId: id, name: (state._markets && state._markets[id]) || prev.name || stationNameFor(state, id), system: prev.system || state.location.system,
+      systemAddress: prev.systemAddress || state.location.systemAddress || null,
       type: prev.type || (state.location.docked && state.location.stationType) || null,
       progress: e.ConstructionProgress ?? null, complete: !!e.ConstructionComplete, failed: !!e.ConstructionFailed,
       required, provided, remaining: Math.max(0, required - provided), resources: req, at: e.timestamp || null,

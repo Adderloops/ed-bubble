@@ -12,7 +12,7 @@ function gotoNorm(t) { return String(t || '').normalize('NFD').replace(/[\u0300-
 /** Pestañas que se pueden enlazar sin más: cada una fija el mismo estado de `ui` que su botón (ver arranque.js). */
 const GOTO_TABS = [
   { sec: 'navegacion', tabs: [['route', 'Ruta trazada']], set: (k) => { ui.navTab = k; } },
-  { sec: 'colonizacion', tabs: [['buy', 'Comprar'], ['live', 'En vivo'], ['cargo', 'A bordo'], ['log', 'Entregas']], set: (k) => { ui.colAside = k; ui.colMode = 'obras'; } },
+  { sec: 'colonizacion', tabs: [['raven', 'Raven'], ['buy', 'Comprar'], ['live', 'En vivo'], ['cargo', 'A bordo'], ['log', 'Entregas']], set: (k) => { ui.colAside = k; ui.colMode = 'obras'; } },
   { sec: 'powerplay', tabs: [['act', 'Qué da méritos'], ['mine', 'Tus méritos'], ['watch', 'Vigilados']], set: (k) => { ui.ppTab = k; } },
   { sec: 'equipo', tabs: [['mine', 'Tu nave'], ['builds', 'Builds'], ['wish', 'Lista de deseos']], set: (k) => { ui.eqTab = k; ui.eqMsg = null; ui.eqMenu = null; ui.eqBuy = null; } },
   { sec: 'carrier', tabs: [['mine', 'Tu carrier'], ['others', 'Otros carriers']], set: (k) => { ui.fcTab = k; } },

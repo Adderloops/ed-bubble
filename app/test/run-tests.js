@@ -2922,6 +2922,44 @@ test('Skin Forge: las 8 skins, 4 variantes y los preajustes se resuelven', () =>
   assert.strictEqual(R.forgeResolve({ id: 'alien', fb: 'armor' }).fb, 'armor');
 });
 
+test('colonización: atracar en lo que era una obra, ya convertida en estación, la da por terminada', () => {
+  const st = model.createState();
+  model.applyEvent(st, ev('Docked', { StationName: 'Orbital Construction Site: Herodotus Landing', StationType: 'SpaceConstructionDepot', StarSystem: 'X', MarketID: 77 }));
+  model.applyEvent(st, ev('ColonisationConstructionDepot', { MarketID: 77, ConstructionProgress: 0.97, ConstructionComplete: false, ConstructionFailed: false, ResourcesRequired: [{ Name: '$steel_name;', Name_Localised: 'Acero', RequiredAmount: 100, ProvidedAmount: 97, Payment: 1 }] }));
+  assert.strictEqual(derive.view(st).col.depots.length, 1);
+  model.applyEvent(st, ev('Docked', { StationName: 'Herodotus Landing', StationType: 'Coriolis', StarSystem: 'X', MarketID: 77 }));
+  assert.strictEqual(derive.view(st).col.depots.length, 0);
+  assert.deepStrictEqual(derive.view(st).col.finished, ['77']);
+});
+
+testAsync('Raven Colonial: normaliza los proyectos activos, calcula el progreso y un comandante desconocido da lista vacía', async () => {
+  const raven = require('../../core/raven');
+  const seen = [];
+  raven.setFetch(async (url) => {
+    seen.push(url);
+    if (/Nadie/.test(url)) return { status: 404, ok: false, json: async () => null };
+    return { status: 200, ok: true, json: async () => [
+      { buildId: '7cba5bde-3f14-4ec6-a442-0a16c1fef51f', buildName: 'Morais Horizon', buildType: 'decima', systemName: 'Col 285 Sector AX-R c5-2', sumNeed: 18404, maxNeed: 36829, complete: false, commodities: { aluminium: 7000, steel: 0, titanium: 11404 }, commanders: { Adder: [] } },
+      { buildId: 'a07932ea-2c0a-4214-9fb7-257c3b76d343', buildName: 'Hecha', sumNeed: 0, maxNeed: 1, complete: true, commodities: {} }, { sinId: 1 },
+    ] };
+  });
+  const r = await raven.projects('Adder Test', { force: true });
+  assert.ok(/\/api\/cmdr\/Adder%20Test\/active$/.test(seen[0]));
+  assert.strictEqual(r.list.length, 2);
+  const m = r.list[0];
+  assert.strictEqual(m.name, 'Morais Horizon'); assert.strictEqual(m.remaining, 18404);
+  assert.ok(Math.abs(m.progress - 0.5) < 0.001);
+  assert.deepStrictEqual(m.resources.map((x) => x.key), ['aluminium', 'titanium']);
+  assert.strictEqual(r.list[1].complete, true); assert.strictEqual(r.list[1].progress, 1);
+  assert.strictEqual(raven.normalize({ buildId: 'x', sumNeed: 0, maxNeed: 5000, complete: false, commodities: {} }).complete, true); // no falta nada: terminado aunque nadie pulsara Completar
+  assert.strictEqual(raven.normalize({ buildId: 'x', sumNeed: 10, maxNeed: 5000, complete: false, timeCompleted: '2026-12-19T10:00:00Z', commodities: {} }).complete, true);
+  const n = await raven.projects('Nadie', { force: true });
+  assert.deepStrictEqual([n.known, n.list.length], [false, 0]);
+  await assert.rejects(() => raven.project('../etc'), /no válido/);
+  raven.setFetch(async () => ({ status: 200, ok: true, json: async () => [{ name: 'Hulse Vision', status: 'complete' }, { name: 'Tesla Town', status: 'build' }, { status: 'plan' }] }));
+  assert.deepStrictEqual((await raven.sites(633138778810)).map((x) => `${x.name}:${x.status}`), ['Hulse Vision:complete', 'Tesla Town:build']);
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }
