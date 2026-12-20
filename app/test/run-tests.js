@@ -2647,6 +2647,10 @@ test('#95 controles: las cámaras 1 a 10 se revisan y tienen nombre', () => {
   assert.ok(it && it.label === 'Cámara 10' && it.status === 'unbound');
   assert.ok(!('UI_Back' in a.BIND_NAMES));
 });
+test('atraque: existe el paso final dock_back (UI_Back) para cerrar el panel al concederte plataforma', () => {
+  const a = require('../../core/actions');
+  assert.deepStrictEqual(a.getAction('dock_back').steps, [{ press: 'UI_Back' }]);
+});
 test('BGS: comercio (beneficio y pérdida), mercado negro, cartografía y exobiología van a la facción de la estación', () => {
   const { bgs, s, at, jump, dock } = bgsT();
   jump(10); dock(10, 'A');

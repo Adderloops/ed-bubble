@@ -23,6 +23,7 @@ function register(ctx) {
     if (built.error) return { ok: false, error: built.error, action: built.action };
     const res = await keys.run(built.ops);
     if (!res.ok) { console.warn(`[teclas] ${id}: ${res.error}`); logLine(`[teclas] ${id}: ${res.error}`); }
+    if (id === 'dock' && res.ok) ctx.dockAskedAt = Date.now(); // si nos conceden plataforma, main cierra el panel (dock_back)
     return res;
   });
   // En Electron 45 el portapapeles es asíncrono (devuelve promesas): hay que esperarlo

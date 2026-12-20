@@ -84,6 +84,8 @@ const ACTIONS = {
   // Macro de la página Vuelo de Touch Portal: panel izquierdo → pestaña de
   // contactos → solicitar atraque.
   dock:        { label: 'Solicitar atraque', steps: [press('FocusLeftPanel'), wait(450), press('CyclePreviousPanel'), wait(250), press('CyclePreviousPanel'), wait(300), press('UI_Right'), wait(250), press('UI_Select')] },
+  // Último paso de la secuencia de atraque: cuando el control te concede plataforma, se cierra el panel de contactos.
+  dock_back:   { label: 'Cerrar panel tras atraque', steps: [press('UI_Back')] },
 };
 
 // Controles del juego que ED BUBBLE necesita, agrupados por lo que los usa.
