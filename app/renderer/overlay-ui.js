@@ -27,13 +27,24 @@ function drawOverlay() {
   const testing = Date.now() < (ui.ovlTestUntil || 0);
   let act = c ? ravenActive() : [];
   let shop = c && act.length ? ravenShop(act, c) : null;
+  // Atracado en una obra (como SrvSurvey): lo que pide ESA obra según el juego (ColonisationConstructionDepot), esté o no en Raven
+  const here0 = ui.snap && ui.snap.state && ui.snap.state.station;
+  const site = atDepot && c ? (c.depots || []).find((d) => here0 && here0.marketId && String(d.marketId) === String(here0.marketId)) || (c.depots || []).find((d) => String(d.marketId) === String(c.current)) : null;
+  let siteNote = '';
+  if (site) {
+    const resources = (site.resources || []).filter((r) => r.remaining > 0).map((r) => ({ key: r.key, name: r.name, remaining: r.remaining, aboard: r.aboard || 0 }));
+    const tracked = ravenList().find((p) => p.marketId && String(p.marketId) === String(site.marketId));
+    act = [{ buildId: 'site', name: siteName(site.name) || site.name, marketId: site.marketId }];
+    shop = { resources, remaining: resources.reduce((a, r) => a + r.remaining, 0), trips: site.trips };
+    siteNote = tracked ? '' : 'Obra sin seguir en Raven';
+  }
   if (testing && (!shop || !shop.resources.length)) { // lista de ejemplo para «Probar overlay»
     act = [{ buildId: 'ej1', name: 'Proyecto A', marketId: null }, { buildId: 'ej2', name: 'Proyecto B', marketId: null }];
     const mk = (k, n, a, b) => ({ key: k, name: n, remaining: a + b, by: { ej1: a, ej2: b }, aboard: k === 'copper' ? 662 : k === 'steel' ? 96 : 0 });
     const resources = [mk('steel', 'Acero', 3645, 2100), mk('titanium', 'Titanio', 2309, 1650), mk('aluminium', 'Aluminio', 1774, 3200), mk('copper', 'Cobre', 122, 540), mk('water', 'Agua', 31, 420)];
     shop = { resources, remaining: resources.reduce((a, r) => a + r.remaining, 0), trips: 44 };
   }
-  const why = !c ? 'sin datos del juego todavía' : !act.length ? 'ningún proyecto de Raven marcado en Colonización › Raven' : !shop || !shop.resources.length ? 'los proyectos marcados no piden nada' : (o.onlyMarket !== false && !inMarketOrDepot && !testing) ? 'no estás con el mercado abierto ni atracado en una obra' : 'visible';
+  const why = !c ? 'sin datos del juego todavía' : atDepot && !site ? 'atracado en una obra, esperando sus datos del juego' : !act.length ? 'ningún proyecto de Raven marcado en Colonización › Raven' : !shop || !shop.resources.length ? (site ? 'esta obra no pide nada' : 'los proyectos marcados no piden nada') : (o.onlyMarket !== false && !inMarketOrDepot && !testing) ? 'no estás con el mercado abierto ni atracado en una obra' : 'visible';
   if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay] ${why}`); }
   if (!shop || !shop.resources.length || (o.onlyMarket !== false && !inMarketOrDepot && !testing)) { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
   // con el mercado abierto: lo que vende esta estación (Market.json de este atraque) se resalta y el resto se apaga
@@ -46,7 +57,7 @@ function drawOverlay() {
     const cls = `${ok ? ' ok' : ''}${sold ? (sold.has(r.key) ? ' buy' : ' off') : ''}`;
     return `<div class="o-r${cls}"><span>${sold && sold.has(r.key) ? '<b class="o-m">▶</b>' : ''}${esc(r.name)}</span><span class="t">${nf(r.remaining)}</span><span class="a">${r.aboard ? nf(r.aboard) : '—'}</span></div>`;
   }).join('');
-  el.innerHTML = `<div class="o-h ti">Materiales Colonización</div><div class="o-s">${act.map((p) => esc(ravenDisplayName(p))).join(' · ')}</div>${sold ? `<div class="o-b">▶ Se venden aquí: ${shop.resources.filter((r) => sold.has(r.key)).length} de ${shop.resources.length}</div>` : ''}
+  el.innerHTML = `<div class="o-h ti">Materiales Colonización</div><div class="o-s">${act.map((p) => esc(ravenDisplayName(p))).join(' · ')}</div>${siteNote ? `<div class="o-b">${esc(siteNote)}</div>` : ''}${sold ? `<div class="o-b">▶ Se venden aquí: ${shop.resources.filter((r) => sold.has(r.key)).length} de ${shop.resources.length}</div>` : ''}
     <div class="o-r h"><span>Mercancía</span><span class="t">Faltan</span><span class="a">A bordo</span></div>${rows}
     <div class="o-f"><span>▶ ${nf(shop.remaining)} t faltan</span>${shop.trips != null ? `<span>▶ ${nf(shop.trips)} viajes</span>` : ''}</div>`;
   el.hidden = false;
