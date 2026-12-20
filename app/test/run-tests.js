@@ -36,6 +36,16 @@ function readMainAll() {
 }
 function decoded(raw) { return require('../../core/services/status-reader').decode(raw); }
 
+test('atracado en una obra (como SrvSurvey): puerto planetario, orbital, nave de colonización o servicio de contribución', () => {
+  const dock = (x) => { const s = model.createState(); model.applyEvent(s, { timestamp: new Date().toISOString(), event: 'Docked', MarketID: 1, StarSystem: 'S', ...x }); model.applyStatus(s, { Flags: 1 }, { guiFocus: 'NoFocus', isDocked: 'true' }); return derive.flightMode(s).key; };
+  assert.strictEqual(dock({ StationName: 'Planetary Construction Site: Nuevo', StationType: 'PlanetaryConstructionDepot' }), 'docked-depot');
+  assert.strictEqual(dock({ StationName: 'Planetary Construction Site: Nuevo', StationType: 'SurfaceStation' }), 'docked-depot');
+  assert.strictEqual(dock({ StationName: 'Orbital Construction Site: Alto', StationType: 'SpaceConstructionDepot' }), 'docked-depot');
+  assert.strictEqual(dock({ StationName: '$EXT_PANEL_ColonisationShip; Tesla', StationType: 'SurfaceStation' }), 'docked-depot');
+  assert.strictEqual(dock({ StationName: 'Raro', StationType: 'Outpost', StationServices: ['dock', 'colonisationcontribution'] }), 'docked-depot');
+  assert.strictEqual(dock({ StationName: 'Ziegel', StationType: 'Coriolis', StationServices: ['dock', 'commodities'] }), 'docked');
+});
+
 test('mercado abierto como SrvSurvey: evento Market lo abre; cualquier otro foco de Status.json, aunque sea un instante, lo cierra', () => {
   const s = model.createState();
   const now = new Date().toISOString();

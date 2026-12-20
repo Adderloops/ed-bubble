@@ -58,7 +58,10 @@ function flightMode(state) {
   if (f.isFSDJump) return { key: 'jump', label: 'Saltando', section: 'vuelo' };
   if (f.isDocked || state.location.docked) {
     // en una construcción, la sección es Colonización
-    const atDepot = /construction/i.test(state.location.stationType || '') || /construction site/i.test(state.location.station || '');
+    // (como SrvSurvey: nombre «Planetary/Orbital Construction Site:» o la nave de colonización, o el servicio de contribución)
+    const stName = state.location.station || '';
+    const svc = (state.station && state.station.name === stName && state.station.services) || [];
+    const atDepot = /construction/i.test(state.location.stationType || '') || /construction site/i.test(stName) || /^\$EXT_PANEL_ColonisationShip/i.test(stName) || svc.includes('colonisationcontribution');
     // has abierto el mercado de mercancías en este atraque: Comercio (hasta que despegues)
     const mk = state.marketOpenedAt && state.marketOpenedStation === state.location.station && (!state.dockedAt || state.marketOpenedAt >= state.dockedAt);
     if (!atDepot && mk) return { key: 'docked-market', label: 'Mercado', section: 'comercio' };
