@@ -2518,6 +2518,18 @@ test('#104 alertas: se ordenan por gravedad (peligro, aviso, información) conse
   assert.strictEqual(derive.alerts(s)[0].level, 'danger');
 });
 
+test('alertas: el atraque desaparece al aterrizar y «Combustible bajo» no se repite con el de la ruta', () => {
+  const s = model.createState();
+  s.docking = { active: true, pad: 12 };
+  s.status.flags = {};
+  assert.ok(derive.alerts(s).some((a) => a.kind === 'dock'));
+  s.status.flags = { isDocked: true };
+  assert.ok(!derive.alerts(s).some((a) => a.kind === 'dock'));
+  s.docking = null; s.status.flags = { isLowFuel: true };
+  assert.ok(derive.alerts(s).some((a) => a.text === 'Combustible bajo'));
+  assert.ok(!['colLive', 'wish', 'carrier', 'bartender'].some((k) => derive.alerts(s).some((a) => a.kind === k)));
+});
+
 test('#105 ajustes: «A pie» tiene su propio salto automático y hereda el de Vuelo hasta que se toque', () => {
   const fsx = require('fs'); const pth = require('path');
   const main = readMainAll();

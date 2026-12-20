@@ -12,7 +12,7 @@ function fitAlerts(box) {
   const room = limit - 70; // sitio para el chip
   let keep = 0;
   while (keep < items.length - 1 && right(items[keep]) <= room) keep += 1;
-  keep = Math.max(1, keep);
+  keep = Math.max(1, keep, items.filter((x) => x.classList.contains('danger')).length); // los avisos de peligro nunca se esconden
   const hidden = items.slice(keep);
   const title = hidden.map((x) => x.textContent).join(' · ');
   ui.alertsHidden = hidden.map((x) => x.outerHTML); // se enseñan en el desplegable del chip «+N»
