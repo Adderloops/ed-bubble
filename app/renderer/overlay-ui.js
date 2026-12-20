@@ -16,7 +16,9 @@ function drawOverlay() {
   // y con el menú de servicios de la estación en pantalla; se oculta al volver a la cabina o al despegar.
   const mode = ui.snap && ui.snap.view && ui.snap.view.mode;
   const gui = ui.snap && ui.snap.state && ui.snap.state.status && ui.snap.state.status.guiFocus;
-  const inMarket = !!(mode && mode.key === 'docked-market' && gui === 'StationServices');
+  // Igual que SrvSurvey: el mercado está abierto desde el evento «Market» del diario hasta que Status.json da cualquier otro foco
+  // (el proceso principal lo apaga al instante en state.marketOpen, aunque ese otro foco dure un momento al volver al menú)
+  const inMarket = !!(ui.snap && ui.snap.state && ui.snap.state.marketOpen && gui === 'StationServices');
   // también atracado en una obra en construcción (en cabina o en su menú), como SrvSurvey
   const atDepot = !!(mode && mode.key === 'docked-depot' && (!gui || gui === 'NoFocus' || gui === 'StationServices'));
   const inMarketOrDepot = inMarket || atDepot;

@@ -53,6 +53,7 @@ function createState() {
     surfaceTarget: null, // coordenadas fijadas en un planeta: { lat, lon, body, at }
     settlements: {}, // puertos y asentamientos de superficie de este sistema (ApproachSettlement): { nombre en minúsculas: { name, body, lat, lon, marketId } }
     station: null, // última estación en la que has atracado (datos del evento Docked / Location)
+    marketOpen: false, // mercado de mercancías abierto ahora (como SrvSurvey: evento Market; se apaga en cuanto Status.json da otro foco que no sea StationServices)
     market: null, // Market.json: { marketId, station, at, items[] }
     communityGoals: [], // objetivos comunitarios activos (evento CommunityGoal)
     engineering: { last: null, ranks: {} }, // último trabajo de ingeniero y rangos
@@ -430,6 +431,7 @@ const HANDLERS = {
     pushLog(state, e, 'Ingeniería', `${e.Engineer} · ${e.BlueprintName} G${e.Level}`);
   },
   Undocked(state, e) {
+    state.marketOpen = false;
     state.stationRange = null; // al despegar ya estás dentro: no hace falta avisar
     resetMining(state); // la minería con la nave cuenta desde el último despegue
     state.location.docked = false; state.location.station = null; state.location.stationType = null;
@@ -547,7 +549,9 @@ const HANDLERS = {
   ShipLocker(state, e) { if (Array.isArray(e.Items)) state.onfoot.locker = lockerFrom(e); },
   Backpack(state, e) { if (Array.isArray(e.Items)) state.onfoot.backpack = lockerFrom(e); },
   // abrir el mercado de mercancías (para el salto automático a Comercio)
-  Market(state, e) { state.marketOpenedAt = e.timestamp || null; state.marketOpenedStation = e.StationName || null; },
+  Market(state, e) { state.marketOpenedAt = e.timestamp || null; state.marketOpenedStation = e.StationName || null;
+    // solo si es de ahora (al arrancar se releen los diarios de hoy y no debe contar un mercado abierto hace horas)
+    const t = Date.parse(e.timestamp || ''); state.marketOpen = !Number.isFinite(t) || Math.abs(Date.now() - t) < 120000; },
   LaunchSRV(state, e) {
     if (e.PlayerControlled === false) return;
     state.srv = { type: e.SRVType || null, name: e.SRVType_Localised || null, launchedAt: e.timestamp || null, collected: {} };
@@ -740,6 +744,7 @@ function applyStatus(state, raw, decoded) {
   S.pips = Array.isArray(raw.Pips) ? raw.Pips.map((p) => p / 2) : null;
   S.fireGroup = raw.FireGroup ?? null;
   S.guiFocus = decoded.guiFocus || null;
+  if (S.guiFocus !== 'StationServices') state.marketOpen = false; // cualquier otro foco (aunque dure un instante al salir del mercado) lo cierra
   S.fuelMain = raw.Fuel ? raw.Fuel.FuelMain : null;
   S.fuelReservoir = raw.Fuel ? raw.Fuel.FuelReservoir : null;
   S.cargo = raw.Cargo ?? null;

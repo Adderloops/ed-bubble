@@ -97,7 +97,10 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
   }
   function dispose() { fg.stop(); try { globalShortcut.unregister(HOTKEY); } catch (e) { /* nada */ } if (live()) win.close(); }
 
-  return { apply, test, registerHotkey, dispose };
+  /** Reenvía a la ventana del overlay (si está abierta y cargada) un mensaje del proceso principal. */
+  function send(ch, data) { if (live() && !win.webContents.isLoading()) win.webContents.send(ch, data); }
+
+  return { apply, test, registerHotkey, dispose, send };
 }
 
 module.exports = { create, ZOOM };

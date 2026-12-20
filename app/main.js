@@ -46,8 +46,10 @@ let persistSettings = () => {}; // guarda settings.json (se asigna al arrancar)
 let bgsStatus = () => null; // BGS: estado del tick de Zoy y del webhook (se asigna al arrancar)
 let bgsAutoPost = async () => {}; // BGS: envío automático a Discord al cambiar de tick (se asigna al arrancar)
 let web = null; // servidor del cliente web (solo si está activado en Ajustes)
+let overlayWin = null; // overlay de Materiales Colonización (app/overlay.js): recibe también el estado del juego al momento
 function broadcast(ch, data) {
   if (win && !win.isDestroyed()) win.webContents.send(ch, data);
+  if (overlayWin && ch === 'ed:update') overlayWin.send(ch, data);
   if (web) web.send(ch, data);
 }
 
@@ -1277,6 +1279,7 @@ app.whenReady().then(() => {
   createWindow();
   // Overlay de la lista de compra (ventana aparte, desactivada por defecto; ver app/overlay.js)
   ctx.overlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine });
+  overlayWin = ctx.overlay;
   ctx.overlay.registerHotkey();
   ctx.overlay.apply();
   win.on('closed', () => ctx.overlay.dispose());
