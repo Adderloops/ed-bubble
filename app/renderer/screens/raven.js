@@ -74,10 +74,21 @@ function ravenShop(act, c) {
   const aboard = {}; for (const i of c.cargo || []) aboard[i.key] = (aboard[i.key] || 0) + i.count;
   const cap = c.capacity || 0;
   const map = new Map();
-  for (const p of act) for (const r of p.resources) {
-    const e = map.get(r.key) || { key: r.key, name: ravenName(r.key), remaining: 0, by: {} };
-    e.remaining += r.remaining; e.by[p.buildId] = (e.by[p.buildId] || 0) + r.remaining; map.set(r.key, e);
+  const names = {};
+  for (const p of act) {
+    // Raven solo se entera de una entrega cuando alguien la sube (SrvSurvey...); si el juego ya ha visto esta obra, lo que falta
+    // es lo menor de las dos cifras (lo que falta solo baja), así lo que entregas se ve al momento
+    const g = p.marketId && (c.depots || []).find((d) => String(d.marketId) === String(p.marketId));
+    const game = {};
+    if (g) for (const r of g.resources || []) { game[r.key] = Math.max(0, r.remaining != null ? r.remaining : (r.required || 0) - (r.provided || 0)); if (r.name) names[r.key] = r.name; }
+    for (const r of p.resources) {
+      const rem = r.key in game ? Math.min(r.remaining, game[r.key]) : r.remaining;
+      if (rem <= 0) continue;
+      const e = map.get(r.key) || { key: r.key, name: ravenName(r.key), remaining: 0, by: {} };
+      e.remaining += rem; e.by[p.buildId] = (e.by[p.buildId] || 0) + rem; map.set(r.key, e);
+    }
   }
+  for (const e of map.values()) if (names[e.key]) e.name = names[e.key]; // el nombre que da el juego, igual que en la tabla de la obra
   const resources = [...map.values()].sort((a, b) => b.remaining - a.remaining || a.name.localeCompare(b.name))
     .map((r) => ({ ...r, required: r.remaining, provided: 0, ratio: 0, aboard: aboard[r.key] || 0, trips: cap ? Math.ceil(r.remaining / cap) : null }));
   const remaining = resources.reduce((a, r) => a + r.remaining, 0);
