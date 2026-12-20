@@ -89,15 +89,14 @@ async function runAction(id) {
   render();
 }
 
-/** Indicadores de estado: con "solo activos" se muestran únicamente los encendidos, más grandes cuanto menos haya. */
+/** Indicadores de estado: con "solo activos" se muestran únicamente los encendidos (cuadros compactos con esquinas cortadas, ver .ind-grid en styles.css). */
 function indGrid(items, base) {
   const onlyAct = ui.prefs.onlyActive !== false;
   const chip = (i, st) => `<span class="chip ${i.on ? (i.warn ? 'warnon' : 'on') : ''}"${st ? ` style="${st}"` : ''}><span class="dot ${i.on ? (i.warn ? 'warn' : 'on') : ''}"></span>${i.l}</span>`;
-  if (!onlyAct) return `<div style="display:grid;grid-template-columns:repeat(${base},minmax(0,1fr));gap:6px">${items.map((i) => chip(i)).join('')}</div>`;
+  if (!onlyAct) return `<div class="ind-grid">${items.map((i) => chip(i)).join('')}</div>`;
   const act = items.filter((i) => i.on); const n = act.length;
   if (!n) return '<div class="in" style="display:flex;align-items:center;justify-content:center;min-height:56px;width:100%;box-sizing:border-box"><span class="soft" style="font-size:15px">Sin indicadores activos</span></div>';
-  const [cols, h, f] = n <= 3 ? [3, 84, 20] : n <= 6 ? [3, 64, 17] : n <= 12 ? [4, 50, 15] : [base, 38, 13];
-  return `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:8px">${act.map((i) => chip(i, `height:${h}px;font-size:${f}px`)).join('')}</div>`;
+  return `<div class="ind-grid">${act.map((i) => chip(i)).join('')}</div>`;
 }
 function screenVuelo(s, v) {
   const fl = s.status.flags || {};

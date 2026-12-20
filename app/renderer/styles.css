@@ -1274,3 +1274,25 @@ button.mrow.urg .mic{color:var(--red)}
 @keyframes rd-pg { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rd-sweep, .rd-ping { animation: none; } }
 .mine-col > * { flex-shrink: 0; }
+
+/* --- Indicadores de estado (Vuelo y SRV): cuadros compactos de esquinas cortadas; el activo usa el color ALTERNATIVO de cada skin (--alt) --- */
+body { --alt: #f0a443; }
+.ind-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.ind-grid .chip { flex: 0 0 auto; height: 38px !important; font-size: 15px !important; padding: 0 16px 0 12px; gap: 10px; letter-spacing: .1em; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
+body[data-sbtn="pildora"] .ind-grid .chip, body[data-sbtn="escalon"] .ind-grid .chip { clip-path: none; }
+.ind-grid .chip .dot { width: 8px; height: 8px; border-radius: 50%; }
+body[data-skin="nave"] .ind-grid .chip .dot { width: 4px; height: 16px; border-radius: 0; }
+.ind-grid .chip.on { color: #fff !important; border-color: var(--alt) !important; text-shadow: 0 0 6px rgba(0,0,0,.65);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--alt) 62%, #04101a), color-mix(in srgb, var(--alt) 28%, #04101a)) !important;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--alt) 55%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 35%, transparent) !important; }
+.ind-grid .chip.on .dot { background: #fff !important; box-shadow: 0 0 10px #fff, 0 0 4px var(--alt) !important; }
+.ind-grid .chip.warnon { color: #1a1402 !important; border-color: var(--yellow) !important; text-shadow: none; box-shadow: 0 0 14px color-mix(in srgb, var(--yellow) 60%, transparent) !important; background: linear-gradient(100deg, var(--yellow), color-mix(in srgb, var(--yellow) 70%, #000)) !important; }
+.ind-grid .chip.warnon .dot { background: #1a1402 !important; box-shadow: none !important; }
+/* color alternativo por skin */
+body[data-skin="aura"] { --alt: #f0a443; } body[data-skin="bridge"] { --alt: #58c9e6; } body[data-skin="holo"] { --alt: #ffb347; } body[data-skin="industrial"] { --alt: #f28c28; }
+body[data-skin="phosphor"] { --alt: #ffb000; } body[data-skin="amethyst"] { --alt: #f2c14e; } body[data-skin="neon"] { --alt: #b6ff3c; }
+body[data-skin="nave"] { --alt: #ffb454; }
+body[data-skin="nave"][data-tint="amber"] { --alt: #4fd1e8; } body[data-skin="nave"][data-tint="green"] { --alt: #ffc35a; } body[data-skin="nave"][data-tint="violet"] { --alt: #3ee0c8; }
+body[data-skin="nave"][data-tint="silver"] { --alt: #ffb454; } body[data-skin="nave"][data-tint="imperial"] { --alt: #f2ead3; } body[data-skin="nave"][data-tint="nebula"] { --alt: #4fd0c4; }
+body[data-skin="nave"][data-tint="emerald"] { --alt: #dbb66d; } body[data-skin="nave"][data-tint="elite"] { --alt: #3fb6dc; }
+body[data-tint="forge"] { --alt: var(--f-a2); }
