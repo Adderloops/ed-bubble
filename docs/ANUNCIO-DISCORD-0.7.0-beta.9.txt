@@ -1,0 +1,21 @@
+🚀 **ED BUBBLE 0.7.0-beta.9 ya disponible**
+
+Nueva beta del compañero de Elite Dangerous para Windows y tablet Android. Si ya tenéis la beta.8, la app os avisará y se actualizará sola.
+
+**✨ Novedades**
+• **Colonización con Raven Colonial** (solo lectura): tus proyectos activos, con pausar/ocultar, y **Materiales Colonización** con lo que falta mezclando Raven y el juego.
+• **Overlay de colonización**: lista Mercancía · Faltan · A bordo sobre el juego con el mercado abierto o al atracar en una obra. Resalta lo que vende la estación.
+• **Minería**: radar de exploración con el Rhino (terreno recorrido, centro y borde del sitio) con su overlay, guía de taladros con mapa y análisis de la sesión.
+• **Overlays** con marco y fondo por separado, posición y tamaño libres.
+• **Exploración**: importar rutas de Spansh, SrvSurvey y OD Explorer, y exobiología del sistema.
+• **Skin Forge**: 8 skins por capas con 4 variantes de color.
+• **Avisos por importancia** configurables, indicadores de Estado compactos y sin avisos de «oportunidades» en la cabecera.
+• Más seguro: guardado atómico de datos y copia de los ajustes.
+• Vuelo: tras «Solicitar atraque», volver atrás cierra el panel.
+
+⚠️ El instalador no está firmado: Windows SmartScreen puede avisar.
+
+**📥 Descarga (.exe y APK de la tablet)**
+<https://github.com/Adderloops/ed-bubble/releases/tag/v0.7.0-beta.9>
+
+Si encontráis fallos, avisad por aquí. o7
