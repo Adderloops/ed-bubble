@@ -5,6 +5,7 @@
 const path = require('path');
 const commodities = require('../../core/commodities');
 const fs = require('fs');
+const { writeAtomic } = require('../../core/atomic');
 const spansh = require('../../core/spansh');
 const { app, dialog } = require('electron');
 const { parseRoute } = require('../../core/routeimport');
@@ -91,7 +92,7 @@ function register(ctx) {
       if (!hops.length) return { ok: false, error: 'Spansh no encontró ninguna ruta con beneficio' };
       const r = { at: new Date().toISOString(), params: { cargo, range, capital, pad: shipPad(st) }, hops };
       ctx.engine.setTradeRoute(r);
-      try { fs.writeFileSync(TRADE_FILE, JSON.stringify(r)); } catch (e) { ctx.warnSave(TRADE_FILE, e); }
+      try { writeAtomic(TRADE_FILE, JSON.stringify(r)); } catch (e) { ctx.warnSave(TRADE_FILE, e); }
       return { ok: true };
     } catch (e) { logLine(`[spansh] ruta de comercio: ${e.message}`); return { ok: false, error: e.message }; }
   });

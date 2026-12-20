@@ -97,6 +97,31 @@ test('overlay: solo encima del juego (ventana en primer plano)', () => {
   assert.ok(changes >= 3);
 });
 
+test('vigilante de ventana: parar y arrancar enseguida no deja el proceso nuevo huérfano', () => {
+  const { EventEmitter } = require('events');
+  const { createWatcher } = require('../foreground');
+  const kids = [];
+  const spawnFn = () => { const c = new EventEmitter(); c.stdout = new EventEmitter(); c.stdout.setEncoding = () => {}; c.kill = () => { c.killed = true; }; kids.push(c); return c; };
+  const w = createWatcher({ onChange: () => {}, logLine: () => {}, platform: 'win32', spawnFn });
+  w.start(); w.stop(); w.start();
+  kids[0].emit('exit'); // el viejo sale tarde
+  kids[1].stdout.emit('data', 'FG:chrome\r\n');
+  assert.strictEqual(w.current(), 'chrome', 'el viejo no borra el estado del nuevo');
+  w.stop();
+  assert.ok(kids[1].killed, 'el nuevo sí se puede parar (no quedó huérfano)');
+});
+
+test('escritura atómica: deja el fichero completo y sin .tmp', () => {
+  const os = require('os'); const fsx = require('fs'); const pth = require('path');
+  const { writeAtomic } = require('../../core/atomic');
+  const dir = fsx.mkdtempSync(pth.join(os.tmpdir(), 'edb-atomic-'));
+  const f = pth.join(dir, 'x.json');
+  writeAtomic(f, '{"a":1}'); writeAtomic(f, '{"a":2}');
+  assert.strictEqual(fsx.readFileSync(f, 'utf8'), '{"a":2}');
+  assert.deepStrictEqual(fsx.readdirSync(dir), ['x.json']);
+  fsx.rmSync(dir, { recursive: true, force: true });
+});
+
 test('marcar sitio de la flota: registro como el del plugin; sin superficie, sin mineral o con valores raros se rechaza', () => {
   const mining = require('../../core/mining');
   const pos = { lat: 1.5, lon: -2.5, body: 'X 1', radius: 1737000 };

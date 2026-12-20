@@ -11,6 +11,7 @@ const { app, BrowserWindow, ipcMain, screen, clipboard, shell, net, dialog, glob
 if (process.platform === 'win32') app.setAppUserModelId('com.adder.edbubble'); // la barra de tareas agrupa y muestra el icono propio, también en desarrollo
 const path = require('path');
 const fs = require('fs');
+const { writeAtomic } = require('../core/atomic');
 const os = require('os');
 const { execFileSync, spawn } = require('child_process');
 const pkg = require('./package.json');
@@ -105,7 +106,7 @@ function saveBounds(win) {
   try {
     // maximizada: el tamaño «normal» (al restaurar), no el de toda la pantalla
     const max = win.isMaximized();
-    fs.writeFileSync(BOUNDS_FILE(), JSON.stringify({ ...(max ? win.getNormalBounds() : win.getBounds()), maximized: max }));
+    writeAtomic(BOUNDS_FILE(), JSON.stringify({ ...(max ? win.getNormalBounds() : win.getBounds()), maximized: max }));
   } catch (e) { warnSave(BOUNDS_FILE(), e); }
 }
 
@@ -285,7 +286,7 @@ const RIGHIST_FILE = () => path.join(app.getPath('userData'), 'rig-history.json'
 let rigs = rigsCore.fresh(null);
 let rigHist = null;
 function getRigHist() { if (!rigHist) rigHist = readJson(RIGHIST_FILE()) || {}; return rigHist; }
-function setRigHist(h) { if (h === rigHist) return; rigHist = h; try { fs.writeFileSync(RIGHIST_FILE(), JSON.stringify(h)); } catch (e) { warnSave('rig-history.json', e); } }
+function setRigHist(h) { if (h === rigHist) return; rigHist = h; try { writeAtomic(RIGHIST_FILE(), JSON.stringify(h)); } catch (e) { warnSave('rig-history.json', e); } }
 function minePos(st) {
   const s = st.status;
   if (!s.flags || !s.flags.hasLatLong || s.latitude == null || !s.planetRadius) return null;
@@ -314,7 +315,7 @@ function exploreSave(force) {
   if (!exploreStore || !exploreDirty) return;
   if (!force && Date.now() - exploreSavedAt < 10000) return;
   exploreSavedAt = Date.now(); exploreDirty = 0;
-  try { fs.writeFileSync(EXPLORE_FILE(), JSON.stringify(exploreStore)); } catch (e) { warnSave('explore.json', e); }
+  try { writeAtomic(EXPLORE_FILE(), JSON.stringify(exploreStore)); } catch (e) { warnSave('explore.json', e); }
 }
 /** El mapa de exploración que alcanza tu posición (el guardado, o uno nuevo), listo para pintar. */
 function exploreFor(st, pos) {
@@ -450,7 +451,7 @@ function eddnWatchList() { return Array.isArray(settings.eddnWatch) ? settings.e
 
 function liveSave() {
   if (!liveFile || !live.dirty) return;
-  try { fs.writeFileSync(liveFile, JSON.stringify(live.toJSON())); live.dirty = false; } catch (e) { logLine(`[eddn] guardar: ${e.message}`); }
+  try { writeAtomic(liveFile, JSON.stringify(live.toJSON())); live.dirty = false; } catch (e) { logLine(`[eddn] guardar: ${e.message}`); }
 }
 
 /** Materiales que faltan en las construcciones sin terminar: { clave: { name, remaining } }. */
@@ -1055,7 +1056,7 @@ async function loadNebulae() {
     // columnas: Name, System, X, Y, Z, Type
     const list = (await r.text()).split(/\r?\n/).slice(1).map((l) => l.split(',')).filter((p) => p.length >= 5)
       .map((p) => [Number(p[2]), Number(p[3]), Number(p[4])]).filter((v) => v.every(Number.isFinite));
-    if (list.length > 100) { biopredict.setNebulae(list); fs.writeFileSync(file, JSON.stringify({ at: Date.now(), list })); }
+    if (list.length > 100) { biopredict.setNebulae(list); writeAtomic(file, JSON.stringify({ at: Date.now(), list })); }
   } catch (e) { logLine(`[nebulosas] ${e.message}`); }
 }
 
@@ -1133,7 +1134,11 @@ app.whenReady().then(() => {
   // Ajustes guardados: se leen lo primero (los controles dependen de ellos)
   const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
   const hadSettings = fs.existsSync(SETTINGS_FILE);
-  try { settings = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) || {}; } catch (e) { warnLoad(SETTINGS_FILE, e); }
+  try { settings = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) || {}; if (Object.keys(settings).length) { try { fs.copyFileSync(SETTINGS_FILE, `${SETTINGS_FILE}.bak`); } catch (e) { /* sin copia */ } } } catch (e) {
+    warnLoad(SETTINGS_FILE, e);
+    // ajustes ilegibles: se prueba la copia de seguridad (la última lectura buena) antes de empezar de cero
+    try { settings = JSON.parse(fs.readFileSync(`${SETTINGS_FILE}.bak`, 'utf8')) || {}; logLine('[ajustes] settings.json estaba dañado; se recuperaron los ajustes de la copia de seguridad'); } catch (e2) { /* sin copia */ }
+  }
   // Puesta a punto: instalación nueva = bienvenida (vacío); quien ya usaba la app no la ve por lo que ya existía, solo por comprobaciones de versiones nuevas
   if (settings.setupSeenVersion === undefined) settings.setupSeenVersion = hadSettings ? '0.7.0' : '';
   spansh.setFetch((url, opts) => net.fetch(url, opts));
@@ -1152,7 +1157,7 @@ app.whenReady().then(() => {
   engine.on('update', (snap) => {
     last = snap;
     const fj = JSON.stringify(snap.state.fleet || {});
-    if (fj !== fleetSaved) { fleetSaved = fj; try { fs.writeFileSync(FLEET_FILE, fj); } catch (e) { warnSave(FLEET_FILE, e); } }
+    if (fj !== fleetSaved) { fleetSaved = fj; try { writeAtomic(FLEET_FILE, fj); } catch (e) { warnSave(FLEET_FILE, e); } }
     snap.view.mine = mineView(snap);
     decorateLive(snap);
     broadcast('ed:update', snap);
@@ -1168,14 +1173,14 @@ app.whenReady().then(() => {
     const pt = require('../core/exosys').planTarget(snap.state);
     if (pt) {
       engine.setSurfaceTarget(pt); engine.setExoPlan(null);
-      try { fs.writeFileSync(path.join(app.getPath('userData'), 'surface-target.json'), JSON.stringify(pt)); } catch (e) { warnSave('surface-target.json', e); }
+      try { writeAtomic(path.join(app.getPath('userData'), 'surface-target.json'), JSON.stringify(pt)); } catch (e) { warnSave('surface-target.json', e); }
       logLine(`[exobiología] destino fijado en ${pt.body}`);
     }
     // destino fijado sin cuerpo: se completa al llegar a uno
     const nt = geo.adoptBody(snap.state.surfaceTarget, snap.state);
     if (nt) {
       engine.setSurfaceTarget(nt);
-      try { fs.writeFileSync(path.join(app.getPath('userData'), 'surface-target.json'), JSON.stringify(nt)); } catch (e) { warnSave('surface-target.json', e); }
+      try { writeAtomic(path.join(app.getPath('userData'), 'surface-target.json'), JSON.stringify(nt)); } catch (e) { warnSave('surface-target.json', e); }
       logLine(`[destino] cuerpo completado: ${nt.body}`);
     }
   });
@@ -1189,7 +1194,7 @@ app.whenReady().then(() => {
     const add = (key, name) => { if (key && name && commodities.NAMES[key] && commNames[key] !== name && !/^\$/.test(name)) { commNames[key] = name; changed = true; } };
     for (const i of (st.market && st.market.items) || []) add(i.key, i.name);
     for (const i of (st.cargo && st.cargo.inventory) || []) add(i.key, i.name);
-    if (changed) { try { fs.writeFileSync(CNAMES_FILE, JSON.stringify(commNames)); } catch (e) { warnSave(CNAMES_FILE, e); } }
+    if (changed) { try { writeAtomic(CNAMES_FILE, JSON.stringify(commNames)); } catch (e) { warnSave(CNAMES_FILE, e); } }
   };
   // Carrier: si el historial reciente no trae su gestión (CarrierStats), buscarla en diarios más antiguos
   setTimeout(() => { try { if (engine.findOldCarrierStats()) logLine('[carrier] datos de gestión recuperados de un diario antiguo'); } catch (e) { logLine(`[carrier] ${e.message}`); } }, 6000);
@@ -1207,7 +1212,7 @@ app.whenReady().then(() => {
           if (commodities.NAMES[key] && !commNames[key]) { commNames[key] = m[2]; changed = true; }
         }
       }
-      if (changed) fs.writeFileSync(CNAMES_FILE, JSON.stringify(commNames));
+      if (changed) writeAtomic(CNAMES_FILE, JSON.stringify(commNames));
     } catch (e) { logLine(`[mercancías] nombres: ${e.message}`); }
   }, 4000);
   const NEUTRON_FILE = path.join(app.getPath('userData'), 'neutron.json');
@@ -1230,17 +1235,17 @@ app.whenReady().then(() => {
       try { const sv = JSON.parse(fs.readFileSync(SAMPLES_FILE, 'utf8')); if (sv && sv.address === addr) engine.restoreBioSamples(sv.bio); } catch (e) { warnLoad(SAMPLES_FILE, e); }
     } else if (samplesRestored && addr != null) {
       const sj = JSON.stringify({ address: addr, bio: snap.state.bio || {} });
-      if (sj !== samplesSaved) { samplesSaved = sj; try { fs.writeFileSync(SAMPLES_FILE, sj); } catch (e) { warnSave(SAMPLES_FILE, e); } }
+      if (sj !== samplesSaved) { samplesSaved = sj; try { writeAtomic(SAMPLES_FILE, sj); } catch (e) { warnSave(SAMPLES_FILE, e); } }
     }
     const X = snap.state.exploration;
-    if (X.bioValuesChanged !== bioSaved) { bioSaved = X.bioValuesChanged; try { fs.writeFileSync(BIOVAL_FILE, JSON.stringify(X.bioValues)); } catch (e) { warnSave(BIOVAL_FILE, e); } }
+    if (X.bioValuesChanged !== bioSaved) { bioSaved = X.bioValuesChanged; try { writeAtomic(BIOVAL_FILE, JSON.stringify(X.bioValues)); } catch (e) { warnSave(BIOVAL_FILE, e); } }
     learnCommodityNames(snap.state);
     const cj = JSON.stringify(snap.state.carrier || null);
-    if (cj !== carrierSaved) { carrierSaved = cj; try { fs.writeFileSync(CARRIER_FILE, cj); } catch (e) { warnSave(CARRIER_FILE, e); } }
+    if (cj !== carrierSaved) { carrierSaved = cj; try { writeAtomic(CARRIER_FILE, cj); } catch (e) { warnSave(CARRIER_FILE, e); } }
     const mj = JSON.stringify(snap.state.cmdr.extra || null);
-    if (mj !== cmdrSaved) { cmdrSaved = mj; try { fs.writeFileSync(CMDR_FILE, mj); } catch (e) { warnSave(CMDR_FILE, e); } }
+    if (mj !== cmdrSaved) { cmdrSaved = mj; try { writeAtomic(CMDR_FILE, mj); } catch (e) { warnSave(CMDR_FILE, e); } }
     const nj = JSON.stringify(snap.state.neutron || null);
-    if (nj !== neutronSaved) { neutronSaved = nj; try { if (snap.state.neutron) fs.writeFileSync(NEUTRON_FILE, nj); else fs.unlinkSync(NEUTRON_FILE); } catch (e) { warnSave(NEUTRON_FILE, e); } }
+    if (nj !== neutronSaved) { neutronSaved = nj; try { if (snap.state.neutron) writeAtomic(NEUTRON_FILE, nj); else fs.unlinkSync(NEUTRON_FILE); } catch (e) { warnSave(NEUTRON_FILE, e); } }
   };
   require('./ipc/comercio').register(ctx); // neutrones y comercio
   engine.on('warning', (msg) => { console.warn('[engine]', msg); logLimited(`[motor] ${msg}`); });
