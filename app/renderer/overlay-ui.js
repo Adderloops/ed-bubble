@@ -17,6 +17,9 @@ function drawOverlay() {
   const mode = ui.snap && ui.snap.view && ui.snap.view.mode;
   const gui = ui.snap && ui.snap.state && ui.snap.state.status && ui.snap.state.status.guiFocus;
   const inMarket = !!(mode && mode.key === 'docked-market' && gui === 'StationServices');
+  // también atracado en una obra en construcción (en cabina o en su menú), como SrvSurvey
+  const atDepot = !!(mode && mode.key === 'docked-depot' && (!gui || gui === 'NoFocus' || gui === 'StationServices'));
+  const inMarketOrDepot = inMarket || atDepot;
   const testing = Date.now() < (ui.ovlTestUntil || 0);
   let act = c ? ravenActive() : [];
   let shop = c && act.length ? ravenShop(act, c) : null;
@@ -26,9 +29,9 @@ function drawOverlay() {
     const resources = [mk('steel', 'Acero', 3645, 2100), mk('titanium', 'Titanio', 2309, 1650), mk('aluminium', 'Aluminio', 1774, 3200), mk('copper', 'Cobre', 122, 540), mk('water', 'Agua', 31, 420)];
     shop = { resources, remaining: resources.reduce((a, r) => a + r.remaining, 0), trips: 44 };
   }
-  const why = !c ? 'sin datos del juego todavía' : !act.length ? 'ningún proyecto de Raven marcado en Colonización › Raven' : !shop || !shop.resources.length ? 'los proyectos marcados no piden nada' : (o.onlyMarket !== false && !inMarket && !testing) ? 'no estás con el mercado abierto' : 'visible';
+  const why = !c ? 'sin datos del juego todavía' : !act.length ? 'ningún proyecto de Raven marcado en Colonización › Raven' : !shop || !shop.resources.length ? 'los proyectos marcados no piden nada' : (o.onlyMarket !== false && !inMarketOrDepot && !testing) ? 'no estás con el mercado abierto ni atracado en una obra' : 'visible';
   if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay] ${why}`); }
-  if (!shop || !shop.resources.length || (o.onlyMarket !== false && !inMarket && !testing)) { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
+  if (!shop || !shop.resources.length || (o.onlyMarket !== false && !inMarketOrDepot && !testing)) { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
   // Material · Faltan (suma de los proyectos marcados) · A bordo; si llevas lo que falta (o más), las dos cifras van del mismo color
   const rows = shop.resources.map((r) => {
     const ok = r.aboard > 0 && r.aboard >= r.remaining;
