@@ -57,5 +57,7 @@ if (window.edbubble.onOverlayTest) window.edbubble.onOverlayTest((until) => { ui
   if (window.edbubble.onOverlayPrefs) window.edbubble.onOverlayPrefs(loadPrefs);
   ravenEnsure();
   setInterval(() => { ravenEnsure(); drawOverlay(); }, 30 * 1000);
+  // La ventana principal recibe los cambios del juego por 'ed:update', pero esta ventana no: se los pide ella misma cada segundo y medio
+  setInterval(async () => { try { const s = await window.edbubble.snapshot(); if (s) { ui.snap = s; drawOverlay(); } } catch (e) { /* lo intenta de nuevo */ } }, 1500);
   drawOverlay();
 })();
