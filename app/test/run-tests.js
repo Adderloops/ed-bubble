@@ -109,6 +109,37 @@ test('marcar sitio de la flota: registro como el del plugin; sin superficie, sin
   assert.ok(mining.markRecord({ mineral: '' }, pos, c, 0).error);
   assert.ok(mining.markRecord({ mineral: 'iridium', amount: 'Enorme' }, pos, c, 0).error);
 });
+test('exploración del Rhino: pinta discos de 2 km, no repite, mide km² y % del sitio, y el centro/borde recortan', () => {
+  const ex = require('../../core/explore');
+  const R = 1737000; const mPerDeg = (Math.PI / 180) * R;
+  const at = (xm, ym) => [ym / mPerDeg, xm / mPerDeg]; // (lat, lon) a xm este / ym norte del origen (ecuador)
+  const m = ex.newMap(0, 0, R); const L = ex.live(m);
+  assert.ok(ex.paint(L, 0, 0)); assert.ok(!ex.paint(L, ...at(100, 0)), 'menos de 250 m: no pinta');
+  const km2 = ex.stats(L).km2; assert.ok(km2 > 11 && km2 < 14, `un disco de 2 km son ~12,6 km² (${km2})`);
+  for (let x = 500; x <= 6000; x += 250) ex.paint(L, ...at(x, 0));
+  assert.ok(ex.stats(L).km2 > km2 * 2.5);
+  const before = m.stamps.length; ex.paint(L, ...at(3000, 0)); assert.strictEqual(m.stamps.length, before, 'terreno ya pintado: no añade punto');
+  // centro en (0,0) y borde a 6 km: % del sitio entre 0 y 100, y lo de fuera del borde se descarta al marcar
+  const pos = { lat: 0, lon: 0, body: 'B', radius: R };
+  assert.ok(ex.apply(L, 'center', pos, {})); assert.ok(ex.apply(L, 'border', { ...pos, lat: 0, lon: 6000 / mPerDeg }, {}));
+  assert.ok(Math.abs(m.borderM - 6000) < 5);
+  const s = ex.stats(L); assert.ok(s.pct > 20 && s.pct < 60, `pct ${s.pct}`);
+  assert.ok(m.stamps.every(([la, lo]) => Math.hypot(la * mPerDeg, lo * mPerDeg) <= 6000 + 1));
+  // la vista es relativa al jugador y el alcance automático abarca el sitio entero
+  const v = ex.view(L, { lat: 0, lon: 1000 / mPerDeg, body: 'B', radius: R }, {});
+  assert.strictEqual(v.center.x, -1000); assert.strictEqual(v.center.src, 'manual'); assert.ok(v.autoRange >= 7000 && v.autoRange <= 9000, `auto ${v.autoRange}`);
+  assert.deepStrictEqual(ex.ringRadii(null), [3750, 5500]); assert.deepStrictEqual(ex.ringRadii(6000), [3750, 5500, 7250].slice(0, 2)); assert.strictEqual(ex.ringRadii(9000).slice(-1)[0] + 2000 >= 9000, true);
+  // persistencia: reconstruir desde los puntos da lo mismo; elegir mapa por alcance
+  const L2 = ex.live(JSON.parse(JSON.stringify(m))); assert.strictEqual(ex.stats(L2).km2, s.km2);
+  const store = {}; ex.add(store, 'S|B', m);
+  assert.strictEqual(ex.pick(store, 'S|B', ...at(2000, 0)), m); assert.strictEqual(ex.pick(store, 'S|B', ...at(30000, 0)), null);
+  // sin centro propio: el ancla del plugin sirve de centro; «borde» la fija
+  const m3 = ex.newMap(0, 0, R); const L3 = ex.live(m3); const anc = { 'B|2': [0, 2000 / mPerDeg, 1, 'destino'] };
+  assert.strictEqual(ex.view(L3, pos, anc).center.src, 'plugin');
+  assert.ok(ex.apply(L3, 'border', { ...pos, lat: 3000 / mPerDeg }, anc)); assert.strictEqual(m3.centerSrc, 'plugin');
+  assert.ok(!ex.apply(ex.live(ex.newMap(0, 0, R)), 'border', pos, {}), 'sin centro no hay borde');
+  assert.ok(ex.apply(L, 'clear', pos, {}) && ex.stats(L).km2 === 0 && !m.center);
+});
 test('combustible recogible: KGB FOAM y gigantes sí; enanas blancas, neutrones y T Tauri no', () => {
   for (const c of ['K', 'G', 'B', 'F', 'O', 'A', 'M', 'M_RedGiant', 'K_OrangeGiant']) assert.strictEqual(derive.isScoopable(c), true, c);
   for (const c of ['DA', 'DB', 'N', 'H', 'TTS', 'AeBe', 'L', 'T', 'Y', 'W', 'C', 'MS', 'S']) assert.strictEqual(derive.isScoopable(c), false, c);

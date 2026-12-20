@@ -286,6 +286,12 @@ document.addEventListener('pointerdown', (ev) => {
   }
   const rigDel = ev.target.closest('[data-rigdel]');
   if (rigDel) { ev.preventDefault(); window.edbubble.rig('del:' + rigDel.dataset.rigdel); return; }
+  const exRangeBtn = ev.target.closest('button[data-exrange]');
+  if (exRangeBtn) { ev.preventDefault(); ui.exRange = Number(exRangeBtn.dataset.exrange) || 0; render(); return; }
+  const exploreBtn = ev.target.closest('button[data-explore]');
+  if (exploreBtn) { ev.preventDefault(); const op = exploreBtn.dataset.explore;
+    if (op === 'clear' && !ui.exClear) { ui.exClear = true; render(); setTimeout(() => { ui.exClear = false; render(); }, 4000); return; } // borrar pide pulsar dos veces
+    ui.exClear = false; window.edbubble.explore(op); return; }
   const siteBtn = ev.target.closest('button[data-minesite]');
   if (siteBtn) { ev.preventDefault(); ui.mineSite = siteBtn.dataset.minesite; ui.coordText = siteBtn.dataset.minesite.replace(',', ', '); coordAction('set'); render(); return; }
   const rigMinBtn = ev.target.closest('button[data-rigmin]');

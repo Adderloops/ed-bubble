@@ -76,11 +76,12 @@ const ACCENT = '#ff4d6d';
  * Radar de sitios de la flota (como el minimapa de Skull Mining): tú en el centro, arriba = hacia donde miras.
  * big = versión grande con anillos, marcas de rumbo, etiquetas y barrido animado; si no, la pequeña del modo Rhino.
  */
-function siteRadar(list, sel, pos, big, maxW) {
+function siteRadar(list, sel, pos, big, maxW, ex, heading) {
   const S = 500, c = 250, R = 208;
   const withD = list.filter((x) => x.dist != null);
   const near = big ? withD.filter((x) => x.dist <= 5000).slice(0, 30) : withD.slice(0, 6);
-  const range = Math.max(big ? 400 : 120, Math.min(5000, Math.ceil(Math.max(...near.map((x) => x.dist), sel && sel.dist || 0) * 1.1 / 50) * 50));
+  let range = Math.max(big ? 400 : 120, Math.min(5000, Math.ceil(Math.max(0, ...near.map((x) => x.dist), sel && sel.dist || 0) * 1.1 / 50) * 50));
+  if (ex && ex.range) range = ex.range; // alcance fijado por el jugador (2 / 5 / 10 km)
   const ang = (x) => (((x.rel != null ? x.rel : x.bearing) * Math.PI) / 180);
   const pt = (x) => { const a = ang(x), k = Math.min(x.dist / range, 1) * (R - 12); return [c + Math.sin(a) * k, c - Math.cos(a) * k, x.dist > range]; };
   let g = '';
@@ -91,6 +92,7 @@ function siteRadar(list, sel, pos, big, maxW) {
   }
   g += `<line x1="${c}" y1="${c - R}" x2="${c}" y2="${c + R}" stroke="var(--cyan)" stroke-opacity=".25"/><line x1="${c - R}" y1="${c}" x2="${c + R}" y2="${c}" stroke="var(--cyan)" stroke-opacity=".25"/>`;
   if (big) g += `<g class="rd-sweep"><path d="M${c} ${c} L${c + Math.sin(-1.05) * R} ${c - Math.cos(-1.05) * R} A${R} ${R} 0 0 1 ${c + Math.sin(-0.35) * R} ${c - Math.cos(-0.35) * R} Z" fill="url(#rdsw)"/><line x1="${c}" y1="${c}" x2="${c + Math.sin(-0.35) * R}" y2="${c - Math.cos(-0.35) * R}" stroke="var(--nv-hi, var(--cyan))" stroke-width="2"/></g>`;
+  const exl = ex ? exploreLayer(ex, heading, range, R, c) : '';
   let dots = '', labels = '', n = 0;
   [...withD].reverse().forEach((x) => {
     const [px, py, out] = pt(x), cl = mineColor(x), isSel = sel && x.lat === sel.lat && x.lon === sel.lon;
@@ -107,7 +109,26 @@ function siteRadar(list, sel, pos, big, maxW) {
   });
   const rose = big ? `<g fill="var(--text, #fff)" font-size="13" text-anchor="middle" font-family="inherit"><text x="${c}" y="20">0° N</text><text x="${c}" y="${S - 8}">180° S</text><text x="26" y="${c + 5}">270° O</text><text x="${S - 28}" y="${c + 5}">90° E</text></g>` : '';
   const defs = big ? `<defs><filter id="rdgl" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><radialGradient id="rdsw" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(${c} ${c}) scale(${R})"><stop offset="0" stop-color="var(--cyan)" stop-opacity=".55"/><stop offset="1" stop-color="var(--cyan)" stop-opacity="0"/></radialGradient><radialGradient id="rdbg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="var(--pn1, #0a3a55)"/><stop offset="1" stop-color="var(--bg, #020c18)"/></radialGradient></defs>` : '';
-  return `<svg viewBox="0 0 ${S} ${S}" style="width:100%;max-width:${maxW || (big ? 500 : 330)}px;aspect-ratio:1;align-self:center;justify-self:center;margin:0 auto;display:block">${defs}<circle cx="${c}" cy="${c}" r="${R + 4}" fill="${big ? 'url(#rdbg)' : 'rgba(6,20,34,.72)'}" stroke="var(--nv-hi, var(--amber, #ffc857))" stroke-width="3"${big ? ' filter="url(#rdgl)"' : ''}/>${g}${dots}${labels}${rose}<polygon points="${c},${c - 14} ${c - 10},${c + 11} ${c},${c + 5} ${c + 10},${c + 11}" fill="#fff" stroke="#000"/></svg>`;
+  return `<svg viewBox="0 0 ${S} ${S}" style="width:100%;max-width:${maxW || (big ? 500 : 330)}px;aspect-ratio:1;align-self:center;justify-self:center;margin:0 auto;display:block">${defs}<circle cx="${c}" cy="${c}" r="${R + 4}" fill="${big ? 'url(#rdbg)' : 'rgba(6,20,34,.72)'}" stroke="var(--nv-hi, var(--amber, #ffc857))" stroke-width="3"${big ? ' filter="url(#rdgl)"' : ''}/>${exl}${g}${dots}${labels}${rose}<polygon points="${c},${c - 14} ${c - 10},${c + 11} ${c},${c + 5} ${c + 10},${c + 11}" fill="#fff" stroke="#000"/></svg>`;
+}
+
+/**
+ * Capa de exploración del radar: el terreno ya recorrido (discos de 2 km unidos), el centro del sitio, su borde y los
+ * círculos a recorrer. ex.pts = metros al este/norte de ti (norte arriba); se gira según tu rumbo igual que el radar.
+ */
+function exploreLayer(ex, heading, range, R, c) {
+  const k = (R - 12) / range, h = ((heading || 0) * Math.PI) / 180;
+  const P = (x, y) => [c + (x * Math.cos(h) - y * Math.sin(h)) * k, c - (x * Math.sin(h) + y * Math.cos(h)) * k];
+  const rr = (m) => m * k;
+  let g = `<defs><clipPath id="exclip"><circle cx="${c}" cy="${c}" r="${R}"/></clipPath></defs><g clip-path="url(#exclip)">`;
+  g += `<g opacity=".30" fill="var(--cyan)" stroke="var(--cyan)" stroke-width="1">${(ex.pts || []).map(([x, y]) => { const [px, py] = P(x, y); return `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${rr(ex.scanM).toFixed(1)}"/>`; }).join('')}</g>`;
+  if (ex.center) {
+    const [cx, cy] = P(ex.center.x, ex.center.y);
+    (ex.rings || []).forEach((m) => { g += `<circle cx="${cx}" cy="${cy}" r="${rr(m)}" fill="none" stroke="var(--text, #fff)" stroke-opacity=".45" stroke-dasharray="2 7"/>`; });
+    if (ex.borderM) g += `<circle cx="${cx}" cy="${cy}" r="${rr(ex.borderM)}" fill="none" stroke="var(--nv-hi, var(--amber, #ffc857))" stroke-width="2.5" stroke-dasharray="10 6"/>`;
+    g += `<path d="M${cx - 13} ${cy}H${cx + 13}M${cx} ${cy - 13}V${cy + 13}" stroke="var(--nv-hi, var(--amber, #ffc857))" stroke-width="3"/><circle cx="${cx}" cy="${cy}" r="6" fill="none" stroke="var(--nv-hi, var(--amber, #ffc857))" stroke-width="2.5"/>`;
+  }
+  return `${g}</g>`;
 }
 
 /** Cuadro con esquinas cortadas (el de la brújula): hereda el color de cada skin; accent = borde coral (seleccionado). */
@@ -126,6 +147,8 @@ function radarSide(list, sel) {
 }
 
 const bigRadarOn = (h) => /rd-sweep/.test(h || '');
+
+const inRhinoNow = (s) => !!(s.status.flags && s.status.flags.isInSRV);
 
 function mineSurface(s, v) {
   const k = ui.skull || {};
@@ -254,6 +277,25 @@ function mineSurface(s, v) {
       <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${sitesBody}</div>`}
     </section>`;
 
+  // --- Rhino: radar con la exploración (siempre); la flota solo añade sitios, lista y botones
+  const ex = mv.explore || null;
+  let radarCardRhino = '';
+  if (inRhinoNow(s)) {
+    const flist = web.configured && mv.sites ? (ui.mineZone != null ? mv.sites.filter((x) => x.zone === ui.mineZone) : mv.sites) : [];
+    const fkey = (x) => `${x.lat},${x.lon}`;
+    const fsel = flist.find((x) => fkey(x) === ui.mineSite) || null;
+    const exr = ex ? { ...ex, range: ui.exRange || ex.autoRange || null } : null;
+    const ctr = (l, v2, c) => `<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="soft" style="font-size:12px">${l}</span><span class="num ${c || ''}" style="font-size:15px">${v2}</span></div>`;
+    const exBox = chamfBox(`<span class="eb">Exploración</span>${ex ? `<div style="margin-top:4px">${ctr('Recorrido', `${nf(ex.km2, 1)} km²`, 'cyan')}${ex.pct != null ? ctr('Del sitio', `${ex.pct} %`, ex.pct >= 90 ? 'cyan' : '') : ''}${ex.borderM ? ctr('Radio', fmtDist(ex.borderM)) : ''}${ex.center ? ctr('Centro', ex.center.src === 'plugin' ? 'del plugin' : 'marcado') : ctr('Centro', 'sin marcar', 'amber')}</div>` : '<br><span class="soft" style="font-size:12px">Conduce y se irá pintando.</span>'}`);
+    const side = `<div style="display:flex;flex-direction:column;gap:8px">${exBox}${fsel ? chamfBox(`<span class="eb" style="color:${ACCENT}">Sitio seleccionado</span><br><span class="va" style="font-size:16px">${esc(fsel.mineral || fsel.type || '?')}${fsel.rigs ? ` ×${fsel.rigs}` : ''}</span><div style="margin-top:4px">${ctr('Distancia', fsel.dist != null ? fmtDist(fsel.dist) : '—')}${ctr('Rumbo', fsel.rel != null ? `${Math.round(Math.abs(fsel.rel))}° ${turnArrow(fsel.rel)}` : '—')}</div>`, true) : ''}${chamfBox(`<span class="eb">Leyenda</span><br><span style="font-size:12px;color:var(--cyan)">▮ terreno recorrido</span><br><span style="font-size:12px;color:var(--nv-hi, var(--amber))">✛ centro · ◌ borde</span><br><span style="font-size:12px;color:var(--text)">┈ círculos a recorrer</span>`)}</div>`;
+    const rangeChips = `<span style="display:flex;gap:6px;align-items:center"><span class="eb dim">Alcance</span>${[[0, 'Auto'], [2000, '2 km'], [5000, '5 km'], [10000, '10 km']].map(([m, l]) => `<button type="button" class="tab small${(ui.exRange || 0) === m ? ' on' : ''}" data-exrange="${m}">${l}</button>`).join('')}</span>`;
+    const fleetBtns = web.configured ? `<button type="button" class="tab small${ui.markOpen ? ' on' : ''}" data-mark="${ui.markOpen ? 'close' : 'open'}">Marcar este sitio</button><button type="button" class="tab small" data-skull="web">Web Skullmining</button>` : '';
+    const acts = `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><button type="button" class="tab" data-explore="center" ${pos ? '' : 'disabled'}>Marcar centro aquí</button><button type="button" class="tab" data-explore="border" ${pos && ex && ex.center ? '' : 'disabled'} title="${ex && ex.center ? 'Ponte en el borde exterior del sitio' : 'Marca primero el centro'}">Marcar borde aquí</button><button type="button" class="tab" data-explore="clear" ${ex && ex.pts && ex.pts.length ? '' : 'disabled'}>${ui.exClear ? '¿Seguro? Pulsa otra vez' : 'Borrar exploración'}</button></div>`;
+    const flistHtml = web.configured && mv.sites ? flist.slice(0, 3).map((x) => `<div class="chamf" style="${fsel && fkey(x) === fkey(fsel) ? `background:${ACCENT}` : ''}"><div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 14px"><span class="va nowrap" style="font-size:16px">${esc(x.mineral || x.type || '?')}${x.rigs ? ` ×${x.rigs}` : ''} <span class="eb dim" style="font-size:10px">${x.zone != null ? `Zona ${x.zone}` : ''}</span></span><span class="num" style="font-size:16px">${x.dist != null ? `${fmtDist(x.dist)} ${turnArrow(x.rel)}` : '—'}</span><button type="button" class="tab small" data-minesite="${x.lat},${x.lon}">${fsel && fkey(x) === fkey(fsel) ? 'Objetivo' : 'Elegir'}</button></div></div>`).join('') : '';
+    radarCardRhino = `<section class="pn card mine-col" style="min-height:0;overflow:hidden"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:34px"><span class="ti" style="font-size:16px">Radar</span>${rangeChips}</div>
+      ${ui.markOpen && web.configured ? markForm : `<div style="display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;align-items:start;min-width:0">${siteRadar(flist, fsel, pos, true, 560, exr, s.status.heading)}${side}</div>${acts}<div style="display:flex;flex-direction:column;gap:4px;min-height:0">${flistHtml}</div>${fleetBtns ? `<div style="display:flex;gap:8px;justify-content:flex-end">${fleetBtns}</div>` : ''}`}</section>`;
+  }
+
   // --- Modo Rhino: franja de sesión + guía de taladros + sitios. Modo nave: brújula + sitios.
   const inRhino = !!(s.status.flags && s.status.flags.isInSRV);
   if (inRhino) {
@@ -267,7 +309,7 @@ function mineSurface(s, v) {
         <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.5fr);gap:8px">${st('Taladros', nf(live.rigs ?? 0))}${st('Recogidas', nf(live.collections ?? 0))}${st('Toneladas', nf(live.tonnes), 'cyan')}${st('t / hora', live.perHour != null ? nf(live.perHour, 0) : '—')}${st('Últimos 10 min', an ? `+${nf(an.last10)} t` : '—', 'cyan')}${st('Ciclo', an && an.cycleS ? `${nf(an.cycleS / 60, 1)} min` : '—')}${st('Traspasos', an ? nf(an.transfers) : '—')}<div class="stat" style="padding:6px 12px"><span class="eb">Mineral</span><span class="va nowrap" style="font-size:17px">${live.byType.slice(0, 3).map((x) => `${esc(x.name)} ${nf(x.tonnes)} t`).join(' · ') || 'Aún nada refinado'}</span></div></div>
         ${an && an.tips.length ? `<div style="display:grid;grid-template-columns:repeat(${an.tips.length},minmax(0,1fr));gap:8px">${an.tips.map((t) => `<div class="chamf" style="display:flex${t.warn ? `;background:${ACCENT}` : ''}"><div style="flex:1;padding:6px 12px;display:flex;gap:10px;align-items:center"><span style="color:${t.warn ? ACCENT : 'var(--cyan)'};font-size:16px">${t.kind === 'route' ? '◆' : t.kind === 'pause' ? '●' : '▲'}</span><span style="font-size:14px">${esc(t.text)}</span></div></div>`).join('')}</div>` : ''}
       </section>`;
-    return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;flex:1;min-height:0"><div style="grid-column:1/-1;display:flex;flex-direction:column">${strip}</div>${guideCard}${sitesCard}</div>`.replace('minmax(0,1fr) minmax(0,1fr);grid-template-rows', web.configured ? 'minmax(0,1fr) minmax(0,1fr);grid-template-rows' : 'minmax(0,1fr);grid-template-rows');
+    return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;flex:1;min-height:0"><div style="grid-column:1/-1;display:flex;flex-direction:column">${strip}</div>${guideCard}${radarCardRhino}</div>`;
   }
   const nav = v.surfaceNav;
   const compassCard = `<section class="pn card" style="min-height:0;overflow:hidden"><div style="display:flex;align-items:center;min-height:34px"><span class="ti" style="font-size:16px">Brújula${nav && nav.sameBody && web.configured ? ' · al sitio elegido' : ''}</span></div>

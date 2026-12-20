@@ -20,7 +20,7 @@
   // Canales cuya respuesta es { ok, ... }: sin conexión devuelven { ok:false } (si no, la pantalla lanza TypeError y se queda «cargando»)
   const OK_CH = new Set(['ed:run', 'ed:plot', 'ed:neutron-plot', 'ed:target-set', 'ed:markets', 'ed:suggest', 'ed:system', 'ed:trade-sell', 'ed:trade-route', 'ed:buy-search', 'ed:cleaner-search', 'ed:link-open', 'ed:link-save', 'ed:skull-connect', 'ed:skull-mark']);
   const lost = (ch) => (OK_CH.has(ch) ? { ok: false, error: 'Sin conexión con el PC' } : null);
-  const NO_QUEUE = new Set(['ed:run', 'ed:plot', 'ed:neutron-plot', 'ed:rig', 'ed:target-set']);
+  const NO_QUEUE = new Set(['ed:run', 'ed:plot', 'ed:neutron-plot', 'ed:rig', 'ed:explore', 'ed:target-set']);
   // Las llamadas en cola caducan: al reconectar, una búsqueda de hace minutos ya no interesa (los ajustes sí se conservan)
   const QUEUE_TTL = 20000;
   const DURABLE = new Set(['ed:settings-set', 'ed:pp-track']);
@@ -327,6 +327,7 @@
     skullMark: c('ed:skull-mark'),
     skullDisconnect: c('ed:skull-disconnect'),
     rig: c('ed:rig'),
+    explore: c('ed:explore'),
     skullRefresh: c('ed:skull-refresh'),
     openSkullWeb: c('ed:open-skull-web'),
     here: c('ed:here'),

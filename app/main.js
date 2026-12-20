@@ -304,6 +304,33 @@ function saveSeen(pos) {
   const h = rigsCore.mergeSeen(rigs, getRigHist(), seenRigs(pos), pos.radius, Date.now());
   setRigHist(h);
 }
+// Exploración con el Rhino (core/explore.js): terreno recorrido, centro y borde del sitio, por cuerpo
+const exploreCore = require('../core/explore');
+const EXPLORE_FILE = () => path.join(app.getPath('userData'), 'explore.json');
+let exploreStore = null; let exploreL = null; let exploreKey = null; let exploreDirty = 0; let exploreSavedAt = 0;
+function exploreSave(force) {
+  if (!exploreStore || !exploreDirty) return;
+  if (!force && Date.now() - exploreSavedAt < 10000) return;
+  exploreSavedAt = Date.now(); exploreDirty = 0;
+  try { fs.writeFileSync(EXPLORE_FILE(), JSON.stringify(exploreStore)); } catch (e) { warnSave('explore.json', e); }
+}
+/** El mapa de exploración que alcanza tu posición (el guardado, o uno nuevo), listo para pintar. */
+function exploreFor(st, pos) {
+  if (!exploreStore) exploreStore = readJson(EXPLORE_FILE()) || {};
+  const key = `${st.location.system || '?'}|${pos.body}`;
+  if (exploreL && exploreKey === key) { const [x, y] = exploreCore.xy(exploreL.map, pos.lat, pos.lon); if (Math.abs(x) <= exploreCore.REACH_M && Math.abs(y) <= exploreCore.REACH_M) return exploreL; }
+  exploreSave(true);
+  let m = exploreCore.pick(exploreStore, key, pos.lat, pos.lon);
+  if (!m) { m = exploreCore.add(exploreStore, key, exploreCore.newMap(pos.lat, pos.lon, pos.radius)); exploreDirty = 1; }
+  exploreKey = key; exploreL = exploreCore.live(m); return exploreL;
+}
+/** Pinta si vas en el Rhino y devuelve lo que dibuja el radar (null fuera del Rhino). */
+function exploreView(st, pos) {
+  if (!pos || !(st.status.flags && st.status.flags.isInSRV)) return null;
+  const L = exploreFor(st, pos);
+  if (exploreCore.paint(L, pos.lat, pos.lon)) { exploreDirty = 1; exploreSave(false); }
+  return exploreCore.view(L, pos, skull.zones && skull.zones.zone_anchors);
+}
 /** Lo que la pantalla de Minería necesita en cada actualización (posición, guía, zona, sitios). */
 function mineView(snap) {
   const pos = minePos(snap.state);
@@ -323,6 +350,7 @@ function mineView(snap) {
     saved: pos ? rigsCore.savedInfo(getRigHist(), pos.body, Date.now()) : null,
     zone: pos && live ? mining.zoneAt(skull.zones && skull.zones.zone_anchors, pos.body, pos.lat, pos.lon, pos.radius) : null,
     sites: sameBody && skull.sites ? mining.sitesView(skull.sites, pos, pos ? pos.radius : null) : null,
+    explore: exploreView(snap.state, pos),
   };
 }
 
@@ -1108,6 +1136,7 @@ app.whenReady().then(() => {
     get plotting() { return plotting; }, set plotting(v) { plotting = v; },
     get rigs() { return rigs; }, set rigs(v) { rigs = v; },
     getRigHist, setRigHist, rigsCore, knownRigs, seenRigs, saveSeen,
+    exploreOp(op) { const st = (last || (typeof engine !== 'undefined' && engine && engine.snapshot()) || {}).state; const pos = st && minePos(st); if (!pos || !st.status.flags.isInSRV) return false; const L = exploreFor(st, pos); const r = exploreCore.apply(L, String(op), pos, skull.zones && skull.zones.zone_anchors); if (r) { exploreDirty = 1; exploreSave(true); } return r; },
     get settings() { return settings; }, set settings(v) { settings = v; },
     get web() { return web; }, set web(v) { web = v; },
     get webQrUrl() { return webQrUrl; }, set webQrUrl(v) { webQrUrl = v; },
