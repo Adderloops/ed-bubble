@@ -12,6 +12,7 @@ const { spawn } = require('child_process');
 
 const SCRIPT = `
 $ErrorActionPreference = 'SilentlyContinue'
+$ProgressPreference = 'SilentlyContinue'
 Add-Type @"
 using System; using System.Runtime.InteropServices;
 public static class EbFg {
@@ -23,13 +24,13 @@ $last = '#'
 while ($true) {
   $p = 0; [void][EbFg]::GetWindowThreadProcessId([EbFg]::GetForegroundWindow(), [ref]$p)
   $n = ''; if ($p) { $n = (Get-Process -Id $p).ProcessName }
-  if ($n -ne $last) { [Console]::Out.WriteLine($n); [Console]::Out.Flush(); $last = $n }
+  if ($n -ne $last) { [Console]::Out.WriteLine('FG:' + $n); [Console]::Out.Flush(); $last = $n }
   Start-Sleep -Milliseconds 400
 }
 `;
 
 /** Nombres de proceso del juego (cliente de Odyssey/Horizons). */
-const GAME = /^elitedangerous(64)?$/i;
+const GAME = /elitedangerous/i;
 
 function createWatcher({ onChange, logLine, platform = process.platform, spawnFn = spawn }) {
   let child = null;
@@ -41,7 +42,7 @@ function createWatcher({ onChange, logLine, platform = process.platform, spawnFn
     stopped = false;
     try {
       const enc = Buffer.from(SCRIPT, 'utf16le').toString('base64');
-      child = spawnFn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+      child = spawnFn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-OutputFormat', 'Text', '-EncodedCommand', enc], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
     } catch (e) { logLine(`[overlay] no se puede saber qué ventana está delante: ${e.message}`); child = null; return; }
     let buf = '';
     child.stdout.setEncoding('utf8');
@@ -49,7 +50,11 @@ function createWatcher({ onChange, logLine, platform = process.platform, spawnFn
       buf += d;
       let i;
       while ((i = buf.indexOf('\n')) >= 0) {
-        const name = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        const line = buf.slice(0, i); buf = buf.slice(i + 1);
+        // solo las líneas «FG:nombre» (PowerShell puede colar otras cosas por la salida, como «#< CLIXML»)
+        const m = /FG:([^\r\n<>]*)/.exec(line);
+        if (!m) continue;
+        const name = m[1].trim();
         if (name !== current) { current = name; onChange(); }
       }
     });

@@ -14,7 +14,8 @@ const ZOOM = { s: 0.85, m: 1, l: 1.25 };
 const MARGIN = 20;
 const HOTKEY = 'CommandOrControl+Alt+O';
 
-function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine }) {
+function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine: writeLog }) {
+  const logLine = (m) => { writeLog(m); console.warn(m); }; // también en la consola de PowerShell, donde se mira el registro
   let win = null;
   let size = { w: 0, h: 0 }; // tamaño del contenido en px CSS (lo manda el propio overlay; 0 = nada que enseñar)
   let hiddenByUser = false;

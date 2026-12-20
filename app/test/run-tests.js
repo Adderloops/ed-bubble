@@ -44,11 +44,13 @@ test('overlay: solo encima del juego (ventana en primer plano)', () => {
   const w = createWatcher({ onChange: () => { changes += 1; }, logLine: (l) => logs.push(l), platform: 'win32', spawnFn });
   assert.strictEqual(w.gameInFront(), true, 'sin saberlo todavía, se da por hecho que sí');
   w.start();
-  child.stdout.emit('data', 'EliteDangerous64\r\n');
+  child.stdout.emit('data', '#< CLIXML\r\n<Objs Version="1.1">');
+  assert.strictEqual(w.gameInFront(), true, 'lo que no es FG: no cuenta');
+  child.stdout.emit('data', 'FG:EliteDangerous64\r\n');
   assert.strictEqual(w.gameInFront(), true);
-  child.stdout.emit('data', 'chr'); child.stdout.emit('data', 'ome\r\n');
+  child.stdout.emit('data', 'FG:chr'); child.stdout.emit('data', 'ome\r\n');
   assert.strictEqual(w.gameInFront(), false, 'otra ventana delante');
-  child.stdout.emit('data', '\r\n');
+  child.stdout.emit('data', 'FG:\r\n');
   assert.strictEqual(w.gameInFront(), false, 'escritorio');
   w.stop();
   assert.strictEqual(w.gameInFront(), true, 'parado: no bloquea el overlay');
