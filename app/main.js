@@ -1261,6 +1261,16 @@ app.whenReady().then(() => {
   engine.tailer.on('event', (e) => {
     const v0 = live.version;
     const r = live.journal(e);
+    // «Solicitar atraque» desde ED BUBBLE: al concederte plataforma, un último «volver atrás» cierra el panel de contactos
+    if (e.event === 'DockingDenied' || e.event === 'DockingCancelled' || e.event === 'Docked') ctx.dockAskedAt = 0;
+    if (e.event === 'DockingGranted' && ctx.dockAskedAt && Date.now() - ctx.dockAskedAt < 60000 && !plotting) {
+      ctx.dockAskedAt = 0;
+      setTimeout(() => {
+        const b = actions.build('dock_back', ctx.controls.binds);
+        if (b.error) { logLine(`[teclas] dock_back: ${b.error}`); return; }
+        keys.run(b.ops).then((res) => { if (!res.ok) logLine(`[teclas] dock_back: ${res.error}`); }).catch((er) => logLine(`[teclas] dock_back: ${er.message}`));
+      }, 600);
+    }
     hereFactsChanged();
     // cambios del BGS, o tus propios portanaves, bartenders y señales (sin EDMC)
     if ((r && r.items.length) || (live.version !== v0 && ['Docked', 'Location', 'CarrierJump', 'FCMaterials', 'FSSSignalDiscovered'].includes(e.event))) pushLive();
