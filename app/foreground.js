@@ -44,6 +44,7 @@ function createWatcher({ onChange, logLine, platform = process.platform, spawnFn
       const enc = Buffer.from(SCRIPT, 'utf16le').toString('base64');
       child = spawnFn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-OutputFormat', 'Text', '-EncodedCommand', enc], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
     } catch (e) { logLine(`[overlay] no se puede saber qué ventana está delante: ${e.message}`); child = null; return; }
+    const me = child;
     let buf = '';
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (d) => {
@@ -60,6 +61,7 @@ function createWatcher({ onChange, logLine, platform = process.platform, spawnFn
     });
     child.on('error', (e) => { logLine(`[overlay] no se puede saber qué ventana está delante: ${e.message}`); });
     child.on('exit', () => {
+      if (child !== me) return; // un proceso viejo que sale tarde no debe tocar al nuevo
       child = null; current = null; onChange();
       if (!stopped) logLine('[overlay] se paró la vigilancia de la ventana activa; el overlay ya no mira si el juego está delante');
     });

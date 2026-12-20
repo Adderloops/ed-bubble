@@ -3,6 +3,7 @@
 /* ED BUBBLE · canales IPC: destino en planeta, portapapeles e información. Código movido tal cual desde main.js (C2: trocear main.js); lo compartido llega por ctx. */
 
 const path = require('path');
+const { writeAtomic } = require('../../core/atomic');
 const fs = require('fs');
 const geo = require('../../core/geo');
 const { app, clipboard, shell } = require('electron');
@@ -26,7 +27,7 @@ function register(ctx) {
     const st = (ctx.last || ctx.engine.snapshot()).state;
     const t = { ...c, body: st.status.bodyName || null, at: new Date().toISOString() };
     ctx.engine.setSurfaceTarget(t);
-    try { fs.writeFileSync(TARGET_FILE, JSON.stringify(t)); } catch (e) { ctx.warnSave(TARGET_FILE, e); }
+    try { writeAtomic(TARGET_FILE, JSON.stringify(t)); } catch (e) { ctx.warnSave(TARGET_FILE, e); }
     return { ok: true, target: t };
   });
   handle('ed:target-clear', () => { ctx.engine.setSurfaceTarget(null); try { fs.unlinkSync(TARGET_FILE); } catch (e) { ctx.warnSave(TARGET_FILE, e); } return true; });
