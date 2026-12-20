@@ -87,12 +87,23 @@ function screenAjustes(s, v) {
         <button type="button" class="tab${p.startSection !== 'ultima' ? ' on' : ''}" data-set="startSection" data-val="puente">Puente de mando</button>
         <button type="button" class="tab${p.startSection === 'ultima' ? ' on' : ''}" data-set="startSection" data-val="ultima">Última sección</button>
       </div>
-      <span class="eb" style="margin-top:6px">Avisos en la cabecera</span>
-      ${setRow('alerts.dock', 'Atraque concedido', 'Número de plataforma, desde cualquier sección', p.alerts.dock)}
-      ${setRow('alerts.fuelRoute', 'Combustible en ruta', 'Naves sin recolector: avisa antes de quedarte sin combustible', p.alerts.fuelRoute)}
-      ${setRow('alerts.prohibited', 'Carga prohibida', 'Llevas algo que una estación de este sistema prohíbe', p.alerts.prohibited !== false)}
-
-      <span class="soft" style="font-size:13px">Los avisos de peligro (casco, calor, interdicción, ataque…) siempre se muestran.</span>
+      <span class="eb" style="margin-top:6px">Avisos en la cabecera, por importancia</span>
+      <div class="alert-groups" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span class="alert danger" style="align-self:flex-start">1 · Peligro · siempre activos</span>
+          ${['Bajo ataque', 'Interdicción en curso', 'Sobrecalentamiento', 'Casco bajo', 'Sin combustible para el salto'].map((t) => `<div class="set-row on" style="min-height:40px;height:40px;padding:0 10px;opacity:.75;cursor:default"><span class="va nowrap" style="font-size:14px">${t}</span><span class="soft" style="font-size:12px">🔒</span></div>`).join('')}
+          <span class="soft" style="font-size:13px">Siempre delante de todo y nunca quedan tras el «+N».</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span class="alert warn" style="align-self:flex-start">2 · Riesgo próximo</span>
+          ${[['alerts.mission', 'Misión a punto de caducar', 'Menos de 1 hora', p.alerts.mission !== false], ['alerts.prohibited', 'Carga prohibida aquí', 'Una estación de este sistema la prohíbe', p.alerts.prohibited !== false], ['alerts.fuelRoute', 'Combustible en ruta', 'Naves sin recolector', p.alerts.fuelRoute !== false]].map(([k, t, tip, on]) => `<button type="button" class="set-row${on ? ' on' : ''}" data-set="${k}" title="${tip}" style="min-height:40px;height:40px;padding:0 10px"><span class="va nowrap" style="font-size:14px">${t}</span><span class="sw${on ? ' on' : ''}"></span></button>`).join('')}
+          <span class="soft" style="font-size:13px">Escudos caídos, en peligro, buscado y carga robada se muestran siempre.</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span class="alert info" style="align-self:flex-start">3 · Información</span>
+          ${[['alerts.dock', 'Atraque concedido', 'Plataforma; desaparece al aterrizar', p.alerts.dock !== false], ['alerts.trade', 'Ruta de comercio empeorada', 'Una parada ha cambiado', p.alerts.trade !== false], ['alerts.bgs', 'Cambios en sistemas vigilados', 'Powerplay › Vigilados', p.alerts.bgs !== false]].map(([k, t, tip, on]) => `<button type="button" class="set-row${on ? ' on' : ''}" data-set="${k}" title="${tip}" style="min-height:40px;height:40px;padding:0 10px"><span class="va nowrap" style="font-size:14px">${t}</span><span class="sw${on ? ' on' : ''}"></span></button>`).join('')}
+        </div>
+      </div>
     </section>`;
 
   const i = ui.info || {}; const c = ui.controls || {};
@@ -141,11 +152,6 @@ function screenAjustes(s, v) {
       </div>` : ''}
       <span class="eb">Radio para los materiales de colonización</span>
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${[20, 40, 80, 150].map((r) => `<button type="button" class="tab small${Number(E.radius) === r ? ' on' : ''}" data-set="eddn.radius" data-val="${r}">${r} al</button>`).join('')}</div>
-      <span class="eb">Avisos de EDDN en la cabecera</span>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${[['mission', 'Misiones', 'Una misión caduca en menos de 1 hora'], ['bgs', 'Vigilados', 'Cambios en tus sistemas vigilados (Powerplay › Vigilados)'], ['colLive', 'Colonización', 'Una estación cercana repone lo que le falta a tu construcción'], ['trade', 'Comercio', 'Una parada de tu ruta de comercio ha empeorado'], ['wish', 'Lista de deseos', 'Se acaba de ver un módulo o una nave de tus builds'], ['carrier', 'Portanaves', 'Un portanaves que sigues cambia de sistema'], ['bartender', 'Bartenders', 'Un bartender cercano vende un material que te falta']].map(([k, t, tip]) => {
-        const on = p.alerts[k] !== false;
-        return `<button type="button" class="set-row${on ? ' on' : ''}" data-set="alerts.${k}" title="${tip}" style="min-height:40px;height:40px;padding:0 10px"><span class="va nowrap" style="font-size:14px">${t}</span><span class="sw${on ? ' on' : ''}"></span></button>`;
-      }).join('')}</div>
     </section>`;
   // QR de la tablet, grande y encima de todo; se cierra con un clic (lleva el PIN: no se queda a la vista)
   // tamaño del QR: un número entero de píxeles por módulo (sin escalar a fracciones, que los lectores no aguantan), y que quepa en la ventana

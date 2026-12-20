@@ -124,7 +124,9 @@ function alerts(state) {
   const out = [];
   const fuelCap = state.ship.fuelCapacity;
   const fuel = state.status.fuelMain;
-  if (f.isLowFuel || (fuelCap && fuel !== null && fuel / fuelCap < FUEL_ALERT)) out.push({ level: 'warn', text: 'Combustible bajo' });
+  const fp = require('./fuel').fuelPlan(state);
+  const routeFuel = !!(fp && !fp.ok); // si ya avisamos del combustible en ruta, no se repite «Combustible bajo»
+  if (!routeFuel && (f.isLowFuel || (fuelCap && fuel !== null && fuel / fuelCap < FUEL_ALERT))) out.push({ level: 'warn', text: 'Combustible bajo' });
   if (state.ship.hull !== null && state.ship.hull < HULL_ALERT) out.push({ level: 'danger', text: `Casco al ${Math.round(state.ship.hull * 100)} %` });
   if (f.isOverHeating) out.push({ level: 'danger', text: 'Sobrecalentamiento' });
   if (f.isBeingInterdicted) out.push({ level: 'danger', text: 'Interdicción en curso' });
@@ -136,8 +138,7 @@ function alerts(state) {
   const stolen = (state.cargo.inventory || []).reduce((a, i) => a + (i.stolen || 0), 0);
   if (stolen > 0) out.push({ level: 'warn', text: `Carga robada a bordo · ${stolen} t` });
   // combustible insuficiente para la ruta (sin recolector)
-  const fp = require('./fuel').fuelPlan(state);
-  if (fp && !fp.ok) {
+  if (routeFuel) {
     const left = fp.jumpsOk;
     out.unshift({ kind: 'fuelRoute', level: left <= 1 ? 'danger' : 'warn', text: left <= 0 ? 'Sin combustible para el siguiente salto' : `Combustible: solo ${left} salto${left === 1 ? '' : 's'} · reposta antes` });
   }
@@ -149,7 +150,7 @@ function alerts(state) {
     out.push({ kind: 'mission', level: 'danger', goto: 'misiones', title: 'Abrir Misiones', text: ms.length === 1 ? `Misión: ${nm(ms[0])} caduca en ${min(ms[0])} min` : `${ms.length} misiones caducan en menos de 1 h · la primera en ${min(ms[0])} min` });
   }
   // atraque concedido: visible desde cualquier sección
-  if (state.docking && state.docking.active && state.docking.pad) out.unshift({ kind: 'dock', level: 'info', text: `Atraque · plataforma ${state.docking.pad}` });
+  if (state.docking && state.docking.active && state.docking.pad && !f.isDocked && !f.isLanded) out.unshift({ kind: 'dock', level: 'info', text: `Atraque · plataforma ${state.docking.pad}` });
   return sortAlerts(out);
 }
 

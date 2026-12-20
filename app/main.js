@@ -124,7 +124,7 @@ const DEFAULT_PREFS = {
   autoJump: true,
   jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true, srv: true, apie: true }, // a qué secciones salta solo
   startSection: 'puente', lastSection: 'puente', // al abrir: Puente o la última sección vista
-  alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true }, // avisos opcionales en la cabecera
+  alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, trade: true }, // avisos opcionales en la cabecera
   overlay: { enabled: false, x: 100, y: 0, scale: 100, frame: true, bg: true, opacity: 85, onlyMarket: true }, // overlay de la lista de compra sobre el juego (ventana aparte)
   radarOverlay: { enabled: false, x: 0, y: 100, scale: 100, frame: true, bg: true, opacity: 85 }, // overlay del radar de minería (otra ventana aparte)
   ravenActive: [], ravenHidden: [], // Raven Colonial (solo lectura): proyectos que haces ahora (casilla) y proyectos quitados de la lista (×)
@@ -527,9 +527,6 @@ function liveAlerts(L) {
     const t = `${b.system}: ${b.text}`;
     out.push({ level: 'warn', kind: 'bgs', goto: 'powerplay', tab: 'watch', text: t.length > 70 ? `${t.slice(0, 68)}…` : t, title: b.more ? `Y ${b.more} cambio${b.more === 1 ? '' : 's'} más en tus sistemas vigilados` : t });
   }
-  const { need, cap } = L.alertInfo;
-  const hit = L.offers.find((o) => o.fresh && Date.now() - o.rx < 3600000 && o.stock >= Math.min(need[o.key].remaining, cap || need[o.key].remaining));
-  if (hit) out.push({ level: 'info', kind: 'colLive', goto: 'colonizacion', tab: 'live', text: `${hit.name}: ${Math.round(hit.stock).toLocaleString('es-ES')} t a ${hit.dist.toFixed(0)} al`, title: `${hit.station} · ${hit.system} (EDDN)` });
   const now = Date.now();
   const nf0 = (x) => Math.round(x).toLocaleString('es-ES');
   // ruta de comercio: una parada pendiente que ha empeorado desde que se calculó
@@ -543,18 +540,6 @@ function liveAlerts(L) {
           : `Ruta: ${bad.name} en ${where} a ${nf0(bad.price)} cr (${bad.delta > 0 ? '+' : '−'}${Math.abs(bad.delta * 100).toFixed(0)} %)`;
       out.push({ level: 'warn', kind: 'trade', goto: 'comercio', text, title: `Tramo ${bad.hop + 1} · previsto ${nf0(bad.planned)} cr para ${nf0(bad.amount)} t (EDDN)` });
     }
-  }
-  // lista de deseos: dónde se acaba de ver algo que buscas
-  const w = Object.entries(L.wish).flatMap(([sym, list]) => list.map((x) => ({ ...x, sym }))).filter((x) => x.fresh && now - x.rx < 3600000).sort((a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9))[0];
-  if (w) out.push({ level: 'info', kind: 'wish', goto: 'equipo', tab: 'wish', text: `${L.wishNames[w.sym] || w.sym}: ${w.station}${w.dist != null ? ` (${nf0(w.dist)} al)` : ''}`, title: `${w.kind === 'ship' ? 'Nave' : 'Módulo'} de tu lista de deseos · ${w.system} (EDDN)` });
-  // portanaves que sigues: ha cambiado de sistema
-  const c = L.carriers.followed.filter((x) => x.fresh && now - x.rx < 2 * 3600000).sort((a, b) => b.rx - a.rx)[0];
-  if (c) out.push({ level: 'info', kind: 'carrier', goto: 'carrier', tab: 'others', text: `${c.name || c.cs} → ${c.system}${c.dist != null ? ` (${nf0(c.dist)} al)` : ''}`, title: `${c.cs}${c.prev ? ` · antes en ${c.prev}` : ''} (EDDN)` });
-  // bartender cerca con un material que te falta
-  const b2 = L.bars.find((x) => x.fresh && x.match.length && now - x.rx < 3600000);
-  if (b2) {
-    const MAT = odymods.MAT_NAMES;
-    out.push({ level: 'info', kind: 'bartender', goto: 'carrier', tab: 'others', text: `Bartender: ${MAT[b2.match[0].key] || b2.match[0].key}${b2.match.length > 1 ? ` y ${b2.match.length - 1} más` : ''} (${nf0(b2.dist)} al)`, title: `${b2.name || b2.cs} · ${b2.system} (EDDN)` });
   }
   return out;
 }
