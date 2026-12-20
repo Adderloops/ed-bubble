@@ -4,7 +4,7 @@ Nueva beta del compañero de Elite Dangerous para Windows y tablet Android. Si y
 
 **✨ Novedades**
 • **Colonización con Raven Colonial** (solo lectura): tus proyectos activos, con pausar/ocultar, y **Materiales Colonización** con lo que falta mezclando Raven y el juego.
-• **Overlay de colonización**: lista Mercancía · Faltan · A bordo sobre el juego con el mercado abierto o al atracar en una obra. Resalta lo que vende la estación.
+• **Overlay de colonización**: lista Mercancía · Faltan · A bordo sobre el juego con el mercado abierto o al atracar en una obra. Resalta lo que vende la estación y ordena los materiales como el mercado del juego.
 • **Minería**: radar de exploración con el Rhino (terreno recorrido, centro y borde del sitio) con su overlay, guía de taladros con mapa y análisis de la sesión.
 • **Overlays** con marco y fondo por separado, posición y tamaño libres.
 • **Exploración**: importar rutas de Spansh, SrvSurvey y OD Explorer, y exobiología del sistema.

@@ -2,7 +2,7 @@
 
 ## Nuevo
 - **Colonización con Raven Colonial** (solo lectura): pestaña Raven con tus proyectos activos (casilla para pausar, × para ocultar; los completados se pliegan solos). Los datos del juego se mezclan con los de Raven, así las entregas se ven al momento. «Lista de compra» pasa a llamarse **Materiales Colonización**.
-- **Overlay de Materiales Colonización**: ventana aparte, transparente y siempre encima, solo con el juego en primer plano. Sale con el mercado abierto (y al atracar en una obra), con la lista Mercancía · Faltan · A bordo; resalta lo que vende la estación y, si ya llevas lo necesario, colorea las cifras. En una obra enseña lo que pide esa obra según el juego, esté o no en Raven. Atajo Ctrl+Alt+O y botón «Probar overlay».
+- **Overlay de Materiales Colonización**: ventana aparte, transparente y siempre encima, solo con el juego en primer plano. Sale con el mercado abierto (y al atracar en una obra), con la lista Mercancía · Faltan · A bordo; resalta lo que vende la estación y, si ya llevas lo necesario, colorea las cifras. En una obra enseña lo que pide esa obra según el juego, esté o no en Raven. Ordena los materiales como el mercado del juego (por categoría y nombre). Atajo Ctrl+Alt+O y botón «Probar overlay».
 - **Radar de exploración de Minería con el Rhino**: terreno recorrido, centro y borde del sitio. Con **overlay del radar**.
 - **Overlays con Marco y Fondo por separado**, posición y tamaño libres, y botón del overlay en todas las pestañas de Colonización.
 - **Minería**: guía de taladros con mapa (colocar/quitar/borrar, sitios guardados que vuelven solos al regresar al cuerpo), radar de sitios, modos Rhino/nave, flota configurable en Ajustes, análisis de la sesión con consejos.
