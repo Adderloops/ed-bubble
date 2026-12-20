@@ -61,7 +61,7 @@ function screenColObras(s, v) {
   if (c.depots.length && (!ui.colDepot || !c.depots.find((d) => d.marketId === ui.colDepot))) ui.colDepot = c.current && c.depots.find((d) => d.marketId === c.current) ? c.current : c.depots[0].marketId;
   const d = shop ? ravenShop(act, c) : c.depots.find((x) => x.marketId === ui.colDepot);
   const typeLabel = STATION_TYPES[d.type] || (d.type ? d.type : 'Construcción');
-  const shopTab = act.length ? `<button type="button" class="tab small ${shop ? 'on' : ''}" data-colview="shop" style="color:${RAVEN_C};white-space:nowrap">◆ Lista de compra · ${act.length} ${act.length === 1 ? 'activo' : 'activos'}</button>` : '';
+  const shopTab = act.length ? `<button type="button" class="tab small ${shop ? 'on' : ''}" data-colview="shop" style="color:${RAVEN_C};white-space:nowrap">◆ Materiales Colonización · ${act.length} ${act.length === 1 ? 'activo' : 'activos'}</button>` : '';
   const tabs = `<div style="display:flex;gap:8px;flex-wrap:nowrap;overflow:hidden;align-items:center">${shopTab}${c.depots.length && (c.depots.length > 1 || shopTab) ? depotTabs(c.depots, shop ? null : d).map((x) => `<button type="button" class="tab small ${!shop && x.marketId === d.marketId ? 'on' : ''}" data-depot="${esc(x.marketId)}" data-colview="depot"><span class="nowrap" style="max-width:260px;display:inline-block;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom">${esc(siteName(x.name) || x.marketId)}</span> · ${pct(x.progress, 0)}</button>`).join('') : ''}</div>`;
   const shipCap = c.capacity;
   const depotHere = !!(d.system && s.location.system && clean(d.system).toLowerCase() === clean(s.location.system).toLowerCase());

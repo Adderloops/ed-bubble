@@ -36,6 +36,67 @@ function readMainAll() {
 }
 function decoded(raw) { return require('../../core/services/status-reader').decode(raw); }
 
+test('mercado abierto como SrvSurvey: evento Market lo abre; cualquier otro foco de Status.json, aunque sea un instante, lo cierra', () => {
+  const s = model.createState();
+  const now = new Date().toISOString();
+  const st = (focus) => model.applyStatus(s, { Flags: 1 }, { guiFocus: focus });
+  st('StationServices');
+  assert.strictEqual(s.marketOpen, false, 'menú de la estación sin abrir el mercado');
+  model.applyEvent(s, { event: 'Market', timestamp: now, MarketID: 5, StationName: 'X' });
+  assert.strictEqual(s.marketOpen, true, 'mercado abierto');
+  st('StationServices');
+  assert.strictEqual(s.marketOpen, true, 'sigue en el mercado');
+  st('NoFocus'); st('StationServices'); // salir del mercado al menú: el foco cambia un instante y vuelve
+  assert.strictEqual(s.marketOpen, false, 'de vuelta en el menú de la estación: cerrado');
+  model.applyEvent(s, { event: 'Market', timestamp: '2020-01-01T00:00:00Z', MarketID: 5, StationName: 'X' });
+  assert.strictEqual(s.marketOpen, false, 'un Market de hace horas (relectura al arrancar) no cuenta');
+  model.applyEvent(s, { event: 'Market', timestamp: now, MarketID: 5, StationName: 'X' });
+  model.applyEvent(s, { event: 'Undocked', timestamp: now, StationName: 'X' });
+  assert.strictEqual(s.marketOpen, false, 'al despegar');
+});
+
+testAsync('Status.json: los cambios que duran un instante se ven (aviso del sistema además del sondeo)', async () => {
+  const fs = require('fs'); const os = require('os'); const path = require('path');
+  const StatusReader = require('../../core/services/status-reader');
+  const SR = StatusReader.StatusReader || StatusReader;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ebst-'));
+  const f = path.join(dir, 'Status.json');
+  const w = (g) => fs.writeFileSync(f, JSON.stringify({ timestamp: new Date().toISOString(), event: 'Status', Flags: 1, GuiFocus: g }));
+  w(5);
+  const seen = [];
+  const r = new SR(dir, 5000); // sondeo muy lento: solo el aviso del sistema puede ver el cambio intermedio
+  r.start((d) => seen.push(d.guiFocus));
+  await new Promise((ok) => setTimeout(ok, 100));
+  w(0); await new Promise((ok) => setTimeout(ok, 120)); w(5);
+  await new Promise((ok) => setTimeout(ok, 300));
+  r.stop(); fs.rmSync(dir, { recursive: true, force: true });
+  assert.ok(seen.includes('NoFocus'), `vio: ${seen.join(',')}`);
+  assert.strictEqual(seen[seen.length - 1], 'StationServices');
+});
+
+test('overlay: solo encima del juego (ventana en primer plano)', () => {
+  const { EventEmitter } = require('events');
+  const { createWatcher } = require('../foreground');
+  let child; const logs = []; let changes = 0;
+  const spawnFn = () => { child = new EventEmitter(); child.stdout = new EventEmitter(); child.stdout.setEncoding = () => {}; child.kill = () => child.emit('exit'); return child; };
+  const w = createWatcher({ onChange: () => { changes += 1; }, logLine: (l) => logs.push(l), platform: 'win32', spawnFn });
+  assert.strictEqual(w.gameInFront(), true, 'sin saberlo todavía, se da por hecho que sí');
+  w.start();
+  child.stdout.emit('data', '#< CLIXML\r\n<Objs Version="1.1">');
+  assert.strictEqual(w.gameInFront(), true, 'lo que no es FG: no cuenta');
+  child.stdout.emit('data', 'FG:EliteDangerous64\r\n');
+  assert.strictEqual(w.gameInFront(), true);
+  child.stdout.emit('data', 'FG:chr'); child.stdout.emit('data', 'ome\r\n');
+  assert.strictEqual(w.gameInFront(), false, 'otra ventana delante');
+  child.stdout.emit('data', 'FG:\r\n');
+  assert.strictEqual(w.gameInFront(), false, 'escritorio');
+  w.stop();
+  assert.strictEqual(w.gameInFront(), true, 'parado: no bloquea el overlay');
+  const off = createWatcher({ onChange: () => {}, logLine: () => {}, platform: 'linux', spawnFn: () => { throw new Error('no debe arrancar'); } });
+  off.start(); assert.strictEqual(off.gameInFront(), true);
+  assert.ok(changes >= 3);
+});
+
 test('marcar sitio de la flota: registro como el del plugin; sin superficie, sin mineral o con valores raros se rechaza', () => {
   const mining = require('../../core/mining');
   const pos = { lat: 1.5, lon: -2.5, body: 'X 1', radius: 1737000 };
@@ -2807,7 +2868,7 @@ test('#121 instalador: todo lo que core/ y app/ cargan de src/ y definitions/ es
       const t = resolveReq(f, m[1]); if (!t) continue;
       const rel = path.relative(repo, t).split(path.sep).join('/');
       if (!/^(src|definitions)\//.test(rel) && !/^app\/(?!node_modules)/.test(rel) && !rel.startsWith('core/')) continue;
-      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver|updater)\.js$|^app\/ipc\/[a-z]+\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
+      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver|updater|overlay|foreground)\.js$|^app\/ipc\/[a-z]+\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
       if (!inStage(rel)) missing.push(`${path.relative(repo, f).split(path.sep).join('/')} -> ${rel}`);
       queue.push(t);
     }

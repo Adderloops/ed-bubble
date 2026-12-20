@@ -146,6 +146,7 @@ class Engine extends EventEmitter {
     this.state.session.bounties = 0;
     require('./combat').afterHistory(this.state);
     require('./crime').afterHistory(this.state);
+    this.state.marketOpen = false; // el mercado abierto solo cuenta si lo abres con la app en marcha (evento Market en directo)
     return n;
   }
 

@@ -7,7 +7,7 @@
  * para la segunda pantalla; recuerda su posición y tamaño.
  */
 
-const { app, BrowserWindow, ipcMain, screen, clipboard, shell, net, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, clipboard, shell, net, dialog, globalShortcut } = require('electron');
 if (process.platform === 'win32') app.setAppUserModelId('com.adder.edbubble'); // la barra de tareas agrupa y muestra el icono propio, también en desarrollo
 const path = require('path');
 const fs = require('fs');
@@ -46,8 +46,10 @@ let persistSettings = () => {}; // guarda settings.json (se asigna al arrancar)
 let bgsStatus = () => null; // BGS: estado del tick de Zoy y del webhook (se asigna al arrancar)
 let bgsAutoPost = async () => {}; // BGS: envío automático a Discord al cambiar de tick (se asigna al arrancar)
 let web = null; // servidor del cliente web (solo si está activado en Ajustes)
+let overlayWin = null; // overlay de Materiales Colonización (app/overlay.js): recibe también el estado del juego al momento
 function broadcast(ch, data) {
   if (win && !win.isDestroyed()) win.webContents.send(ch, data);
+  if (overlayWin && ch === 'ed:update') overlayWin.send(ch, data);
   if (web) web.send(ch, data);
 }
 
@@ -122,6 +124,7 @@ const DEFAULT_PREFS = {
   jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true, srv: true, apie: true }, // a qué secciones salta solo
   startSection: 'puente', lastSection: 'puente', // al abrir: Puente o la última sección vista
   alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true }, // avisos opcionales en la cabecera
+  overlay: { enabled: false, pos: 'tr', size: 'm', opacity: 85, onlyMarket: true }, // overlay de la lista de compra sobre el juego (ventana aparte)
   ravenActive: [], ravenHidden: [], // Raven Colonial (solo lectura): proyectos que haces ahora (casilla) y proyectos quitados de la lista (×)
   eddn: { enabled: true, radius: 40 }, // datos en vivo de EDDN: activado y radio (al) de las ofertas de colonización
   fullscreen: false,
@@ -145,6 +148,7 @@ function prefs() {
   p.alerts = { ...DEFAULT_PREFS.alerts, ...(settings.alerts || {}) };
   p.eddn = { ...DEFAULT_PREFS.eddn, ...(settings.eddn || {}) };
   p.web = { ...DEFAULT_PREFS.web, ...(settings.web || {}) };
+  p.overlay = { ...DEFAULT_PREFS.overlay, ...(settings.overlay || {}) };
   if (!settings.jump || settings.jump.apie === undefined) p.jump.apie = p.jump.vuelo; // A pie salía antes con el ajuste de Vuelo: se conserva hasta que se toque
   if (p.skin === 'graphite') p.skin = 'neon'; // Grafito se sustituyó por Neón (2026-11-30)
   delete p.ppTracked; delete p.skull; delete p.bindsFile; delete p.eddnWatch; delete p.eddnCarriers; delete p.webPin; delete p.webPort; // datos internos, no son ajustes de la ventana
@@ -173,6 +177,10 @@ function cleanPref(key, value) {
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // 'in' aceptaba claves heredadas como 'toString'
   if (group === 'jump' && own(DEFAULT_PREFS.jump, sub)) return bool(value);
   if (group === 'alerts' && own(DEFAULT_PREFS.alerts, sub)) return bool(value);
+  if (key === 'overlay.enabled' || key === 'overlay.onlyMarket') return bool(value);
+  if (key === 'overlay.pos') return ['tl', 'tr', 'bl', 'br'].includes(value) ? value : undefined;
+  if (key === 'overlay.size') return ['s', 'm', 'l'].includes(value) ? value : undefined;
+  if (key === 'overlay.opacity') { const n = Number(value); return Number.isFinite(n) && n >= 30 && n <= 100 ? Math.round(n) : undefined; }
   if (key === 'eddn.enabled') return bool(value);
   if (key === 'web.enabled') return bool(value);
   if (key === 'eddn.radius') { const n = Number(value); return Number.isFinite(n) && n >= 10 && n <= 500 ? Math.round(n) : undefined; }
@@ -1269,6 +1277,12 @@ app.whenReady().then(() => {
   logLine(`[inicio] ED BUBBLE ${pkg.version} · Journal: ${engine.folder}`);
   webApply();
   createWindow();
+  // Overlay de la lista de compra (ventana aparte, desactivada por defecto; ver app/overlay.js)
+  ctx.overlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine });
+  overlayWin = ctx.overlay;
+  ctx.overlay.registerHotkey();
+  ctx.overlay.apply();
+  win.on('closed', () => ctx.overlay.dispose());
   // Actualizador: avisa en la ventana si hay una release más nueva en GitHub (ver updater.js)
   {
     const { Updater } = require('./updater');

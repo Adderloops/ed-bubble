@@ -34,9 +34,17 @@ class StatusReader {
       this._tick(onUpdate);
     }, this.pollIntervalMs);
     this._tick(onUpdate);
+    // además del sondeo, aviso inmediato de Windows al reescribir Status.json: así no se pierden estados que duran un instante
+    // (al salir del mercado el foco cambia un momento y vuelve), igual que hace SrvSurvey con su FileSystemWatcher
+    try {
+      const name = path.basename(this.statusPath).toLowerCase();
+      this._watcher = fs.watch(path.dirname(this.statusPath), (_ev, f) => { if (!f || String(f).toLowerCase() === name) this._tick(onUpdate); });
+      this._watcher.on('error', () => { /* queda el sondeo */ });
+    } catch (err) { this._watcher = null; }
   }
 
   stop() {
+    if (this._watcher) { try { this._watcher.close(); } catch (e) { /* ya cerrado */ } this._watcher = null; }
     if (this._timer) {
       clearInterval(this._timer);
       this._timer = null;
