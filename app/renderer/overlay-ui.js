@@ -51,6 +51,8 @@ function drawOverlay() {
   const st = ui.snap && ui.snap.state;
   const mk = st && st.market; const here = st && st.station;
   const sold = inMarket && mk && here && mk.marketId && String(mk.marketId) === String(here.marketId) ? new Set((mk.items || []).filter((i) => i.stock > 0 && i.buy > 0).map((i) => i.key)) : null;
+  // en el orden en que salen en el mercado del juego (categoría y nombre), para ir comprando de arriba abajo
+  shop = { ...shop, resources: ravenMarketOrder(shop.resources, mk) };
   // Material · Faltan (suma de los proyectos marcados) · A bordo; si llevas lo que falta (o más), las dos cifras van del mismo color
   const rows = shop.resources.map((r) => {
     const ok = r.aboard > 0 && r.aboard >= r.remaining;
