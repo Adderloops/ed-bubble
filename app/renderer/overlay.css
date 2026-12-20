@@ -24,6 +24,8 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl.rd svg { display: block; width: 100%; height: auto; }
 #ovl.rd .o-f { margin-top: 2px; font-size: 15px; gap: 12px; }
 #ovl.rd .o-f span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* sin marco: sin fondo, borde ni sombra; el texto lleva un contorno oscuro para leerse sobre el juego */
-#ovl.nofr.pn { background: none; border: none; box-shadow: none; padding: 0; text-shadow: 0 0 3px #000, 0 0 6px #000, 0 0 10px #000; }
-#ovl.nofr .o-r { border-bottom-color: transparent; }
+/* sin marco: sin borde ni brillo; sin fondo: sin el panel oscuro (el texto lleva un contorno oscuro para leerse sobre el juego); sin los dos, también sin relleno */
+#ovl.nofr.pn { border: none; box-shadow: none; }
+#ovl.nobg.pn { background: none; text-shadow: 0 0 3px #000, 0 0 6px #000, 0 0 10px #000; }
+#ovl.nofr.nobg.pn { padding: 0; }
+#ovl.nobg .o-r { border-bottom-color: transparent; }

@@ -2,7 +2,7 @@
 
 /**
  * ED BUBBLE · ajustes y colocación de los overlays (ventanas sobre el juego).
- * x / y = posición en la pantalla (0-100 %, 0 = izquierda / arriba), scale = tamaño (50-200 %), frame = con marco y fondo.
+ * x / y = posición en la pantalla (0-100 %, 0 = izquierda / arriba), scale = tamaño (50-200 %), frame = con marco (borde y brillo), bg = con fondo (panel oscuro).
  * Sin dependencias de Electron para poder probarlo en app/test/run-tests.js.
  */
 
@@ -20,7 +20,7 @@ function clean(key, value) {
   const m = /^(overlay|radarOverlay)\.(\w+)$/.exec(key);
   if (!m) return undefined;
   const sub = m[2];
-  if (sub === 'enabled' || sub === 'frame' || (sub === 'onlyMarket' && m[1] === 'overlay')) return typeof value === 'boolean' ? value : undefined;
+  if (sub === 'enabled' || sub === 'frame' || sub === 'bg' || (sub === 'onlyMarket' && m[1] === 'overlay')) return typeof value === 'boolean' ? value : undefined;
   const n = Number(value);
   if (!Number.isFinite(n)) return undefined;
   if (sub === 'x' || sub === 'y') return n >= 0 && n <= 100 ? Math.round(n) : undefined;

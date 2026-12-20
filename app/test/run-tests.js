@@ -149,7 +149,7 @@ test('overlays: ajustes antiguos (esquina, S/M/L) se convierten; valores raros s
   assert.deepStrictEqual(op.normalize(def, undefined), def);
   assert.strictEqual(op.clean('overlay.x', 55.4), 55); assert.strictEqual(op.clean('radarOverlay.y', '100'), 100); assert.strictEqual(op.clean('overlay.x', 101), undefined);
   assert.strictEqual(op.clean('radarOverlay.scale', 49), undefined); assert.strictEqual(op.clean('radarOverlay.scale', 200), 200);
-  assert.strictEqual(op.clean('overlay.frame', false), false); assert.strictEqual(op.clean('overlay.frame', 'no'), undefined);
+  assert.strictEqual(op.clean('overlay.frame', false), false); assert.strictEqual(op.clean('overlay.frame', 'no'), undefined); assert.strictEqual(op.clean('radarOverlay.bg', false), false); assert.strictEqual(op.clean('overlay.bg', 1), undefined);
   assert.strictEqual(op.clean('radarOverlay.onlyMarket', true), undefined, 'solo la lista de compra tiene «solo en el mercado»');
   assert.strictEqual(op.clean('overlay.opacity', 20), undefined); assert.strictEqual(op.clean('overlay.pos', 'tl'), undefined);
   const wa = { x: 0, y: 0, width: 1920, height: 1040 };

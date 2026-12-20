@@ -194,7 +194,8 @@ function screenAjustes(s, v) {
       ${isWeb ? '<span class="soft" style="font-size:14px">Se configura desde el PC.</span>' : `
       ${setRow(`${group}.enabled`, 'Mostrar el overlay sobre el juego', O.enabled ? `Activado · atajo ${hotkey} para mostrarlo u ocultarlo` : 'Desactivado', !!O.enabled)}
       <span class="soft" style="font-size:13px;line-height:1.35">${about} Solo se ve con Elite en ventana sin bordes o en ventana; en pantalla completa exclusiva el juego lo tapa. No captura el ratón.</span>
-      ${setRow(`${group}.frame`, 'Marco y fondo', O.frame === false ? 'Sin marco: solo el contenido flotando sobre el juego' : 'Con marco y fondo', O.frame !== false)}
+      ${setRow(`${group}.frame`, 'Marco', O.frame === false ? 'Sin marco: sin borde ni brillo' : 'Con borde y brillo', O.frame !== false)}
+      ${setRow(`${group}.bg`, 'Fondo', O.bg === false ? 'Sin fondo: el contenido flota sobre el juego' : 'Con el panel oscuro detrás', O.bg !== false)}
       <span class="eb">Posición en pantalla</span>
       <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">${mini}<div style="display:flex;flex-direction:column;gap:8px;flex:1 1 320px;min-width:0">
         <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${corner(0, 0, 'Arriba izq.')}${corner(100, 0, 'Arriba der.')}${corner(0, 100, 'Abajo izq.')}${corner(100, 100, 'Abajo der.')}</div>

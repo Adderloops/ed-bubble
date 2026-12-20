@@ -125,8 +125,8 @@ const DEFAULT_PREFS = {
   jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true, srv: true, apie: true }, // a qué secciones salta solo
   startSection: 'puente', lastSection: 'puente', // al abrir: Puente o la última sección vista
   alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true }, // avisos opcionales en la cabecera
-  overlay: { enabled: false, x: 100, y: 0, scale: 100, frame: true, opacity: 85, onlyMarket: true }, // overlay de la lista de compra sobre el juego (ventana aparte)
-  radarOverlay: { enabled: false, x: 0, y: 100, scale: 100, frame: true, opacity: 85 }, // overlay del radar de minería (otra ventana aparte)
+  overlay: { enabled: false, x: 100, y: 0, scale: 100, frame: true, bg: true, opacity: 85, onlyMarket: true }, // overlay de la lista de compra sobre el juego (ventana aparte)
+  radarOverlay: { enabled: false, x: 0, y: 100, scale: 100, frame: true, bg: true, opacity: 85 }, // overlay del radar de minería (otra ventana aparte)
   ravenActive: [], ravenHidden: [], // Raven Colonial (solo lectura): proyectos que haces ahora (casilla) y proyectos quitados de la lista (×)
   eddn: { enabled: true, radius: 40 }, // datos en vivo de EDDN: activado y radio (al) de las ofertas de colonización
   fullscreen: false,

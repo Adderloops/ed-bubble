@@ -10,7 +10,8 @@ function drawOverlay() {
   const el = document.getElementById('ovl');
   const o = (ui.prefs && ui.prefs.overlay) || {};
   applySkin();
-  el.classList.toggle('nofr', o.frame === false); // «Marco y fondo» desactivado: solo el contenido
+  el.classList.toggle('nofr', o.frame === false); // «Marco» desactivado: sin borde ni brillo
+  el.classList.toggle('nobg', o.bg === false); // «Fondo» desactivado: sin el panel oscuro
   document.body.style.opacity = String(Math.min(100, Math.max(30, Number(o.opacity) || 85)) / 100);
   const c = ui.snap && ui.snap.view && ui.snap.view.col;
   // Solo con el mercado abierto: atracado, mercado abierto desde que atracaste (el mismo criterio con que la app salta a Comercio)

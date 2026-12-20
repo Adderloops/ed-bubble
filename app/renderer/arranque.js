@@ -482,7 +482,7 @@ document.addEventListener('pointerdown', (ev) => {
     const key = sw.dataset.set;
     if (sw.dataset.val !== undefined) setPref(key, /^(overlay|radarOverlay)\.(scale|opacity)$/.test(key) ? Number(sw.dataset.val) : sw.dataset.val);
     else { const [g, k] = key.split('.'); setPref(key, key === 'onlyActive' ? ui.prefs.onlyActive === false : !(k ? ui.prefs[g][k] : ui.prefs[key])); }
-    if (/^(overlay|radarOverlay)\.(frame|scale|opacity)$/.test(key)) ovlPreview(key.split('.')[0]);
+    if (/^(overlay|radarOverlay)\.(frame|bg|scale|opacity)$/.test(key)) ovlPreview(key.split('.')[0]);
     return;
   }
   const dm = ev.target.closest('button[data-display]');
