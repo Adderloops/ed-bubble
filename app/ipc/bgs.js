@@ -4,6 +4,7 @@
 
 const path = require('path');
 const fs = require('fs');
+const { writeAtomic } = require('../../core/atomic');
 const { app, clipboard, net } = require('electron');
 const { createBackoff } = require('../../core/backoff');
 const bgsLib = require('../../core/bgs');
@@ -33,7 +34,7 @@ function register(ctx) {
       bgsBackoff.ok('bgs-tick');
       bgsNet.fetchedAt = new Date().toISOString(); bgsNet.error = null;
       if (ctx.engine.addBgsTick(t)) {
-        try { fs.writeFileSync(BGS_TICKS_FILE, JSON.stringify(ctx.engine.state.bgs.ticks)); } catch (e) { ctx.warnSave(BGS_TICKS_FILE, e); }
+        try { writeAtomic(BGS_TICKS_FILE, JSON.stringify(ctx.engine.state.bgs.ticks)); } catch (e) { ctx.warnSave(BGS_TICKS_FILE, e); }
         logLine(`[bgs] tick nuevo: ${t}`);
         if (ctx.settings.bgsAuto) bgsNet.autoPending = t; // informe del tick que acaba de terminar
       } else ctx.engine.changed();
@@ -71,7 +72,7 @@ function register(ctx) {
     const T = ctx.engine.state.bgs.ticks; const from = T.length ? Date.parse(T[T.length - 1]) : Date.now() - 86400000;
     if (d < 0 && bgsManual.filter((a) => a.addr === addr && a.f === f && Date.parse(a.at) >= from).reduce((s, a) => s + a.v, 0) <= 0) return false;
     bgsManual.push({ at: new Date().toISOString(), addr, name: q.name ? String(q.name).slice(0, 120) : null, f, k: 'scenario', v: d });
-    try { fs.writeFileSync(BGS_MANUAL_FILE, JSON.stringify(bgsManual)); } catch (e) { logLine(`[bgs] no se guardó lo anotado: ${e.message}`); }
+    try { writeAtomic(BGS_MANUAL_FILE, JSON.stringify(bgsManual)); } catch (e) { logLine(`[bgs] no se guardó lo anotado: ${e.message}`); }
     ctx.engine.setBgsManual(bgsManual);
     return true;
   });

@@ -4,6 +4,7 @@
 
 const path = require('path');
 const fs = require('fs');
+const { writeAtomic } = require('../../core/atomic');
 const { app, dialog, shell, nativeImage } = require('electron');
 const linkLib = require('../../core/links');
 
@@ -12,7 +13,7 @@ function register(ctx) {
   const LINKS_FILE = path.join(app.getPath('userData'), 'links.json');
   const ICON_DIR = path.join(app.getPath('userData'), 'linkicons');
   const readLinks = () => { try { const l = JSON.parse(fs.readFileSync(LINKS_FILE, 'utf8')); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
-  const writeLinks = (l) => { try { fs.writeFileSync(LINKS_FILE, JSON.stringify(l, null, 1)); } catch (e) { logLine(`[accesos] no se guardan: ${e.message}`); } };
+  const writeLinks = (l) => { try { writeAtomic(LINKS_FILE, JSON.stringify(l, null, 1)); } catch (e) { logLine(`[accesos] no se guardan: ${e.message}`); } };
   const iconData = (f) => { try { return f ? `data:image/png;base64,${fs.readFileSync(path.join(ICON_DIR, path.basename(f))).toString('base64')}` : null; } catch (e) { return null; } };
   const saveIcon = (id, img) => {
     if (!img || img.isEmpty()) return null;
