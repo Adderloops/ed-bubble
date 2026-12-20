@@ -70,6 +70,35 @@ function ravenStrip(d) {
 }
 
 /** Suma de lo que falta en los proyectos activos, con la misma forma que una construcción del juego (para Comprar / En vivo). */
+// Categoría de cada mercancía de colonización, como en el mercado del juego (la misma tabla que SrvSurvey, ColonyData.mapCargoType)
+const RAVEN_CAT = (() => {
+  const m = {
+    Chemicals: 'liquidoxygen pesticides surfacestabilisers water',
+    'Consumer Items': 'evacuationshelter survivalequipment',
+    Foods: 'animalmeat coffee fish foodcartridges fruitandvegetables grain tea',
+    'Industrial Materials': 'ceramiccomposites cmmcomposite insulatingmembrane polymers semiconductors superconductors',
+    'Legal Drugs': 'beer liquor wine',
+    Machinery: 'buildingfabricators cropharvesters emergencypowercells geologicalequipment microbialfurnaces heliostaticfurnaces mineralextractors powergenerators thermalcoolingunits waterpurifiers',
+    Medicines: 'agriculturalmedicines basicmedicines combatstabilisers combatstabilizers',
+    Metals: 'aluminium copper steel titanium',
+    Technology: 'advancedcatalysers autofabricators bioreducinglichen computercomponents hazardousenvironmentsuits landenrichmentsystems terrainenrichmentsystems medicaldiagnosticequipment microcontrollers muonimager mutomimager resonatingseparators robotics structuralregulators',
+    Textiles: 'militarygradefabrics',
+    Waste: 'biowaste',
+    Weapons: 'battleweapons nonlethalweapons reactivearmour',
+  };
+  const out = {}; for (const [cat, keys] of Object.entries(m)) for (const k of keys.split(' ')) out[k] = cat;
+  return out;
+})();
+
+/** Ordena como el mercado del juego (y SrvSurvey): por categoría y, dentro, por nombre; con el nombre de categoría del juego
+ *  (Market.json, en el idioma del juego) cuando lo tenemos, y si no el de la tabla. Lo que no tiene categoría va al final. */
+function ravenMarketOrder(resources, market) {
+  const loc = {}; for (const i of (market && market.items) || []) if (i.category) loc[i.key] = i.category;
+  const cat = (k) => loc[k] || RAVEN_CAT[k] || '\uffff';
+  const cmp = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' });
+  return [...resources].sort((a, b) => cmp(cat(a.key), cat(b.key)) || cmp(String(a.name || a.key), String(b.name || b.key)));
+}
+
 function ravenShop(act, c) {
   const aboard = {}; for (const i of c.cargo || []) aboard[i.key] = (aboard[i.key] || 0) + i.count;
   const cap = c.capacity || 0;
