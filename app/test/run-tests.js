@@ -140,6 +140,26 @@ test('exploración del Rhino: pinta discos de 2 km, no repite, mide km² y % del
   assert.ok(!ex.apply(ex.live(ex.newMap(0, 0, R)), 'border', pos, {}), 'sin centro no hay borde');
   assert.ok(ex.apply(L, 'clear', pos, {}) && ex.stats(L).km2 === 0 && !m.center);
 });
+test('overlays: ajustes antiguos (esquina, S/M/L) se convierten; valores raros se rechazan; la posición libre y la escala caben en pantalla', () => {
+  const op = require('../../core/overlayprefs');
+  const def = { enabled: false, x: 100, y: 0, scale: 100, frame: true, opacity: 85 };
+  assert.deepStrictEqual(op.normalize(def, { enabled: true, pos: 'bl', size: 'l', opacity: 70 }), { enabled: true, x: 0, y: 100, scale: 125, frame: true, opacity: 70 });
+  assert.deepStrictEqual(op.normalize(def, { pos: 'tr', size: 's' }), { enabled: false, x: 100, y: 0, scale: 85, frame: true, opacity: 85 });
+  assert.strictEqual(op.normalize(def, { pos: 'bl', x: 40 }).x, 40, 'lo nuevo manda sobre lo antiguo');
+  assert.deepStrictEqual(op.normalize(def, undefined), def);
+  assert.strictEqual(op.clean('overlay.x', 55.4), 55); assert.strictEqual(op.clean('radarOverlay.y', '100'), 100); assert.strictEqual(op.clean('overlay.x', 101), undefined);
+  assert.strictEqual(op.clean('radarOverlay.scale', 49), undefined); assert.strictEqual(op.clean('radarOverlay.scale', 200), 200);
+  assert.strictEqual(op.clean('overlay.frame', false), false); assert.strictEqual(op.clean('overlay.frame', 'no'), undefined);
+  assert.strictEqual(op.clean('radarOverlay.onlyMarket', true), undefined, 'solo la lista de compra tiene «solo en el mercado»');
+  assert.strictEqual(op.clean('overlay.opacity', 20), undefined); assert.strictEqual(op.clean('overlay.pos', 'tl'), undefined);
+  const wa = { x: 0, y: 0, width: 1920, height: 1040 };
+  const tl = op.place({ x: 0, y: 0, scale: 100 }, { w: 400, h: 300 }, wa, 20); assert.deepStrictEqual([tl.x, tl.y, tl.w, tl.h], [20, 20, 400, 300]);
+  const br = op.place({ x: 100, y: 100, scale: 100 }, { w: 400, h: 300 }, wa, 20); assert.deepStrictEqual([br.x, br.y], [1500, 720]);
+  const mid = op.place({ x: 50, y: 50, scale: 100 }, { w: 400, h: 300 }, wa, 20); assert.deepStrictEqual([mid.x, mid.y], [760, 370]);
+  const big = op.place({ x: 100, y: 0, scale: 200 }, { w: 400, h: 300 }, wa, 20); assert.deepStrictEqual([big.w, big.h, big.x], [800, 600, 1100]);
+  const huge = op.place({ x: 0, y: 0, scale: 200 }, { w: 1200, h: 2000 }, wa, 20); assert.ok(huge.h <= 1000 && huge.w <= 1880 && huge.zoom < 2, 'si no cabe, se reduce');
+  assert.ok(op.place({}, { w: 10, h: 10 }, wa, 20).x > 1800, 'sin x/y: arriba a la derecha');
+});
 test('combustible recogible: KGB FOAM y gigantes sí; enanas blancas, neutrones y T Tauri no', () => {
   for (const c of ['K', 'G', 'B', 'F', 'O', 'A', 'M', 'M_RedGiant', 'K_OrangeGiant']) assert.strictEqual(derive.isScoopable(c), true, c);
   for (const c of ['DA', 'DB', 'N', 'H', 'TTS', 'AeBe', 'L', 'T', 'Y', 'W', 'C', 'MS', 'S']) assert.strictEqual(derive.isScoopable(c), false, c);

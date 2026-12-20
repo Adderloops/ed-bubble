@@ -16,6 +16,7 @@ const { execFileSync, spawn } = require('child_process');
 const pkg = require('./package.json');
 const forgeCore = require('../core/forge');
 const { Engine } = require('../core/engine');
+const overlayPrefs = require('../core/overlayprefs');
 const binds = require('../core/binds');
 const actions = require('../core/actions');
 const { KeySender } = require('../core/keysender');
@@ -124,7 +125,8 @@ const DEFAULT_PREFS = {
   jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true, srv: true, apie: true }, // a qué secciones salta solo
   startSection: 'puente', lastSection: 'puente', // al abrir: Puente o la última sección vista
   alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true }, // avisos opcionales en la cabecera
-  overlay: { enabled: false, pos: 'tr', size: 'm', opacity: 85, onlyMarket: true }, // overlay de la lista de compra sobre el juego (ventana aparte)
+  overlay: { enabled: false, x: 100, y: 0, scale: 100, frame: true, opacity: 85, onlyMarket: true }, // overlay de la lista de compra sobre el juego (ventana aparte)
+  radarOverlay: { enabled: false, x: 0, y: 100, scale: 100, frame: true, opacity: 85 }, // overlay del radar de minería (otra ventana aparte)
   ravenActive: [], ravenHidden: [], // Raven Colonial (solo lectura): proyectos que haces ahora (casilla) y proyectos quitados de la lista (×)
   eddn: { enabled: true, radius: 40 }, // datos en vivo de EDDN: activado y radio (al) de las ofertas de colonización
   fullscreen: false,
@@ -148,7 +150,10 @@ function prefs() {
   p.alerts = { ...DEFAULT_PREFS.alerts, ...(settings.alerts || {}) };
   p.eddn = { ...DEFAULT_PREFS.eddn, ...(settings.eddn || {}) };
   p.web = { ...DEFAULT_PREFS.web, ...(settings.web || {}) };
-  p.overlay = { ...DEFAULT_PREFS.overlay, ...(settings.overlay || {}) };
+  // Overlays: x / y = posición (0-100 %), scale = tamaño (50-200 %), frame = con marco; los ajustes antiguos se convierten (core/overlayprefs.js)
+  const ovl = overlayPrefs.normalize;
+  p.overlay = ovl(DEFAULT_PREFS.overlay, settings.overlay);
+  p.radarOverlay = ovl(DEFAULT_PREFS.radarOverlay, settings.radarOverlay);
   if (!settings.jump || settings.jump.apie === undefined) p.jump.apie = p.jump.vuelo; // A pie salía antes con el ajuste de Vuelo: se conserva hasta que se toque
   if (p.skin === 'graphite') p.skin = 'neon'; // Grafito se sustituyó por Neón (2026-11-30)
   delete p.ppTracked; delete p.skull; delete p.bindsFile; delete p.eddnWatch; delete p.eddnCarriers; delete p.webPin; delete p.webPort; // datos internos, no son ajustes de la ventana
@@ -177,10 +182,7 @@ function cleanPref(key, value) {
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // 'in' aceptaba claves heredadas como 'toString'
   if (group === 'jump' && own(DEFAULT_PREFS.jump, sub)) return bool(value);
   if (group === 'alerts' && own(DEFAULT_PREFS.alerts, sub)) return bool(value);
-  if (key === 'overlay.enabled' || key === 'overlay.onlyMarket') return bool(value);
-  if (key === 'overlay.pos') return ['tl', 'tr', 'bl', 'br'].includes(value) ? value : undefined;
-  if (key === 'overlay.size') return ['s', 'm', 'l'].includes(value) ? value : undefined;
-  if (key === 'overlay.opacity') { const n = Number(value); return Number.isFinite(n) && n >= 30 && n <= 100 ? Math.round(n) : undefined; }
+  if (/^(overlay|radarOverlay)\./.test(key)) return overlayPrefs.clean(key, value);
   if (key === 'eddn.enabled') return bool(value);
   if (key === 'web.enabled') return bool(value);
   if (key === 'eddn.radius') { const n = Number(value); return Number.isFinite(n) && n >= 10 && n <= 500 ? Math.round(n) : undefined; }
@@ -1311,7 +1313,11 @@ app.whenReady().then(() => {
   overlayWin = ctx.overlay;
   ctx.overlay.registerHotkey();
   ctx.overlay.apply();
-  win.on('closed', () => ctx.overlay.dispose());
+  // Overlay del radar de minería (otra ventana, otros ajustes y otro atajo)
+  ctx.radarOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'radarOverlay', page: 'overlay-radar.html', hotkey: 'CommandOrControl+Alt+R', name: 'overlay-radar' });
+  ctx.radarOverlay.registerHotkey();
+  ctx.radarOverlay.apply();
+  win.on('closed', () => { ctx.overlay.dispose(); ctx.radarOverlay.dispose(); });
   // Actualizador: avisa en la ventana si hay una release más nueva en GitHub (ver updater.js)
   {
     const { Updater } = require('./updater');

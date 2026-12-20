@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('edbubble', {
   colCosts: () => ipcRenderer.invoke('ed:colcosts'),
   overlaySize: (w, h) => ipcRenderer.send('ed:overlay-size', w, h),
   overlayTest: () => ipcRenderer.invoke('ed:overlay-test'),
+  overlayTestRadar: () => ipcRenderer.invoke('ed:overlay-test-radar'),
   onOverlayTest: (cb) => ipcRenderer.on('ed:overlay-test', (_e, until) => cb(until)),
   onOverlayPrefs: (cb) => ipcRenderer.on('ed:overlay-prefs', () => cb()),
   raven: (force) => ipcRenderer.invoke('ed:raven', force),

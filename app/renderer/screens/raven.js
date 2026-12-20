@@ -103,7 +103,7 @@ function ravenShopHero(d, act, c, tabs) {
   return `<section class="pn card" style="gap:10px">${tabs}
     <div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:end">
       <div style="display:flex;flex-direction:column;gap:4px;min-width:0"><span class="eb">Suma de los proyectos que estás haciendo ahora</span><span class="ti nowrap" style="font-size:34px">Materiales Colonización</span><span class="eb dim nowrap">${names} · Raven ${ui.raven && ui.raven.at ? liveAgo(ui.raven.at) : ''}</span></div>
-      <span class="num amber" style="font-size:56px;line-height:1;text-align:right">${nf(d.remaining)}<span style="font-size:28px"> t</span></span></div>
+      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">${ovChip('overlay', 'materiales')}<span class="num amber" style="font-size:56px;line-height:1;text-align:right">${nf(d.remaining)}<span style="font-size:28px"> t</span></span></span></div>
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">
       ${stat('Faltan en total', `${nf(d.remaining)} t`, 'amber')}${stat('Proyectos activos', `${act.length} de ${total}`)}${stat(`Viajes con tu nave${cap ? ` (${nf(cap)} t)` : ''}`, d.trips != null ? nf(d.trips) : '—')}${stat('A bordo útil ahora', `${nf(d.useful)} t`, d.useful ? 'cyan' : '')}
     </div></section>`;

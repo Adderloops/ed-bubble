@@ -24,6 +24,8 @@ const GOTO_TABS = [
 /** Ajustes que se pueden alcanzar: `key` es su data-set (o `sel` el id de su selector) en la pantalla de Ajustes. */
 const GOTO_SETTINGS = [
   { key: 'autoJump', cat: 'salto', label: 'Salto automático', kw: 'saltar seccion cambiar solo' },
+  { key: 'overlay.enabled', cat: 'overlay', label: 'Overlay Materiales Colonización', kw: 'overlay lista compra colonizacion raven superposicion' },
+  { key: 'radarOverlay.enabled', cat: 'overlayradar', label: 'Overlay Radar de minería', kw: 'overlay radar mineria rhino exploracion superposicion' },
   { key: 'web.enabled', cat: 'tablet', label: 'Cliente web para tablet', kw: 'tablet navegador movil' },
   { key: 'fullscreen', cat: 'pantalla', label: 'Pantalla completa', kw: 'ventana' },
   { key: 'keepAwake', cat: 'tablet', label: 'Mantener la pantalla encendida', kw: 'suspender apagar' },
