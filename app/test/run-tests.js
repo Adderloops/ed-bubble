@@ -36,6 +36,27 @@ function readMainAll() {
 }
 function decoded(raw) { return require('../../core/services/status-reader').decode(raw); }
 
+test('overlay: solo encima del juego (ventana en primer plano)', () => {
+  const { EventEmitter } = require('events');
+  const { createWatcher } = require('../foreground');
+  let child; const logs = []; let changes = 0;
+  const spawnFn = () => { child = new EventEmitter(); child.stdout = new EventEmitter(); child.stdout.setEncoding = () => {}; child.kill = () => child.emit('exit'); return child; };
+  const w = createWatcher({ onChange: () => { changes += 1; }, logLine: (l) => logs.push(l), platform: 'win32', spawnFn });
+  assert.strictEqual(w.gameInFront(), true, 'sin saberlo todavía, se da por hecho que sí');
+  w.start();
+  child.stdout.emit('data', 'EliteDangerous64\r\n');
+  assert.strictEqual(w.gameInFront(), true);
+  child.stdout.emit('data', 'chr'); child.stdout.emit('data', 'ome\r\n');
+  assert.strictEqual(w.gameInFront(), false, 'otra ventana delante');
+  child.stdout.emit('data', '\r\n');
+  assert.strictEqual(w.gameInFront(), false, 'escritorio');
+  w.stop();
+  assert.strictEqual(w.gameInFront(), true, 'parado: no bloquea el overlay');
+  const off = createWatcher({ onChange: () => {}, logLine: () => {}, platform: 'linux', spawnFn: () => { throw new Error('no debe arrancar'); } });
+  off.start(); assert.strictEqual(off.gameInFront(), true);
+  assert.ok(changes >= 3);
+});
+
 test('marcar sitio de la flota: registro como el del plugin; sin superficie, sin mineral o con valores raros se rechaza', () => {
   const mining = require('../../core/mining');
   const pos = { lat: 1.5, lon: -2.5, body: 'X 1', radius: 1737000 };
@@ -2807,7 +2828,7 @@ test('#121 instalador: todo lo que core/ y app/ cargan de src/ y definitions/ es
       const t = resolveReq(f, m[1]); if (!t) continue;
       const rel = path.relative(repo, t).split(path.sep).join('/');
       if (!/^(src|definitions)\//.test(rel) && !/^app\/(?!node_modules)/.test(rel) && !rel.startsWith('core/')) continue;
-      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver|updater|overlay)\.js$|^app\/ipc\/[a-z]+\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
+      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver|updater|overlay|foreground)\.js$|^app\/ipc\/[a-z]+\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
       if (!inStage(rel)) missing.push(`${path.relative(repo, f).split(path.sep).join('/')} -> ${rel}`);
       queue.push(t);
     }

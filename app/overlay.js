@@ -8,6 +8,7 @@
  */
 
 const path = require('path');
+const { createWatcher } = require('./foreground');
 
 const ZOOM = { s: 0.85, m: 1, l: 1.25 };
 const MARGIN = 20;
@@ -20,6 +21,9 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
   let testing = false; // «Probar overlay»: se enseña 15 s con datos de ejemplo aunque esté desactivado
 
   const cfg = () => (prefs().overlay || {});
+  // solo encima del juego: si otra ventana (navegador, la propia app...) pasa a primer plano, el overlay se esconde
+  let lastFront = null;
+  const fg = createWatcher({ logLine, onChange: () => { const f = fg.gameInFront(); if (f !== lastFront) { lastFront = f; logLine(`[overlay] juego en primer plano: ${f ? 'sí' : `no (${fg.current() || 'escritorio'})`}`); } show(); } });
   const live = () => win && !win.isDestroyed();
 
   function place() {
@@ -36,7 +40,7 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
 
   function show() {
     if (!live()) return;
-    if (size.w > 0 && size.h > 0 && (cfg().enabled || testing) && (!hiddenByUser || testing)) { place(); if (!win.isVisible()) win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); } else if (win.isVisible()) win.hide();
+    if (size.w > 0 && size.h > 0 && (cfg().enabled || testing) && (!hiddenByUser || testing) && (testing || fg.gameInFront())) { place(); if (!win.isVisible()) win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); } else if (win.isVisible()) win.hide();
   }
 
   function build() {
@@ -59,6 +63,7 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
   /** Aplica los ajustes: crea o cierra la ventana según «Activado» y la recoloca. */
   function apply() {
     const on = !!cfg().enabled || testing;
+    if (cfg().enabled) fg.start(); else fg.stop();
     if (on && !live()) build();
     else if (!on && live()) { win.close(); win = null; }
     else if (live()) { win.webContents.send('ed:overlay-prefs'); show(); }
@@ -89,7 +94,7 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
       if (!globalShortcut.register(HOTKEY, () => { hiddenByUser = !hiddenByUser; show(); })) logLine(`[overlay] no se pudo registrar el atajo ${HOTKEY} (lo usa otra aplicación)`);
     } catch (err) { logLine(`[overlay] atajo: ${err.message}`); }
   }
-  function dispose() { try { globalShortcut.unregister(HOTKEY); } catch (e) { /* nada */ } if (live()) win.close(); }
+  function dispose() { fg.stop(); try { globalShortcut.unregister(HOTKEY); } catch (e) { /* nada */ } if (live()) win.close(); }
 
   return { apply, test, registerHotkey, dispose };
 }
