@@ -19,3 +19,13 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl .o-r.buy > span:first-child { color: var(--amber, #ffb347); }
 #ovl .o-r .o-m { font-weight: 400; font-size: 11px; margin-right: 6px; }
 #ovl .o-r.off { opacity: .4; }
+/* Overlay del radar de minería (overlay-radar.html): el radar ocupa todo el ancho; debajo, una línea con lo que importa */
+#ovl.rd { width: 460px; gap: 4px; }
+#ovl.rd svg { display: block; width: 100%; height: auto; }
+#ovl.rd .o-f { margin-top: 2px; font-size: 15px; gap: 12px; }
+#ovl.rd .o-f span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* sin marco: sin borde ni brillo; sin fondo: sin el panel oscuro (el texto lleva un contorno oscuro para leerse sobre el juego); sin los dos, también sin relleno */
+#ovl.nofr.pn { border: none; box-shadow: none; }
+#ovl.nobg.pn { background: none; text-shadow: 0 0 3px #000, 0 0 6px #000, 0 0 10px #000; }
+#ovl.nofr.nobg.pn { padding: 0; }
+#ovl.nobg .o-r { border-bottom-color: transparent; }

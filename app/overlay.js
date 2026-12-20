@@ -9,19 +9,23 @@
 
 const path = require('path');
 const { createWatcher } = require('./foreground');
+const overlayPrefs = require('../core/overlayprefs');
 
-const ZOOM = { s: 0.85, m: 1, l: 1.25 };
 const MARGIN = 20;
-const HOTKEY = 'CommandOrControl+Alt+O';
 
-function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine: writeLog }) {
-  const logLine = (m) => { writeLog(m); console.warn(m); }; // también en la consola de PowerShell, donde se mira el registro
+/**
+ * Un overlay = una ventana. Hay dos: la lista de Materiales Colonización (ajustes «overlay», overlay.html, Ctrl+Alt+O) y el radar de
+ * minería (ajustes «radarOverlay», overlay-radar.html, Ctrl+Alt+R). opts.key / page / hotkey / name los distinguen.
+ */
+function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine: writeLog, key = 'overlay', page = 'overlay.html', hotkey = 'CommandOrControl+Alt+O', name = 'overlay' }) {
+  const HOTKEY = hotkey;
+  const logLine = (m) => { writeLog(`[${name}] ${m.replace(/^\[overlay\] /, '')}`); console.warn(`[${name}] ${m.replace(/^\[overlay\] /, '')}`); }; // también en la consola de PowerShell, donde se mira el registro
   let win = null;
   let size = { w: 0, h: 0 }; // tamaño del contenido en px CSS (lo manda el propio overlay; 0 = nada que enseñar)
   let hiddenByUser = false;
   let testing = false; // «Probar overlay»: se enseña 15 s con datos de ejemplo aunque esté desactivado
 
-  const cfg = () => (prefs().overlay || {});
+  const cfg = () => (prefs()[key] || {});
   // solo encima del juego: si otra ventana (navegador, la propia app...) pasa a primer plano, el overlay se esconde
   let lastFront = null;
   const fg = createWatcher({ logLine, onChange: () => { const f = fg.gameInFront(); if (f !== lastFront) { lastFront = f; logLine(`[overlay] juego en primer plano: ${f ? 'sí' : `no (${fg.current() || 'escritorio'})`}`); } show(); } });
@@ -29,14 +33,9 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
 
   function place() {
     if (!live()) return;
-    const o = cfg(); const z = ZOOM[o.size] || 1;
-    const w = Math.max(1, Math.round(size.w * z)); const h = Math.max(1, Math.round(size.h * z));
-    const wa = screen.getPrimaryDisplay().workArea;
-    const pos = o.pos || 'tr';
-    const x = pos.endsWith('l') ? wa.x + MARGIN : wa.x + wa.width - w - MARGIN;
-    const y = pos.startsWith('t') ? wa.y + MARGIN : wa.y + wa.height - h - MARGIN;
-    win.webContents.setZoomFactor(z);
-    win.setBounds({ x, y, width: w, height: h });
+    const b = overlayPrefs.place(cfg(), size, screen.getPrimaryDisplay().workArea, MARGIN);
+    win.webContents.setZoomFactor(b.zoom);
+    win.setBounds({ x: b.x, y: b.y, width: b.w, height: b.h });
   }
 
   function show() {
@@ -47,17 +46,17 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
   function build() {
     win = new BrowserWindow({
       width: 420, height: 200, show: false, transparent: true, frame: false, resizable: false, movable: false, focusable: false,
-      skipTaskbar: true, hasShadow: false, alwaysOnTop: true, backgroundColor: '#00000000', title: 'ED BUBBLE · overlay',
+      skipTaskbar: true, hasShadow: false, alwaysOnTop: true, backgroundColor: '#00000000', title: `ED BUBBLE · ${name}`,
       webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     logLine('[overlay] ventana creada');
     win.removeMenu();
     win.setIgnoreMouseEvents(true); // el overlay nunca se queda con un clic: pasa al juego
     win.setAlwaysOnTop(true, 'screen-saver');
-    win.webContents.on('did-fail-load', (_e, code, desc) => logLine(`[overlay] no se pudo cargar overlay.html: ${desc} (${code})`));
+    win.webContents.on('did-fail-load', (_e, code, desc) => logLine(`[overlay] no se pudo cargar ${page}: ${desc} (${code})`));
     win.webContents.on('render-process-gone', (_e, d) => logLine(`[overlay] el proceso de la ventana se cerró: ${d && d.reason}`));
     win.webContents.on('console-message', (_e, level, msg) => { if (level >= 2) logLine(`[overlay] ${msg}`); });
-    win.loadFile(path.join(__dirname, 'renderer', 'overlay.html'));
+    win.loadFile(path.join(__dirname, 'renderer', page));
     win.on('closed', () => { win = null; size = { w: 0, h: 0 }; });
   }
 
@@ -103,4 +102,4 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
   return { apply, test, registerHotkey, dispose, send };
 }
 
-module.exports = { create, ZOOM };
+module.exports = { create };

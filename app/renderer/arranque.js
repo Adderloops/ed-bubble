@@ -286,6 +286,12 @@ document.addEventListener('pointerdown', (ev) => {
   }
   const rigDel = ev.target.closest('[data-rigdel]');
   if (rigDel) { ev.preventDefault(); window.edbubble.rig('del:' + rigDel.dataset.rigdel); return; }
+  const exRangeBtn = ev.target.closest('button[data-exrange]');
+  if (exRangeBtn) { ev.preventDefault(); ui.exRange = Number(exRangeBtn.dataset.exrange) || 0; render(); return; }
+  const exploreBtn = ev.target.closest('button[data-explore]');
+  if (exploreBtn) { ev.preventDefault(); const op = exploreBtn.dataset.explore;
+    if (op === 'clear' && !ui.exClear) { ui.exClear = true; render(); setTimeout(() => { ui.exClear = false; render(); }, 4000); return; } // borrar pide pulsar dos veces
+    ui.exClear = false; window.edbubble.explore(op); return; }
   const siteBtn = ev.target.closest('button[data-minesite]');
   if (siteBtn) { ev.preventDefault(); ui.mineSite = siteBtn.dataset.minesite; ui.coordText = siteBtn.dataset.minesite.replace(',', ', '); coordAction('set'); render(); return; }
   const rigMinBtn = ev.target.closest('button[data-rigmin]');
@@ -460,13 +466,23 @@ document.addEventListener('pointerdown', (ev) => {
   if (forgeClick(ev)) return;
   const sc = ev.target.closest('button[data-setcat]'); // Ajustes: cambiar de categoría (vacía la búsqueda)
   if (sc) { ev.preventDefault(); ui.setCat = sc.dataset.setcat; ui.setQ = ''; render(); const pane = $('set-pane'); if (pane) pane.scrollTop = 0; return; }
+  const ovPre = ev.target.closest('button[data-ovpreset]'); // esquinas: fijan x e y de golpe
+  if (ovPre) { ev.preventDefault(); const [g, x, y] = ovPre.dataset.ovpreset.split(':'); setPref(`${g}.x`, Number(x)); setPref(`${g}.y`, Number(y)); ovlPreview(g); return; }
+  const ovPos = ev.target.closest('[data-ovlpos]'); // pulsar en la pantalla en miniatura: el overlay va ahí
+  if (ovPos) { ev.preventDefault(); const r = ovPos.getBoundingClientRect(); const rw = Number(ovPos.dataset.rw); const rh = Number(ovPos.dataset.rh); const cl = (v) => Math.round(Math.min(100, Math.max(0, v)) * 1);
+    const px = (ev.clientX - r.left) / r.width; const py = (ev.clientY - r.top) / r.height; const g = ovPos.dataset.ovlpos;
+    setPref(`${g}.x`, cl(((px - rw / 2) / (1 - rw)) * 100)); setPref(`${g}.y`, cl(((py - rh / 2) / (1 - rh)) * 100)); ovlPreview(g); return; }
+  const goSet = ev.target.closest('button[data-gosettings]'); // atajo desde una página a los ajustes de su overlay
+  if (goSet) { ev.preventDefault(); ui.setCat = goSet.dataset.gosettings === 'radarOverlay' ? 'overlayradar' : 'overlay'; ui.setQ = ''; goSection('ajustes'); render(); return; }
+  if (ev.target.closest('button[data-ovltest-radar]')) { ev.preventDefault(); window.edbubble.overlayTestRadar(); return; }
   if (ev.target.closest('button[data-ovltest]')) { ev.preventDefault(); window.edbubble.overlayTest(); return; }
   const sw = ev.target.closest('button[data-set]');
   if (sw && !sw.disabled) {
     ev.preventDefault();
     const key = sw.dataset.set;
-    if (sw.dataset.val !== undefined) setPref(key, sw.dataset.val);
+    if (sw.dataset.val !== undefined) setPref(key, /^(overlay|radarOverlay)\.(scale|opacity)$/.test(key) ? Number(sw.dataset.val) : sw.dataset.val);
     else { const [g, k] = key.split('.'); setPref(key, key === 'onlyActive' ? ui.prefs.onlyActive === false : !(k ? ui.prefs[g][k] : ui.prefs[key])); }
+    if (/^(overlay|radarOverlay)\.(frame|bg|scale|opacity)$/.test(key)) ovlPreview(key.split('.')[0]);
     return;
   }
   const dm = ev.target.closest('button[data-display]');
@@ -517,3 +533,13 @@ if (window.edbubble) {
   });
   window.edbubble.snapshot().then((snap) => { if (snap && !ui.snap) { ui.snap = snap; render(); } });
 }
+
+/* ---------- Overlays: controles deslizantes y vista previa ---------- */
+let ovlPreviewT = null;
+/** Enseña el overlay 15 s con datos de ejemplo después de cambiar su marco / posición / tamaño / opacidad. */
+function ovlPreview(group) {
+  clearTimeout(ovlPreviewT);
+  ovlPreviewT = setTimeout(() => { const api = window.edbubble; if (group === 'radarOverlay') api.overlayTestRadar(); else api.overlayTest(); }, 250);
+}
+document.addEventListener('input', (ev) => { const r = ev.target.closest && ev.target.closest('input[data-ovrange]'); if (!r) return; const v = document.querySelector(`[data-ovval="${r.dataset.ovrange}"]`); if (v) v.textContent = `${r.value} %`; });
+document.addEventListener('change', (ev) => { const r = ev.target.closest && ev.target.closest('input[data-ovrange]'); if (!r) return; setPref(r.dataset.ovrange, Number(r.value)); ovlPreview(r.dataset.ovrange.split('.')[0]); });

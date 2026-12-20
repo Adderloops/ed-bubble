@@ -67,3 +67,10 @@ function seg(ratio, cls = 'on') {
   const n = ratio == null ? 0 : Math.round(Math.max(0, Math.min(1, ratio)) * 10);
   return `<div class="seg">${Array.from({ length: 10 }, (_, i) => `<span class="${i < n ? cls : ''}"></span>`).join('')}</div>`;
 }
+
+/** Acceso rápido a un overlay desde la página que lo usa: interruptor (Activado / desactivado) y atajo a su ajuste. key = «overlay» o «radarOverlay». */
+function ovChip(key, label) {
+  if (window.edbubble && window.edbubble.isWeb) return ''; // los overlays se configuran desde el PC
+  const on = !!(ui.prefs && ui.prefs[key] && ui.prefs[key].enabled);
+  return `<span style="display:inline-flex;gap:6px;align-items:center;flex:none"><button type="button" class="tab small${on ? ' on' : ''}" data-set="${key}.enabled" title="${on ? 'Quitar' : 'Poner'} el overlay ${label} sobre el juego">Overlay ${label}: ${on ? 'ACTIVADO' : 'desactivado'}</button><button type="button" class="tab small" data-gosettings="${key}" title="Ajustes del overlay ${label}: posición, tamaño, opacidad, atajo">⚙</button></span>`;
+}

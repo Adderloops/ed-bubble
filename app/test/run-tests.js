@@ -109,6 +109,57 @@ test('marcar sitio de la flota: registro como el del plugin; sin superficie, sin
   assert.ok(mining.markRecord({ mineral: '' }, pos, c, 0).error);
   assert.ok(mining.markRecord({ mineral: 'iridium', amount: 'Enorme' }, pos, c, 0).error);
 });
+test('exploración del Rhino: pinta discos de 2 km, no repite, mide km² y % del sitio, y el centro/borde recortan', () => {
+  const ex = require('../../core/explore');
+  const R = 1737000; const mPerDeg = (Math.PI / 180) * R;
+  const at = (xm, ym) => [ym / mPerDeg, xm / mPerDeg]; // (lat, lon) a xm este / ym norte del origen (ecuador)
+  const m = ex.newMap(0, 0, R); const L = ex.live(m);
+  assert.ok(ex.paint(L, 0, 0)); assert.ok(!ex.paint(L, ...at(100, 0)), 'menos de 250 m: no pinta');
+  const km2 = ex.stats(L).km2; assert.ok(km2 > 11 && km2 < 14, `un disco de 2 km son ~12,6 km² (${km2})`);
+  for (let x = 500; x <= 6000; x += 250) ex.paint(L, ...at(x, 0));
+  assert.ok(ex.stats(L).km2 > km2 * 2.5);
+  const before = m.stamps.length; ex.paint(L, ...at(3000, 0)); assert.strictEqual(m.stamps.length, before, 'terreno ya pintado: no añade punto');
+  // centro en (0,0) y borde a 6 km: % del sitio entre 0 y 100, y lo de fuera del borde se descarta al marcar
+  const pos = { lat: 0, lon: 0, body: 'B', radius: R };
+  assert.ok(ex.apply(L, 'center', pos, {})); assert.ok(ex.apply(L, 'border', { ...pos, lat: 0, lon: 6000 / mPerDeg }, {}));
+  assert.ok(Math.abs(m.borderM - 6000) < 5);
+  const s = ex.stats(L); assert.ok(s.pct > 20 && s.pct < 60, `pct ${s.pct}`);
+  assert.ok(m.stamps.every(([la, lo]) => Math.hypot(la * mPerDeg, lo * mPerDeg) <= 6000 + 1));
+  // la vista es relativa al jugador y el alcance automático abarca el sitio entero
+  const v = ex.view(L, { lat: 0, lon: 1000 / mPerDeg, body: 'B', radius: R }, {});
+  assert.strictEqual(v.center.x, -1000); assert.strictEqual(v.center.src, 'manual'); assert.ok(v.autoRange >= 7000 && v.autoRange <= 9000, `auto ${v.autoRange}`);
+  assert.deepStrictEqual(ex.ringRadii(null), [3750, 5500]); assert.deepStrictEqual(ex.ringRadii(6000), [3750, 5500, 7250].slice(0, 2)); assert.strictEqual(ex.ringRadii(9000).slice(-1)[0] + 2000 >= 9000, true);
+  // persistencia: reconstruir desde los puntos da lo mismo; elegir mapa por alcance
+  const L2 = ex.live(JSON.parse(JSON.stringify(m))); assert.strictEqual(ex.stats(L2).km2, s.km2);
+  const store = {}; ex.add(store, 'S|B', m);
+  assert.strictEqual(ex.pick(store, 'S|B', ...at(2000, 0)), m); assert.strictEqual(ex.pick(store, 'S|B', ...at(30000, 0)), null);
+  // sin centro propio: el ancla del plugin sirve de centro; «borde» la fija
+  const m3 = ex.newMap(0, 0, R); const L3 = ex.live(m3); const anc = { 'B|2': [0, 2000 / mPerDeg, 1, 'destino'] };
+  assert.strictEqual(ex.view(L3, pos, anc).center.src, 'plugin');
+  assert.ok(ex.apply(L3, 'border', { ...pos, lat: 3000 / mPerDeg }, anc)); assert.strictEqual(m3.centerSrc, 'plugin');
+  assert.ok(!ex.apply(ex.live(ex.newMap(0, 0, R)), 'border', pos, {}), 'sin centro no hay borde');
+  assert.ok(ex.apply(L, 'clear', pos, {}) && ex.stats(L).km2 === 0 && !m.center);
+});
+test('overlays: ajustes antiguos (esquina, S/M/L) se convierten; valores raros se rechazan; la posición libre y la escala caben en pantalla', () => {
+  const op = require('../../core/overlayprefs');
+  const def = { enabled: false, x: 100, y: 0, scale: 100, frame: true, opacity: 85 };
+  assert.deepStrictEqual(op.normalize(def, { enabled: true, pos: 'bl', size: 'l', opacity: 70 }), { enabled: true, x: 0, y: 100, scale: 125, frame: true, opacity: 70 });
+  assert.deepStrictEqual(op.normalize(def, { pos: 'tr', size: 's' }), { enabled: false, x: 100, y: 0, scale: 85, frame: true, opacity: 85 });
+  assert.strictEqual(op.normalize(def, { pos: 'bl', x: 40 }).x, 40, 'lo nuevo manda sobre lo antiguo');
+  assert.deepStrictEqual(op.normalize(def, undefined), def);
+  assert.strictEqual(op.clean('overlay.x', 55.4), 55); assert.strictEqual(op.clean('radarOverlay.y', '100'), 100); assert.strictEqual(op.clean('overlay.x', 101), undefined);
+  assert.strictEqual(op.clean('radarOverlay.scale', 49), undefined); assert.strictEqual(op.clean('radarOverlay.scale', 200), 200);
+  assert.strictEqual(op.clean('overlay.frame', false), false); assert.strictEqual(op.clean('overlay.frame', 'no'), undefined); assert.strictEqual(op.clean('radarOverlay.bg', false), false); assert.strictEqual(op.clean('overlay.bg', 1), undefined);
+  assert.strictEqual(op.clean('radarOverlay.onlyMarket', true), undefined, 'solo la lista de compra tiene «solo en el mercado»');
+  assert.strictEqual(op.clean('overlay.opacity', 20), undefined); assert.strictEqual(op.clean('overlay.pos', 'tl'), undefined);
+  const wa = { x: 0, y: 0, width: 1920, height: 1040 };
+  const tl = op.place({ x: 0, y: 0, scale: 100 }, { w: 400, h: 300 }, wa, 20); assert.deepStrictEqual([tl.x, tl.y, tl.w, tl.h], [20, 20, 400, 300]);
+  const br = op.place({ x: 100, y: 100, scale: 100 }, { w: 400, h: 300 }, wa, 20); assert.deepStrictEqual([br.x, br.y], [1500, 720]);
+  const mid = op.place({ x: 50, y: 50, scale: 100 }, { w: 400, h: 300 }, wa, 20); assert.deepStrictEqual([mid.x, mid.y], [760, 370]);
+  const big = op.place({ x: 100, y: 0, scale: 200 }, { w: 400, h: 300 }, wa, 20); assert.deepStrictEqual([big.w, big.h, big.x], [800, 600, 1100]);
+  const huge = op.place({ x: 0, y: 0, scale: 200 }, { w: 1200, h: 2000 }, wa, 20); assert.ok(huge.h <= 1000 && huge.w <= 1880 && huge.zoom < 2, 'si no cabe, se reduce');
+  assert.ok(op.place({}, { w: 10, h: 10 }, wa, 20).x > 1800, 'sin x/y: arriba a la derecha');
+});
 test('combustible recogible: KGB FOAM y gigantes sí; enanas blancas, neutrones y T Tauri no', () => {
   for (const c of ['K', 'G', 'B', 'F', 'O', 'A', 'M', 'M_RedGiant', 'K_OrangeGiant']) assert.strictEqual(derive.isScoopable(c), true, c);
   for (const c of ['DA', 'DB', 'N', 'H', 'TTS', 'AeBe', 'L', 'T', 'Y', 'W', 'C', 'MS', 'S']) assert.strictEqual(derive.isScoopable(c), false, c);

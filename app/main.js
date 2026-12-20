@@ -16,6 +16,7 @@ const { execFileSync, spawn } = require('child_process');
 const pkg = require('./package.json');
 const forgeCore = require('../core/forge');
 const { Engine } = require('../core/engine');
+const overlayPrefs = require('../core/overlayprefs');
 const binds = require('../core/binds');
 const actions = require('../core/actions');
 const { KeySender } = require('../core/keysender');
@@ -124,7 +125,8 @@ const DEFAULT_PREFS = {
   jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true, srv: true, apie: true }, // a qué secciones salta solo
   startSection: 'puente', lastSection: 'puente', // al abrir: Puente o la última sección vista
   alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true }, // avisos opcionales en la cabecera
-  overlay: { enabled: false, pos: 'tr', size: 'm', opacity: 85, onlyMarket: true }, // overlay de la lista de compra sobre el juego (ventana aparte)
+  overlay: { enabled: false, x: 100, y: 0, scale: 100, frame: true, bg: true, opacity: 85, onlyMarket: true }, // overlay de la lista de compra sobre el juego (ventana aparte)
+  radarOverlay: { enabled: false, x: 0, y: 100, scale: 100, frame: true, bg: true, opacity: 85 }, // overlay del radar de minería (otra ventana aparte)
   ravenActive: [], ravenHidden: [], // Raven Colonial (solo lectura): proyectos que haces ahora (casilla) y proyectos quitados de la lista (×)
   eddn: { enabled: true, radius: 40 }, // datos en vivo de EDDN: activado y radio (al) de las ofertas de colonización
   fullscreen: false,
@@ -148,7 +150,10 @@ function prefs() {
   p.alerts = { ...DEFAULT_PREFS.alerts, ...(settings.alerts || {}) };
   p.eddn = { ...DEFAULT_PREFS.eddn, ...(settings.eddn || {}) };
   p.web = { ...DEFAULT_PREFS.web, ...(settings.web || {}) };
-  p.overlay = { ...DEFAULT_PREFS.overlay, ...(settings.overlay || {}) };
+  // Overlays: x / y = posición (0-100 %), scale = tamaño (50-200 %), frame = con marco; los ajustes antiguos se convierten (core/overlayprefs.js)
+  const ovl = overlayPrefs.normalize;
+  p.overlay = ovl(DEFAULT_PREFS.overlay, settings.overlay);
+  p.radarOverlay = ovl(DEFAULT_PREFS.radarOverlay, settings.radarOverlay);
   if (!settings.jump || settings.jump.apie === undefined) p.jump.apie = p.jump.vuelo; // A pie salía antes con el ajuste de Vuelo: se conserva hasta que se toque
   if (p.skin === 'graphite') p.skin = 'neon'; // Grafito se sustituyó por Neón (2026-11-30)
   delete p.ppTracked; delete p.skull; delete p.bindsFile; delete p.eddnWatch; delete p.eddnCarriers; delete p.webPin; delete p.webPort; // datos internos, no son ajustes de la ventana
@@ -177,10 +182,7 @@ function cleanPref(key, value) {
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // 'in' aceptaba claves heredadas como 'toString'
   if (group === 'jump' && own(DEFAULT_PREFS.jump, sub)) return bool(value);
   if (group === 'alerts' && own(DEFAULT_PREFS.alerts, sub)) return bool(value);
-  if (key === 'overlay.enabled' || key === 'overlay.onlyMarket') return bool(value);
-  if (key === 'overlay.pos') return ['tl', 'tr', 'bl', 'br'].includes(value) ? value : undefined;
-  if (key === 'overlay.size') return ['s', 'm', 'l'].includes(value) ? value : undefined;
-  if (key === 'overlay.opacity') { const n = Number(value); return Number.isFinite(n) && n >= 30 && n <= 100 ? Math.round(n) : undefined; }
+  if (/^(overlay|radarOverlay)\./.test(key)) return overlayPrefs.clean(key, value);
   if (key === 'eddn.enabled') return bool(value);
   if (key === 'web.enabled') return bool(value);
   if (key === 'eddn.radius') { const n = Number(value); return Number.isFinite(n) && n >= 10 && n <= 500 ? Math.round(n) : undefined; }
@@ -304,6 +306,33 @@ function saveSeen(pos) {
   const h = rigsCore.mergeSeen(rigs, getRigHist(), seenRigs(pos), pos.radius, Date.now());
   setRigHist(h);
 }
+// Exploración con el Rhino (core/explore.js): terreno recorrido, centro y borde del sitio, por cuerpo
+const exploreCore = require('../core/explore');
+const EXPLORE_FILE = () => path.join(app.getPath('userData'), 'explore.json');
+let exploreStore = null; let exploreL = null; let exploreKey = null; let exploreDirty = 0; let exploreSavedAt = 0;
+function exploreSave(force) {
+  if (!exploreStore || !exploreDirty) return;
+  if (!force && Date.now() - exploreSavedAt < 10000) return;
+  exploreSavedAt = Date.now(); exploreDirty = 0;
+  try { fs.writeFileSync(EXPLORE_FILE(), JSON.stringify(exploreStore)); } catch (e) { warnSave('explore.json', e); }
+}
+/** El mapa de exploración que alcanza tu posición (el guardado, o uno nuevo), listo para pintar. */
+function exploreFor(st, pos) {
+  if (!exploreStore) exploreStore = readJson(EXPLORE_FILE()) || {};
+  const key = `${st.location.system || '?'}|${pos.body}`;
+  if (exploreL && exploreKey === key) { const [x, y] = exploreCore.xy(exploreL.map, pos.lat, pos.lon); if (Math.abs(x) <= exploreCore.REACH_M && Math.abs(y) <= exploreCore.REACH_M) return exploreL; }
+  exploreSave(true);
+  let m = exploreCore.pick(exploreStore, key, pos.lat, pos.lon);
+  if (!m) { m = exploreCore.add(exploreStore, key, exploreCore.newMap(pos.lat, pos.lon, pos.radius)); exploreDirty = 1; }
+  exploreKey = key; exploreL = exploreCore.live(m); return exploreL;
+}
+/** Pinta si vas en el Rhino y devuelve lo que dibuja el radar (null fuera del Rhino). */
+function exploreView(st, pos) {
+  if (!pos || !(st.status.flags && st.status.flags.isInSRV)) return null;
+  const L = exploreFor(st, pos);
+  if (exploreCore.paint(L, pos.lat, pos.lon)) { exploreDirty = 1; exploreSave(false); }
+  return exploreCore.view(L, pos, skull.zones && skull.zones.zone_anchors);
+}
 /** Lo que la pantalla de Minería necesita en cada actualización (posición, guía, zona, sitios). */
 function mineView(snap) {
   const pos = minePos(snap.state);
@@ -323,6 +352,7 @@ function mineView(snap) {
     saved: pos ? rigsCore.savedInfo(getRigHist(), pos.body, Date.now()) : null,
     zone: pos && live ? mining.zoneAt(skull.zones && skull.zones.zone_anchors, pos.body, pos.lat, pos.lon, pos.radius) : null,
     sites: sameBody && skull.sites ? mining.sitesView(skull.sites, pos, pos ? pos.radius : null) : null,
+    explore: exploreView(snap.state, pos),
   };
 }
 
@@ -1108,6 +1138,7 @@ app.whenReady().then(() => {
     get plotting() { return plotting; }, set plotting(v) { plotting = v; },
     get rigs() { return rigs; }, set rigs(v) { rigs = v; },
     getRigHist, setRigHist, rigsCore, knownRigs, seenRigs, saveSeen,
+    exploreOp(op) { const st = (last || (typeof engine !== 'undefined' && engine && engine.snapshot()) || {}).state; const pos = st && minePos(st); if (!pos || !st.status.flags.isInSRV) return false; const L = exploreFor(st, pos); const r = exploreCore.apply(L, String(op), pos, skull.zones && skull.zones.zone_anchors); if (r) { exploreDirty = 1; exploreSave(true); } return r; },
     get settings() { return settings; }, set settings(v) { settings = v; },
     get web() { return web; }, set web(v) { web = v; },
     get webQrUrl() { return webQrUrl; }, set webQrUrl(v) { webQrUrl = v; },
@@ -1282,7 +1313,11 @@ app.whenReady().then(() => {
   overlayWin = ctx.overlay;
   ctx.overlay.registerHotkey();
   ctx.overlay.apply();
-  win.on('closed', () => ctx.overlay.dispose());
+  // Overlay del radar de minería (otra ventana, otros ajustes y otro atajo)
+  ctx.radarOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'radarOverlay', page: 'overlay-radar.html', hotkey: 'CommandOrControl+Alt+R', name: 'overlay-radar' });
+  ctx.radarOverlay.registerHotkey();
+  ctx.radarOverlay.apply();
+  win.on('closed', () => { ctx.overlay.dispose(); ctx.radarOverlay.dispose(); });
   // Actualizador: avisa en la ventana si hay una release más nueva en GitHub (ver updater.js)
   {
     const { Updater } = require('./updater');

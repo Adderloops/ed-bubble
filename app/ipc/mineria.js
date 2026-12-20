@@ -49,6 +49,12 @@ function register(ctx) {
     if (ctx.last) { ctx.last.view.mine = mineView(ctx.last); broadcast('ed:update', ctx.last); }
     return ctx.rigs.list.length;
   });
+  // Exploración con el Rhino: marcar el centro / el borde del sitio o borrar lo recorrido
+  handle('ed:explore', (_e, op) => {
+    const ok = ctx.exploreOp(String(op));
+    if (ctx.last) { ctx.last.view.mine = mineView(ctx.last); broadcast('ed:update', ctx.last); }
+    return ok;
+  });
   handle('ed:skull-refresh', () => { if (ctx.engine) skullSites(ctx.engine.snapshot(), true); return true; });
   handle('ed:open-skull-web', () => shell.openExternal('https://skullflota.github.io/SkullMining/'));
   // relectura de los archivos del plugin cada 5 s (los guarda cada 20 s durante una sesión)

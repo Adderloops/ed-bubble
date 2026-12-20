@@ -178,18 +178,38 @@ function screenAjustes(s, v) {
       <button type="button" class="tab" data-skull="save" style="align-self:flex-start">Guardar conexión</button>`}
     </section>`;
   const OV = p.overlay || {};
-  const ovBtns = (key, cur, list) => `<div style="display:grid;grid-template-columns:repeat(${list.length},minmax(0,1fr));gap:6px">${list.map(([v, t]) => `<button type="button" class="tab small${String(cur) === String(v) ? ' on' : ''}" data-set="overlay.${key}" data-val="${v}">${t}</button>`).join('')}</div>`;
-  const overlayCard = `<section class="pn card">
-      <span class="ti" style="font-size:16px">Overlay de Materiales Colonización</span>
-      <span class="soft" style="font-size:13px;line-height:1.35">Una ventana pequeña sobre el juego con lo que falta en los proyectos de Raven que estás haciendo (Colonización › Raven). Usa la skin de la app. Solo se ve con Elite en ventana sin bordes o en ventana; en pantalla completa exclusiva el juego la tapa. No captura el ratón. Atajo para mostrarla u ocultarla: Ctrl + Alt + O.</span>
+  const RV = p.radarOverlay || {};
+  const ovBtns = (group, key, cur, list) => `<div style="display:grid;grid-template-columns:repeat(${list.length},minmax(0,1fr));gap:6px">${list.map(([v, t]) => `<button type="button" class="tab small${String(cur) === String(v) ? ' on' : ''}" data-set="${group}.${key}" data-val="${v}">${t}</button>`).join('')}</div>`;
+  // Un overlay = una tarjeta: arriba el interruptor grande (lo primero que se ve), luego posición, tamaño, opacidad y prueba
+  // Un overlay = una tarjeta: arriba el interruptor grande (lo primero que se ve), luego marco, posición, tamaño, opacidad y prueba.
+  // Cualquier cambio de marco / posición / tamaño / opacidad enseña el overlay 15 s con datos de ejemplo para verlo al momento.
+  const ovRange = (group, key, label, min, max, val) => `<label style="display:grid;grid-template-columns:110px minmax(0,1fr) 64px;gap:12px;align-items:center"><span class="eb">${label}</span><input type="range" class="ov-range" style="accent-color:var(--nv-hi, var(--amber, #ffb347))" min="${min}" max="${max}" step="1" value="${val}" data-ovrange="${group}.${key}"><span class="num" style="text-align:right" data-ovval="${group}.${key}">${val} %</span></label>`;
+  const ovCard = (group, O, title, about, hotkey, extra, testAttr) => {
+    const sc = Number(O.scale) || 100; const rw = Math.min(0.9, 0.2 * (sc / 100)); const rh = rw * 1.1;
+    const ox = Number(O.x) || 0; const oy = Number(O.y) || 0;
+    const mini = `<div data-ovlpos="${group}" data-rw="${rw}" data-rh="${rh}" title="Pulsa donde quieras el overlay" style="position:relative;width:100%;max-width:360px;aspect-ratio:16/9;cursor:crosshair;border:1px solid var(--line2, #2f4a68);background:linear-gradient(160deg,rgba(255,255,255,.04),rgba(255,255,255,0));flex:none"><span class="eb dim" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none">PANTALLA DEL JUEGO</span><span style="position:absolute;pointer-events:none;width:${rw * 100}%;height:${rh * 100}%;left:${ox / 100 * (1 - rw) * 100}%;top:${oy / 100 * (1 - rh) * 100}%;border:2px ${O.frame === false ? 'dashed' : 'solid'} var(--nv-hi, var(--amber, #ffb347));background:color-mix(in srgb, var(--nv-hi, var(--amber, #ffb347)) 25%, transparent)"></span></div>`;
+    const corner = (x, y, t) => `<button type="button" class="tab small${ox === x && oy === y ? ' on' : ''}" data-ovpreset="${group}:${x}:${y}">${t}</button>`;
+    return `<section class="pn card">
+      <span class="ti" style="font-size:16px">${title}</span>
       ${isWeb ? '<span class="soft" style="font-size:14px">Se configura desde el PC.</span>' : `
-      ${setRow('overlay.enabled', 'Mostrar el overlay', OV.enabled ? 'Activado' : 'Desactivado', !!OV.enabled)}
-      <span class="eb">Posición</span>${ovBtns('pos', OV.pos, [['tl', 'Arriba izquierda'], ['tr', 'Arriba derecha'], ['bl', 'Abajo izquierda'], ['br', 'Abajo derecha']])}
-      <span class="eb">Tamaño</span>${ovBtns('size', OV.size, [['s', 'Pequeño'], ['m', 'Mediano'], ['l', 'Grande']])}
-      <span class="eb">Opacidad</span>${ovBtns('opacity', OV.opacity, [[50, '50 %'], [70, '70 %'], [85, '85 %'], [100, '100 %']])}
-      <button type="button" class="tab" data-ovltest="1" style="align-self:flex-start" title="Lo muestra 15 segundos con una lista de ejemplo">Probar overlay (15 s)</button>
-      ${setRow('overlay.onlyMarket', 'Solo en el mercado o en la obra', 'Aparece al abrir el mercado de una estación o puerto, o al atracar en una obra en construcción; se oculta al cerrar el menú de la estación o al despegar', OV.onlyMarket !== false)}`}
+      ${setRow(`${group}.enabled`, 'Mostrar el overlay sobre el juego', O.enabled ? `Activado · atajo ${hotkey} para mostrarlo u ocultarlo` : 'Desactivado', !!O.enabled)}
+      <span class="soft" style="font-size:13px;line-height:1.35">${about} Solo se ve con Elite en ventana sin bordes o en ventana; en pantalla completa exclusiva el juego lo tapa. No captura el ratón.</span>
+      ${setRow(`${group}.frame`, 'Marco', O.frame === false ? 'Sin marco: sin borde ni brillo' : 'Con borde y brillo', O.frame !== false)}
+      ${setRow(`${group}.bg`, 'Fondo', O.bg === false ? 'Sin fondo: el contenido flota sobre el juego' : 'Con el panel oscuro detrás', O.bg !== false)}
+      <span class="eb">Posición en pantalla</span>
+      <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">${mini}<div style="display:flex;flex-direction:column;gap:8px;flex:1 1 320px;min-width:0">
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${corner(0, 0, 'Arriba izq.')}${corner(100, 0, 'Arriba der.')}${corner(0, 100, 'Abajo izq.')}${corner(100, 100, 'Abajo der.')}</div>
+        ${ovRange(group, 'x', 'Horizontal', 0, 100, ox)}${ovRange(group, 'y', 'Vertical', 0, 100, oy)}</div></div>
+      <span class="eb">Tamaño</span>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${[[85, 'Pequeño'], [100, 'Mediano'], [125, 'Grande']].map(([v, tx]) => `<button type="button" class="tab small${sc === v ? ' on' : ''}" data-set="${group}.scale" data-val="${v}">${tx}</button>`).join('')}</div>
+      ${ovRange(group, 'scale', 'Ajuste fino', 50, 200, sc)}
+      <span class="eb">Opacidad</span>${ovBtns(group, 'opacity', O.opacity, [[50, '50 %'], [70, '70 %'], [85, '85 %'], [100, '100 %']])}
+      <button type="button" class="tab" ${testAttr} style="align-self:flex-start" title="Lo muestra 15 segundos con datos de ejemplo">Probar overlay (15 s)</button>${extra}`}
     </section>`;
+  };
+  const overlayCard = ovCard('overlay', OV, 'Overlay · Materiales Colonización', 'Una ventana pequeña con lo que falta en los proyectos de Raven que estás haciendo (Colonización › Raven). Usa la skin de la app.', 'Ctrl + Alt + O',
+    setRow('overlay.onlyMarket', 'Solo en el mercado o en la obra', 'Aparece al abrir el mercado de una estación o puerto, o al atracar en una obra en construcción; se oculta al cerrar el menú de la estación o al despegar', OV.onlyMarket !== false), 'data-ovltest="1"');
+  const radarOvCard = ovCard('radarOverlay', RV, 'Overlay · Radar de minería', 'El radar de Minería sobre el juego: en el Rhino con lo explorado, el centro y el borde del sitio; en la nave, con los sitios de la flota. Usa la skin de la app.', 'Ctrl + Alt + R', '', 'data-ovltest-radar="1"');
   const aspect = forgeAspect(p, pickers);
   const tabletBlock = `<section class="pn card"><span class="ti" style="font-size:16px">Tablet</span>${webBlock}</section>`;
   const nUnbound = probs.filter((x) => x.status === 'unbound').length;
@@ -202,7 +222,8 @@ function screenAjustes(s, v) {
     ...(isWeb ? [{ id: 'tablet', label: 'Esta tablet', html: tabletScreens, kw: 'pantalla completa vibrar encendida sesion pc cerrar' }]
       : [{ id: 'pantalla', label: 'Pantalla y orientación', html: screens, kw: 'monitor ventana vertical horizontal automatica completa indicadores' },
         { id: 'tablet', label: 'Tablet', html: tabletBlock, tag: webOn && nClients ? `${nClients} ${nClients === 1 ? 'conectada' : 'conectadas'}` : '', kw: 'movil navegador pin qr wifi cliente web' }]),
-    { id: 'overlay', label: 'Overlay', html: overlayCard, tag: OV.enabled ? 'activado' : '', kw: 'overlay materiales lista compra colonizacion raven superposicion juego ventana posicion transparencia' },
+    { id: 'overlay', label: 'Overlay · Colonización', html: overlayCard, tag: OV.enabled ? 'activado' : '', kw: 'overlay materiales lista compra colonizacion raven superposicion juego ventana posicion transparencia' },
+    { id: 'overlayradar', label: 'Overlay · Radar de minería', html: radarOvCard, tag: RV.enabled ? 'activado' : '', kw: 'overlay radar mineria rhino exploracion sitios flota superposicion juego ventana posicion transparencia' },
     { id: 'skull', label: 'Skull Mining (flota)', html: skullCard, tag: SW.configured ? 'conectado' : '', kw: 'skull mining flota web sitios minería url clave marcar' },
     { id: 'avisos', label: 'Al abrir y avisos', html: start, kw: 'alertas cabecera inicio abrir arrancar' },
     { id: 'eddn', label: 'Datos en vivo (EDDN)', html: eddnCard, kw: 'eddn comunidad vigilados radio colonizacion' },
