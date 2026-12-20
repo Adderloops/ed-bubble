@@ -1,13 +1,15 @@
 /* Overlay de la lista de compra: fondo transparente y sin los adornos de pantalla completa de las skins; el panel usa los colores de la skin. */
 html, body { background: transparent !important; overflow: hidden; height: auto; }
 body::before, body::after, html::before, html::after { display: none !important; }
-#ovl.pn { width: 420px; box-sizing: border-box; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; background: color-mix(in srgb, var(--bg, #04080f) 88%, transparent); border: 1px solid var(--cyan, #7fd6ff); box-shadow: 0 0 18px color-mix(in srgb, var(--cyan, #7fd6ff) 25%, transparent); }
+#ovl.pn { width: 360px; box-sizing: border-box; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; background: color-mix(in srgb, var(--bg, #04080f) 88%, transparent); border: 1px solid var(--cyan, #7fd6ff); box-shadow: 0 0 18px color-mix(in srgb, var(--cyan, #7fd6ff) 25%, transparent); }
 #ovl .o-h { font-size: 22px; letter-spacing: .06em; text-transform: uppercase; color: var(--amber, #ffb347); }
 #ovl .o-s { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--cyan, #7fd6ff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#ovl .o-r { display: grid; gap: 6px; align-items: baseline; font-size: 17px; line-height: 1.5; padding: 1px 0; border-bottom: 1px solid color-mix(in srgb, var(--cyan, #7fd6ff) 18%, transparent); white-space: nowrap; }
+#ovl .o-r { display: grid; grid-template-columns: minmax(0, 1fr) 76px 76px; gap: 10px; align-items: baseline; font-size: 17px; line-height: 1.5; padding: 1px 0; border-bottom: 1px solid color-mix(in srgb, var(--cyan, #7fd6ff) 18%, transparent); white-space: nowrap; }
 #ovl .o-r.h { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim, #6f8aa5); border-bottom-color: transparent; }
 #ovl .o-r > span:first-child { overflow: hidden; text-overflow: ellipsis; }
-#ovl .o-r .n { text-align: right; color: var(--soft, #aab); }
-#ovl .o-r .t { text-align: right; color: var(--amber, #ffb347); }
-#ovl .o-r.have, #ovl .o-r.have .t { color: var(--cyan, #7fd6ff); }
+#ovl .o-r .t { text-align: right; color: var(--text, #e6edf5); }
+#ovl .o-r .a { text-align: right; color: var(--soft, #aab); }
+#ovl .o-r.h .t, #ovl .o-r.h .a { color: var(--dim, #6f8aa5); }
+/* llevas lo que falta: las dos cifras del mismo color, el de resalte de la skin */
+#ovl .o-r.ok .t, #ovl .o-r.ok .a { color: var(--cyan, #7fd6ff); font-weight: 700; text-shadow: 0 0 8px color-mix(in srgb, var(--cyan, #7fd6ff) 55%, transparent); }
 #ovl .o-f { display: flex; justify-content: space-between; margin-top: 6px; font-size: 16px; color: var(--cyan, #7fd6ff); letter-spacing: .06em; }

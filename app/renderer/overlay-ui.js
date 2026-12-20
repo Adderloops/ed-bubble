@@ -22,18 +22,20 @@ function drawOverlay() {
   let shop = c && act.length ? ravenShop(act, c) : null;
   if (testing && (!shop || !shop.resources.length)) { // lista de ejemplo para «Probar overlay»
     act = [{ buildId: 'ej1', name: 'Proyecto A', marketId: null }, { buildId: 'ej2', name: 'Proyecto B', marketId: null }];
-    const mk = (k, n, a, b) => ({ key: k, name: n, remaining: a + b, by: { ej1: a, ej2: b }, aboard: k === 'steel' ? 96 : 0 });
+    const mk = (k, n, a, b) => ({ key: k, name: n, remaining: a + b, by: { ej1: a, ej2: b }, aboard: k === 'copper' ? 662 : k === 'steel' ? 96 : 0 });
     const resources = [mk('steel', 'Acero', 3645, 2100), mk('titanium', 'Titanio', 2309, 1650), mk('aluminium', 'Aluminio', 1774, 3200), mk('copper', 'Cobre', 122, 540), mk('water', 'Agua', 31, 420)];
     shop = { resources, remaining: resources.reduce((a, r) => a + r.remaining, 0), trips: 44 };
   }
   const why = !c ? 'sin datos del juego todavía' : !act.length ? 'ningún proyecto de Raven marcado en Colonización › Raven' : !shop || !shop.resources.length ? 'los proyectos marcados no piden nada' : (o.onlyMarket !== false && !inMarket && !testing) ? 'no estás con el mercado abierto' : 'visible';
   if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay] ${why}`); }
   if (!shop || !shop.resources.length || (o.onlyMarket !== false && !inMarket && !testing)) { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
-  const cols = act.slice(0, 3);
-  const grid = `minmax(0,1fr) ${cols.map(() => '58px').join(' ')} 66px`;
-  const rows = shop.resources.map((r) => `<div class="o-r${r.aboard > 0 ? ' have' : ''}" style="grid-template-columns:${grid}"><span>${esc(r.name)}</span>${cols.map((p) => `<span class="n">${r.by[p.buildId] ? nf(r.by[p.buildId]) : '—'}</span>`).join('')}<span class="t">${nf(r.remaining)}</span></div>`).join('');
+  // Material · Faltan (suma de los proyectos marcados) · A bordo; si llevas lo que falta (o más), las dos cifras van del mismo color
+  const rows = shop.resources.map((r) => {
+    const ok = r.aboard > 0 && r.aboard >= r.remaining;
+    return `<div class="o-r${ok ? ' ok' : ''}"><span>${esc(r.name)}</span><span class="t">${nf(r.remaining)}</span><span class="a">${r.aboard ? nf(r.aboard) : '—'}</span></div>`;
+  }).join('');
   el.innerHTML = `<div class="o-h ti">Materiales Colonización</div><div class="o-s">${act.map((p) => esc(ravenDisplayName(p))).join(' · ')}</div>
-    <div class="o-r h" style="grid-template-columns:${grid}"><span>Mercancía</span>${cols.map((p) => `<span class="n">${esc(ravenDisplayName(p).slice(0, 7))}</span>`).join('')}<span class="t">Faltan</span></div>${rows}
+    <div class="o-r h"><span>Mercancía</span><span class="t">Faltan</span><span class="a">A bordo</span></div>${rows}
     <div class="o-f"><span>▶ ${nf(shop.remaining)} t faltan</span>${shop.trips != null ? `<span>▶ ${nf(shop.trips)} viajes</span>` : ''}</div>`;
   el.hidden = false;
   reportSize(el.offsetWidth, el.offsetHeight);
