@@ -32,12 +32,17 @@ function drawOverlay() {
   const why = !c ? 'sin datos del juego todavía' : !act.length ? 'ningún proyecto de Raven marcado en Colonización › Raven' : !shop || !shop.resources.length ? 'los proyectos marcados no piden nada' : (o.onlyMarket !== false && !inMarketOrDepot && !testing) ? 'no estás con el mercado abierto ni atracado en una obra' : 'visible';
   if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay] ${why}`); }
   if (!shop || !shop.resources.length || (o.onlyMarket !== false && !inMarketOrDepot && !testing)) { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
+  // con el mercado abierto: lo que vende esta estación (Market.json de este atraque) se resalta y el resto se apaga
+  const st = ui.snap && ui.snap.state;
+  const mk = st && st.market; const here = st && st.station;
+  const sold = inMarket && mk && here && mk.marketId && String(mk.marketId) === String(here.marketId) ? new Set((mk.items || []).filter((i) => i.stock > 0 && i.buy > 0).map((i) => i.key)) : null;
   // Material · Faltan (suma de los proyectos marcados) · A bordo; si llevas lo que falta (o más), las dos cifras van del mismo color
   const rows = shop.resources.map((r) => {
     const ok = r.aboard > 0 && r.aboard >= r.remaining;
-    return `<div class="o-r${ok ? ' ok' : ''}"><span>${esc(r.name)}</span><span class="t">${nf(r.remaining)}</span><span class="a">${r.aboard ? nf(r.aboard) : '—'}</span></div>`;
+    const cls = `${ok ? ' ok' : ''}${sold ? (sold.has(r.key) ? ' buy' : ' off') : ''}`;
+    return `<div class="o-r${cls}"><span>${sold && sold.has(r.key) ? '<b class="o-m">▶</b>' : ''}${esc(r.name)}</span><span class="t">${nf(r.remaining)}</span><span class="a">${r.aboard ? nf(r.aboard) : '—'}</span></div>`;
   }).join('');
-  el.innerHTML = `<div class="o-h ti">Materiales Colonización</div><div class="o-s">${act.map((p) => esc(ravenDisplayName(p))).join(' · ')}</div>
+  el.innerHTML = `<div class="o-h ti">Materiales Colonización</div><div class="o-s">${act.map((p) => esc(ravenDisplayName(p))).join(' · ')}</div>${sold ? `<div class="o-b">▶ Se venden aquí: ${shop.resources.filter((r) => sold.has(r.key)).length} de ${shop.resources.length}</div>` : ''}
     <div class="o-r h"><span>Mercancía</span><span class="t">Faltan</span><span class="a">A bordo</span></div>${rows}
     <div class="o-f"><span>▶ ${nf(shop.remaining)} t faltan</span>${shop.trips != null ? `<span>▶ ${nf(shop.trips)} viajes</span>` : ''}</div>`;
   el.hidden = false;

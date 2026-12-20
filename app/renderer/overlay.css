@@ -13,3 +13,9 @@ body::before, body::after, html::before, html::after { display: none !important;
 /* llevas lo que falta: las dos cifras del mismo color, el de resalte de la skin */
 #ovl .o-r.ok .t, #ovl .o-r.ok .a { color: var(--cyan, #7fd6ff); font-weight: 700; text-shadow: 0 0 8px color-mix(in srgb, var(--cyan, #7fd6ff) 55%, transparent); }
 #ovl .o-f { display: flex; justify-content: space-between; margin-top: 6px; font-size: 16px; color: var(--cyan, #7fd6ff); letter-spacing: .06em; }
+/* mercado abierto: lo que se vende en esta estación resaltado (color de aviso de la skin); lo que no, apagado */
+#ovl .o-b { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--amber, #ffb347); }
+#ovl .o-r.buy { background: color-mix(in srgb, var(--amber, #ffb347) 14%, transparent); box-shadow: inset 3px 0 0 var(--amber, #ffb347); padding-left: 8px; margin-left: -8px; }
+#ovl .o-r.buy > span:first-child { color: var(--amber, #ffb347); }
+#ovl .o-r .o-m { font-weight: 400; font-size: 11px; margin-right: 6px; }
+#ovl .o-r.off { opacity: .4; }
