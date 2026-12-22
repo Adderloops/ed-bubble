@@ -205,7 +205,8 @@ function tutTick() {
     const sec = ui.section;
     if (!TUT_TIPS[sec] || tutSeen(sec) || Date.now() - TUT.secSince < 1200) return;
     const steps = tutResolve(sec);
-    if (steps.length && steps.length >= Math.min(2, TUT_TIPS[sec].length)) tutStart(sec, steps, true);
+    // con una sola pista a la vista se espera unos segundos por si el resto de controles aún no ha salido
+    if (steps.length >= 2 || (steps.length === 1 && Date.now() - TUT.secSince > 6000)) tutStart(sec, steps, true);
   } catch (e) { if (typeof reportError === 'function') reportError('tutorial', e); }
 }
 

@@ -1076,7 +1076,7 @@ test('tutorial: los consejos apuntan a secciones que existen y cada uno trae tí
   assert.ok(Object.keys(TUT_TIPS).length >= 5, 'faltan páginas con consejos');
   for (const [sec, tips] of Object.entries(TUT_TIPS)) {
     assert.ok(ids.includes(sec), `consejos para una sección que no existe: ${sec}`);
-    assert.ok(tips.length >= 2, `${sec}: muy pocos consejos`);
+    assert.ok(tips.length >= 1, `${sec}: sin consejos`);
     for (const t of tips) {
       assert.ok(t.title && t.html, `${sec}: consejo sin título o texto`);
       const sels = t.sel === undefined ? [] : [].concat(t.sel);

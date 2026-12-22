@@ -44,4 +44,57 @@ const TUT_TIPS = {
     { sel: '[data-set="radarOverlay.enabled"]', title: 'Overlay del radar', html: 'Pon el radar sobre el juego (atajo <b>Ctrl+Alt+R</b>) y ajusta posición y tamaño con el ⚙.' },
     { sel: '[data-skull], [data-mark]', title: 'Flota Skull', html: 'Esto solo aparece si perteneces a la flota Skull y la configuras en Ajustes. Desde aquí marcas sitios para la flota.' },
   ],
+  puente: [
+    { sel: '#rail', title: 'Tus secciones', html: 'Aquí están todas las páginas. Además <b>la app salta sola</b> a la que toca según lo que haces en el juego (vuelo, atraque, minería…). Se puede apagar en Ajustes.' },
+    { sel: '#hdr-goto', title: 'Ir a…', html: 'Busca cualquier sección, pestaña, ajuste o acción escribiendo, o con <b>Ctrl+K</b>. Es la forma más rápida de llegar a donde quieras.' },
+    { sel: '#hdr-alerts', title: 'Avisos', html: 'Aquí salen los avisos de la cabecera: el peligro va siempre primero y lo que no cabe se resume en un chip <b>+N</b> que puedes pulsar.' },
+    { sel: '#hdr-settings', title: 'Ajustes', html: 'Skins, avisos, overlays, la tablet y la <b>Puesta a punto</b> (aquí puedes repetir este tutorial).' },
+  ],
+  controles: [
+    { sel: '[data-binds="auto"]', title: 'Tus teclas, leídas solas', html: 'La app lee el esquema activo de Elite (el archivo .binds) y sabe qué tecla pulsar para cada botón. <b>No tienes que configurar nada a mano.</b>' },
+    { sel: '[data-binds="reload"]', title: 'Volver a leer', html: 'Si cambias una tecla en el juego, pulsa <b>Volver a leer</b> para que la app lo sepa. Las acciones sin tecla salen marcadas.' },
+    { sel: '[data-binds="import"]', title: 'Importar un .binds', html: 'Si usas otro archivo de controles, impórtalo desde aquí. «Usar el esquema activo» vuelve al del juego.' },
+  ],
+  equipo: [
+    { sel: '[data-bimport]', title: 'Importar una nave', html: 'Pega o importa un build (por ejemplo de EDSY o Coriolis) para tenerlo guardado y compararlo con tu nave actual.' },
+    { sel: '[data-eqact="eng"]', title: 'Ver ingeniero', html: 'En cada módulo, <b>Ver ingeniero</b> te dice quién lo mejora y dónde está.' },
+    { sel: '[data-eqact="buy"]', title: 'Dónde comprarlo', html: 'Busca estaciones que lo vendan, ordenadas <b>más cerca</b> o <b>más barato</b>, y con opción de plataforma L.' },
+  ],
+  ingenieros: [
+    { sel: '[data-engkind]', title: 'Nave o traje', html: 'Cambia entre las mejoras de nave y las de traje y armas a pie.' },
+    { sel: '[data-engrecipe]', title: 'Recetas y materiales', html: 'Elige una mejora y verás qué materiales necesita, cuáles tienes y cuántas tiradas puedes hacer con lo que llevas.' },
+  ],
+  powerplay: [
+    { sel: '[data-pptrack]', title: 'Seguir un sistema', html: 'Pulsa <b>Seguir</b> para vigilar el sistema donde estás: la app anota sus cambios de Powerplay y BGS.' },
+    { sel: '[data-goto="comercio"]', title: 'Abrir en Comercio', html: 'Salta a Comercio con la mercancía o el sistema ya elegidos.' },
+  ],
+  crimen: [
+    { sel: '[data-cleansearch]', title: 'Buscar Record Cleaner', html: 'Busca con Spansh las estaciones con <b>Underworld Contact</b> más cercanas, para limpiar tu historial. Puedes filtrar por tipo de estación.' },
+    { sel: '[data-trplot]', title: 'Trazar ruta', html: 'Traza la ruta hasta la estación elegida (necesita las teclas asignadas en el juego).' },
+  ],
+  exobiologia: [
+    { sel: '[data-exoright="sys"]', title: 'Este sistema', html: 'Qué especies puede haber en cada cuerpo y su <b>valor posible</b>. El rango se afina al escanear.' },
+    { sel: '[data-exoright="spansh"]', title: 'Datos de Spansh', html: 'Lo que Spansh ya conoce del sistema. <b>Copiar</b> deja los datos listos y <b>A Órbita</b> fija el destino en la brújula.' },
+    { sel: '[data-exoright="near"]', title: 'Cerca de ti', html: 'Lo que otros comandantes han registrado en el Códice cerca (datos EDDN).' },
+  ],
+  orbita: [
+    { sel: '[data-navpick]', title: 'Destino de la brújula', html: 'Elige el destino que da el juego o escríbelo tú a mano. Con un destino fijado, la brújula apunta hacia él.' },
+    { sel: '[data-coord]', title: 'Pegar coordenadas', html: '<b>Pegar</b> toma las coordenadas que tengas copiadas (por ejemplo de Spansh) y las fija como destino.' },
+  ],
+  apie: [
+    { sel: '[data-locksrc]', title: 'Mochila, taquilla y mejoras', html: 'Cambia entre tu <b>mochila</b>, la <b>taquilla</b> y las <b>mejoras</b> de traje y armas.' },
+    { sel: '[data-modtarget]', title: 'Mejoras de ingeniero', html: 'Las ranuras de mejora son una por grado a partir de G2. Los materiales salen como «tienes X, hacen falta Y».' },
+  ],
+  combate: [
+    { sel: '[data-goto="exobiologia"]', title: 'Saltos rápidos', html: 'Desde Combate puedes abrir <b>Exobiología</b> o <b>Minería</b> según lo que estés haciendo.' },
+  ],
+  carrier: [
+    { sel: '[data-fctab]', title: 'Tu carrier y los de otros', html: 'Tu carrier y los que sigues. Un portanaves seguido te avisa cuando <b>cambia de sistema</b>.' },
+    { sel: '[data-fcfollowadd]', title: 'Seguir uno', html: 'Escribe su indicativo (el de tu flota o un amigo) y pulsa <b>Seguir</b>.' },
+  ],
+  utilidades: [
+    { sel: '[data-calctab]', title: 'Tres cálculos', html: '<b>Distancia</b> entre sistemas, <b>alcance de salto</b> con tu nave y <b>tiempo de viaje</b>. Cambia de pestaña aquí.' },
+    { sel: '[data-calcgo]', title: 'Calculadora', html: 'Calcula <b>distancia</b>, <b>alcance de salto</b> y <b>tiempo de viaje</b>, y puede usar lo que llevas en la bodega.' },
+    { sel: '[data-linkact="new"]', title: 'Tus enlaces', html: 'Añade tus propios enlaces a webs o programas, con su icono. <b>Editar</b> los reordena y borra.' },
+  ],
 };
