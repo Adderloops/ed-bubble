@@ -127,7 +127,7 @@ function setupCardHtml() {
   return `<section class="pn card" id="setup-card"><span class="ti" style="font-size:16px">Puesta a punto</span>
     <span class="soft" style="font-size:14px">Comprobaciones para dejar ED BUBBLE listo con tu juego. ${n ? `Quedan ${n} por revisar.` : 'Todo en orden.'}</span>
     ${setupRowsHtml(rows)}${setupBarHtml(rows)}
-    <button type="button" class="tab" data-setup="repeat" style="align-self:flex-start">Repetir el asistente de bienvenida</button></section>`;
+    <button type="button" class="tab" data-setup="repeat" style="align-self:flex-start">Repetir el asistente de bienvenida</button>${typeof tutSettingsHtml === 'function' ? tutSettingsHtml() : ''}</section>`;
 }
 const setupPendingCount = () => setupPending(setupRows()).length;
 

@@ -162,6 +162,14 @@ function prefs() {
   return p;
 }
 const SECTION_IDS = ['puente', 'crimen', 'vuelo', 'orbita', 'combate', 'exploracion', 'exobiologia', 'comercio', 'equipo', 'mineria', 'apie', 'ingenieros', 'navegacion', 'colonizacion', 'estacion', 'powerplay', 'bgs', 'misiones', 'ajustes', 'controles', 'srv', 'cmdr', 'carrier', 'camara', 'utilidades'];
+/** Ajuste `tutorial`: { on: bool, seen: { id de sección: versión 1-99 } }. null borra lo visto y vuelve a enseñar la introducción. */
+function cleanTutorial(v) {
+  if (v === null) return null;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const seen = {};
+  if (v.seen && typeof v.seen === 'object') for (const [k, n] of Object.entries(v.seen)) if (SECTION_IDS.includes(k) && Number.isInteger(n) && n >= 1 && n <= 99) seen[k] = n;
+  return { on: v.on !== false, seen };
+}
 /** Valida un ajuste que llega de la ventana; devuelve el valor limpio o undefined. */
 function cleanPref(key, value) {
   const bool = (x) => (typeof x === 'boolean' ? x : undefined);
@@ -176,6 +184,7 @@ function cleanPref(key, value) {
   if (key === 'layoutMode') return ['auto', 'horizontal', 'vertical'].includes(value) ? value : undefined;
   if (key === 'skinBtn') return ['actual', 'pildora', 'escalon'].includes(value) ? value : undefined;
   if (key === 'skinFont') return ['rajdhani', 'orbitron', 'saira-condensed', 'michroma', 'audiowide', 'oxanium', 'chakra-petch', 'quantico', 'electrolize', 'aldrich', 'goldman', 'tomorrow', 'turret-road', 'jura', 'bai-jamjuree', 'russo-one', 'syncopate'].includes(value) ? value : undefined;
+  if (key === 'tutorial') return cleanTutorial(value); // consejos de cada página (renderer/tutorial.js): { on, seen: { sección: versión } }; null = volver a la introducción
   if (key === 'setupSeenVersion') return typeof value === 'string' && /^[0-9A-Za-z.+-]{0,40}$/.test(value) ? value : undefined;
   if (key === 'ravenActive' || key === 'ravenHidden') return Array.isArray(value) ? [...new Set(value.filter((x) => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)))].slice(0, 200) : undefined;
   if (key === 'rigMin') return Number.isFinite(value) && value >= 30 && value <= 200 ? Math.round(value) : undefined;
