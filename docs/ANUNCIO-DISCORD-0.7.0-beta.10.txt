@@ -1,0 +1,16 @@
+🚀 **ED BUBBLE 0.7.0-beta.10 ya disponible**
+
+Nueva beta del compañero de Elite Dangerous para Windows y tablet Android. Si ya tenéis la beta.9, la app os avisará y se actualizará sola.
+
+**✨ Novedades**
+• **Tutorial interactivo**: una introducción (con opción de saltarla) que explica lo que necesitáis (EDMC, SrvSurvey, flota Skull solo para Skull Mining, teclas y tablet) y consejos que salen la primera vez que abrís cada página, señalando sus controles. El botón **?** los repite.
+• **Colonización: búsqueda doble de materiales**: pulsad uno y mantened pulsado otro (ratón o dedo en la tablet) para ver solo las estaciones que venden los dos.
+• **Raven Colonial**: la selección de proyectos ahora es la misma que en Raven y SrvSurvey (principal u ocultos); aquí solo podéis pausar o quitar.
+• **Arreglos**: «Mis construcciones» siempre accesible, destino final y «Datos externos» iguales en PC y tablet, y reintento rápido si Raven falla.
+
+⚠️ El instalador no está firmado: Windows SmartScreen puede avisar.
+
+**📥 Descarga (.exe y APK de la tablet)**
+<https://github.com/Adderloops/ed-bubble/releases/tag/v0.7.0-beta.10>
+
+Si encontráis fallos, avisad por aquí. o7
