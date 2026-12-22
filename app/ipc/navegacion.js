@@ -29,6 +29,20 @@ function register(ctx) {
       return { ok: true, list, reference: here };
     } catch (e) { return { ok: false, error: e.message }; }
   });
+  // Destino final (estación a la que ir al llegar al sistema): se guarda aquí para que la ventana del PC y las tablets vean lo mismo
+  handle('ed:final-dest', (_e, v) => {
+    if (v === undefined) return ctx.finalDest || null; // solo consultar
+    ctx.finalDest = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : null;
+    broadcast('ed:final-dest', ctx.finalDest);
+    return ctx.finalDest;
+  });
+  // Estado de la última consulta a Spansh (lámpara «Datos externos»): compartido con la ventana del PC y las tablets
+  handle('ed:ext-ok', (_e, v) => {
+    if (v === undefined) return ctx.extOk == null ? null : ctx.extOk;
+    ctx.extOk = typeof v === 'boolean' ? v : null;
+    broadcast('ed:ext-ok', ctx.extOk);
+    return ctx.extOk;
+  });
   // Trazar ruta en el mapa galáctico
   const plotStatus = (st) => { broadcast('ed:plot-status', st); };
   handle('ed:plot', async (_e, name, distance) => {

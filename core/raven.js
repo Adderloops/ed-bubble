@@ -68,9 +68,18 @@ function projects(cmdr, { force = false } = {}) {
   const key = `cmdr:${name.toLowerCase()}`;
   if (force) cache.delete(key);
   return cached(key, async () => {
-    const d = await getJson(`/api/cmdr/${encodeURIComponent(name)}/active`);
+    // Como SrvSurvey (ColonyData.fetchLatest): proyectos activos + proyecto principal + proyectos ocultos del comandante en Raven.
+    // La selección que haces en la web de Raven es esa: principal (si hay) o, si no, todos menos los ocultos.
+    const [d, prim, hid] = await Promise.all([
+      getJson(`/api/cmdr/${encodeURIComponent(name)}/active`),
+      getJson(`/api/cmdr/${encodeURIComponent(name)}/primary`).catch(() => undefined),
+      getJson(`/api/cmdr/${encodeURIComponent(name)}/hiddenIDs`).catch(() => undefined),
+    ]);
     if (d === null) return { ok: true, list: [], known: false };
-    return { ok: true, known: true, list: (Array.isArray(d) ? d : []).map(normalize).filter(Boolean), at: Date.now() };
+    const primary = typeof prim === 'string' ? prim : prim === null ? '' : undefined;
+    const hidden = Array.isArray(hid) ? hid.map(String) : hid === null ? [] : undefined;
+    return { ok: true, known: true, list: (Array.isArray(d) ? d : []).map(normalize).filter(Boolean), at: Date.now(),
+      primary: primary || '', hidden: hidden || [], selOk: primary !== undefined && hidden !== undefined };
   });
 }
 

@@ -4,15 +4,16 @@
  * Trae los proyectos activos del comandante desde ravencolonial.com (canal ed:raven) y deja elegir en la app cuáles se hacen ahora:
  *  - casilla = proyecto activo (entra en la «Materiales Colonización»); × = quitar de la lista (se recupera con «Mostrar ocultos»);
  *  - los proyectos completados (por ti o por otro comandante) salen solos y quedan en «Completados».
- * Nada se envía a Raven. La selección se guarda en los ajustes (ravenActive / ravenHidden). */
-const RAVEN_REFRESH_MS = 5 * 60 * 1000;
+ * Nada se envía a Raven. La selección se guarda en los ajustes (ravenPaused / ravenHidden). */
+const RAVEN_REFRESH_MS = 2 * 60 * 1000;
 const RAVEN_C = '#7fd6ff';
 
 function ravenEnsure(force) {
   if (!window.edbubble || !window.edbubble.raven) return;
   const R = ui.raven;
   if (R && R.loading) return;
-  if (R && !force && Date.now() - R.at < RAVEN_REFRESH_MS) return;
+  // si la última lectura falló (p. ej. aún no se conocía al comandante al arrancar) se reintenta pronto, no a los 5 minutos
+  if (R && !force && Date.now() - R.at < (R.ok === false ? 15 * 1000 : RAVEN_REFRESH_MS)) return;
   ui.raven = { ...(R || {}), loading: true, at: Date.now() };
   if (!ui.ravenNames && window.edbubble.commodityList) {
     window.edbubble.commodityList().then((l) => { ui.ravenNames = {}; for (const x of l || []) ui.ravenNames[x.key] = x.es || x.en; render(); }).catch(() => { ui.ravenNames = {}; });
@@ -32,8 +33,23 @@ function ravenList() {
 }
 /** Proyectos que haces ahora: marcados, no quitados y no completados. */
 function ravenActive() {
-  const on = new Set(ravenIds('ravenActive')); const hid = new Set(ravenIds('ravenHidden'));
-  return ravenList().filter((p) => on.has(p.buildId) && !hid.has(p.buildId) && !p.complete);
+  // La MISMA selección que tienes en Raven Colonial y en SrvSurvey (ColonyData de SrvSurvey): el proyecto principal si hay uno; si no, todos los
+  // activos menos los que ocultaste en Raven. Aquí solo se puede restar (casilla = pausar, × = quitar): nada entra que Raven no te haya marcado.
+  // Si no se pudo leer esa selección, no se cuenta nada (mejor vacío que meter un proyecto que no elegiste).
+  const R = ui.raven;
+  if (!(R && R.ok && R.selOk)) return [];
+  const paused = new Set(ravenIds('ravenPaused')); const hid = new Set(ravenIds('ravenHidden'));
+  const live = ravenList().filter((p) => !p.complete);
+  const prim = R.primary ? live.find((p) => p.buildId === R.primary) : null;
+  const sel = prim ? [prim] : live.filter((p) => !(R.hidden || []).includes(p.buildId));
+  return sel.filter((p) => !paused.has(p.buildId) && !hid.has(p.buildId));
+}
+/** Motivo por el que Raven NO te lo tiene seleccionado (o '' si sí): no es el principal, o lo ocultaste en Raven. */
+function ravenNotInRaven(p) {
+  const R = ui.raven; if (!(R && R.selOk) || p.complete) return '';
+  const prim = R.primary && ravenList().some((x) => x.buildId === R.primary && !x.complete);
+  if (prim) return p.buildId === R.primary ? '' : 'no es tu principal en Raven';
+  return (R.hidden || []).includes(p.buildId) ? 'oculto en Raven' : '';
 }
 function ravenSet(key, ids) { setPref(key, [...new Set(ids)]); }
 function ravenName(key) { return (ui.ravenNames && ui.ravenNames[key]) || key.replace(/^./, (c) => c.toUpperCase()); }
@@ -46,14 +62,20 @@ function ravenDisplayName(p) {
 }
 /** Proyecto de Raven de esa construcción del juego (mismo MarketID). */
 const ravenOf = (d) => ravenList().find((x) => x.marketId && String(x.marketId) === String(d.marketId));
-/** Esconder la pestaña de una construcción del juego: Raven la da por terminada, o es un proyecto tuyo que no estás haciendo ahora
- *  (solo cuando ya has marcado alguno; si aún no has elegido nada, se ven todas). */
+/** Esconder la pestaña de una construcción del juego: Raven la da por terminada o la has quitado con la ×. Las que no marcas siguen
+ *  visibles (con la casilla vacía) para poder marcarlas cuando quieras. */
 function ravenHideDepot(d) {
   if (ravenSiteDone(d)) return true;
   const p = ravenOf(d);
   if (!p) return false;
-  const act = ravenActive();
-  return !act.length ? p.complete : !act.some((x) => x.buildId === p.buildId);
+  return p.complete || ravenIds('ravenHidden').includes(p.buildId);
+}
+/** Casilla de la pestaña de una construcción: marcada = cuenta en «Materiales Colonización» y en el overlay. */
+function ravenChk(d) {
+  const p = ravenOf(d);
+  if (!p || p.complete) return '';
+  const a = ravenActive().some((x) => x.buildId === p.buildId);
+  return `<button type="button" data-ravtoggle="${esc(p.buildId)}" title="${a ? 'Cuenta en el overlay y en Materiales Colonización. Clic para quitarla' : 'No cuenta. Clic para que cuente en el overlay y en Materiales Colonización'}" style="flex:none;width:22px;height:22px;border:2px solid ${a ? 'var(--amber)' : 'var(--line, #3b5a78)'};background:none;color:var(--amber);font-size:16px;line-height:1;padding:0;cursor:pointer">${a ? '✓' : ''}</button>`;
 }
 
 /** Una construcción del juego que Raven ya da por terminada (por el nombre del sitio). */
@@ -169,28 +191,29 @@ function ravenPanel() {
   if (!R || (R.loading && !R.ok)) return `${head('Raven Colonial')}<div class="empty">Leyendo Raven…</div>`;
   if (!R.ok) return `${head('Raven Colonial')}<div class="empty" style="flex-direction:column;gap:10px"><span class="red" style="font-size:14px;text-align:center">${esc(R.error || 'Error')}</span><button type="button" class="tab small" data-ravrefresh="1">Reintentar</button></div>`;
   if (!R.known) return `${head(`CMDR ${esc(R.cmdr)}`)}<div class="empty" style="flex-direction:column;gap:8px"><span style="font-size:14px;line-height:1.4;text-align:center">Raven no conoce al comandante «${esc(R.cmdr)}». Apúntate a un proyecto en ravencolonial.com y aparecerá aquí.</span><button type="button" class="tab small" data-ravrefresh="1">Actualizar</button></div>`;
-  const on = new Set(ravenIds('ravenActive')); const hid = new Set(ravenIds('ravenHidden'));
+  const paused = new Set(ravenIds('ravenPaused')); const hid = new Set(ravenIds('ravenHidden'));
   const all = ravenList();
   const live = all.filter((p) => !p.complete && !hid.has(p.buildId));
   const done = all.filter((p) => p.complete && !hid.has(p.buildId));
   const hidden = all.filter((p) => hid.has(p.buildId));
   const row = (p) => {
-    const a = on.has(p.buildId) && !p.complete;
+    const rv = ravenNotInRaven(p); const a = !rv && !paused.has(p.buildId) && !p.complete;
     return `<div class="in" style="padding:9px 12px;display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:3px 10px;align-items:center;${a ? 'border-color:var(--amber)' : 'opacity:.6'}">
-      <button type="button" data-ravtoggle="${esc(p.buildId)}" ${p.complete ? 'disabled' : ''} title="${a ? 'Dejar de hacerlo ahora (pausar)' : 'Estoy haciendo este proyecto'}" style="grid-row:1/4;width:22px;height:22px;border:2px solid ${a ? 'var(--amber)' : 'var(--line, #3b5a78)'};background:none;color:var(--amber);font-size:16px;line-height:1;padding:0;cursor:pointer">${a ? '✓' : ''}</button>
+      <button type="button" data-ravtoggle="${esc(p.buildId)}" ${p.complete || rv ? 'disabled' : ''} title="${a ? 'Cuenta en el overlay y en Materiales Colonización. Clic para pausarlo' : 'En pausa. Clic para que vuelva a contar'}" style="grid-row:1/4;width:22px;height:22px;border:2px solid ${a ? 'var(--amber)' : 'var(--line, #3b5a78)'};background:none;color:var(--amber);font-size:16px;line-height:1;padding:0;cursor:pointer">${a ? '✓' : ''}</button>
       <span class="va nowrap" style="font-size:17px">${esc(ravenDisplayName(p))}</span>
       <span style="display:flex;align-items:center;gap:8px;justify-content:flex-end"><span class="num ${a ? 'amber' : 'soft'}" style="font-size:19px">${nf(p.progress * 100, 0)} %</span><button type="button" class="pg" data-ravhide="${esc(p.buildId)}" title="Quitar de mi lista" style="width:22px;height:22px;padding:0">×</button></span>
-      <span class="eb dim nowrap" style="font-size:10px">${esc(p.type || '')}</span><span class="eb dim" style="text-align:right;font-size:10px;padding-right:30px">${p.complete ? 'completado' : `faltan ${nf(p.remaining)} t`}</span>
+      <span class="eb dim nowrap" style="font-size:10px">${esc(p.type || '')}</span><span class="eb dim" style="text-align:right;font-size:10px;padding-right:30px">${p.complete ? 'completado' : rv ? esc(rv) : `faltan ${nf(p.remaining)} t`}</span>
       <span class="eb dim nowrap" style="font-size:10px;grid-column:2/4">${esc(p.system || '')}</span></div>`;
   };
   const act = ravenActive(); const shop = ravenShop(act, ui.snap ? ui.snap.view.col : { cargo: [], capacity: 0 });
-  return `${head(`CMDR ${esc(R.cmdr)} · marca los que estás haciendo ahora`)}
+  const selWarn = R.selOk === false ? '<div class="in" style="padding:8px 12px"><span class="red" style="font-size:13px">No pude leer tu selección de Raven: no cuento ningún proyecto hasta poder. Prueba «Actualizar».</span></div>' : '';
+  return `${head(`CMDR ${esc(R.cmdr)} · los de Raven en curso · pausa los que no hagas ahora`)}
     <div style="display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden">
-      ${live.map(row).join('') || '<div class="empty" style="font-size:14px">Sin proyectos activos en Raven.</div>'}
+      ${selWarn}${live.map(row).join('') || '<div class="empty" style="font-size:14px">Sin proyectos activos en Raven.</div>'}
       ${done.length ? `<button type="button" class="in" data-ravdone="1" style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center;opacity:.85;cursor:pointer"><span class="eb">${ui.ravenDone ? '▾' : '▸'} Completados · ${done.length}</span><span class="eb dim nowrap" style="font-size:10px;overflow:hidden;text-overflow:ellipsis;max-width:240px">${esc(done.map(ravenDisplayName).join(', '))}</span></button>${ui.ravenDone ? done.map(row).join('') : ''}` : ''}
       ${hidden.length ? `<div style="display:flex;justify-content:flex-end"><button type="button" class="tab small" data-ravhidden="1">${ui.ravenHidden ? 'Ocultar quitados' : `Mostrar ocultos (${hidden.length})`}</button></div>${ui.ravenHidden ? hidden.map((p) => `<div class="in" style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center;opacity:.7"><span class="nowrap">${esc(ravenDisplayName(p))}</span><button type="button" class="tab small" data-ravunhide="${esc(p.buildId)}">Recuperar</button></div>`).join('') : ''}` : ''}
     </div>
-    <span class="eb dim" style="font-size:10px;line-height:1.5;white-space:normal;text-transform:none;letter-spacing:.02em">La casilla pausa un proyecto (lo retomas cuando quieras). La × lo quita de tu lista. Los completados salen solos. Nada de esto se envía a Raven.</span>
+    <span class="eb dim" style="font-size:10px;line-height:1.5;white-space:normal;text-transform:none;letter-spacing:.02em">Cuenta lo que tienes seleccionado en Raven Colonial, igual que SrvSurvey: tu proyecto principal o, si no hay, todos menos los que ocultaste allí. Para cambiarlo, hazlo en la web de Raven. Aquí la casilla solo pausa un proyecto y la × lo quita de tu lista. Los completados salen solos. Nada de esto se envía a Raven.</span>
     <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px">
       <div class="in" style="padding:8px 12px;display:flex;justify-content:space-between"><span class="eb">Faltan en los activos</span><span class="num amber">${nf(shop.remaining)} t${shop.trips != null ? ` · ${nf(shop.trips)} viajes` : ''}</span></div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="eb dim nowrap" style="font-size:10px">ravencolonial.com · cada 5 min</span><button type="button" class="tab small" data-ravrefresh="1" style="white-space:nowrap">${R.loading ? 'Leyendo…' : 'Actualizar'}</button></div></div>`;
@@ -201,8 +224,8 @@ document.addEventListener('click', (ev) => {
   if (!t) return;
   ev.preventDefault();
   const d = t.dataset;
-  if (d.ravtoggle) { const on = ravenIds('ravenActive'); ravenSet('ravenActive', on.includes(d.ravtoggle) ? on.filter((x) => x !== d.ravtoggle) : [...on, d.ravtoggle]); }
-  else if (d.ravhide) { ravenSet('ravenHidden', [...ravenIds('ravenHidden'), d.ravhide]); ravenSet('ravenActive', ravenIds('ravenActive').filter((x) => x !== d.ravhide)); }
+  if (d.ravtoggle) { const pa = ravenIds('ravenPaused'); ravenSet('ravenPaused', pa.includes(d.ravtoggle) ? pa.filter((x) => x !== d.ravtoggle) : [...pa, d.ravtoggle]); }
+  else if (d.ravhide) { ravenSet('ravenHidden', [...ravenIds('ravenHidden'), d.ravhide]); ravenSet('ravenPaused', ravenIds('ravenPaused').filter((x) => x !== d.ravhide)); }
   else if (d.ravunhide) ravenSet('ravenHidden', ravenIds('ravenHidden').filter((x) => x !== d.ravunhide));
   else if (d.ravrefresh) ravenEnsure(true);
   else if (d.ravdone) { ui.ravenDone = !ui.ravenDone; render(); }

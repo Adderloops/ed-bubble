@@ -94,7 +94,7 @@ document.addEventListener('input', (ev) => {
     const r = await window.edbubble.suggest(q);
     if (seq !== ui.search.seq) return; // llegó otra búsqueda después
     ui.search.loading = false;
-    ui.extOk = r.ok;
+    setExtOk(r.ok);
     ui.search.error = r.ok ? null : `Spansh no responde (${r.error})`;
     ui.search.results = r.ok ? r.results : [];
     render();
@@ -119,13 +119,43 @@ async function selectSystem(name) {
   render();
   const r = await window.edbubble.system(name);
   if (!ui.sel || ui.sel.name !== name) return;
-  ui.extOk = r.ok;
+  setExtOk(r.ok);
   ui.sel = r.ok ? { name: (r.system && r.system.name) || name, system: r.system } : { name, error: `Spansh no responde (${r.error})` };
   render();
 }
 
 // Las acciones responden al pulsar (pointerdown), no al soltar: la pantalla se
 // repinta varias veces por segundo en vuelo y un clic normal podría perderse.
+/* Materiales de Colonización: toque = ese material; pulsación larga (ratón o dedo) = añadirlo como segundo y buscar las estaciones que venden los dos */
+const MAT_HOLD_MS = 400;
+function matSelect(key, second) {
+  if (second && ui.colSel && ui.colSel !== key) ui.colSel2 = ui.colSel2 === key ? null : key; // largo sobre el 2.º otra vez lo quita
+  else if (!second || !ui.colSel) { ui.colSel = key; ui.colSel2 = null; }
+  ui.colAside = 'buy'; ui.mk.page = 0; ui.mk.pick = null; render();
+}
+function matHoldEnd(fire) {
+  const h = ui.matHold; if (!h) return;
+  clearTimeout(h.timer); ui.matHold = null;
+  if (fire && !h.done) matSelect(h.key, false);
+}
+function matHoldStart(key) {
+  matHoldEnd(false);
+  ui.matHold = { key, done: false, t0: Date.now(), timer: setTimeout(() => { if (ui.matHold) { ui.matHold.done = true; matSelect(key, true); } }, MAT_HOLD_MS) };
+}
+document.addEventListener('pointerup', () => { if (ui.matHold) { const h = ui.matHold; clearTimeout(h.timer); ui.matHold = null; if (!h.done) matSelect(h.key, false); } });
+// Tablet: Chrome en Android cancela el puntero (pointercancel) y abre el menú contextual al mantener pulsado, y tras un pointercancel ya no llega pointerup.
+// Por eso un pointercancel con el dedo ya un rato puesto NO anula el temporizador (salta solo y fija el 2.º); solo se anula si fue un roce de menos de 80 ms.
+function matHoldCancel() {
+  const h = ui.matHold; if (!h) return;
+  if (Date.now() - h.t0 < 80) { clearTimeout(h.timer); ui.matHold = null; }
+}
+function matHoldContext() {
+  const h = ui.matHold; if (!h || h.done) return;
+  clearTimeout(h.timer); h.done = true; matSelect(h.key, true);
+}
+document.addEventListener('pointercancel', matHoldCancel);
+document.addEventListener('contextmenu', (ev) => { if (ev.target.closest && ev.target.closest('[data-mat]')) { ev.preventDefault(); matHoldContext(); } });
+
 document.addEventListener('pointerdown', (ev) => {
   if (ev.button !== 0) return;
   const b = ev.target.closest('button[data-act]');
@@ -323,7 +353,14 @@ document.addEventListener('pointerdown', (ev) => {
     goSection(go.dataset.goto); render(); return;
   }
   const mt = ev.target.closest('[data-mat]');
-  if (mt) { ev.preventDefault(); ui.colSel = mt.dataset.mat; ui.colAside = 'buy'; ui.mk.page = 0; ui.mk.pick = null; render(); return; }
+  if (mt) { ev.preventDefault(); try { mt.releasePointerCapture(ev.pointerId); } catch (e) { /* sin captura */ } matHoldStart(mt.dataset.mat); return; }
+  const md = ev.target.closest('button[data-mkdrop]');
+  if (md) {
+    ev.preventDefault();
+    // quitar un material de la búsqueda doble: el que queda pasa a ser el único
+    if (md.dataset.mkdrop === '1') ui.colSel = ui.colSel2;
+    ui.colSel2 = null; ui.mk.page = 0; ui.mk.pick = null; render(); return;
+  }
   const bdB = ev.target.closest('button[data-bdpg], button[data-buildsel], button[data-buildstep], button[data-wishsel], button[data-bdelask], button[data-bdelno], button[data-bdel], button[data-buydist], button[data-buysort], button[data-buylarge], button[data-bimport], button[data-shipexp]');
   if (bdB && !bdB.disabled) {
     ev.preventDefault(); const d = bdB.dataset;
@@ -390,7 +427,7 @@ document.addEventListener('pointerdown', (ev) => {
   if (lpl && !lpl.disabled) {
     ev.preventDefault();
     const o = ui.liveList[Number(lpl.dataset.liveplot)];
-    if (o) { ui.finalDest = { station: o.station, system: o.system, commodity: o.name, supply: o.stock, price: o.buy, label: 'Colonización', icon: o.carrier ? 'carrier' : null }; window.edbubble.plot(o.system, o.dist || 0); }
+    if (o) { setFinalDest({ station: o.station, system: o.system, commodity: o.name, supply: o.stock, price: o.buy, label: 'Colonización', icon: o.carrier ? 'carrier' : null }); window.edbubble.plot(o.system, o.dist || 0); }
     return;
   }
   const mf = ev.target.closest('button[data-mkf]');
@@ -410,7 +447,7 @@ document.addEventListener('pointerdown', (ev) => {
     ev.preventDefault();
     const d = ui.snap && ui.snap.view.col.depots.find((x) => x.marketId === ui.colDepot);
     if (d && d.system) {
-      ui.finalDest = { station: d.name, system: clean(d.system), label: 'Construcción' };
+      setFinalDest({ station: d.name, system: clean(d.system), label: 'Construcción' });
       window.edbubble.plot(clean(d.system), 0);
     }
     return;
@@ -419,7 +456,7 @@ document.addEventListener('pointerdown', (ev) => {
   if (tpl && !tpl.disabled) {
     ev.preventDefault();
     const d = tpl.dataset; const num = (x) => (x != null && x !== '' ? Number(x) : null);
-    ui.finalDest = { station: d.st || null, system: d.sys, ls: num(d.ls), pad: d.pad || null, commodity: d.comm || null, action: d.action || (d.comm ? 'Comprar' : null), price: num(d.price), supply: num(d.supply), label: d.label || 'Comercio' };
+    setFinalDest({ station: d.st || null, system: d.sys, ls: num(d.ls), pad: d.pad || null, commodity: d.comm || null, action: d.action || (d.comm ? 'Comprar' : null), price: num(d.price), supply: num(d.supply), label: d.label || 'Comercio' });
     window.edbubble.plot(d.sys, num(d.dist) || 0);
     return;
   }
@@ -431,13 +468,13 @@ document.addEventListener('pointerdown', (ev) => {
     const pick = list[ui.mk.pick];
     if (pick) {
       const res = ui.snap.view.col.depots.flatMap((d) => d.resources).find((r) => r.key === ui.colSel);
-      ui.finalDest = { station: pick.station, system: pick.system, ls: pick.ls, pad: pick.pad, icon: pick.icon, label: pick.label, commodity: res ? res.name : null, supply: pick.supply, price: pick.price };
+      setFinalDest({ station: pick.station, system: pick.system, ls: pick.ls, pad: pick.pad, icon: pick.icon, label: pick.label, commodity: res ? (ui.colSel2 && pick.items && pick.items.length > 1 ? pick.items.map((i) => i.name).join(' + ') : res.name) : null, supply: pick.supply, price: pick.price });
       window.edbubble.plot(pick.system, pick.distance || 0);
     }
     return;
   }
   const fc = ev.target.closest('button[data-finalclear]');
-  if (fc) { ev.preventDefault(); ui.finalDest = null; render(); return; }
+  if (fc) { ev.preventDefault(); setFinalDest(null); render(); return; }
   const dp = ev.target.closest('button[data-depot]');
   if (dp) { ev.preventDefault(); ui.colDepot = dp.dataset.depot; ui.colPage = 0; render(); return; }
   const cpg = ev.target.closest('button[data-pager="col"]');
@@ -513,6 +550,11 @@ if (window.edbubble) {
   if (window.edbubble.bodies) window.edbubble.bodies().then((b) => { ui.bodyInfo = { ...(b || {}), ...ui.bodyInfo }; render(); });
   if (window.edbubble.skull) window.edbubble.skull().then((k) => { ui.skull = k; render(); });
   if (window.edbubble.onSkull) window.edbubble.onSkull((k) => { ui.skull = k; render(); });
+  // destino final compartido con la ventana del PC y las tablets (se guarda en el proceso principal)
+  if (window.edbubble.extOk) window.edbubble.extOk().then((v) => { if (v != null) { ui.extOk = v; render(); } });
+  if (window.edbubble.onExtOk) window.edbubble.onExtOk((v) => { ui.extOk = v; render(); });
+  if (window.edbubble.finalDest) window.edbubble.finalDest().then((f) => { if (f) { ui.finalDest = f; render(); } });
+  if (window.edbubble.onFinalDest) window.edbubble.onFinalDest((f) => { ui.finalDest = f || null; render(); });
   if (window.edbubble.here) window.edbubble.here().then((h) => { if (h) { ui.here = h; render(); } });
   if (window.edbubble.onHere) window.edbubble.onHere((h) => { ui.here = h; ui.herePage = 0; ui.hereKinds = []; ui.hereLarge = false; render(); });
   if (window.edbubble.onBody) window.edbubble.onBody((b) => { if (b && b.body) { ui.bodyInfo[b.body] = b; render(); } });

@@ -128,7 +128,7 @@ const DEFAULT_PREFS = {
   alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, trade: true }, // avisos opcionales en la cabecera
   overlay: { enabled: false, x: 100, y: 0, scale: 100, frame: true, bg: true, opacity: 85, onlyMarket: true }, // overlay de la lista de compra sobre el juego (ventana aparte)
   radarOverlay: { enabled: false, x: 0, y: 100, scale: 100, frame: true, bg: true, opacity: 85 }, // overlay del radar de minería (otra ventana aparte)
-  ravenActive: [], ravenHidden: [], // Raven Colonial (solo lectura): proyectos que haces ahora (casilla) y proyectos quitados de la lista (×)
+  ravenActive: [], ravenPaused: [], ravenHidden: [], // Raven Colonial (solo lectura): proyectos que haces ahora (casilla) y proyectos quitados de la lista (×)
   eddn: { enabled: true, radius: 40 }, // datos en vivo de EDDN: activado y radio (al) de las ofertas de colonización
   fullscreen: false,
   onlyActive: true, // Estado de Vuelo/SRV: solo los indicadores encendidos
@@ -162,6 +162,14 @@ function prefs() {
   return p;
 }
 const SECTION_IDS = ['puente', 'crimen', 'vuelo', 'orbita', 'combate', 'exploracion', 'exobiologia', 'comercio', 'equipo', 'mineria', 'apie', 'ingenieros', 'navegacion', 'colonizacion', 'estacion', 'powerplay', 'bgs', 'misiones', 'ajustes', 'controles', 'srv', 'cmdr', 'carrier', 'camara', 'utilidades'];
+/** Ajuste `tutorial`: { on: bool, seen: { id de sección: versión 1-99 } }. null borra lo visto y vuelve a enseñar la introducción. */
+function cleanTutorial(v) {
+  if (v === null) return null;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const seen = {};
+  if (v.seen && typeof v.seen === 'object') for (const [k, n] of Object.entries(v.seen)) if (SECTION_IDS.includes(k) && Number.isInteger(n) && n >= 1 && n <= 99) seen[k] = n;
+  return { on: v.on !== false, seen };
+}
 /** Valida un ajuste que llega de la ventana; devuelve el valor limpio o undefined. */
 function cleanPref(key, value) {
   const bool = (x) => (typeof x === 'boolean' ? x : undefined);
@@ -176,8 +184,9 @@ function cleanPref(key, value) {
   if (key === 'layoutMode') return ['auto', 'horizontal', 'vertical'].includes(value) ? value : undefined;
   if (key === 'skinBtn') return ['actual', 'pildora', 'escalon'].includes(value) ? value : undefined;
   if (key === 'skinFont') return ['rajdhani', 'orbitron', 'saira-condensed', 'michroma', 'audiowide', 'oxanium', 'chakra-petch', 'quantico', 'electrolize', 'aldrich', 'goldman', 'tomorrow', 'turret-road', 'jura', 'bai-jamjuree', 'russo-one', 'syncopate'].includes(value) ? value : undefined;
+  if (key === 'tutorial') return cleanTutorial(value); // consejos de cada página (renderer/tutorial.js): { on, seen: { sección: versión } }; null = volver a la introducción
   if (key === 'setupSeenVersion') return typeof value === 'string' && /^[0-9A-Za-z.+-]{0,40}$/.test(value) ? value : undefined;
-  if (key === 'ravenActive' || key === 'ravenHidden') return Array.isArray(value) ? [...new Set(value.filter((x) => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)))].slice(0, 200) : undefined;
+  if (key === 'ravenActive' || key === 'ravenPaused' || key === 'ravenHidden') return Array.isArray(value) ? [...new Set(value.filter((x) => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)))].slice(0, 200) : undefined;
   if (key === 'rigMin') return Number.isFinite(value) && value >= 30 && value <= 200 ? Math.round(value) : undefined;
   const [group, sub] = String(key).split('.');
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // 'in' aceptaba claves heredadas como 'toString'

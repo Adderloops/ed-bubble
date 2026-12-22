@@ -1,6 +1,17 @@
 'use strict';
 
 /* ---------- destino final (estación) ---------- */
+/** Anota si Spansh respondió y lo comparte con el PC y las tablets (lámpara «Datos externos»). */
+function setExtOk(ok) {
+  ui.extOk = ok;
+  if (window.edbubble.extOk) window.edbubble.extOk(ok === true || ok === false ? ok : null).catch(() => {});
+}
+/** Fija o borra el destino final y lo comparte con el PC y las tablets (se guarda en el proceso principal). */
+function setFinalDest(f) {
+  ui.finalDest = f || null;
+  if (window.edbubble.finalDest) window.edbubble.finalDest(ui.finalDest).catch(() => {});
+}
+
 function finalStrip(s) {
   const f = ui.finalDest;
   if (!f) return '';

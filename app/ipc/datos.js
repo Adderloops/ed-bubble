@@ -78,7 +78,7 @@ function register(ctx) {
       for (const a of addrs) {
         try { for (const x of await raven.sites(a)) if (x.status === 'complete') done.add(x.name.toLowerCase()); } catch (e) { /* sin esos datos: solo no se ocultan */ }
       }
-      return { ok: true, cmdr, known: r.known, list: r.list, at: r.at || null, doneSites: [...done] };
+      return { ok: true, cmdr, known: r.known, list: r.list, at: r.at || null, doneSites: [...done], primary: r.primary || '', hidden: r.hidden || [], selOk: !!r.selOk };
     } catch (err) { return { ok: false, error: `No se pudo leer Raven: ${err.message}` }; }
   });
   handle('ed:recipes', () => {

@@ -196,7 +196,7 @@ async function loadBuy(q) {
   B.res = { key: q.key, busy: true }; ui.trBuyPage = 0; render();
   const r = await window.edbubble.markets(q);
   if (!ui.trBuy.res || ui.trBuy.res.key !== q.key) return;
-  ui.extOk = r.ok;
+  setExtOk(r.ok);
   ui.trBuy.res = r.ok ? { key: q.key, list: r.list } : { key: q.key, error: r.error };
   render();
 }

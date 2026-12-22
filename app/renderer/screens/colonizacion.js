@@ -26,7 +26,7 @@ function screenColPlan(s, v) {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
         <span style="display:flex;flex-direction:column;gap:2px"><span class="ti" style="font-size:20px">Planificar una construcción</span><span class="eb dim">Mercancías de referencia por tipo · el juego puede pedir algo más o algo menos, y el puerto primario cuesta más</span></span>
         <span style="display:flex;gap:8px;align-items:center">${[['all', 'Todas'], ['orbital', 'Orbitales'], ['surface', 'Superficie']].map(([k, t]) => `<button type="button" class="tab small ${ui.planLoc === k ? 'on' : ''}" data-planloc="${k}">${t}</button>`).join('')}
-        ${c.depots.length ? '<button type="button" class="tab small" data-colmode="obras">‹ Mis construcciones</button>' : ''}</span>
+        <button type="button" class="tab small" data-colmode="obras">‹ Mis construcciones</button></span>
       </div>
     </section>`;
   const rows = list.slice(ui.planPage * _pg_plan, (ui.planPage + 1) * _pg_plan).map((b) => `<button type="button" class="in plan-row ${sel && b.key === sel.key ? 'sel' : ''}" data-plansel="${esc(b.key)}">
@@ -55,15 +55,19 @@ function screenColObras(s, v) {
   const act = ravenActive();
   const shop = act.length > 0 && (ui.colView === 'shop' || !c.depots.length);
   if (!c.depots.length && !shop) {
-    return `<section class="pn card"><span class="ti" style="font-size:16px">Colonización</span>
-      <div class="empty" style="flex-direction:column;gap:8px"><span class="va" style="font-size:22px;color:var(--soft)">Sin construcciones todavía</span><span style="font-size:15px">Atraca en una construcción (orbital o de superficie) y aquí aparecerán sus materiales, lo que falta y los viajes.</span></div></section>`;
+    // sin obras en el juego y ningún proyecto marcado: se enseña la lista de Raven para poder marcarlos (si no, no habría forma de empezar)
+    const msg = `<div class="empty" style="flex-direction:column;gap:8px"><span class="va" style="font-size:22px;color:var(--soft)">Sin construcciones todavía</span><span style="font-size:15px;text-align:center">Atraca en una construcción (orbital o de superficie) y aquí aparecerán sus materiales, lo que falta y los viajes.${window.edbubble && window.edbubble.raven ? '<br>Aquí a la derecha salen tus proyectos de Raven.' : ''}</span></div>`;
+    if (!(window.edbubble && window.edbubble.raven)) return `<section class="pn card"><span class="ti" style="font-size:16px">Colonización</span>${msg}</section>`;
+    return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 500px;gap:12px;min-height:0">
+      <section class="pn card" style="min-height:0"><span class="ti" style="font-size:16px">Colonización</span>${msg}</section>
+      <aside class="pn card" style="min-height:0;min-width:0;overflow:hidden"><div style="display:flex;gap:5px"><span class="tab small on" style="white-space:nowrap;padding:0 6px;letter-spacing:0">◆ Raven</span><button type="button" class="tab small" data-colmode="plan" style="margin-left:auto;white-space:nowrap;padding:0 6px;letter-spacing:0" title="Mercancías de referencia por tipo de construcción">Planificar</button></div>${ravenPanel()}</aside></div>`;
   }
   if (c.depots.length && (!ui.colDepot || !c.depots.find((d) => d.marketId === ui.colDepot))) ui.colDepot = c.current && c.depots.find((d) => d.marketId === c.current) ? c.current : c.depots[0].marketId;
   const d = shop ? ravenShop(act, c) : c.depots.find((x) => x.marketId === ui.colDepot);
   const typeLabel = STATION_TYPES[d.type] || (d.type ? d.type : 'Construcción');
   const shopTab = act.length ? `<button type="button" class="tab small ${shop ? 'on' : ''}" data-colview="shop" style="color:${RAVEN_C};white-space:nowrap">◆ Materiales Colonización · ${act.length} ${act.length === 1 ? 'activo' : 'activos'}</button>` : '';
   // fila de pestañas + acceso rápido al overlay de materiales a la derecha (visible en todas las pestañas)
-  const tabs = `<div style="display:flex;gap:12px;align-items:center"><div style="flex:1;min-width:0;display:flex;gap:8px;flex-wrap:nowrap;overflow:hidden;align-items:center">${shopTab}${c.depots.length && (c.depots.length > 1 || shopTab) ? depotTabs(c.depots, shop ? null : d).map((x) => `<button type="button" class="tab small ${!shop && x.marketId === d.marketId ? 'on' : ''}" data-depot="${esc(x.marketId)}" data-colview="depot"><span class="nowrap" style="max-width:260px;display:inline-block;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom">${esc(siteName(x.name) || x.marketId)}</span> · ${pct(x.progress, 0)}</button>`).join('') : ''}</div>${ovChip('overlay', 'materiales')}</div>`;
+  const tabs = `<div style="display:flex;gap:12px;align-items:center"><div style="flex:1;min-width:0;display:flex;gap:8px;flex-wrap:nowrap;overflow:hidden;align-items:center">${shopTab}${c.depots.length && (c.depots.length > 1 || shopTab) ? depotTabs(c.depots, shop ? null : d).map((x) => `<span style="display:inline-flex;align-items:center;gap:4px;flex:none${ravenChk(x) && !ravenActive().some((y) => ravenOf(x) && y.buildId === ravenOf(x).buildId) ? ';opacity:.6' : ''}">${ravenChk(x)}<button type="button" class="tab small ${!shop && x.marketId === d.marketId ? 'on' : ''}" data-depot="${esc(x.marketId)}" data-colview="depot"><span class="nowrap" style="max-width:260px;display:inline-block;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom">${esc(siteName(x.name) || x.marketId)}</span> · ${pct(x.progress, 0)}</button></span>`).join('') : ''}</div>${ovChip('overlay', 'materiales')}</div>`;
   const shipCap = c.capacity;
   const depotHere = !!(d.system && s.location.system && clean(d.system).toLowerCase() === clean(s.location.system).toLowerCase());
   const hero = shop ? ravenShopHero(d, act, c, tabs) : `
@@ -97,8 +101,9 @@ function screenColObras(s, v) {
     const done = r.remaining === 0;
     const carry = r.aboard > 0 && !done;
     const sel = ui.colSel === r.key;
-    return `<div class="in row mat" data-mat="${esc(r.key)}" style="grid-template-columns:minmax(0,1fr) 110px 110px 120px 200px 110px 90px;height:40px;${done ? 'opacity:.45;' : ''}${sel ? 'border-color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset;' : carry ? 'border-left:3px solid var(--cyan);border-color:var(--cyandim)' : ''}">
-      <span class="va nowrap" style="font-size:16px;padding-left:12px">${esc(r.name)}${carry ? ' <span class="eb cyan" style="font-size:10px">a bordo</span>' : ''}</span>
+    const sel2 = !!ui.colSel2 && ui.colSel2 === r.key;
+    return `<div class="in row mat" data-mat="${esc(r.key)}" style="user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;grid-template-columns:minmax(0,1fr) 110px 110px 120px 200px 110px 90px;height:40px;${done ? 'opacity:.45;' : ''}${sel ? 'border-color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset;' : sel2 ? 'border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset;' : carry ? 'border-left:3px solid var(--cyan);border-color:var(--cyandim)' : ''}">
+      <span class="va nowrap" style="font-size:16px;padding-left:12px">${sel || sel2 ? `<span class="num" style="display:inline-flex;width:24px;height:24px;border-radius:12px;align-items:center;justify-content:center;font-size:14px;color:#000;background:${sel ? 'var(--amber)' : 'var(--cyan)'};margin-right:8px">${sel ? 1 : 2}</span>` : ''}${esc(r.name)}${carry ? ' <span class="eb cyan" style="font-size:10px">a bordo</span>' : ''}</span>
       <span class="num soft" style="text-align:right">${nf(r.required)}</span>
       <span class="num soft" style="text-align:right">${nf(r.provided)}</span>
       <span class="num ${done ? 'cyan' : 'amber'}" style="text-align:right">${done ? '✓' : nf(r.remaining)}</span>
@@ -110,7 +115,7 @@ function screenColObras(s, v) {
   const pager = pages > 1 ? `<span style="display:flex;align-items:center;gap:8px"><button type="button" class="pg" data-pager="col" data-d="-1" ${ui.colPage === 0 ? 'disabled' : ''}>‹</button><span class="num soft" style="font-size:13px">${ui.colPage + 1}/${pages}</span><button type="button" class="pg" data-pager="col" data-d="1" ${ui.colPage >= pages - 1 ? 'disabled' : ''}>›</button></span>` : '';
   const table = shop ? ravenShopTable(d, act) : `
     <section class="pn card" style="flex:1;min-height:0;overflow:hidden">
-      <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Materiales</span><span class="eb dim">Pulsa un material para ver dónde comprarlo</span>${pager}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Materiales</span><span class="eb ${ui.colSel2 ? 'cyan' : 'dim'}">${ui.colSel2 ? 'Buscando las estaciones que venden los dos · pulsa un material para volver a uno' : 'Pulsa un material para ver dónde comprarlo · mantén pulsado otro para buscar los dos a la vez'}</span>${pager}</div>
       <div class="eb dim" style="display:grid;grid-template-columns:minmax(0,1fr) 110px 110px 120px 200px 110px 90px;font-size:10px">
         <span style="padding-left:12px">Material</span><span style="text-align:right">Pedido</span><span style="text-align:right">Entregado</span><span style="text-align:right">Faltan (t)</span><span style="padding-left:16px">Progreso</span><span style="text-align:right">A bordo</span><span style="text-align:right;padding-right:12px">Viajes</span>
       </div>
@@ -283,12 +288,16 @@ const MK_PAGE = 7;
 const daysAgo = (iso) => (iso ? Math.floor((Date.now() - Date.parse(iso)) / 86400000) : null);
 const ageText = (n) => (n == null ? '—' : n < 1 ? 'hoy' : n === 1 ? 'ayer' : n < 60 ? `hace ${n} d` : `hace ${Math.round(n / 30)} meses`);
 
-function marketQuery(res, c) {
+function marketQuery(res, c, res2) {
   const large = ui.mkFilter.large != null ? ui.mkFilter.large : LARGE_SHIPS.has(String((ui.snap && ui.snap.state.ship.type) || '').toLowerCase());
-  const minSupply = Math.min(res.remaining, c.capacity || res.remaining) || 1;
+  const need = (r) => Math.min(r.remaining, c.capacity || r.remaining) || 1;
+  // con dos materiales, Spansh pide un único stock mínimo: el menor de los dos, para no perder ninguna estación válida
+  const minSupply = res2 ? Math.min(need(res), need(res2)) : need(res);
   // el sistema actual va en la clave: Spansh mide las distancias desde donde estás, y «Optimizado» depende de ellas
   const here = (ui.snap && ui.snap.state.location.system) || '';
-  return { commodity: res.name, symbol: res.key, minSupply, largePad: large, key: `${res.key || res.name}|${minSupply}|${large}|${here}` };
+  const q = { commodity: res.name, symbol: res.key, minSupply, largePad: large, key: `${res.key || res.name}${res2 ? `+${res2.key || res2.name}` : ''}|${minSupply}|${large}|${here}` };
+  if (res2) { q.symbols = [res.key, res2.key]; q.names = [res.name, res2.name]; }
+  return q;
 }
 
 async function loadMarkets(q) {
@@ -304,17 +313,19 @@ async function loadMarkets(q) {
 function buyPanel(s, d, c) {
   const res = d.resources.find((r) => r.key === ui.colSel);
   if (!res) return '<div class="empty" style="flex-direction:column;gap:8px"><span class="va" style="font-size:18px;color:var(--soft)">Elige un material</span><span style="font-size:14px">Pulsa un material de la tabla y aquí verás las estaciones más cercanas que lo venden, con stock y precio.</span></div>';
-  const q = marketQuery(res, c);
+  const res2 = ui.colSel2 ? d.resources.find((r) => r.key === ui.colSel2) : null;
+  const q = marketQuery(res, c, res2);
   if (ui.mk.key !== q.key && !ui.mk.loading) setTimeout(() => loadMarkets(q), 0);
   const f = ui.mkFilter;
   const large = q.largePad;
   const chip = (k, on, t) => `<button type="button" class="tab small ${on ? 'on' : ''}" data-mkf="${k}">${t}</button>`;
   const smartR = (s.ship.maxJumpRange && s.ship.loadout && s.ship.loadout.UnladenMass && c.capacity)
     ? (s.ship.maxJumpRange * (s.ship.loadout.UnladenMass + Math.min(s.ship.fuelCapacity || 0, 8))) / (s.ship.loadout.UnladenMass + c.capacity + (s.status.fuelMain != null ? s.status.fuelMain : (s.ship.fuelCapacity || 0))) : null;
+  const mkTag = (r, col, n) => `<span class="in" style="padding:4px 10px;border-color:var(--${col});display:flex;gap:8px;align-items:center;min-width:0"><span class="ti nowrap" style="font-size:${res2 ? 18 : 22}px">${esc(r.name)}</span>${res2 ? `<button type="button" class="tab small" data-mkdrop="${n}" title="Quitar este material de la búsqueda" style="height:24px;padding:0 6px;letter-spacing:0">×</button>` : ''}</span>`;
   const head = `
     <div style="display:flex;flex-direction:column;gap:4px">
-      <span class="ti nowrap" style="font-size:22px">${esc(res.name)}</span>
-      <span class="eb">${res.remaining ? `Faltan ${nf(res.remaining)} t · stock mínimo ${nf(q.minSupply)} t` : '<span class="cyan">Completado en esta construcción</span>'}</span>
+      ${res2 ? `<div style="display:flex;gap:8px;align-items:center;min-width:0">${mkTag(res, 'amber', 1)}<span class="ti" style="font-size:22px;color:var(--soft)">+</span>${mkTag(res2, 'cyan', 2)}</div>` : `<span class="ti nowrap" style="font-size:22px">${esc(res.name)}</span>`}
+      <span class="eb">${res2 ? `Stock mínimo ${nf(q.minSupply)} t de cada uno · solo estaciones que venden los dos` : res.remaining ? `Faltan ${nf(res.remaining)} t · stock mínimo ${nf(q.minSupply)} t` : '<span class="cyan">Completado en esta construcción</span>'}</span>
     </div>
     <div style="display:flex;gap:6px">${chip('large', large, 'Plataforma L')}${chip('surface', f.surface, 'Superficie')}${chip('carriers', f.carriers, 'Carriers')}<button type="button" class="tab small ${f.smart ? 'on' : ''}" data-mkf="smart" title="Filtro optimizado&#10;Muestra solo estaciones orbitales (sin superficie ni carriers), en sistemas a los que llegas Y de los que vuelves de un solo salto con la bodega llena${smartR ? ` (tu alcance cargado: ${smartR.toFixed(1)} al)` : ''}.&#10;Las ordena por distancia a la estrella de llegada (Ls) y, si empatan, por precio. La primera es la que menos tardas en alcanzar en supercrucero.">⚡ Optimizado</button></div>`;
   if (ui.mk.loading || ui.mk.key !== q.key) return `${head}<div class="empty">Buscando en Spansh…</div>`;
@@ -326,7 +337,7 @@ function buyPanel(s, d, c) {
       .sort((a, b) => a.ls - b.ls || (a.price ?? 9e15) - (b.price ?? 9e15));
   }
   ui.mkShown = list;
-  if (!list.length) return `${head}<div class="empty" style="font-size:14px">Ninguna estación cercana con ese stock. Prueba a quitar filtros.</div>`;
+  if (!list.length) return `${head}<div class="empty" style="font-size:14px">${res2 ? 'Ninguna estación cercana vende los dos con ese stock. Prueba a quitar filtros o quita uno de los materiales.' : 'Ninguna estación cercana con ese stock. Prueba a quitar filtros.'}</div>`;
   const _pg_mk = fitN('mk', MK_PAGE); const pages = Math.ceil(list.length / _pg_mk);
   ui.mk.page = Math.min(ui.mk.page, pages - 1);
   const cap = c.capacity || 0;
@@ -334,18 +345,18 @@ function buyPanel(s, d, c) {
     const i = list.indexOf(m);
     const age = daysAgo(m.updatedAt);
     const on = ui.mk.pick === i;
-    return `<button type="button" class="mkrow mkls ${on ? 'on' : ''}" data-mkpick="${i}">
+    return `<button type="button" class="mkrow mkls ${on ? 'on' : ''}"${res2 ? ' style="height:74px;grid-template-columns:46px minmax(0,1fr) 70px 130px"' : ''} data-mkpick="${i}">
       <span style="display:flex;justify-content:center">${m.icon ? `<img src="icons/${m.icon}.png" alt="" style="width:38px;height:38px;object-fit:contain">` : ''}</span>
       <span style="display:flex;flex-direction:column;min-width:0;text-align:left">
         <span class="va nowrap" style="font-size:16px">${f.smart && i === 0 ? '<span class="eb cyan" style="font-size:10px">★ MEJOR</span> ' : ''}${esc(siteName(m.station))} <span class="pad pad-${m.pad || 'x'}" style="display:inline-flex;width:22px;height:20px;font-size:12px;vertical-align:middle">${m.pad || '?'}</span></span>
         <span class="eb nowrap" style="font-size:10px;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis">${nf(m.distance, 1)} al · ${esc(m.system)}</span>
       </span>
       <span class="num ${m.ls != null && m.ls >= 5000 ? 'amber' : 'cyan'}" style="text-align:right;font-size:15px"${m.ls != null && m.ls >= 5000 ? ' title="Lejos de la estrella de llegada: varios minutos de supercrucero"' : ''}>${m.ls != null ? `${nf(m.ls, 0)} ls` : '—'}</span>
-      <span style="display:flex;flex-direction:column;align-items:flex-end">
+      ${res2 && m.items && m.items.length > 1 ? `<span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">${m.items.map((it, n) => `<span class="num ${it.supply != null && cap && it.supply >= cap ? 'cyan' : 'yellow'}" style="font-size:14px;white-space:nowrap"><span style="color:var(--${n ? 'cyan' : 'amber'});font-size:11px">${n + 1}</span> ${nf(it.supply)} t <span class="eb soft" style="font-size:10px;letter-spacing:.04em">${nf(it.price)} cr</span></span>`).join('')}<span class="eb ${age != null && age > 30 ? 'yellow' : 'dim'}" style="font-size:10px;letter-spacing:.04em">${ageText(age)}</span></span>` : `<span style="display:flex;flex-direction:column;align-items:flex-end">
         <span class="num ${cap && m.supply >= cap ? 'cyan' : 'yellow'}">${nf(m.supply)} t</span>
         <span class="eb soft" style="font-size:10px;letter-spacing:.04em">${nf(m.price)} cr</span>
         <span class="eb ${age != null && age > 30 ? 'yellow' : 'dim'}" style="font-size:10px;letter-spacing:.04em">${ageText(age)}</span>
-      </span>
+      </span>`}
     </button>`;
   }).join('');
   const pick = ui.mk.pick != null ? list[ui.mk.pick] : null;
@@ -361,7 +372,7 @@ function buyPanel(s, d, c) {
       ${plotLine()}
     </div>` : '<span class="eb dim">Pulsa una estación para trazar la ruta hasta ella.</span>';
   return `${head}
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0"><span class="eb dim nowrap" style="min-width:0;overflow:hidden;text-overflow:ellipsis">Spansh · más cercanas a ti</span>${pager}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0"><span class="eb dim nowrap" style="min-width:0;overflow:hidden;text-overflow:ellipsis">Spansh · más cercanas a ti${res2 ? ` · ${list.length} con los dos` : ''}</span>${pager}</div>
     <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${rows}</div>
     <div style="margin-top:auto">${action}</div>`;
 }

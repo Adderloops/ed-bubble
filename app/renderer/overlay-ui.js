@@ -44,7 +44,7 @@ function drawOverlay() {
     const resources = [mk('steel', 'Acero', 3645, 2100), mk('titanium', 'Titanio', 2309, 1650), mk('aluminium', 'Aluminio', 1774, 3200), mk('copper', 'Cobre', 122, 540), mk('water', 'Agua', 31, 420)];
     shop = { resources, remaining: resources.reduce((a, r) => a + r.remaining, 0), trips: 44 };
   }
-  const why = !c ? 'sin datos del juego todavía' : atDepot && !site ? 'atracado en una obra, esperando sus datos del juego' : !act.length ? 'ningún proyecto de Raven marcado en Colonización › Raven' : !shop || !shop.resources.length ? (site ? 'esta obra no pide nada' : 'los proyectos marcados no piden nada') : (o.onlyMarket !== false && !inMarketOrDepot && !testing) ? 'no estás con el mercado abierto ni atracado en una obra' : 'visible';
+  const why = !c ? 'sin datos del juego todavía' : atDepot && !site ? 'atracado en una obra, esperando sus datos del juego' : c && ui.raven && ui.raven.ok === false ? `Raven sin datos (${ui.raven.error || 'sin respuesta'}), reintentando` : !act.length ? 'ningún proyecto marcado en las pestañas de Colonización (casilla)' : !shop || !shop.resources.length ? (site ? 'esta obra no pide nada' : 'los proyectos marcados no piden nada') : (o.onlyMarket !== false && !inMarketOrDepot && !testing) ? 'no estás con el mercado abierto ni atracado en una obra' : 'visible';
   if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay] ${why}`); }
   if (!shop || !shop.resources.length || (o.onlyMarket !== false && !inMarketOrDepot && !testing)) { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
   // con el mercado abierto: lo que vende esta estación (Market.json de este atraque) se resalta y el resto se apaga
