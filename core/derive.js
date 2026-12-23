@@ -414,7 +414,7 @@ function view(state) {
       const t = useGame ? g : m || null;
       return {
         surfaceNav: useGame ? ng : nm,
-        navTarget: t ? { kind: useGame ? 'game' : 'manual', name: useGame ? g.name : null, body: t.body || null, game: g ? g.name : null, gameBody: g ? g.body : null } : null,
+        navTarget: t ? { kind: useGame ? 'game' : 'manual', name: useGame ? g.name : (m && m.name) || null, body: t.body || null, game: g ? g.name : null, gameBody: g ? g.body : null } : null,
         // las dos brújulas, para poder cambiar de una a otra en Órbita
         navGame: ng ? { nav: ng, name: g.name, body: g.body } : null,
         navManual: nm ? { nav: nm, body: m.body || null } : null,

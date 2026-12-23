@@ -33,6 +33,7 @@ function createState() {
     bodies: {},
     bio: {}, // muestras exobiológicas de este sistema: { bodyId: { genusKey: { genus, species, step 1-3, samples: [{ lat, lon }] } } }
     bioCurrent: null, // especie que estás muestreando: { body, genus, bodyName }
+    bioScans: [], // plantas escaneadas con coordenadas (CodexEntry de biología) en este sistema: [{ body, key, name, lat, lon, at }]
     destination: { name: null, body: null, system: null },
     status: {
       flags: {}, pips: null, fireGroup: null, guiFocus: null,
@@ -134,7 +135,7 @@ function applyMarket(state, raw) {
 
 /** Al cambiar de sistema se olvida lo del anterior: aproximación, cuerpos, exobiología y asentamientos. */
 function clearSystemData(state) {
-  state.location.approach = null; state.bodies = {}; state.bio = {}; state.bioCurrent = null; state.settlements = {};
+  state.location.approach = null; state.bodies = {}; state.bio = {}; state.bioCurrent = null; state.bioScans = []; state.settlements = {};
 }
 
 function setSystemInfo(state, e) {
@@ -353,6 +354,18 @@ const HANDLERS = {
     if (!e.BodyName) return;
     const b = bodySignals(state, e.BodyName, e.BodyID, e.Signals);
     if (Array.isArray(e.Genuses)) b.genuses = e.Genuses.map((g) => ({ key: g.Genus, name: g.Genus_Localised || g.Genus }));
+  },
+  /** Escaneo de una planta con el escáner de composición: el diario trae sus coordenadas aunque no tomes muestra. */
+  CodexEntry(state, e) {
+    if (e.Latitude == null || e.Longitude == null) return;
+    if (!/Biology/i.test(String(e.Category || '')) && !/^\$Codex_Ent_/.test(String(e.Name || ''))) return;
+    const lat = Number(e.Latitude); const lon = Number(e.Longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    const body = state.status.bodyName || e.NearestDestination || null;
+    const list = state.bioScans || (state.bioScans = []);
+    if (list.some((x) => x.body === body && x.key === e.Name && Math.abs(x.lat - lat) < 1e-5 && Math.abs(x.lon - lon) < 1e-5)) return;
+    list.push({ body, key: e.Name || null, name: e.Name_Localised || e.Name || '', lat, lon, at: e.timestamp || null });
+    if (list.length > 400) list.shift();
   },
   ScanOrganic(state, e) {
     if (e.Body == null || !e.Genus) return;

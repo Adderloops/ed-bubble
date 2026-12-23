@@ -128,6 +128,8 @@ const DEFAULT_PREFS = {
   alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, trade: true }, // avisos opcionales en la cabecera
   overlay: { enabled: false, x: 100, y: 0, scale: 100, frame: true, bg: true, opacity: 85, onlyMarket: true }, // overlay de la lista de compra sobre el juego (ventana aparte)
   radarOverlay: { enabled: false, x: 0, y: 100, scale: 100, frame: true, bg: true, opacity: 85 }, // overlay del radar de minería (otra ventana aparte)
+  brujulaOverlay: { enabled: false, x: 100, y: 100, scale: 100, frame: false, bg: false, opacity: 100 }, // overlay de la brújula de superficie (sin marco ni fondo por defecto)
+  exoOverlay: { enabled: false, x: 0, y: 100, scale: 100, frame: true, bg: true, opacity: 85 }, // overlay del radar de muestras de exobiología
   ravenActive: [], ravenPaused: [], ravenHidden: [], // Raven Colonial (solo lectura): proyectos que haces ahora (casilla) y proyectos quitados de la lista (×)
   eddn: { enabled: true, radius: 40 }, // datos en vivo de EDDN: activado y radio (al) de las ofertas de colonización
   fullscreen: false,
@@ -155,6 +157,8 @@ function prefs() {
   const ovl = overlayPrefs.normalize;
   p.overlay = ovl(DEFAULT_PREFS.overlay, settings.overlay);
   p.radarOverlay = ovl(DEFAULT_PREFS.radarOverlay, settings.radarOverlay);
+  p.brujulaOverlay = ovl(DEFAULT_PREFS.brujulaOverlay, settings.brujulaOverlay);
+  p.exoOverlay = ovl(DEFAULT_PREFS.exoOverlay, settings.exoOverlay);
   if (!settings.jump || settings.jump.apie === undefined) p.jump.apie = p.jump.vuelo; // A pie salía antes con el ajuste de Vuelo: se conserva hasta que se toque
   if (p.skin === 'graphite') p.skin = 'neon'; // Grafito se sustituyó por Neón (2026-11-30)
   delete p.ppTracked; delete p.skull; delete p.bindsFile; delete p.eddnWatch; delete p.eddnCarriers; delete p.webPin; delete p.webPort; // datos internos, no son ajustes de la ventana
@@ -192,7 +196,7 @@ function cleanPref(key, value) {
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // 'in' aceptaba claves heredadas como 'toString'
   if (group === 'jump' && own(DEFAULT_PREFS.jump, sub)) return bool(value);
   if (group === 'alerts' && own(DEFAULT_PREFS.alerts, sub)) return bool(value);
-  if (/^(overlay|radarOverlay)\./.test(key)) return overlayPrefs.clean(key, value);
+  if (/^(overlay|radarOverlay|brujulaOverlay|exoOverlay)\./.test(key)) return overlayPrefs.clean(key, value);
   if (key === 'eddn.enabled') return bool(value);
   if (key === 'web.enabled') return bool(value);
   if (key === 'eddn.radius') { const n = Number(value); return Number.isFinite(n) && n >= 10 && n <= 500 ? Math.round(n) : undefined; }
@@ -1326,7 +1330,14 @@ app.whenReady().then(() => {
   ctx.radarOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'radarOverlay', page: 'overlay-radar.html', hotkey: 'CommandOrControl+Alt+R', name: 'overlay-radar' });
   ctx.radarOverlay.registerHotkey();
   ctx.radarOverlay.apply();
-  win.on('closed', () => { ctx.overlay.dispose(); ctx.radarOverlay.dispose(); });
+  // Overlays de la brújula (Ctrl+Alt+B) y del radar de muestras de exobiología (Ctrl+Alt+E)
+  ctx.brujulaOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'brujulaOverlay', page: 'overlay-brujula.html', hotkey: 'CommandOrControl+Alt+B', name: 'overlay-brujula' });
+  ctx.brujulaOverlay.registerHotkey();
+  ctx.brujulaOverlay.apply();
+  ctx.exoOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'exoOverlay', page: 'overlay-exo.html', hotkey: 'CommandOrControl+Alt+E', name: 'overlay-exo' });
+  ctx.exoOverlay.registerHotkey();
+  ctx.exoOverlay.apply();
+  win.on('closed', () => { ctx.overlay.dispose(); ctx.radarOverlay.dispose(); ctx.brujulaOverlay.dispose(); ctx.exoOverlay.dispose(); });
   // Actualizador: avisa en la ventana si hay una release más nueva en GitHub (ver updater.js)
   {
     const { Updater } = require('./updater');

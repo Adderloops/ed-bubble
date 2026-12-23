@@ -1,0 +1,66 @@
+'use strict';
+
+/* Overlay de muestras de exobiología (ventana aparte de app/overlay.js, ajustes «exoOverlay»). Sale al tomar la primera muestra de una
+ * planta y enseña lo mismo que la tarjeta «Muestreo» de Exobiología: la especie, las muestras (1/2/3), cuánto te falta para poder tomar
+ * la siguiente y el minimapa con el círculo de distancia mínima y hacia dónde apunta el morro. Se oculta al terminar de analizar la planta. */
+
+function render() { drawOverlay(); }
+
+function drawOverlay() {
+  const el = document.getElementById('ovl');
+  const o = (ui.prefs && ui.prefs.exoOverlay) || {};
+  applySkin();
+  el.classList.toggle('nofr', o.frame === false);
+  el.classList.toggle('nobg', o.bg === false);
+  document.body.style.opacity = String(Math.min(100, Math.max(30, Number(o.opacity) || 85)) / 100);
+  const st = ui.snap && ui.snap.state;
+  const E0 = ui.snap && ui.snap.view && ui.snap.view.exobio;
+  let E = E0; let s = st;
+  const testing = Date.now() < (ui.ovlTestUntil || 0);
+  if (testing && !(E0 && E0.current)) { // datos de ejemplo para «Probar overlay»
+    const R = 2400000; const m = (d) => d / ((R * Math.PI) / 180);
+    s = { surfaceTarget: null, status: { bodyName: 'Ejemplo 4' } };
+    E = { radius: R, pos: { lat: 0, lon: 0, heading: 70 }, scans: [], current: { species: 'Cactoida Pullulanta', genus: 'Cactoida', range: 300, step: 2, nearest: 180, ok: false, need: 120, genusKey: 'a' }, species: [
+      { genusKey: 'a', range: 300, done: false, points: [{ lat: m(-180), lon: m(60), dist: 180 }, { lat: m(120), lon: m(-420), dist: 440 }] },
+      { genusKey: 'b', range: 150, done: true, points: [{ lat: m(260), lon: m(300), dist: 400 }] }] };
+  }
+  const C = E && E.current;
+  const why = !C ? 'no estás muestreando una planta' : !E.pos ? 'sin posición' : 'visible';
+  if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay-exo] ${why}`); }
+  if (why !== 'visible') { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
+  const okCol = C.ok ? '#4be08a' : C.nearest == null ? 'var(--amber)' : '#ff5a5a';
+  const status = C.nearest == null ? 'Sin posición' : C.ok ? 'Ya puedes tomar la siguiente' : `Aléjate ${fmtM(C.need)} más`;
+  const analysed = E.species.filter((x) => x.done).length;
+  const dots = [1, 2, 3].map((i) => `<i class="${i <= C.step ? 'on' : ''}"></i>`).join('');
+  const sysN = String((st && st.location && st.location.system) || ''); const bn = String(E.bodyName || '');
+  const bodyShort = sysN && bn.toLowerCase().startsWith(sysN.toLowerCase()) ? bn.slice(sysN.length).trim() || bn : bn;
+  const sub = [esc(bodyShort), `Muestra ${C.step} de 3`, C.range != null ? `mín. ${fmtM(C.range)}` : ''].filter(Boolean).join(' · ');
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(C.species || C.genus)}</span><span class="dots">${dots}</span></div>
+    <div class="o-s">${sub}</div>
+    <div class="st" style="color:${okCol}">${status}</div>
+    <div style="height:300px">${bioMinimap(s, E, 340, 300)}</div>
+    <div class="o-f" style="margin:0"><span>${C.nearest != null ? `▶ Más cercana ${fmtM(C.nearest)}` : ''}</span><span>${analysed ? `${analysed} analizada${analysed === 1 ? '' : 's'}` : ''}</span></div>`;
+  el.hidden = false;
+  reportSize(el.offsetWidth, el.offsetHeight);
+}
+
+let lastSize = '';
+function reportSize(w, h) {
+  const k = `${w}x${h}`;
+  if (k === lastSize) return;
+  lastSize = k;
+  if (window.edbubble && window.edbubble.overlaySize) window.edbubble.overlaySize(w, h);
+}
+
+async function loadPrefs() { try { const p = await window.edbubble.settings(); if (p) { ui.prefs = p; drawOverlay(); } } catch (e) { /* sigue con los de antes */ } }
+
+if (window.edbubble.onOverlayTest) window.edbubble.onOverlayTest((until) => { ui.ovlTestUntil = until; drawOverlay(); setTimeout(drawOverlay, 15600); });
+(async () => {
+  try { ui.snap = await window.edbubble.snapshot(); } catch (e) { /* sin datos todavía */ }
+  await loadPrefs();
+  window.edbubble.onUpdate((snap) => { ui.snap = snap; drawOverlay(); });
+  if (window.edbubble.onOverlayPrefs) window.edbubble.onOverlayPrefs(loadPrefs);
+  // Esta ventana no recibe los cambios por 'ed:update': los pide ella (el minimapa tiene que moverse contigo)
+  setInterval(async () => { try { const s = await window.edbubble.snapshot(); if (s) { ui.snap = s; drawOverlay(); } } catch (e) { /* lo intenta de nuevo */ } }, 700);
+  drawOverlay();
+})();
