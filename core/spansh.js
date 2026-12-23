@@ -544,4 +544,41 @@ function recordCleaners({ reference }) {
   });
 }
 
-module.exports = { recordCleaners, finishedDepot, cleanStations, applyFacts, journalType, inProgress, finalName, body, dump, neutronRoute, galaxyRoute, ALGORITHMS, speciesValue, sellSearch, tradeRoute, bodyId64, markets, outfitting, setFetch, suggest, system, normalise, stationKind, padSize };
+/**
+ * Planetas raros cerca de un sistema (alarma de planetas raros › «Cerca de ti»). rule: la regla de alarma (core/rareplanets.js);
+ * si solo trae «rareza máxima», se buscan los tipos con menos cuerpos conocidos que el límite (uno a uno, porque Spansh une los filtros con «y»).
+ */
+function rareBodies({ reference, rule, size = 8 }) {
+  if (!reference || !rule) return Promise.resolve([]);
+  return cached(`rare:${reference}:${JSON.stringify(rule)}`, async () => {
+    const rp = require('./rareplanets'); const cat = rp.catalog();
+    const base = {};
+    if (rule.landable != null) base.is_landable = { value: rule.landable };
+    if (rule.terra === true) base.terraforming_state = { value: ['Candidate for terraforming'] };
+    const queries = [];
+    if (rule.cls.length || rule.atmo.length || rule.volc.length) {
+      const f = { ...base };
+      if (rule.cls.length) f.subtype = { value: rule.cls };
+      if (rule.atmo.length) f.atmosphere = { value: rule.atmo };
+      if (rule.volc.length) f.volcanism_type = { value: rule.volc };
+      queries.push(f);
+    } else if (rule.maxKnown) {
+      const under = (list) => list.filter((x) => x.known < rule.maxKnown && !rp.COMMON.has(rp.key(x.name))).map((x) => x.name);
+      const a = under(cat.atmo); const c = under(cat.cls); const v = under(cat.volc);
+      if (a.length) queries.push({ ...base, atmosphere: { value: a } });
+      if (c.length) queries.push({ ...base, subtype: { value: c } });
+      if (v.length) queries.push({ ...base, volcanism_type: { value: v } });
+    }
+    const post = (url, body) => getJson(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await Promise.all(queries.slice(0, 3).map((filters) => post('https://spansh.co.uk/api/bodies/search', { filters, sort: [{ distance: { direction: 'asc' } }], reference_system: reference, size, page: 0 }).catch(() => ({ results: [] }))));
+    const out = []; const seen = new Set();
+    for (const r of res.flatMap((x) => x.results || [])) {
+      if (seen.has(r.id64)) continue; seen.add(r.id64);
+      out.push({ system: r.system_name, body: r.name, cls: r.subtype || null, atmo: r.atmosphere && !/^no atmosphere$/i.test(r.atmosphere) ? r.atmosphere : null, volc: r.volcanism_type && !/^no volcanism$/i.test(r.volcanism_type) ? r.volcanism_type : null,
+        landable: !!r.is_landable, terra: /^candidate/i.test(String(r.terraforming_state || '')), distance: r.distance ?? null, ls: r.distance_to_arrival ?? null });
+    }
+    return out.sort((a, b) => (a.distance ?? 1e12) - (b.distance ?? 1e12)).slice(0, size);
+  });
+}
+
+module.exports = { rareBodies, recordCleaners, finishedDepot, cleanStations, applyFacts, journalType, inProgress, finalName, body, dump, neutronRoute, galaxyRoute, ALGORITHMS, speciesValue, sellSearch, tradeRoute, bodyId64, markets, outfitting, setFetch, suggest, system, normalise, stationKind, padSize };

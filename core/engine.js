@@ -19,6 +19,7 @@ const StatusReader = require('./services/status-reader');
 const model = require('./model');
 const derive = require('./derive');
 const bgs = require('./bgs');
+const rare = require('./rareplanets');
 
 class JsonFileWatcher {
   constructor(file, intervalMs, onData) {
@@ -44,6 +45,7 @@ class Engine extends EventEmitter {
     this.throttleMs = opts.throttleMs ?? 150;
     this.state = model.createState();
     this._pending = null;
+    this.rareRules = []; // reglas de la alarma de planetas raros (ajuste rareRules, ver core/rareplanets.js)
     this.tailer = new JournalTailer(this.folder, opts.journalPollMs || 400);
     this.status = new StatusReader(this.folder, opts.statusPollMs || 400);
     this.cargo = new JsonFileWatcher(path.join(this.folder, 'Cargo.json'), 1000, (j) => { model.applyCargo(this.state, j); this.changed(); });
@@ -54,7 +56,12 @@ class Engine extends EventEmitter {
 
     this.tailer.on('event', (e) => {
       const b = bgs.apply(this.state, e); // BGS: tu actividad por facción y la influencia de cada sistema (core/bgs.js)
-      if (model.applyEvent(this.state, e) || b) this.changed();
+      const m = model.applyEvent(this.state, e);
+      // alarma de planetas raros: solo eventos de ahora (al abrir la app se relee el Journal en curso y no debe avisar de lo viejo)
+      const fresh = !e.timestamp || Date.now() - Date.parse(e.timestamp) < 120000 || !Number.isFinite(Date.parse(e.timestamp));
+      const r = fresh && this.rareRules.length ? rare.onJournal(this.state, e, this.rareRules) : [];
+      if (r.length) this.emit('rare', r);
+      if (m || b || r.length) this.changed();
     });
     this.tailer.on('file-changed', (file) => {
       this.state.connection.journal = true;
@@ -254,7 +261,29 @@ class Engine extends EventEmitter {
     return false;
   }
 
-  setSpanshSystem(address, bodies, error) { this.state.exploration.spansh = { address, bodies: bodies || null, error: error || null, at: Date.now() }; this.changed(); }
+  setSpanshSystem(address, bodies, error) {
+    this.state.exploration.spansh = { address, bodies: bodies || null, error: error || null, at: Date.now() };
+    // alarma de planetas raros: al llegar a un sistema que otros ya escanearon
+    const X = this.state.exploration;
+    if (bodies && this.rareRules.length && X.system && X.system.address === address) {
+      const r = rare.onSpansh(this.state, address, X.system.name, bodies, this.rareRules);
+      if (r.length) this.emit('rare', r);
+    }
+    this.changed();
+  }
+
+  /** Reglas de la alarma de planetas raros (ya validadas) e historial guardado de avisos. */
+  setRareRules(rules) { this.rareRules = Array.isArray(rules) ? rules : []; this.changed(); }
+  setRareLog(list) { rare.setLog(this.state, list); this.changed(); }
+  /** «Visto»: el aviso (o todos) deja de parpadear. */
+  rareSeen(id) { if (rare.markSeen(this.state, id)) this.emit('rare-seen'); this.changed(); }
+  /** Prueba: lanza un aviso de ejemplo con la primera regla activa (o con uno genérico). */
+  rareTest(rule) {
+    const f = { src: 'fss', name: 'Sistema de ejemplo 5 f', bodyId: 5, system: 'Sistema de ejemplo', address: -Date.now(), cls: 'Rocky body', clsKey: 'rockybody', atmoKey: 'thinammoniarich', atmo: 'Thin Ammonia-rich', volcKey: 'novolcanism', volc: 'No volcanism', terra: false, landable: true, gravity: 0.41, temp: 214, dist: 3420, materials: [], rings: false };
+    const r = rare.evaluate(this.state, f, [{ ...(rule || { id: 'prueba', name: 'Prueba', color: 'auto', blink: '30', sound: true, app: true, overlay: true }), on: true, fss: true, known: true, maxKnown: 100, cls: [], atmo: [], volc: [], materials: [], range: {} }]);
+    if (r.length) { this.state.rare.log = this.state.rare.log.filter((x) => !r.some((a) => a.id === x.id)); this.emit('rare', r); this.changed(); } // la prueba no queda en el historial
+    return r.length;
+  }
 
   /** Especies posibles de cada cuerpo con señales biológicas del sistema actual: { bodyId: [{ genus, species }] }. */
   /** Variantes ya descubiertas (lo leído de todos los diarios): se suman a lo de la sesión en vivo. */
