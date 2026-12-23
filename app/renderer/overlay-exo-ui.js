@@ -17,6 +17,13 @@ function drawOverlay() {
   const E0 = ui.snap && ui.snap.view && ui.snap.view.exobio;
   let E = E0; let s = st;
   const testing = Date.now() < (ui.ovlTestUntil || 0);
+  // un overlay por vehículo: este es el de la Nomad (y el de la nave y a pie); en el SRV y el Rhino no sale
+  const vf = (st && st.status && st.status.flags) || {};
+  const vt = String((st && st.srv && st.srv.type) || '');
+  if (!testing && vf.isInSRV && vt && !/lander/i.test(vt)) {
+    if (ui.ovlWhy !== 'vehiculo') { ui.ovlWhy = 'vehiculo'; if (window.edbubble.log) window.edbubble.log('[overlay-exo] en el SRV o el Rhino no se muestra'); }
+    el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return;
+  }
   if (testing && !(E0 && E0.current)) { // datos de ejemplo para «Probar overlay»
     const R = 2400000; const m = (d) => d / ((R * Math.PI) / 180);
     s = { surfaceTarget: null, status: { bodyName: 'Ejemplo 4' } };
