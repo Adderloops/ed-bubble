@@ -1,0 +1,19 @@
+{
+ "_nota": "Muestra RECORTADA de getSystemPoi?system=Synuefe XO-P c22-17&odyssey=Y (leida 2026-12-23 desde el PC de Adder, solo lectura, sin datos de comandante). Original: 110 filas codex (80 de Biology, todas con latitude/longitude como TEXTO) y 151 en ScanOrganic (muchas con lat/lon null). body es el sufijo del nombre del cuerpo (sin el sistema). Los nombres van en ingles; ScanOrganic trae la variante ('Stratum Tectonicas - Lime').",
+ "SAAsignals": [
+  { "body": "C 3 a", "count": 1, "english_name": "Biology", "hud_category": "Biology" },
+  { "body": "C 5", "count": 5, "english_name": "Biology", "hud_category": "Biology" },
+  { "body": "AB 4", "count": 1, "english_name": "Biology", "hud_category": "Biology" }
+ ],
+ "codex": [
+  { "body": "C 3 a", "english_name": "Roseum Brain Tree", "entryid": 2100201, "hud_category": "Biology", "index_id": null, "latitude": "-61.213589", "longitude": "-125.139503", "scanned": "false" },
+  { "body": "C 3 a", "english_name": "Roseum Brain Tree", "entryid": 2100201, "hud_category": "Biology", "index_id": null, "latitude": "19.647625", "longitude": "135.882034", "scanned": "false" },
+  { "body": "D 3", "english_name": "Roseum Brain Tree", "entryid": 2100201, "hud_category": "Biology", "index_id": null, "latitude": "-5.801260", "longitude": "-68.657100", "scanned": "false" }
+ ],
+ "ScanOrganic": [
+  { "body": "AB 4", "english_name": "Stratum Tectonicas - Lime", "entryid": 2420702, "hud_category": "Biology", "index_id": null, "latitude": null, "longitude": null, "scanned": "false" },
+  { "body": "AB 4", "english_name": "Stratum Tectonicas - Lime", "entryid": 2420702, "hud_category": "Biology", "index_id": null, "latitude": "-46.72669", "longitude": "108.52058", "scanned": "false" },
+  { "body": "AB 4", "english_name": "Stratum Tectonicas - Lime", "entryid": 2420702, "hud_category": "Biology", "index_id": null, "latitude": "-11.17894", "longitude": "164.51024", "scanned": "false" }
+ ],
+ "cmdrName": null, "odyssey": "Y", "system": "Synuefe XO-P c22-17"
+}

@@ -97,13 +97,15 @@ function screenColObras(s, v) {
 
   const _pg_col = shop ? 1 : fitN('col', COL_PAGE); const pages = Math.max(1, Math.ceil(d.resources.length / _pg_col));
   if (!shop) ui.colPage = Math.min(ui.colPage || 0, pages - 1);
+  const pickSt = ui.colAside === 'buy' && ui.mkShown && ui.mk && ui.mk.pick != null ? ui.mkShown[ui.mk.pick] : null;
+  const hereKeys = new Set(pickSt && pickSt.others ? pickSt.others.map((o) => o.key) : []);
   const rows = d.resources.slice(ui.colPage * _pg_col, (ui.colPage + 1) * _pg_col).map((r) => {
     const done = r.remaining === 0;
     const carry = r.aboard > 0 && !done;
     const sel = ui.colSel === r.key;
     const sel2 = !!ui.colSel2 && ui.colSel2 === r.key;
     return `<div class="in row mat" data-mat="${esc(r.key)}" style="user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;grid-template-columns:minmax(0,1fr) 110px 110px 120px 200px 110px 90px;height:40px;${done ? 'opacity:.45;' : ''}${sel ? 'border-color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset;' : sel2 ? 'border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset;' : carry ? 'border-left:3px solid var(--cyan);border-color:var(--cyandim)' : ''}">
-      <span class="va nowrap" style="font-size:16px;padding-left:12px">${sel || sel2 ? `<span class="num" style="display:inline-flex;width:24px;height:24px;border-radius:12px;align-items:center;justify-content:center;font-size:14px;color:#000;background:${sel ? 'var(--amber)' : 'var(--cyan)'};margin-right:8px">${sel ? 1 : 2}</span>` : ''}${esc(r.name)}${carry ? ' <span class="eb cyan" style="font-size:10px">a bordo</span>' : ''}</span>
+      <span class="va nowrap" style="font-size:16px;padding-left:12px">${sel || sel2 ? `<span class="num" style="display:inline-flex;width:24px;height:24px;border-radius:12px;align-items:center;justify-content:center;font-size:14px;color:#000;background:${sel ? 'var(--amber)' : 'var(--cyan)'};margin-right:8px">${sel ? 1 : 2}</span>` : ''}${esc(r.name)}${hereKeys.has(r.key) && !done ? ' <span class="eb cyan" style="font-size:10px;margin-left:10px" title="La estación elegida también lo vende">● aquí</span>' : ''}${carry ? ' <span class="eb cyan" style="font-size:10px">a bordo</span>' : ''}</span>
       <span class="num soft" style="text-align:right">${nf(r.required)}</span>
       <span class="num soft" style="text-align:right">${nf(r.provided)}</span>
       <span class="num ${done ? 'cyan' : 'amber'}" style="text-align:right">${done ? '✓' : nf(r.remaining)}</span>
@@ -288,7 +290,7 @@ const MK_PAGE = 7;
 const daysAgo = (iso) => (iso ? Math.floor((Date.now() - Date.parse(iso)) / 86400000) : null);
 const ageText = (n) => (n == null ? '—' : n < 1 ? 'hoy' : n === 1 ? 'ayer' : n < 60 ? `hace ${n} d` : `hace ${Math.round(n / 30)} meses`);
 
-function marketQuery(res, c, res2) {
+function marketQuery(res, c, res2, d) {
   const large = ui.mkFilter.large != null ? ui.mkFilter.large : LARGE_SHIPS.has(String((ui.snap && ui.snap.state.ship.type) || '').toLowerCase());
   const need = (r) => Math.min(r.remaining, c.capacity || r.remaining) || 1;
   // con dos materiales, Spansh pide un único stock mínimo: el menor de los dos, para no perder ninguna estación válida
@@ -297,6 +299,9 @@ function marketQuery(res, c, res2) {
   const here = (ui.snap && ui.snap.state.location.system) || '';
   const q = { commodity: res.name, symbol: res.key, minSupply, largePad: large, key: `${res.key || res.name}${res2 ? `+${res2.key || res2.name}` : ''}|${minSupply}|${large}|${here}` };
   if (res2) { q.symbols = [res.key, res2.key]; q.names = [res.name, res2.name]; }
+  // el resto de materiales que aún faltan: para enseñar cuáles más vende cada estación
+  q.want = (d.resources || []).filter((r) => r.remaining > 0 && r.key !== res.key && !(res2 && r.key === res2.key)).map((r) => r.key);
+  q.key += `|w${q.want.join(',')}`;
   return q;
 }
 
@@ -314,7 +319,7 @@ function buyPanel(s, d, c) {
   const res = d.resources.find((r) => r.key === ui.colSel);
   if (!res) return '<div class="empty" style="flex-direction:column;gap:8px"><span class="va" style="font-size:18px;color:var(--soft)">Elige un material</span><span style="font-size:14px">Pulsa un material de la tabla y aquí verás las estaciones más cercanas que lo venden, con stock y precio.</span></div>';
   const res2 = ui.colSel2 ? d.resources.find((r) => r.key === ui.colSel2) : null;
-  const q = marketQuery(res, c, res2);
+  const q = marketQuery(res, c, res2, d);
   if (ui.mk.key !== q.key && !ui.mk.loading) setTimeout(() => loadMarkets(q), 0);
   const f = ui.mkFilter;
   const large = q.largePad;
@@ -348,7 +353,7 @@ function buyPanel(s, d, c) {
     return `<button type="button" class="mkrow mkls ${on ? 'on' : ''}"${res2 ? ' style="height:74px;grid-template-columns:46px minmax(0,1fr) 70px 130px"' : ''} data-mkpick="${i}">
       <span style="display:flex;justify-content:center">${m.icon ? `<img src="icons/${m.icon}.png" alt="" style="width:38px;height:38px;object-fit:contain">` : ''}</span>
       <span style="display:flex;flex-direction:column;min-width:0;text-align:left">
-        <span class="va nowrap" style="font-size:16px">${f.smart && i === 0 ? '<span class="eb cyan" style="font-size:10px">★ MEJOR</span> ' : ''}${esc(siteName(m.station))} <span class="pad pad-${m.pad || 'x'}" style="display:inline-flex;width:22px;height:20px;font-size:12px;vertical-align:middle">${m.pad || '?'}</span></span>
+        <span class="va nowrap" style="font-size:16px">${f.smart && i === 0 ? '<span class="eb cyan" style="font-size:10px">★ MEJOR</span> ' : ''}${esc(siteName(m.station))}${m.others && m.others.length ? ` <span class="eb cyan" style="font-size:10px">+${m.others.length} más</span>` : ''} <span class="pad pad-${m.pad || 'x'}" style="display:inline-flex;width:22px;height:20px;font-size:12px;vertical-align:middle">${m.pad || '?'}</span></span>
         <span class="eb nowrap" style="font-size:10px;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis">${nf(m.distance, 1)} al · ${esc(m.system)}</span>
       </span>
       <span class="num ${m.ls != null && m.ls >= 5000 ? 'amber' : 'cyan'}" style="text-align:right;font-size:15px"${m.ls != null && m.ls >= 5000 ? ' title="Lejos de la estrella de llegada: varios minutos de supercrucero"' : ''}>${m.ls != null ? `${nf(m.ls, 0)} ls` : '—'}</span>
@@ -361,6 +366,19 @@ function buyPanel(s, d, c) {
   }).join('');
   const pick = ui.mk.pick != null ? list[ui.mk.pick] : null;
   const pager = pages > 1 ? `<span style="display:flex;align-items:center;gap:8px"><button type="button" class="pg" data-pager="mk" data-d="-1" ${ui.mk.page === 0 ? 'disabled' : ''}>‹</button><span class="num soft" style="font-size:13px">${ui.mk.page + 1}/${pages}</span><button type="button" class="pg" data-pager="mk" data-d="1" ${ui.mk.page >= pages - 1 ? 'disabled' : ''}>›</button></span>` : '';
+  // otros materiales necesarios que vende la estación elegida
+  const othersBox = (() => {
+    if (!pick) return '';
+    const mine = (pick.others || []).map((o) => ({ o, r: d.resources.find((x) => x.key === o.key) })).filter((x) => x.r && x.r.remaining > 0);
+    const rowsO = mine.map(({ o, r }) => `<div style="display:grid;grid-template-columns:minmax(0,1fr) 80px 90px 80px;align-items:center;font-size:15px"><span class="nowrap">${esc(r.name)}</span><span class="num amber" style="text-align:right">${nf(r.remaining)}</span><span class="num ${cap && o.supply >= Math.min(r.remaining, cap) ? 'cyan' : 'yellow'}" style="text-align:right">${nf(o.supply)} t</span><span class="num soft" style="text-align:right;font-size:12px">${nf(o.price)} cr</span></div>`).join('');
+    const sells = new Set(mine.map((x) => x.r.key));
+    const no = d.resources.filter((r) => r.remaining > 0 && r.key !== res.key && !(res2 && r.key === res2.key) && !sells.has(r.key)).map((r) => r.name);
+    return `<div class="in" style="padding:10px 12px;display:flex;flex-direction:column;gap:6px;border-color:var(--cyan)">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="eb cyan nowrap">Otros materiales necesarios</span><span class="num soft nowrap" style="font-size:13px">${mine.length} de ${mine.length + no.length}</span></div>
+      ${mine.length ? `<div class="eb dim" style="display:grid;grid-template-columns:minmax(0,1fr) 80px 90px 80px;font-size:10px"><span>Material</span><span style="text-align:right">Faltan</span><span style="text-align:right">Stock</span><span style="text-align:right">Precio</span></div>${rowsO}` : '<span class="eb dim">Esta estación no vende ningún otro material de los que faltan.</span>'}
+      ${mine.length && no.length ? `<span class="eb dim" style="font-size:10px">No vende: ${esc(no.join(' · '))}</span>` : ''}
+    </div>`;
+  })();
   const here = s.location.system && pick && pick.system.toLowerCase() === s.location.system.toLowerCase();
   const action = pick ? `
     <div class="in" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;border-color:var(--amber)">
@@ -374,5 +392,5 @@ function buyPanel(s, d, c) {
   return `${head}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0"><span class="eb dim nowrap" style="min-width:0;overflow:hidden;text-overflow:ellipsis">Spansh · más cercanas a ti${res2 ? ` · ${list.length} con los dos` : ''}</span>${pager}</div>
     <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${rows}</div>
-    <div style="margin-top:auto">${action}</div>`;
+    <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px">${othersBox}${action}</div>`;
 }

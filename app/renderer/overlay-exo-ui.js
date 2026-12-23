@@ -25,9 +25,27 @@ function drawOverlay() {
       { genusKey: 'b', range: 150, done: true, points: [{ lat: m(260), lon: m(300), dist: 400 }] }] };
   }
   const C = E && E.current;
-  const why = !C ? 'no estás muestreando una planta' : !E.pos ? 'sin posición' : 'visible';
+  // Sin muestra en curso también sale si estás en la superficie de un cuerpo con plantas (escaneadas, marcadas o con señal biológica)
+  const jb = (st && st.bodies && E && st.bodies[E.bodyName]) || {};
+  const bioHere = !!((jb.signals || []).some((x) => x.key === 'biological' && x.count > 0) || (jb.genuses && jb.genuses.length));
+  const hereScans = E ? (E.scans || []).filter((x) => x.here) : [];
+  const tgHere = !!(st && st.surfaceTarget && st.surfaceTarget.name && ui.snap.view.surfaceNav && ui.snap.view.surfaceNav.sameBody);
+  const search = !C && E && E.pos && E.radius && (bioHere || hereScans.length || tgHere || (E.species || []).length);
+  const why = !E ? 'sin datos' : !E.pos ? 'sin posición (no estás en la superficie)' : !C && !search ? 'este cuerpo no tiene plantas conocidas' : 'visible';
   if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay-exo] ${why}`); }
   if (why !== 'visible') { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
+  if (!C) { // buscando plantas: radar con las escaneadas, la marcada y las ya muestreadas
+    const todo = hereScans.filter((x) => !x.sampled).length;
+    const near = hereScans.filter((x) => !x.sampled && x.dist != null).sort((a, b) => a.dist - b.dist)[0];
+    const sysN0 = String((st && st.location && st.location.system) || ''); const bn0 = String(E.bodyName || '');
+    const short0 = sysN0 && bn0.toLowerCase().startsWith(sysN0.toLowerCase()) ? bn0.slice(sysN0.length).trim() || bn0 : bn0;
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px">Plantas · ${esc(short0)}</span><span class="eb" style="font-size:10px;color:var(--cyan)">▲ MORRO ARRIBA</span></div>
+      <div class="o-s">${todo ? `${todo} por muestrear` : hereScans.length ? 'Todas muestreadas' : 'Sin escaneos aquí todavía'}</div>
+      <div style="height:340px">${bioMinimap(s, E, 340, 340, true)}</div>
+      ${hereScans.length ? '' : genusRows(jb, E) + knownRow(E, s)}${bioLegend(s, E, 4)}
+      <div class="o-f" style="margin:0"><span>${near ? `▶ Más cercana ${fmtM(near.dist)}` : ''}</span><span></span></div>`;
+    el.hidden = false; reportSize(el.offsetWidth, el.offsetHeight); return;
+  }
   const okCol = C.ok ? '#4be08a' : C.nearest == null ? 'var(--amber)' : '#ff5a5a';
   const status = C.nearest == null ? 'Sin posición' : C.ok ? 'Ya puedes tomar la siguiente' : `Aléjate ${fmtM(C.need)} más`;
   const analysed = E.species.filter((x) => x.done).length;
@@ -38,11 +56,55 @@ function drawOverlay() {
   el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(C.species || C.genus)}</span><span class="dots">${dots}</span></div>
     <div class="o-s">${sub}</div>
     <div class="st" style="color:${okCol}">${status}</div>
-    <div style="height:340px">${bioMinimap(s, E, 340, 340)}</div>
+    <div style="height:340px">${bioMinimap(s, E, 340, 340, true)}</div>
     ${bioLegend(s, E, 4)}
     <div class="o-f" style="margin:0"><span>${C.nearest != null ? `▶ Más cercana ${fmtM(C.nearest)}` : ''}</span><span>${analysed ? `${analysed} analizada${analysed === 1 ? '' : 's'}` : ''}</span></div>`;
   el.hidden = false;
   reportSize(el.offsetWidth, el.offsetHeight);
+}
+
+/** Géneros posibles en el cuerpo (con su valor), para cuando aún no hay escaneos: de las predicciones o, si faltan, de las señales del diario. */
+function genusRows(jb, E) {
+  const info = (ui.bodyInfo && ui.bodyInfo[E.bodyName]) || null;
+  const by = new Map();
+  for (const p of (info && info.predictions) || []) {
+    if (!p.genus) continue;
+    const g = by.get(p.genus) || { name: p.genus, lo: null, hi: null };
+    if (p.value != null) { g.lo = g.lo == null ? p.value : Math.min(g.lo, p.value); g.hi = g.hi == null ? p.value : Math.max(g.hi, p.value); }
+    by.set(p.genus, g);
+  }
+  if (!by.size) for (const g of jb.genuses || []) by.set(g.name, { name: g.name, lo: null, hi: null });
+  if (!by.size) return '';
+  const M = (v) => `${(v / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 2 })} M`;
+  const all = [...by.values()];
+  const rows = all.slice(0, 4).map((g) => `<div class="lg-r">${bioGlyph(bioGenusOf(g.name), 22, '#cfd8e6')}<span class="lg-n"><b>${esc(g.name)}</b><i>posible</i></span><span class="lg-d">${g.lo == null ? '' : g.lo === g.hi ? M(g.lo) : `${M(g.lo)} – ${M(g.hi)}`}</span></div>`).join('');
+  return `<div class="eb" style="font-size:10px">Géneros en este cuerpo${all.length > 4 ? ` · +${all.length - 4} más` : ''}</div>${rows}`;
+}
+
+/** La planta conocida más cercana por otros comandantes (Spansh o Canonn), con distancia y hacia dónde queda respecto al morro. */
+function knownRow(E, s) {
+  const info = (ui.bodyInfo && ui.bodyInfo[E.bodyName]) || null;
+  if (!info || !E.pos || !E.radius) return '';
+  const tg = s && s.surfaceTarget && s.surfaceTarget.name ? s.surfaceTarget : null;
+  let best = null;
+  for (const x of info.species || []) {
+    const pts = x.points && x.points.length ? x.points : x.lat != null ? [{ lat: x.lat, lon: x.lon }] : [];
+    for (const p of pts) {
+      if (tg && Math.abs(p.lat - tg.lat) < 1e-4 && Math.abs(p.lon - tg.lon) < 1e-4) continue; // la marcada ya sale en la leyenda
+      const d = haversine(E.pos, p, E.radius);
+      if (!best || d < best.d) best = { d, p, name: x.species, src: p.src };
+    }
+  }
+  if (!best) return '';
+  const r = (v) => (v * Math.PI) / 180;
+  const y = Math.sin(r(best.p.lon - E.pos.lon)) * Math.cos(r(best.p.lat));
+  const x = Math.cos(r(E.pos.lat)) * Math.sin(r(best.p.lat)) - Math.sin(r(E.pos.lat)) * Math.cos(r(best.p.lat)) * Math.cos(r(best.p.lon - E.pos.lon));
+  const brg = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  let rel = E.pos.heading != null ? brg - E.pos.heading : null;
+  if (rel != null) { rel = ((rel + 540) % 360) - 180; }
+  const where = rel == null ? '' : Math.abs(rel) <= 5 ? 'de frente' : `${Math.round(Math.abs(rel))}° a la ${rel > 0 ? 'derecha' : 'izquierda'}`;
+  const src = best.src === 'canonn' ? 'Canonn' : best.src === 'ambos' ? 'Spansh + Canonn' : 'Spansh';
+  return `<div class="lg-r">${bioGlyph(bioGenusOf(best.name), 22, '#cfd8e6')}<span class="lg-n"><b>${esc(best.name)}</b><i>más cercana conocida · ${rel == null ? '' : `<span style="display:inline-block;transform:rotate(${Math.round(rel)}deg)">▲</span> `}${where} · ${src}</i></span><span class="lg-d">${fmtDist(best.d)}</span></div>`;
 }
 
 let lastSize = '';
@@ -63,5 +125,8 @@ if (window.edbubble.onOverlayTest) window.edbubble.onOverlayTest((until) => { ui
   if (window.edbubble.onOverlayPrefs) window.edbubble.onOverlayPrefs(loadPrefs);
   // Esta ventana no recibe los cambios por 'ed:update': los pide ella (el minimapa tiene que moverse contigo)
   setInterval(async () => { try { const s = await window.edbubble.snapshot(); if (s) { ui.snap = s; drawOverlay(); } } catch (e) { /* lo intenta de nuevo */ } }, 700);
+  // predicciones de especies del cuerpo (las de la página Órbita planetaria): se piden cada pocos segundos
+  const loadBodies = async () => { try { const b = await window.edbubble.bodies(); if (b) { ui.bodyInfo = { ...(ui.bodyInfo || {}), ...b }; drawOverlay(); } } catch (e) { /* sin predicciones */ } };
+  loadBodies(); setInterval(loadBodies, 6000);
   drawOverlay();
 })();
