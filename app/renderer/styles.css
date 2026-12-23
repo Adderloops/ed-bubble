@@ -1314,3 +1314,4 @@ body[data-tint="forge"] { --alt: var(--f-a2); }
 .lg-keys { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
 .lg-k { display: inline-flex; align-items: center; gap: 5px; }
 .lg-k i { width: 8px; height: 8px; display: inline-block; transform: rotate(45deg); }
+.nv-sub { display: block; font-size: 10px; letter-spacing: .06em; opacity: .7; font-weight: 400; text-transform: none; }

@@ -16,8 +16,14 @@ function drawOverlay() {
   const st = ui.snap && ui.snap.state;
   const mv = (ui.snap && ui.snap.view && ui.snap.view.mine) || {};
   const flags = (st && st.status && st.status.flags) || {};
-  const inSrv = !!flags.isInSRV;
+  const inSrv = !!flags.isInSRV && /rhino/i.test((st && st.srv && st.srv.type) || ''); // en la Nomad y el Scarab no hay radar del Rhino
   const testing = Date.now() < (ui.ovlTestUntil || 0);
+  // un overlay por vehículo: el de minería es del Rhino (y de la nave con sitios de la flota); en la Nomad y el SRV no sale
+  const vt = String((st && st.srv && st.srv.type) || '');
+  if (!testing && flags.isInSRV && vt && !/rhino/i.test(vt)) {
+    if (ui.ovlWhy !== 'vehiculo') { ui.ovlWhy = 'vehiculo'; if (window.edbubble.log) window.edbubble.log('[overlay-radar] solo con el Rhino'); }
+    el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return;
+  }
   let sites = (mv.sites || []).filter((x) => x.dist != null);
   let ex = inSrv ? mv.explore : null;
   let heading = st && st.status ? st.status.heading : 0;

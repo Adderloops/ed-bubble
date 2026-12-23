@@ -264,11 +264,12 @@ function system(name, reference) {
  * minSupply: stock mínimo de cada uno; largePad: solo con plataforma L.
  * Cada estación trae items: [{ name, supply, price }] en el orden pedido (y supply/price del primero).
  */
-function markets({ commodity, commodities, reference, minSupply = 1, largePad = false }) {
+function markets({ commodity, commodities, reference, minSupply = 1, largePad = false, want }) {
   const names = [...new Set((Array.isArray(commodities) && commodities.length ? commodities : [commodity]).map((x) => String(x || '').trim()).filter(Boolean))].slice(0, 5);
   if (!names.length || !reference) return Promise.resolve([]);
   const min = Math.max(1, Math.round(minSupply));
   const low = names.map((n) => n.toLowerCase());
+  const wantLow = new Set((Array.isArray(want) ? want : []).map((x) => String(x || '').trim().toLowerCase()).filter(Boolean));
   return cached(`m:${low.join('+')}|${reference}|${min}|${largePad}`, async () => {
     const filters = { market: names.map((n) => ({ name: n, supply: { value: [String(min), '1000000000'], comparison: '<=>' } })) };
     if (largePad) filters.has_large_pad = { value: true };
@@ -287,10 +288,13 @@ function markets({ commodity, commodities, reference, minSupply = 1, largePad = 
         carrier: /carrier/i.test(r.type || ''), planetary: !!r.is_planetary || kind.surface,
         distance: r.distance ?? null, ls: r.distance_to_arrival ?? null, pad: padSize(r),
         supply: items[0].supply, price: items[0].price, items, updatedAt: r.market_updated_at || r.updated_at || null,
+        _market: (r.market || []).filter((x) => x.supply > 0).map((x) => ({ n: String(x.commodity).toLowerCase(), s: x.supply, p: x.buy_price ?? null })),
       };
     // con varias mercancías, solo las estaciones que tienen todas con el stock pedido (por si Spansh devolviera alguna que no)
     }).filter((x) => names.length < 2 || x.items.every((i) => i.supply != null && i.supply >= min));
-  });
+  }).then((list) => list.map(({ _market, ...st }) => ({ ...st,
+    // otros materiales que esa estación también vende (solo los pedidos en `want`), con stock y precio
+    others: wantLow.size ? (_market || []).filter((x) => wantLow.has(x.n) && !low.includes(x.n)).map((x) => ({ name: x.n, supply: x.s, price: x.p })) : [] })));
 }
 
 /**

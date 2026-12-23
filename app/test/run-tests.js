@@ -435,6 +435,18 @@ testAsync('dónde comprar con varias mercancías: una condición por mercancía 
   sp.setFetch((...a) => fetch(...a));
 });
 
+testAsync('dónde comprar: cada estación trae los otros materiales pedidos (want) que también vende', async () => {
+  const sp = require('../../core/spansh');
+  sp.setFetch(async () => ({ ok: true, json: async () => ({ results: [
+    { name: 'Hub', system_name: 'A', type: 'Coriolis Starport', distance: 5, market: [{ commodity: 'Steel', supply: 900, buy_price: 3000 }, { commodity: 'Copper', supply: 700, buy_price: 1000 }, { commodity: 'Polymers', supply: 0, buy_price: 800 }, { commodity: 'Gold', supply: 50, buy_price: 9000 }] },
+    { name: 'Solo', system_name: 'B', type: 'Coriolis Starport', distance: 6, market: [{ commodity: 'Steel', supply: 900, buy_price: 3000 }] }] }) }));
+  const l = await sp.markets({ commodity: 'Steel', reference: 'Aquí-want', minSupply: 100, want: ['Copper', 'Polymers', 'Steel'] });
+  assert.deepStrictEqual(l[0].others, [{ name: 'copper', supply: 700, price: 1000 }]); // sin stock no cuenta, ni el material buscado, ni lo no pedido
+  assert.deepStrictEqual(l[1].others, []);
+  assert.ok(!('_market' in l[0]));
+  sp.setFetch((...a) => fetch(...a));
+});
+
 // ---- Trazar ruta: con un juego simulado (teclas falsas y estado que reacciona) ----
 const plot = require('../../core/plot');
 function fakeGame({ confirm = true, loseFocusAt = null } = {}) {

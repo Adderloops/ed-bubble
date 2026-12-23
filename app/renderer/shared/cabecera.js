@@ -31,7 +31,7 @@ function renderAlertPop() {
   clearTimeout(ui.alertPopT); ui.alertPopT = setTimeout(() => { ui.alertPop = false; renderAlertPop(); }, 8000);
 }
 function renderHeader(s, v) {
-  $('hdr-section').textContent = `ED BUBBLE · ${SECTIONS.find((x) => x.id === ui.section).label}`;
+  $('hdr-section').textContent = `ED BUBBLE · ${secLabel(SECTIONS.find((x) => x.id === ui.section))}`;
   $('hdr-settings').classList.toggle('on', ui.section === 'ajustes');
   $('hdr-system').textContent = or(clean(s.location.system), 'Esperando al juego…');
   const a = v.alerts.filter((x) => !x.kind || ui.prefs.alerts[x.kind] !== false);
@@ -61,7 +61,7 @@ function railBtn(x, live) {
   const ico = pin ? PIN_ICON : '';
   const tip = x.built ? ` title="${pin ? 'Fijada: mantén pulsado 2 s para soltarla' : 'Mantén pulsado 2 s para fijar esta página'}"` : '';
   const nic = NAV_ICONS[x.id] ? `<span class="nv-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${NAV_ICONS[x.id]}"></path></svg></span>` : '';
-  return `<button type="button" class="nv${on}${pin}${x.home ? ' home' : ''}" data-sec="${x.id}"${dis}${tip}>${nic}<span class="nv-lb">${x.label}</span>${ico || dot}</button>`;
+  return `<button type="button" class="nv${on}${pin}${x.home ? ' home' : ''}" data-sec="${x.id}"${dis}${tip}>${nic}<span class="nv-lb">${esc(secLabel(x))}${x.id === 'srv' && srvTabOf(ui.snap && ui.snap.view && ui.snap.view.srv) ? '<small class="nv-sub">desplegado</small>' : ''}</span>${ico || dot}</button>`;
 }
 function autojumpNote() {
   return `<span class="note foot" id="autojump">${ui.pinned ? `Página fijada: <b class="cyan">${esc((SECTIONS.find((x) => x.id === ui.pinned) || {}).label || '')}</b> · el salto automático espera` : `Salto automático a la sección: <b class="${ui.autoJump ? 'cyan' : 'dim'}">${ui.autoJump ? 'activado' : 'desactivado'}</b>`}</span>`;
@@ -79,7 +79,7 @@ function railPortraitHtml(live) {
     const isCur = gr.items.some((x) => x.id === ui.section);
     const pinned = gr.items.some((x) => x.id === ui.pinned);
     const open = ui.railOpen === gr.name;
-    const lb = isCur ? `<small>${esc(gr.name)} ▾</small><b>${esc(cur.label || '')}</b>` : `${esc(gr.name)} ▾`;
+    const lb = isCur ? `<small>${esc(gr.name)} ▾</small><b>${esc(secLabel(cur))}</b>` : `${esc(gr.name)} ▾`;
     return `<button type="button" class="nv rb rg${isCur ? ' cur' : ''}${open ? ' open' : ''}" data-grp="${esc(gr.name)}"><span class="nv-lb">${lb}</span>${pinned ? PIN_ICON : ''}</button>`;
   }).join('');
   const og = groups.find((x) => x.name === ui.railOpen);
