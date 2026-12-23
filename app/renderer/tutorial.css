@@ -25,3 +25,5 @@
 #tut-chip .tut-q { font-family: Rajdhani, sans-serif; font-weight: 700; font-size: 18px; width: 16px; text-align: center; }
 #tut-chip .tut-lbl { display: none; font-family: Rajdhani, sans-serif; font-weight: 700; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; padding-right: 4px; }
 #tut-chip:hover .tut-lbl, #tut-chip:focus-visible .tut-lbl { display: inline; }
+/* con el botón «?» a la vista, el pie del menú le deja sitio */
+html:not(.portrait) #stage:has(#tut-chip:not([hidden])) #autojump { padding-left: 40px; min-height: 34px; line-height: 1.25; }

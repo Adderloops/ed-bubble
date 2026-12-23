@@ -30,38 +30,102 @@ function bioEstimate(s, pred, n) {
   const min = known.map((g) => g.min).sort((a, b) => a - b).slice(0, k).reduce((x, y) => x + y, 0);
   return { min, max, unknown: gs.some((g) => g.unknown), genera: gs.length };
 }
-/** Minimapa: tú en el centro (norte arriba), las muestras con su distancia mínima y la dirección del destino fijado. */
+/**
+ * Radar de muestreo (panel de nave): tú en el centro (norte arriba), aro de rumbo con el morro marcado, barrido, anillos de distancia,
+ * cada muestra con su círculo de distancia mínima (rojo dentro, verde fuera), las plantas escaneadas aún sin muestrear (ámbar) y el
+ * destino marcado. Los colores salen de la skin (--cyan / --nv-hi / --amber) salvo los de aviso (rojo y verde).
+ */
 function bioMinimap(s, E, W, H) {
   const pos = E.pos;
   const R = E.radius;
   const all = E.species.flatMap((x) => x.points.map((p) => ({ ...p, x, cur: E.current && x.genusKey === E.current.genusKey })));
   const center = pos || all[all.length - 1] || null;
-  if (!center || !R) return `<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin posición</span><span style="font-size:14px">El minimapa aparece en la superficie de un planeta (a pie o en el SRV).</span></div>`;
+  if (!center || !R) return `<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin posición</span><span style="font-size:14px">El radar aparece en la superficie de un planeta.</span></div>`;
   const r = (d) => (d * Math.PI) / 180;
   const proj = (p) => ({ x: (p.lon - center.lon) * Math.cos(r(center.lat)) * r(1) * R, y: -(p.lat - center.lat) * r(1) * R });
   const curRange = E.current ? E.current.range || 0 : 0;
   const far = Math.max(150, curRange * 1.6, ...all.filter((p) => p.cur || !p.x.done).map((p) => Math.hypot(proj(p).x, proj(p).y) * 1.2));
-  const sc = (Math.min(W, H) / 2 - 14) / far;
   const cx = W / 2; const cy = H / 2;
+  const RO = Math.min(W, H) / 2 - 4; // aro exterior (bisel)
+  const RI = RO - 26; // zona del radar
+  const sc = (RI - 6) / far;
   const P = (p) => { const q = proj(p); return { x: cx + q.x * sc, y: cy + q.y * sc }; };
-  const step = [50, 100, 200, 250, 500, 1000, 2000, 5000].find((v) => v * sc >= 40) || 5000;
-  const rings = [1, 2, 3, 4].map((i) => i * step).filter((v) => v * sc < Math.max(W, H)).map((v) => `<circle cx="${cx}" cy="${cy}" r="${v * sc}" fill="none" stroke="rgba(120,170,220,.12)"/><text x="${cx + 4}" y="${cy - v * sc + 12}" fill="rgba(160,190,220,.45)" font-size="10">${fmtM(v)}</text>`).join('');
-  const marks = all.map((p) => {
-    const q = P(p);
-    const range = p.x.range || 0;
-    const inside = pos && p.dist != null && p.dist < range;
-    // especie en curso: rojo mientras estás dentro de la distancia mínima, verde fuera; otras especies en gris azulado
-    const col = p.cur ? (inside ? '#ff5a5a' : '#4be08a') : p.x.done ? 'rgba(120,160,210,.75)' : 'rgba(200,210,230,.6)';
-    return `${p.cur ? `<circle cx="${q.x}" cy="${q.y}" r="${range * sc}" fill="${inside ? 'rgba(255,90,90,.14)' : 'rgba(75,224,138,.08)'}" stroke="${col}" stroke-width="2" stroke-dasharray="7 4"/>` : ''}<circle cx="${q.x}" cy="${q.y}" r="${p.cur ? 6 : 4}" fill="${col}"/>`;
+  const hd = pos && pos.heading != null ? pos.heading : null;
+  const A = 'var(--cyan,#39d5ff)'; const HI = 'var(--nv-hi,#8fe8ff)'; const AM = 'var(--amber,#f0a443)';
+  const pol = (deg, rr) => [cx + rr * Math.sin(r(deg)), cy - rr * Math.cos(r(deg))];
+  const f = (n) => n.toFixed(1);
+  // bisel: marcas cada 5°, más largas cada 10° y 30°, y los puntos cardinales
+  const ticks = Array.from({ length: 72 }, (_, i) => {
+    const a = i * 5; const len = a % 30 === 0 ? 11 : a % 10 === 0 ? 7 : 4; const [x1, y1] = pol(a, RO); const [x2, y2] = pol(a, RO - len);
+    return `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${a % 90 === 0 ? HI : A}" stroke-opacity="${a % 30 === 0 ? 0.9 : 0.45}" stroke-width="${a % 30 === 0 ? 1.8 : 1}"/>`;
   }).join('');
+  const card = [['N', 0, '#ff6b6b'], ['E', 90, '#cfe3f5'], ['S', 180, '#cfe3f5'], ['O', 270, '#cfe3f5']].map(([t, a, c]) => { const [x, y] = pol(a, RO - 19); return `<text x="${f(x)}" y="${f(y)}" text-anchor="middle" dominant-baseline="middle" font-family="Rajdhani" font-weight="700" font-size="${Math.max(11, Math.round(RO / 15))}" fill="${c}">${t}</text>`; }).join('');
+  // anillos de distancia (con su valor) y rejilla
+  const step = [50, 100, 200, 250, 500, 1000, 2000, 5000].find((v) => v * sc >= 44) || 5000;
+  const rings = [1, 2, 3, 4, 5].map((i) => i * step).filter((v) => v * sc < RI - 4).map((v) => `<circle cx="${cx}" cy="${cy}" r="${f(v * sc)}" fill="none" stroke="${A}" stroke-opacity=".22" stroke-dasharray="2 5"/><text x="${f(cx + 5)}" y="${f(cy - v * sc - 3)}" fill="${HI}" fill-opacity=".6" font-family="Rajdhani" font-weight="600" font-size="11">${v >= 1000 ? `${v / 1000} km` : `${v} m`}</text>`).join('');
+  const grid = [0, 45, 90, 135].map((a) => { const [x1, y1] = pol(a, RI); const [x2, y2] = pol(a + 180, RI); return `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${A}" stroke-opacity="${a % 90 === 0 ? 0.28 : 0.1}"/>`; }).join('');
+  // muestras
+  const near = E.current ? all.filter((p) => p.cur && p.dist != null).sort((a, b) => a.dist - b.dist)[0] : null;
+  const marks = all.map((p) => {
+    const q = P(p); const range = p.x.range || 0;
+    const inside = pos && p.dist != null && p.dist < range;
+    if (p.cur) {
+      const col = inside ? '#ff5a5a' : '#4be08a'; const rr = range * sc;
+      return `<circle cx="${f(q.x)}" cy="${f(q.y)}" r="${f(rr)}" fill="url(#bz-${inside ? 'r' : 'g'})" stroke="${col}" stroke-width="1.2" stroke-opacity=".5"/>
+        <circle class="rdr-dash" cx="${f(q.x)}" cy="${f(q.y)}" r="${f(rr)}" fill="none" stroke="${col}" stroke-width="2.2" stroke-dasharray="9 6" style="animation-delay:${phase(9000)}" filter="url(#bz-glow)"/>
+        <polygon points="${f(q.x)},${f(q.y - 8)} ${f(q.x + 7)},${f(q.y)} ${f(q.x)},${f(q.y + 8)} ${f(q.x - 7)},${f(q.y)}" fill="${col}" stroke="#04101c" stroke-width="1.2" filter="url(#bz-glow)"/>
+        <circle cx="${f(q.x)}" cy="${f(q.y)}" r="2" fill="#04101c"/>`;
+    }
+    return `<polygon points="${f(q.x)},${f(q.y - 6)} ${f(q.x + 5)},${f(q.y)} ${f(q.x)},${f(q.y + 6)} ${f(q.x - 5)},${f(q.y)}" fill="${p.x.done ? 'rgba(120,160,210,.55)' : 'rgba(200,210,230,.5)'}" stroke="#04101c"/>`;
+  }).join('');
+  // plantas escaneadas sin muestrear: hexágono ámbar
+  const scanned = (E.scans || []).filter((x) => x.here && !x.sampled).map((x) => {
+    const q = P(x); const hx = Array.from({ length: 6 }, (_, k) => `${f(q.x + 7 * Math.cos(r(60 * k)))},${f(q.y + 7 * Math.sin(r(60 * k)))}`).join(' ');
+    return `<polygon points="${hx}" fill="none" stroke="${AM}" stroke-width="1.8" filter="url(#bz-glow)"/><circle cx="${f(q.x)}" cy="${f(q.y)}" r="1.8" fill="${AM}"/>`;
+  }).join('');
+  // distancia a la muestra más cercana de la especie en curso
+  let link = '';
+  if (near) { const q = P(near); const mx = (q.x + cx) / 2; const my = (q.y + cy) / 2; link = `<line x1="${cx}" y1="${cy}" x2="${f(q.x)}" y2="${f(q.y)}" stroke="${HI}" stroke-opacity=".55" stroke-dasharray="3 4"/><text x="${f(mx)}" y="${f(my - 5)}" text-anchor="middle" fill="${HI}" font-family="Rajdhani" font-weight="700" font-size="13" stroke="#04101c" stroke-width="3" paint-order="stroke">${fmtM(near.dist)}</text>`; }
+  // destino marcado: rombo magenta (o flecha en el borde si queda fuera)
   let target = '';
   if (s.surfaceTarget && (!s.surfaceTarget.body || s.surfaceTarget.body === s.status.bodyName)) {
-    const t = P(s.surfaceTarget); const dx = t.x - cx; const dy = t.y - cy; const d = Math.hypot(dx, dy); const lim = Math.min(W, H) / 2 - 12;
-    const k = d > lim ? lim / d : 1;
-    target = `<g transform="translate(${cx + dx * k},${cy + dy * k})"><path d="M0,-9 L8,6 L-8,6 Z" fill="#ff5ac8" transform="rotate(${(Math.atan2(dx, -dy) * 180) / Math.PI})"/></g>`;
+    const t = P(s.surfaceTarget); const dx = t.x - cx; const dy = t.y - cy; const d = Math.hypot(dx, dy);
+    if (d > RI - 10) { const k = (RI - 10) / d; target = `<g transform="translate(${f(cx + dx * k)},${f(cy + dy * k)}) rotate(${f((Math.atan2(dx, -dy) * 180) / Math.PI)})" filter="url(#bz-glow)"><path d="M0,-11 L9,7 L0,3 L-9,7 Z" fill="#ff5ac8" stroke="#04101c"/></g>`; }
+    else target = `<g transform="translate(${f(t.x)},${f(t.y)})" filter="url(#bz-glow)"><path d="M0,-11 L9,0 L0,11 L-9,0 Z" fill="none" stroke="#ff5ac8" stroke-width="2.2"/><circle r="2.4" fill="#ff5ac8"/></g>`;
   }
-  const me = pos ? `<g transform="translate(${cx},${cy}) rotate(${pos.heading || 0})"><path d="M0,-11 L7,8 L0,4 L-7,8 Z" fill="#fff" stroke="#000" stroke-width="1"/></g>` : '';
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" style="display:block;overflow:hidden;background:#050c16;border:1px solid var(--line2)"><text x="${cx}" y="14" text-anchor="middle" fill="rgba(160,190,220,.6)" font-size="11">N</text>${rings}${marks}${target}${me}</svg>`;
+  // morro: haz de luz con degradado y línea de rumbo; marca y valor sobre el bisel
+  let beam = ''; let bezelMark = '';
+  if (hd != null) {
+    const L = RI; const [x1, y1] = pol(hd - 22, L); const [x2, y2] = pol(hd + 22, L); const [ex, ey] = pol(hd, L);
+    beam = `<polygon points="${cx},${cy} ${f(x1)},${f(y1)} ${f(x2)},${f(y2)}" fill="url(#bz-beam)"/><line x1="${cx}" y1="${cy}" x2="${f(ex)}" y2="${f(ey)}" stroke="${HI}" stroke-width="1.6" stroke-opacity=".85"/>`;
+    const [tx, ty] = pol(hd, RO + 1); const [ax, ay] = pol(hd - 3.2, RO - 12); const [bx, by] = pol(hd + 3.2, RO - 12);
+    bezelMark = `<polygon points="${f(tx)},${f(ty)} ${f(ax)},${f(ay)} ${f(bx)},${f(by)}" fill="${HI}" filter="url(#bz-glow)"/>`;
+  }
+  const hudSz = Math.max(11, Math.round(RO / 16));
+  const hud = `<text x="${f(cx - RI * 0.78)}" y="${f(cy - RI * 0.84)}" fill="${HI}" fill-opacity=".85" font-family="Rajdhani" font-weight="700" font-size="${hudSz}" letter-spacing="1">${hd != null ? `MORRO ${String(Math.round(hd)).padStart(3, '0')}°` : 'MORRO —'}</text>
+    <text x="${f(cx + RI * 0.78)}" y="${f(cy - RI * 0.84)}" text-anchor="end" fill="${HI}" fill-opacity=".6" font-family="Rajdhani" font-weight="600" font-size="${hudSz}" letter-spacing="1">ESC ${fmtM(step)}</text>`;
+  const me = pos ? `<g transform="translate(${cx},${cy}) rotate(${hd || 0})" filter="url(#bz-glow)"><path d="M0,-12 L8,9 L0,4 L-8,9 Z" fill="#fff" stroke="#04101c" stroke-width="1.2"/></g>` : '';
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="display:block;overflow:visible">
+    <defs>
+      <radialGradient id="bz-bg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#0b2236"/><stop offset=".7" stop-color="#06131f"/><stop offset="1" stop-color="#030a12"/></radialGradient>
+      <radialGradient id="bz-r" cx="50%" cy="50%" r="50%"><stop offset=".55" stop-color="#ff5a5a" stop-opacity=".02"/><stop offset="1" stop-color="#ff5a5a" stop-opacity=".3"/></radialGradient>
+      <radialGradient id="bz-g" cx="50%" cy="50%" r="50%"><stop offset=".55" stop-color="#4be08a" stop-opacity=".02"/><stop offset="1" stop-color="#4be08a" stop-opacity=".24"/></radialGradient>
+      ${hd != null ? `<linearGradient id="bz-beam" gradientUnits="userSpaceOnUse" x1="${cx}" y1="${cy}" x2="${f(pol(hd, RI)[0])}" y2="${f(pol(hd, RI)[1])}"><stop offset="0" stop-color="${HI}" stop-opacity=".4"/><stop offset="1" stop-color="${HI}" stop-opacity="0"/></linearGradient>` : ''}
+      <linearGradient id="bz-sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${A}" stop-opacity="0"/><stop offset="1" stop-color="${A}" stop-opacity=".35"/></linearGradient>
+      <filter id="bz-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <clipPath id="bz-clip"><circle cx="${cx}" cy="${cy}" r="${RI}"/></clipPath>
+    </defs>
+    <circle cx="${cx}" cy="${cy}" r="${RO}" fill="url(#bz-bg)" stroke="${A}" stroke-opacity=".7" stroke-width="1.5"/>
+    <circle cx="${cx}" cy="${cy}" r="${RO - 26}" fill="none" stroke="${A}" stroke-opacity=".5"/>
+    <circle cx="${cx}" cy="${cy}" r="${RO + 3}" fill="none" stroke="${A}" stroke-opacity=".25" stroke-dasharray="1 6"/>
+    ${ticks}${card}${bezelMark}
+    <g clip-path="url(#bz-clip)">
+      ${grid}${rings}${beam}
+      <g class="rdr-sweep" style="animation-delay:${phase(6000)}"><path d="M${cx} ${cy} L${cx} ${cy - RI} A${RI} ${RI} 0 0 1 ${f(pol(40, RI)[0])} ${f(pol(40, RI)[1])} Z" fill="url(#bz-sw)" opacity=".7"/><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - RI}" stroke="${HI}" stroke-opacity=".7"/></g>
+      ${link}${marks}${scanned}${target}
+    </g>
+    ${hud}${me}
+  </svg>`;
 }
 
 const EXO_BODY_PAGE = 7;
@@ -125,7 +189,7 @@ function screenExobiologia(s, v) {
       return { ...x, pts };
     }).filter((x) => x.pts.length);
     const kPer = fitN('exoknown', 2); const kpages = Math.max(1, Math.ceil(known.length / kPer)); ui.exoKnownPage = Math.min(ui.exoKnownPage || 0, kpages - 1);
-    const krows = known.slice(ui.exoKnownPage * kPer, ui.exoKnownPage * kPer + kPer).map((x) => `<div class="in" style="padding:6px 12px;display:flex;flex-direction:column;gap:4px"><span style="display:flex;justify-content:space-between;gap:8px"><span class="va nowrap" style="font-size:14px">${esc(x.species)}</span><span class="eb dim nowrap" style="font-size:10px">${fmtCr(x.value)} · ${x.count} conocida${x.count === 1 ? '' : 's'}</span></span>${x.pts.slice(0, 3).map((p) => `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center"><span class="num amber" style="font-size:13px">${nf(p.lat, 4)} · ${nf(p.lon, 4)}</span><span class="eb dim" style="font-size:10px">${p.d != null ? fmtM(p.d) : ''}</span><button type="button" class="tab small" data-spotcopy="${p.lat},${p.lon}">Copiar</button><button type="button" class="tab small" data-spot="${p.lat},${p.lon}" title="Fija estas coordenadas como destino de la brújula en Órbita planetaria">A Órbita</button></div>`).join('')}${x.pts.length > 3 ? `<span class="soft" style="font-size:11px">+${nf(x.pts.length - 3)} ubicaciones más en Spansh</span>` : ''}</div>`).join('');
+    const krows = known.slice(ui.exoKnownPage * kPer, ui.exoKnownPage * kPer + kPer).map((x) => `<div class="in" style="padding:6px 12px;display:flex;flex-direction:column;gap:4px"><span style="display:flex;justify-content:space-between;gap:8px"><span class="va nowrap" style="font-size:14px">${esc(x.species)}</span><span class="eb dim nowrap" style="font-size:10px">${fmtCr(x.value)} · ${x.count} conocida${x.count === 1 ? '' : 's'}</span></span>${x.pts.slice(0, 3).map((p) => `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center"><span class="num amber" style="font-size:13px">${nf(p.lat, 4)} · ${nf(p.lon, 4)}</span><span class="eb dim" style="font-size:10px">${p.d != null ? fmtM(p.d) : ''}</span><button type="button" class="tab small" data-spotcopy="${p.lat},${p.lon}">Copiar</button><button type="button" class="tab small" data-spot="${p.lat},${p.lon}" title="Marca esta planta: la brújula te lleva hasta ella">Marcar</button></div>`).join('')}${x.pts.length > 3 ? `<span class="soft" style="font-size:11px">+${nf(x.pts.length - 3)} ubicaciones más en Spansh</span>` : ''}</div>`).join('');
     const sysN = clean(X.system.name || s.location.system) || '';
     const others = X.bodies.filter((y) => y.bio > 0 && y.name !== b.name).map((y) => shortBodyName(y.name, sysN));
     const nav = v.surfaceNav && v.surfaceNav.sameBody ? v.surfaceNav : null;
@@ -198,15 +262,16 @@ function exoSystemBody(s) {
     const short = String(b.name).startsWith(sysName) ? String(b.name).slice(sysName.length).trim() || b.name : b.name;
     const sp = b.species.map((x, xi) => {
       const locs = x.points.slice(0, 3).map((pt, pi) => {
-        const on = plan && plan.body === b.name && plan.lat === pt.lat && plan.lon === pt.lon;
-        return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center"><span class="num amber" style="font-size:13px">${nf(pt.lat, 4)} · ${nf(pt.lon, 4)}</span><button type="button" class="tab small" data-exocopy="${bi}:${xi}:${pi}">Copiar</button><button type="button" class="tab small ${on ? 'on' : ''}" data-exoplan="${bi}:${xi}:${pi}" title="Fija estas coordenadas en Órbita planetaria (si aún no estás en ese planeta, al entrar en su órbita)">${on ? '★ En Órbita' : 'A Órbita'}</button></div>`;
+        const on = exoIsMarked(s, b.name, pt.lat, pt.lon);
+        return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center"><span class="num amber" style="font-size:13px">${nf(pt.lat, 4)} · ${nf(pt.lon, 4)}</span><button type="button" class="tab small" data-exocopy="${bi}:${xi}:${pi}">Copiar</button><button type="button" class="tab small ${on ? 'on' : ''}" data-exoplan="${bi}:${xi}:${pi}" title="Marca esta planta: la brújula (overlay) te lleva hasta ella. Si marcas otra, cambia a esa.">${on ? '★ Marcada' : 'Marcar'}</button></div>`;
       }).join('');
       return `<div class="in" style="padding:6px 10px;display:flex;flex-direction:column;gap:4px"><span style="display:flex;justify-content:space-between;gap:8px"><span class="nowrap">${esc(x.species)}</span><span class="num ${x.value ? '' : 'soft'}" style="font-size:13px">${x.value ? fmtCr(x.value) : '¿?'}</span></span>${locs || '<span class="soft" style="font-size:12px">Sin ubicación conocida</span>'}${x.points.length > 3 ? `<span class="soft" style="font-size:11px">+${nf(x.points.length - 3)} ubicaciones más en Spansh</span>` : ''}</div>`;
     }).join('') || '<span class="soft" style="font-size:12px">Spansh aún no conoce especies aquí.</span>';
     return `<div class="in" style="padding:8px 10px;display:flex;flex-direction:column;gap:5px"><span style="display:flex;justify-content:space-between"><span class="va nowrap">${esc(short)}</span><span class="eb cyan nowrap">${nf(b.bio)} señal${b.bio === 1 ? '' : 'es'} bio</span></span>${sp}</div>`;
   }).join('') || (E.data ? '<div class="empty">Spansh no tiene cuerpos con vida ni ubicaciones en este sistema.</div>' : '');
-  const planBox = plan ? `<div class="in" style="padding:8px 12px;border-color:#ff5ac8;display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="display:flex;flex-direction:column;min-width:0"><span class="eb" style="color:#ff5ac8">Enviado a Órbita planetaria</span><span class="nowrap">${esc(plan.species)} · ${esc(plan.body)}</span></span><button type="button" class="nav-btn" style="width:90px" data-exoplanclear="1">Quitar</button></div>` : '';
-  return `${head}${msg}${fb}<div style="display:flex;justify-content:space-between;align-items:center"><span class="soft" style="font-size:12px">${bodies.length ? `${nf(bodies.length)} cuerpo${bodies.length === 1 ? '' : 's'} con vida` : ''}</span>${bodies.length > per ? pager2('xexo', ui.xExoPage, pages) : ''}</div><div style="display:flex;flex-direction:column;gap:6px">${rows}</div>${planBox}<span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">«Copiar» deja «lat, lon» para pegarlo con «Pegar» en Órbita planetaria; «A Órbita» lo fija directo como destino de la brújula.</span>`;
+  const mk = exoMarked(s);
+  const planBox = mk ? `<div class="in" style="padding:8px 12px;border-color:#ff5ac8;display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="display:flex;flex-direction:column;min-width:0"><span class="eb" style="color:#ff5ac8">${mk.pending ? 'Marcada: la brújula sale al llegar al cuerpo' : 'Marcada: la brújula te lleva hasta ella'}</span><span class="nowrap">${esc(mk.name || 'Destino marcado')} · ${esc(mk.body || '')}</span></span><button type="button" class="nav-btn" style="width:90px" data-exoplanclear="1">Quitar</button></div>` : '';
+  return `${head}${msg}${fb}${exoScansBlock(s)}<div style="display:flex;justify-content:space-between;align-items:center"><span class="soft" style="font-size:12px">${bodies.length ? `${nf(bodies.length)} cuerpo${bodies.length === 1 ? '' : 's'} con vida` : ''}</span>${bodies.length > per ? pager2('xexo', ui.xExoPage, pages) : ''}</div><div style="display:flex;flex-direction:column;gap:6px">${rows}</div>${planBox}<span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">«Marcar» envía esa planta a la brújula (overlay); si marcas otra, la brújula cambia a ella. «Copiar» deja «lat, lon» para pegarlo en Órbita planetaria.</span>`;
 }
 async function exoLoad(addr) {
   ui.exoSys = { busy: true, addr, data: null }; render();
@@ -227,4 +292,60 @@ async function exoCopy(bi, xi, pi) {
   const o = exoPoint(bi, xi, pi); if (!o) return;
   await window.edbubble.copy(`${o.pt.lat.toFixed(4)}, ${o.pt.lon.toFixed(4)}`);
   ui.exoMsg = { text: `Copiado: ${o.pt.lat.toFixed(4)}, ${o.pt.lon.toFixed(4)}`, at: Date.now() }; render();
+}
+
+/* ---------- marcar plantas y «Tus escaneos» ---------- */
+const exoNear = (a, b) => Math.abs(a - b) < 1e-4;
+/** La planta marcada: la que espera a que llegues a su cuerpo (exoPlan) o la que ya es destino de la brújula con nombre de planta. */
+function exoMarked(s) {
+  const p = s.exoPlan; const t = s.surfaceTarget;
+  if (p && p.lat != null) return { name: p.species, body: p.body, lat: p.lat, lon: p.lon, pending: true };
+  if (t && t.name && t.lat != null) return { name: t.name, body: t.body, lat: t.lat, lon: t.lon, pending: false };
+  return null;
+}
+function exoIsMarked(s, body, lat, lon) {
+  const m = exoMarked(s);
+  return !!(m && m.body === body && exoNear(m.lat, lat) && exoNear(m.lon, lon));
+}
+async function exoMark(body, lat, lon, species) {
+  const s = ui.snap && ui.snap.state;
+  await window.edbubble.exoPlan({ system: (s && s.location.system) || '', body, species, lat: Number(lat), lon: Number(lon) });
+  ui.exoMsg = { text: `${species || 'Planta'}: marcada, la brújula te lleva hasta ella`, at: Date.now() }; render();
+}
+async function exoUnmark() {
+  await window.edbubble.exoPlan(null);
+  await window.edbubble.targetClear();
+  ui.exoMsg = { text: 'Marca quitada', at: Date.now() }; render();
+}
+function exoScanFilter(kind, v) {
+  if (kind === 'genus') ui.exoScanGenus = v || ''; else if (kind === 'sort') ui.exoScanSort = v; else if (kind === 'new') ui.exoScanNew = !ui.exoScanNew; else if (kind === 'all') ui.exoScanAll = !ui.exoScanAll;
+  ui.exoScanPage = 0; render();
+}
+const genusLabel = (id) => BIO_GENUS[id] || id;
+/** «Tus escaneos»: plantas con coordenadas que has escaneado o muestreado, con filtros y «Ver todas». */
+function exoScansBlock(s) {
+  const all = ((ui.snap && ui.snap.view && ui.snap.view.exobio && ui.snap.view.exobio.scans) || []);
+  if (!all.length) return '';
+  const genera = []; for (const x of all) { if (!x.genus) continue; const g = genera.find((y) => y.id === x.genus); if (g) g.n += 1; else genera.push({ id: x.genus, n: 1 }); }
+  if (ui.exoScanGenus && !genera.some((g) => g.id === ui.exoScanGenus)) ui.exoScanGenus = '';
+  const sort = ui.exoScanSort || 'dist';
+  let list = all.filter((x) => (!ui.exoScanGenus || x.genus === ui.exoScanGenus) && (!ui.exoScanNew || !x.sampled));
+  const val = (x) => bioValue(s, x.name) || 0;
+  list = list.slice().sort((a, b) => (sort === 'value' ? val(b) - val(a) : 0) || (b.here - a.here) || ((a.dist ?? 1e18) - (b.dist ?? 1e18)));
+  const showAll = !!ui.exoScanAll;
+  const per = showAll ? fitN('exoscan', 12) : 3; const pages = Math.max(1, Math.ceil(list.length / per)); ui.exoScanPage = Math.min(ui.exoScanPage || 0, pages - 1);
+  const page = showAll ? list.slice(ui.exoScanPage * per, (ui.exoScanPage + 1) * per) : list.slice(0, 3);
+  const chip = (kind, v, label, on) => `<button type="button" class="tab small ${on ? 'on' : ''}" data-exoscanf="${kind}" data-v="${esc(v)}">${label}</button>`;
+  const row = (x) => {
+    const marked = exoIsMarked(s, x.body, x.lat, x.lon);
+    const sub = `${nf(x.lat, 4)} · ${nf(x.lon, 4)} · ${x.sampled ? (x.done ? 'analizada' : `muestra ${x.step} de 3`) : 'sin muestrear'}${x.here ? '' : ` · ${esc(shortBodyName(x.body || '', clean(s.location.system) || ''))}`}`;
+    return `<div class="in" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:5px 10px"><span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:14px">${esc(x.name || genusLabel(x.genus) || 'Planta')}</span><span class="eb dim nowrap" style="font-size:10px">${sub}</span></span><span class="num soft" style="font-size:13px">${x.dist != null ? fmtDist(x.dist) : ''}</span><button type="button" class="tab small ${marked ? 'on' : ''}" data-exomark="${esc(x.body || '')}|${x.lat}|${x.lon}|${esc(x.name || '')}">${marked ? '★ Marcada' : 'Marcar'}</button></div>`;
+  };
+  return `<div style="display:flex;flex-direction:column;gap:6px;margin:6px 0">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="ti" style="font-size:14px">Tus escaneos · ${nf(all.length)}</span>${showAll ? pager2('exoscan', ui.exoScanPage || 0, pages) : ''}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${chip('genus', '', 'Todas', !ui.exoScanGenus)}${genera.map((g) => chip('genus', g.id, `${esc(genusLabel(g.id))} · ${g.n}`, ui.exoScanGenus === g.id)).join('')}</div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="eb dim">Orden</span>${chip('sort', 'dist', 'Cercanía', sort === 'dist')}${chip('sort', 'value', 'Valor', sort === 'value')}<span style="margin-left:auto" class="eb dim">Solo sin muestrear</span>${chip('new', '', ui.exoScanNew ? 'Sí' : 'No', !!ui.exoScanNew)}</div>
+    <div style="display:flex;flex-direction:column;gap:4px">${page.map(row).join('') || '<span class="soft" style="font-size:13px">Ninguna con este filtro.</span>'}</div>
+    ${list.length > 3 || showAll ? `<button type="button" class="tab small" data-exoscanf="all" style="align-self:flex-start">${showAll ? '‹ Ver menos' : `Ver todas (${nf(list.length)}) ›`}</button>` : ''}
+  </div>`;
 }

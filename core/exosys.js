@@ -38,7 +38,7 @@ function planTarget(state) {
   const p = state.exoPlan;
   if (!p || !p.body || p.lat == null || p.lon == null) return null;
   const here = (state.status && state.status.bodyName) || (state.location && state.location.approach && state.location.approach.body) || null;
-  return here && here === p.body ? { lat: p.lat, lon: p.lon, body: p.body, at: new Date().toISOString() } : null;
+  return here && here === p.body ? { lat: p.lat, lon: p.lon, body: p.body, name: p.species || null, at: new Date().toISOString() } : null;
 }
 
 module.exports = { fromDump, basePayout, planTarget, bioCount };

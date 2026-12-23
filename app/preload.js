@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('edbubble', {
   overlaySize: (w, h) => ipcRenderer.send('ed:overlay-size', w, h),
   overlayTest: () => ipcRenderer.invoke('ed:overlay-test'),
   overlayTestRadar: () => ipcRenderer.invoke('ed:overlay-test-radar'),
+  overlayTestBrujula: () => ipcRenderer.invoke('ed:overlay-test-brujula'),
+  overlayTestExo: () => ipcRenderer.invoke('ed:overlay-test-exo'),
   onOverlayTest: (cb) => ipcRenderer.on('ed:overlay-test', (_e, until) => cb(until)),
   onOverlayPrefs: (cb) => ipcRenderer.on('ed:overlay-prefs', () => cb()),
   raven: (force) => ipcRenderer.invoke('ed:raven', force),

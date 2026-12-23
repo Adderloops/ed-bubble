@@ -1,0 +1,19 @@
+🚀 **ED BUBBLE 0.7.0-beta.11 ya disponible**
+
+Nueva beta del compañero de Elite Dangerous para Windows y tablet Android. Si ya tenéis la beta.10, la app os avisará y se actualizará sola.
+
+**🌿 Exobiología con overlays**
+• **Marcar plantas**: en Exobiología, pulsad **Marcar** en una planta (de Spansh o de **Tus escaneos**) y la brújula os lleva hasta ella. Si marcáis otra, cambia.
+• **Tus escaneos**: las plantas que escaneáis con el escáner de composición salen en una lista con filtros y «Ver todas», y también en el radar.
+• **Overlay Brújula** (Ctrl+Alt+B): distancia y giro hacia la planta, sin marco ni fondo para no molestar.
+• **Overlay Muestras** (Ctrl+Alt+E): al tomar la primera muestra, un radar de nave con el **morro marcado**, la distancia mínima entre muestras y una leyenda con un icono por género de planta.
+• Los dos overlays se activan y colocan en Ajustes, y pueden verse a la vez.
+
+**🔧 Arreglos**: plantas escaneadas que no salían en el radar, fuentes de los overlays en el instalador y el botón **?** del tutorial tapando el pie del menú.
+
+⚠️ Aún no probada en el juego real: si algo falla, avisad. El instalador no está firmado: Windows SmartScreen puede avisar.
+
+**📥 Descarga (.exe y APK de la tablet)**
+<https://github.com/Adderloops/ed-bubble/releases/tag/v0.7.0-beta.11>
+
+o7

@@ -291,7 +291,7 @@ document.addEventListener('pointerdown', (ev) => {
     if (d.trroute) { tradeRoutePlot(); return; }
     if (d.trrouteclear) { window.edbubble.tradeRouteClear(); ui.trRoute = null; return; }
   }
-  const xBtn = ev.target.closest('[data-xtab], [data-nrplot], [data-nrpick], [data-nrreplot], [data-nrclear], [data-exocopy], [data-exoretry], [data-exoplan], [data-exoplanclear], [data-routeimport], [data-impplot]');
+  const xBtn = ev.target.closest('[data-xtab], [data-nrplot], [data-nrpick], [data-nrreplot], [data-nrclear], [data-exocopy], [data-exoretry], [data-exoplan], [data-exoplanclear], [data-exomark], [data-exoscanf], [data-routeimport], [data-impplot]');
   if (xBtn && !xBtn.disabled) {
     ev.preventDefault(); const d = xBtn.dataset;
     if (d.xtab) { ui.xTab = d.xtab; ui.xBodyPage = 0; render(); return; }
@@ -303,11 +303,13 @@ document.addEventListener('pointerdown', (ev) => {
     if (d.exoretry) { ui.exoSys = null; render(); return; }
     if (d.exocopy) { exoCopy(...d.exocopy.split(':').map(Number)); return; }
     if (d.exoplan) { exoPlanSet(...d.exoplan.split(':').map(Number)); return; }
-    if (d.exoplanclear) { window.edbubble.exoPlan(null); return; }
+    if (d.exoplanclear) { exoUnmark(); return; }
+    if (d.exomark) { exoMark(...d.exomark.split('|')); return; }
+    if (d.exoscanf) { exoScanFilter(d.exoscanf, d.v); return; }
     if (d.routeimport) { window.edbubble.routeImport().then((r) => { if (r && r.canceled) return; ui.nr = r && r.ok ? null : { error: (r && r.error) || 'No se pudo importar' }; if (r && r.ok) ui.navTab = 'spansh'; render(); }); return; }
   }
   const minPgBtn = ev.target.closest('button[data-mpager]');
-  if (minPgBtn && !minPgBtn.disabled) { ev.preventDefault(); const k = { sites: 'sitesPage', prosp: 'prospPage', lock: 'lockPage', mod: 'modPage', eng: 'engPage', plan: 'planPage', eqship: 'eqShipPage', eqgrp: 'eqGrpPage', engexp: 'engExpPage', xbody: 'xBodyPage', xcarto: 'xCartoPage', xbio: 'xBioPage', xnr: 'xNrPage', xexo: 'xExoPage', exobody: 'exoBodyPage', exoknown: 'exoKnownPage', exosys: 'exoSysPage', trade: 'trPage', trwhere: 'trWherePage', trroute: 'trRoutePage', trbuy: 'trBuyPage', ppmine: 'ppMinePage', cmdrfleet: 'cmdrFleetPage', fclog: 'fcLogPage', links: 'linkPage', keys: 'keysPage', watch: 'watchPage', watchlog: 'watchLogPage', bgssys: 'bgsPage', bgsfac: 'bgsFacPage', live: 'livePage', fcfol: 'fcFolPage', fcbar: 'fcBarPage', exonear: 'exoNearPage' }[minPgBtn.dataset.mpager];
+  if (minPgBtn && !minPgBtn.disabled) { ev.preventDefault(); const k = { sites: 'sitesPage', prosp: 'prospPage', lock: 'lockPage', mod: 'modPage', eng: 'engPage', plan: 'planPage', eqship: 'eqShipPage', eqgrp: 'eqGrpPage', engexp: 'engExpPage', xbody: 'xBodyPage', xcarto: 'xCartoPage', xbio: 'xBioPage', xnr: 'xNrPage', xexo: 'xExoPage', exobody: 'exoBodyPage', exoknown: 'exoKnownPage', exosys: 'exoSysPage', trade: 'trPage', trwhere: 'trWherePage', trroute: 'trRoutePage', trbuy: 'trBuyPage', ppmine: 'ppMinePage', cmdrfleet: 'cmdrFleetPage', fclog: 'fcLogPage', links: 'linkPage', keys: 'keysPage', watch: 'watchPage', watchlog: 'watchLogPage', bgssys: 'bgsPage', bgsfac: 'bgsFacPage', live: 'livePage', fcfol: 'fcFolPage', fcbar: 'fcBarPage', exonear: 'exoNearPage', exoscan: 'exoScanPage' }[minPgBtn.dataset.mpager];
     if (!k && /^eq(core|hard|opt)$/.test(minPgBtn.dataset.mpager)) { const kk = minPgBtn.dataset.mpager.slice(2); ui.eqPages[kk] = Math.max(0, (ui.eqPages[kk] || 0) + Number(minPgBtn.dataset.d)); render(); return; } ui[k] = Math.max(0, ui[k] + Number(minPgBtn.dataset.d)); render(); return; }
   const rigBtn = ev.target.closest('button[data-rig]');
   if (rigBtn && !rigBtn.disabled) {
@@ -511,6 +513,8 @@ document.addEventListener('pointerdown', (ev) => {
     setPref(`${g}.x`, cl(((px - rw / 2) / (1 - rw)) * 100)); setPref(`${g}.y`, cl(((py - rh / 2) / (1 - rh)) * 100)); ovlPreview(g); return; }
   const goSet = ev.target.closest('button[data-gosettings]'); // atajo desde una página a los ajustes de su overlay
   if (goSet) { ev.preventDefault(); ui.setCat = goSet.dataset.gosettings === 'radarOverlay' ? 'overlayradar' : 'overlay'; ui.setQ = ''; goSection('ajustes'); render(); return; }
+  if (ev.target.closest('button[data-ovltest-brujula]')) { ev.preventDefault(); window.edbubble.overlayTestBrujula(); return; }
+  if (ev.target.closest('button[data-ovltest-exo]')) { ev.preventDefault(); window.edbubble.overlayTestExo(); return; }
   if (ev.target.closest('button[data-ovltest-radar]')) { ev.preventDefault(); window.edbubble.overlayTestRadar(); return; }
   if (ev.target.closest('button[data-ovltest]')) { ev.preventDefault(); window.edbubble.overlayTest(); return; }
   const sw = ev.target.closest('button[data-set]');

@@ -59,7 +59,28 @@ function view(state) {
     const nearest = ds.length ? Math.min(...ds) : null;
     current = { ...cur, nearest, ok: nearest != null && cur.range != null ? nearest >= cur.range : null, need: nearest != null && cur.range != null ? Math.max(0, cur.range - nearest) : null };
   }
-  return { bodyId, bodyName: S.bodyName || null, radius: R, pos, species, current, onFoot: !!(S.flags && S.flags.isOnFoot) };
+  return { bodyId, bodyName: S.bodyName || null, radius: R, pos, species, current, onFoot: !!(S.flags && S.flags.isOnFoot), scans: scanList(state, species, pos, R) };
+}
+
+/**
+ * «Tus escaneos»: plantas con coordenadas que has registrado en este sistema (escáner de composición) y las muestras que has tomado,
+ * para poder marcarlas y llevar la brújula hasta ellas. Una muestra sustituye al escaneo que está a menos de 15 m (misma planta).
+ * `here` = está en el cuerpo en el que estás; `dist` solo se calcula entonces.
+ */
+function scanList(state, species, pos, R) {
+  const here = state.status.bodyName || null;
+  const out = [];
+  for (const sp of species) {
+    for (const p of sp.points) out.push({ body: here, name: sp.species || sp.genus, genus: genusId(sp.genusKey) || null, lat: p.lat, lon: p.lon, sampled: true, step: sp.step, done: sp.done });
+  }
+  for (const c of state.bioScans || []) {
+    const gid = (/^\$Codex_Ent_([A-Za-z]+)_/.exec(c.key || '') || [])[1] || null;
+    if (c.body === here && R && out.some((o) => o.body === here && o.sampled && dist(o, c, R) < 15)) continue;
+    out.push({ body: c.body, name: c.name, genus: gid, lat: c.lat, lon: c.lon, sampled: false, step: 0, done: false });
+  }
+  for (const o of out) { o.here = !!(o.body && o.body === here); o.dist = o.here && pos && R ? dist(pos, o, R) : null; }
+  out.sort((a, b) => (b.here - a.here) || ((a.dist ?? 1e18) - (b.dist ?? 1e18)));
+  return out;
 }
 
 module.exports = { view, colonyRange, genusInfo, genusId, GENUS, dist };

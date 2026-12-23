@@ -1296,3 +1296,21 @@ body[data-skin="nave"][data-tint="amber"] { --alt: #4fd1e8; } body[data-skin="na
 body[data-skin="nave"][data-tint="silver"] { --alt: #ffb454; } body[data-skin="nave"][data-tint="imperial"] { --alt: #f2ead3; } body[data-skin="nave"][data-tint="nebula"] { --alt: #4fd0c4; }
 body[data-skin="nave"][data-tint="emerald"] { --alt: #dbb66d; } body[data-skin="nave"][data-tint="elite"] { --alt: #3fb6dc; }
 body[data-tint="forge"] { --alt: var(--f-a2); }
+
+/* Radar de muestreo de Exobiología (bioMinimap): barrido y círculos de distancia mínima animados en todas las skins */
+.rdr-sweep { transform-box: view-box; transform-origin: 50% 50%; animation: fwspin 6s linear infinite; pointer-events: none; }
+.rdr-dash { animation: rdrdash 14s linear infinite; }
+@keyframes rdrdash { to { stroke-dashoffset: -150; } }
+@media (prefers-reduced-motion: reduce) { .rdr-sweep, .rdr-dash { animation: none; } }
+
+/* Leyenda del radar de Exobiología (bioLegend): icono de cada planta, nombre, estado y distancia; la marcada, resaltada */
+.lg { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.lg-r { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--cyan, #39d5ff) 22%, transparent); background: color-mix(in srgb, var(--cyan, #39d5ff) 5%, transparent); }
+.lg-r.mark { border-color: #ff5ac8; background: color-mix(in srgb, #ff5ac8 12%, transparent); box-shadow: inset 3px 0 0 #ff5ac8; }
+.lg-n { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.lg-n b { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lg-n i, .lg-d i { font-style: normal; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; opacity: .7; }
+.lg-d { display: flex; flex-direction: column; align-items: flex-end; font-family: var(--num-font, Rajdhani); font-size: 15px; line-height: 1.1; }
+.lg-keys { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
+.lg-k { display: inline-flex; align-items: center; gap: 5px; }
+.lg-k i { width: 8px; height: 8px; display: inline-block; transform: rotate(45deg); }

@@ -29,3 +29,15 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl.nobg.pn { background: none; text-shadow: 0 0 3px #000, 0 0 6px #000, 0 0 10px #000; }
 #ovl.nofr.nobg.pn { padding: 0; }
 #ovl.nobg .o-r { border-bottom-color: transparent; }
+/* Overlays de la brújula (overlay-brujula.html) y de muestras de exobiología (overlay-exo.html) */
+#ovl.cp { width: 330px; gap: 8px; align-items: center; }
+#ovl.cp .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+#ovl.cp .big { font-family: var(--num-font, 'Rajdhani'); font-size: 40px; line-height: 1; color: var(--amber, #ffb347); }
+#ovl.cp .o-f .on { color: #4be08a; }
+#ovl.ex { width: 340px; gap: 8px; }
+#ovl.ex .st { font-size: 22px; font-weight: 700; }
+#ovl .dots { display: inline-flex; gap: 5px; }
+#ovl .dots i { width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--cyan, #7fd6ff); display: inline-block; }
+#ovl .dots i.on { background: var(--cyan, #7fd6ff); box-shadow: 0 0 6px var(--cyan, #7fd6ff); }
+/* sin marco: tampoco los adornos de esquina de las skins */
+#ovl.nofr::before, #ovl.nofr::after, #ovl.nofr *::before, #ovl.nofr *::after { display: none !important; }

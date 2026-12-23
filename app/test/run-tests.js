@@ -1149,6 +1149,42 @@ test('exobiología: posición de cada muestra, distancia mínima por género y s
   assert.strictEqual(require('../../core/exobio').colonyRange('$Codex_Ent_Osseus_Genus_Name;'), 800);
 });
 
+test('exobiología: plantas escaneadas (CodexEntry) con coordenadas salen en «Tus escaneos», sin repetir las muestreadas, y se pueden marcar', () => {
+  const m = require('../../core/model'); const derive = require('../../core/derive'); const exosys = require('../../core/exosys');
+  const s = m.createState();
+  m.applyStatus(s, { Latitude: 0, Longitude: 0, BodyName: 'B 1', PlanetRadius: 1000000, Heading: 90 }, { isOnFoot: 'true' });
+  s.bodies['B 1'] = { id: 5 };
+  const codex = (name, loc, lat, lon) => m.applyEvent(s, { timestamp: '2026-12-23T10:00:00Z', event: 'CodexEntry', Name: name, Name_Localised: loc, Category: '$Codex_Category_Biology;', Latitude: lat, Longitude: lon });
+  codex('$Codex_Ent_Cactoid_02_Name;', 'Cactoida Pullulanta', 0, 0.01);
+  codex('$Codex_Ent_Cactoid_02_Name;', 'Cactoida Pullulanta', 0, 0.01); // repetido: una sola vez
+  codex('$Codex_Ent_Shrubs_03_Name;', 'Frutexa Flammasis', 0.02, 0);
+  m.applyEvent(s, { timestamp: '2026-12-23T10:00:00Z', event: 'CodexEntry', Name: '$Codex_Ent_L_Tubers_Name;', Category: '$Codex_Category_Cultural;' }); // sin coordenadas ni biología: se ignora
+  let E = derive.view(s).exobio;
+  assert.strictEqual(E.scans.length, 2, 'dos plantas escaneadas');
+  assert.strictEqual(E.scans[0].name, 'Cactoida Pullulanta'); assert.strictEqual(E.scans[0].genus, 'Cactoid'); assert.ok(E.scans[0].dist > 170 && E.scans[0].dist < 180, '0,01° en un planeta de 1000 km ≈ 175 m');
+  assert.ok(E.scans[0].here && !E.scans[0].sampled);
+  assert.ok(E.scans[0].dist < E.scans[1].dist, 'ordenadas por cercanía');
+  // una muestra tomada en el mismo sitio sustituye al escaneo
+  m.applyStatus(s, { Latitude: 0, Longitude: 0.01, BodyName: 'B 1', PlanetRadius: 1000000, Heading: 90 }, { isOnFoot: 'true' });
+  m.applyEvent(s, { timestamp: '2026-12-23T10:01:00Z', event: 'ScanOrganic', ScanType: 'Log', Genus: '$Codex_Ent_Cactoid_Genus_Name;', Genus_Localised: 'Cactoida', Species: '$Codex_Ent_Cactoid_02_Name;', Species_Localised: 'Cactoida Pullulanta', Body: 5 });
+  E = derive.view(s).exobio;
+  assert.strictEqual(E.scans.length, 2); assert.ok(E.scans.some((x) => x.sampled && x.step === 1)); assert.ok(!E.scans.some((x) => !x.sampled && x.genus === 'Cactoid'));
+  // marcar: al estar en el cuerpo, el plan pasa a destino de la brújula con el nombre de la planta
+  s.exoPlan = { system: 'S', body: 'B 1', species: 'Frutexa Flammasis', lat: 0.02, lon: 0 };
+  const pt = exosys.planTarget(s); assert.strictEqual(pt.name, 'Frutexa Flammasis');
+  s.surfaceTarget = pt; s.exoPlan = null;
+  const v = derive.view(s); assert.strictEqual(v.navTarget.name, 'Frutexa Flammasis'); assert.ok(v.surfaceNav.sameBody && v.surfaceNav.distance > 0);
+  // otro sistema: se olvidan
+  m.applyEvent(s, { timestamp: '2026-12-23T10:05:00Z', event: 'FSDJump', StarSystem: 'Otro', SystemAddress: 99, StarPos: [1, 1, 1] });
+  assert.strictEqual(s.bioScans.length, 0);
+});
+
+test('overlays de brújula y de muestras: ajustes válidos', () => {
+  const op = require('../../core/overlayprefs');
+  assert.strictEqual(op.clean('brujulaOverlay.frame', true), true); assert.strictEqual(op.clean('exoOverlay.x', 40), 40);
+  assert.strictEqual(op.clean('exoOverlay.onlyMarket', true), undefined); assert.strictEqual(op.clean('otroOverlay.x', 1), undefined);
+});
+
 test('#49 exobiología: nombres de especie sin repetir el género (Sinuous Tubers, Anemone)', () => {
   const bp = require('../../core/biopredict');
   // propiedades con los nombres que lee predict() (los de bodyProps)

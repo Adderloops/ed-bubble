@@ -17,6 +17,8 @@ function register(ctx) {
   });
   handle('ed:overlay-test', () => (ctx.overlay ? ctx.overlay.test() : false));
   handle('ed:overlay-test-radar', () => (ctx.radarOverlay ? ctx.radarOverlay.test() : false));
+  handle('ed:overlay-test-brujula', () => (ctx.brujulaOverlay ? ctx.brujulaOverlay.test() : false));
+  handle('ed:overlay-test-exo', () => (ctx.exoOverlay ? ctx.exoOverlay.test() : false));
   handle('ed:settings', () => prefs());
   handle('ed:settings-set', (_e, key, value) => {
     const v = cleanPref(key, value);
@@ -29,6 +31,8 @@ function register(ctx) {
     if (group === 'web') webApply();
     if (group === 'overlay' && ctx.overlay) ctx.overlay.apply();
     if (group === 'radarOverlay' && ctx.radarOverlay) ctx.radarOverlay.apply();
+    if (group === 'brujulaOverlay' && ctx.brujulaOverlay) ctx.brujulaOverlay.apply();
+    if (group === 'exoOverlay' && ctx.exoOverlay) ctx.exoOverlay.apply();
     if (key === 'bgsAuto' && ctx.engine) ctx.engine.changed();
     return prefs();
   });
