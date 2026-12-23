@@ -257,6 +257,8 @@ class Engine extends EventEmitter {
   setSpanshSystem(address, bodies, error) { this.state.exploration.spansh = { address, bodies: bodies || null, error: error || null, at: Date.now() }; this.changed(); }
 
   /** Especies posibles de cada cuerpo con señales biológicas del sistema actual: { bodyId: [{ genus, species }] }. */
+  /** Variantes ya descubiertas (lo leído de todos los diarios): se suman a lo de la sesión en vivo. */
+  setBioVariants(have) { require('./biovariants').addBase(this.state, have); this.changed(); }
   setSystemBio(address, bodies) { this.state.exploration.sysBio = { address, bodies: bodies || {} }; this.changed(); }
 
   /** Valores de especies biológicas aprendidos de Spansh o guardados. */

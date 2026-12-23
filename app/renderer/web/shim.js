@@ -375,6 +375,7 @@
     neutronClear: c('ed:neutron-clear'),
     exoSystem: c('ed:exo-system'),
     exoPlan: c('ed:exo-plan'),
+    bioVariants: c('ed:bio-variants'),
     routeImport: async () => ({ ok: false, error: 'Importar rutas solo se puede desde la app del PC' }),
     tradeSell: c('ed:trade-sell'),
     tradeRoute: c('ed:trade-route'),

@@ -357,6 +357,7 @@ const HANDLERS = {
   },
   /** Escaneo de una planta con el escáner de composición: el diario trae sus coordenadas aunque no tomes muestra. */
   CodexEntry(state, e) {
+    require('./biovariants').live(state, e); // variantes descubiertas por región (checklist)
     if (e.Latitude == null || e.Longitude == null) return;
     if (!/Biology/i.test(String(e.Category || '')) && !/^\$Codex_Ent_/.test(String(e.Name || ''))) return;
     const lat = Number(e.Latitude); const lon = Number(e.Longitude);
@@ -368,6 +369,7 @@ const HANDLERS = {
     if (list.length > 400) list.shift();
   },
   ScanOrganic(state, e) {
+    require('./biovariants').live(state, e);
     if (e.Body == null || !e.Genus) return;
     // el juego escribe Log (1.ª muestra), Sample (2.ª), Sample (3.ª) y, unos segundos después, Analyse (sin moverte)
     const byBody = state.bio[e.Body] || (state.bio[e.Body] = {});

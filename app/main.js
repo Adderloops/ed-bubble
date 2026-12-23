@@ -1310,6 +1310,16 @@ app.whenReady().then(() => {
   liveSaveTimer = setInterval(liveSave, 5 * 60000); // cada 5 min (y al cerrar)
   for (const n of eddnWatchList()) if (!live.bgs[n.toLowerCase()] || !live.bgs[n.toLowerCase()].snap) seedWatched(n);
   engine.start();
+  // variantes de plantas descubiertas (checklist por región): se leen todos los diarios una vez y luego solo los nuevos
+  (async () => {
+    const file = path.join(app.getPath('userData'), 'bio-variants.json');
+    let cache = {}; try { cache = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { cache = {}; }
+    try {
+      const changed = await require('../core/biovariants').indexFolderAsync(engine.folder, cache);
+      engine.setBioVariants(cache.have);
+      if (changed) writeAtomic(file, JSON.stringify(cache));
+    } catch (e) { logLine(`[variantes] ${e.message}`); }
+  })();
   // control de Powerplay de los vigilados guardado de otras sesiones (EDDN no repite lo antiguo)
   for (const W of Object.values(live.bgs)) {
     const S = W.snap;

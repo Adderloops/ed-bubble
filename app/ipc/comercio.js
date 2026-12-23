@@ -52,6 +52,8 @@ function register(ctx) {
       return { ok: true, system: d.name || sysName, bodies: require('../../core/exosys').fromDump(d) };
     } catch (e) { logLine(`[spansh] exobiología del sistema: ${e.message}`); return { ok: false, error: e.message }; }
   });
+  // Variantes de plantas por región (lo descubierto y lo que falta); se pide al abrir la pestaña, no viaja en cada snapshot
+  handle('ed:bio-variants', () => { try { return require('../../core/biovariants').view((ctx.last || ctx.engine.snapshot()).state); } catch (e) { logLine(`[variantes] ${e.message}`); return null; } });
   handle('ed:exo-plan', (_e, p) => {
     if (!p) { ctx.engine.setExoPlan(null); return { ok: true }; }
     const lat = Number(p.lat); const lon = Number(p.lon);
