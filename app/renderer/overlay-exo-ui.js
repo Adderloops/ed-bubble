@@ -25,9 +25,27 @@ function drawOverlay() {
       { genusKey: 'b', range: 150, done: true, points: [{ lat: m(260), lon: m(300), dist: 400 }] }] };
   }
   const C = E && E.current;
-  const why = !C ? 'no estás muestreando una planta' : !E.pos ? 'sin posición' : 'visible';
+  // Sin muestra en curso también sale si estás en la superficie de un cuerpo con plantas (escaneadas, marcadas o con señal biológica)
+  const jb = (st && st.bodies && E && st.bodies[E.bodyName]) || {};
+  const bioHere = !!((jb.signals || []).some((x) => x.key === 'biological' && x.count > 0) || (jb.genuses && jb.genuses.length));
+  const hereScans = E ? (E.scans || []).filter((x) => x.here) : [];
+  const tgHere = !!(st && st.surfaceTarget && st.surfaceTarget.name && ui.snap.view.surfaceNav && ui.snap.view.surfaceNav.sameBody);
+  const search = !C && E && E.pos && E.radius && (bioHere || hereScans.length || tgHere || (E.species || []).length);
+  const why = !E ? 'sin datos' : !E.pos ? 'sin posición (no estás en la superficie)' : !C && !search ? 'este cuerpo no tiene plantas conocidas' : 'visible';
   if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay-exo] ${why}`); }
   if (why !== 'visible') { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
+  if (!C) { // buscando plantas: radar con las escaneadas, la marcada y las ya muestreadas
+    const todo = hereScans.filter((x) => !x.sampled).length;
+    const near = hereScans.filter((x) => !x.sampled && x.dist != null).sort((a, b) => a.dist - b.dist)[0];
+    const sysN0 = String((st && st.location && st.location.system) || ''); const bn0 = String(E.bodyName || '');
+    const short0 = sysN0 && bn0.toLowerCase().startsWith(sysN0.toLowerCase()) ? bn0.slice(sysN0.length).trim() || bn0 : bn0;
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px">Plantas · ${esc(short0)}</span></div>
+      <div class="o-s">${todo ? `${todo} por muestrear` : hereScans.length ? 'Todas muestreadas' : 'Aún sin escanear con el escáner de composición'}</div>
+      <div style="height:340px">${bioMinimap(s, E, 340, 340)}</div>
+      ${bioLegend(s, E, 4)}
+      <div class="o-f" style="margin:0"><span>${near ? `▶ Más cercana ${fmtM(near.dist)}` : ''}</span><span></span></div>`;
+    el.hidden = false; reportSize(el.offsetWidth, el.offsetHeight); return;
+  }
   const okCol = C.ok ? '#4be08a' : C.nearest == null ? 'var(--amber)' : '#ff5a5a';
   const status = C.nearest == null ? 'Sin posición' : C.ok ? 'Ya puedes tomar la siguiente' : `Aléjate ${fmtM(C.need)} más`;
   const analysed = E.species.filter((x) => x.done).length;
