@@ -25,7 +25,7 @@ function drawOverlay() {
   const ahead = rel != null && Math.abs(rel) <= 5;
   const turn = rel == null ? 'Sin rumbo' : ahead ? 'De frente' : Math.abs(rel) >= 165 ? 'Detrás · da la vuelta' : `Gira ${nf(Math.abs(rel), 0)}° a la ${rel > 0 ? 'derecha' : 'izquierda'}`;
   const svg = document.body.dataset.skin === 'nave' ? compassSvgScify(nav, 250) : compassSvg(nav, 250);
-  el.innerHTML = `<div class="o-s" style="width:100%">${name ? `★ ${esc(name)}` : 'Brújula'}</div>${svg}
+  el.innerHTML = `<div class="o-s" style="width:100%;display:flex;align-items:center;gap:8px;font-size:15px">${name ? `${bioGlyph(bioGenusOf(name), 22, 'var(--amber,#ff5ac8)')}<span style="overflow:hidden;text-overflow:ellipsis">★ ${esc(name)}</span>` : 'Brújula'}</div>${svg}
     <div class="row"><div><div class="eb" style="font-size:10px">Distancia</div><div class="big">${fmtDist(nav.distance)}</div></div><div><div class="eb" style="font-size:10px">Rumbo obj. · tuyo</div><div class="num" style="font-size:22px"><span class="amber">${nf(nav.bearing, 0)}°</span> · ${nav.heading != null ? `${nav.heading}°` : '—'}</div></div></div>
     <div class="o-f" style="width:100%;justify-content:center;margin:0"><span class="${ahead ? 'on' : ''}">▶ ${turn}</span></div>`;
   el.hidden = false;

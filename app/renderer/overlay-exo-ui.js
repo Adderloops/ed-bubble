@@ -38,7 +38,8 @@ function drawOverlay() {
   el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(C.species || C.genus)}</span><span class="dots">${dots}</span></div>
     <div class="o-s">${sub}</div>
     <div class="st" style="color:${okCol}">${status}</div>
-    <div style="height:300px">${bioMinimap(s, E, 340, 300)}</div>
+    <div style="height:340px">${bioMinimap(s, E, 340, 340)}</div>
+    ${bioLegend(s, E, 4)}
     <div class="o-f" style="margin:0"><span>${C.nearest != null ? `▶ Más cercana ${fmtM(C.nearest)}` : ''}</span><span>${analysed ? `${analysed} analizada${analysed === 1 ? '' : 's'}` : ''}</span></div>`;
   el.hidden = false;
   reportSize(el.offsetWidth, el.offsetHeight);

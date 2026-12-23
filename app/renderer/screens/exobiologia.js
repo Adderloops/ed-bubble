@@ -30,6 +30,79 @@ function bioEstimate(s, pred, n) {
   const min = known.map((g) => g.min).sort((a, b) => a - b).slice(0, k).reduce((x, y) => x + y, 0);
   return { min, max, unknown: gs.some((g) => g.unknown), genera: gs.length };
 }
+/* ---------- iconos de las plantas (uno por género) y leyenda ---------- */
+// Dibujados en una rejilla de 24×24, solo con trazo: toman el color que se les da. Clave = género del diario ($Codex_Ent_<clave>_…).
+const BIO_GLYPH = {
+  Bacterial: '<circle cx="9" cy="10" r="4"/><circle cx="16.5" cy="14.5" r="4.5"/><circle cx="8" cy="18.5" r="2.2"/><circle cx="17" cy="6" r="1.6"/>',
+  Fonticulus: '<path d="M12 21v-9"/><path d="M5 12a7 6 0 0 1 14 0z"/><path d="M8 5l1 2.5M12 3v4M16 5l-1 2.5"/>',
+  Shrubs: '<path d="M12 21v-10M12 16l-5-4M12 14l5-5M12 11l-3-5M12 11l3-4"/><circle cx="6.5" cy="11" r="2"/><circle cx="17.5" cy="8" r="2"/><circle cx="8.5" cy="5" r="2"/><circle cx="15.5" cy="5" r="1.8"/>',
+  Tussocks: '<path d="M12 21C12 14 11 9 8 4M12 21c0-8 1-13 5-17M12 21c-2-5-5-8-9-9M12 21c2-5 5-8 9-9"/>',
+  Cactoid: '<path d="M10 21V6a2 2 0 0 1 4 0v15M10 15H7a2 2 0 0 1-2-2V9M14 12h3a2 2 0 0 0 2-2V7M6 21h12"/>',
+  Clypeus: '<path d="M3 17a9 9 0 0 1 18 0z"/><path d="M12 8v9M7.5 17c0-4 1.8-7 4.5-9M16.5 17c0-4-1.8-7-4.5-9M3 20.5h18"/>',
+  Conchas: '<path d="M12 20L4 10a9 9 0 0 1 16 0z"/><path d="M12 20V6M12 20L8 7M12 20l4-13"/>',
+  Electricae: '<path d="M13.5 3L6 13.5h5L10 21l8-11h-5z"/>',
+  Fumerolas: '<path d="M8 21l1.2-9h5.6L16 21z"/><path d="M12 10c-2.5-2 2-3.5 0-7M16 9c-1.5-2 2-2.5 1-5.5"/>',
+  Fungoids: '<path d="M3.5 12a8.5 7 0 0 1 17 0z"/><path d="M9.5 12v8h5v-8"/><circle cx="8" cy="9" r=".8"/><circle cx="14" cy="7.5" r=".8"/>',
+  Osseus: '<path d="M7 17L17 7"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="8" cy="20.5" r="1.8"/><circle cx="18.5" cy="5.5" r="2"/><circle cx="16" cy="3.5" r="1.8"/>',
+  Recepta: '<path d="M5 9h14l-2.2 8a4.8 4.8 0 0 1-9.6 0z"/><path d="M12 3.5V9M8 5l1.6 4M16 5l-1.6 4"/>',
+  Stratum: '<path d="M3 7.5c3-2 5 2 9 0s6-2 9 0M3 12.5c3-2 5 2 9 0s6-2 9 0M3 17.5c3-2 5 2 9 0s6-2 9 0"/>',
+  Tubus: '<path d="M9 21V7M15 21V7"/><ellipse cx="12" cy="7" rx="3" ry="1.7"/><path d="M9 14h6M9 18h6"/>',
+  Aleoids: '<circle cx="12" cy="13" r="6"/><path d="M12 7V3M7.8 8.8L5 6M16.2 8.8L19 6M6 13H3M18 13h3"/>',
+  Vents: '<path d="M9 3h6M10 3v3C6 7 5 11 5 14a7 7 0 0 0 14 0c0-3-1-7-5-8V3"/>',
+  Sphere: '<circle cx="12" cy="12" r="3.5"/><path d="M12 8.5V3M12 15.5V21M8.5 12H3M15.5 12H21M9.5 9.5L6 6M14.5 14.5L18 18M14.5 9.5L18 6M9.5 14.5L6 18"/>',
+  Cone: '<path d="M12 3L4 20.5h16z"/><path d="M7.8 14.5h8.4M10 9h4"/>',
+  Brancae: '<path d="M12 21v-8"/><path d="M6 13.5a4 4 0 0 1 1-7.5 4.5 4.5 0 0 1 10 0 4 4 0 0 1 1 7.5z"/><path d="M12 6v7.5M9 9.5c1 1.2 2 1.2 3 0"/>',
+  Ground_Struct_Ice: '<path d="M12 3l3.5 8-3.5 10-3.5-10z"/><path d="M4.5 21l3-8M19.5 21l-3-8"/>',
+  Tubers: '<path d="M4.5 15c0-5 4-8 9-7 4 1 6 5 4 9-2 3-8 4-11 1-1-1-2-2-2-3z"/><path d="M12 8c0-2 1-4 3-5M9 9.5C8 7.5 6 6.5 4 6.5"/>',
+};
+const BIO_GLYPH_DEFAULT = '<path d="M12 3c5 3 7 8 4 13-1 2-3 3-4 5-1-2-3-3-4-5-3-5-1-10 4-13z"/><path d="M12 8v9"/>';
+/** Género de una planta a partir de su nombre ("Cactoida Pullulanta") o de la clave del diario. */
+function bioGenusOf(x) {
+  const k = String(x || '');
+  const m = /^\$Codex_Ent_(.+?)_(?:\d+_|Genus_)/.exec(k) || /^\$Codex_Ent_([A-Za-z]+)_/.exec(k);
+  if (m) { const g = m[1]; return BIO_GLYPH[g] ? g : /^Ground/.test(g) ? 'Ground_Struct_Ice' : g; }
+  const first = k.split(' ')[0].toLowerCase();
+  const hit = Object.entries(BIO_GENUS).find(([, n]) => n.split(' ')[0].toLowerCase() === first || n.toLowerCase().includes(k.toLowerCase().split(' ').slice(0, 2).join(' ')));
+  return hit ? hit[0] : null;
+}
+/** Icono de planta como SVG anidado (para meterlo dentro de otro SVG) o suelto. */
+function bioGlyph(genus, size, color, extra) {
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="${color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"${extra || ''}>${BIO_GLYPH[genus] || BIO_GLYPH_DEFAULT}</svg>`;
+}
+/** Icono con halo oscuro, colocado en (x, y) dentro de un SVG. */
+function bioGlyphAt(genus, x, y, size, color) {
+  x = Number(x); y = Number(y);
+  const h = size / 2; const R = h + 4;
+  const hex = Array.from({ length: 6 }, (_, k) => `${(x + R * Math.cos(((60 * k - 90) * Math.PI) / 180)).toFixed(1)},${(y + R * Math.sin(((60 * k - 90) * Math.PI) / 180)).toFixed(1)}`).join(' ');
+  return `<g><polygon points="${hex}" fill="#04101c" fill-opacity=".85" stroke="${color}" stroke-width="1.4"/><svg x="${(x - h).toFixed(1)}" y="${(y - h).toFixed(1)}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${BIO_GLYPH[genus] || BIO_GLYPH_DEFAULT}</svg></g>`;
+}
+const BIO_COL = { new: '#f0a443', cur: '#4be08a', curIn: '#ff5a5a', other: '#8fb4de', mark: '#ff5ac8' };
+/**
+ * Leyenda del radar: la planta marcada primero (con su dirección respecto al morro), luego las más cercanas con su icono y
+ * un estado (sin muestrear / muestra n de 3 / analizada), y la clave de colores. `max` = filas.
+ */
+function bioLegend(s, E, max) {
+  const scans = (E.scans || []).filter((x) => x.here);
+  const t = s.surfaceTarget && s.surfaceTarget.name ? s.surfaceTarget : null;
+  const near = (a, b) => Math.abs(a - b) < 1e-4;
+  const isMark = (x) => !!(t && near(x.lat, t.lat) && near(x.lon, t.lon));
+  const nav = (ui.snap && ui.snap.view && ui.snap.view.surfaceNav) || null;
+  const rows = [];
+  if (t) {
+    const g = bioGenusOf(t.name);
+    const rel = nav && nav.sameBody ? nav.relative : null;
+    const arrow = rel == null ? '' : `<span style="display:inline-block;transform:rotate(${Math.round(rel)}deg)">▲</span> ${Math.abs(rel) <= 5 ? 'de frente' : `${nf(Math.abs(rel), 0)}° ${rel > 0 ? 'der.' : 'izq.'}`}`;
+    rows.push(`<div class="lg-r mark">${bioGlyph(g, 22, BIO_COL.mark)}<span class="lg-n"><b>★ ${esc(t.name)}</b><i>marcada · destino de la brújula</i></span><span class="lg-d">${nav && nav.distance != null ? fmtDist(nav.distance) : ''}<i>${arrow}</i></span></div>`);
+  }
+  for (const x of scans.filter((y) => !isMark(y)).slice(0, Math.max(0, max - rows.length))) {
+    const st = x.sampled ? (x.done ? 'analizada' : `muestra ${x.step} de 3`) : 'sin muestrear';
+    const col = x.sampled ? (x.done ? BIO_COL.other : BIO_COL.cur) : BIO_COL.new;
+    rows.push(`<div class="lg-r">${bioGlyph(x.genus, 20, col)}<span class="lg-n"><b>${esc(x.name || (BIO_GENUS[x.genus] || ''))}</b><i>${st}</i></span><span class="lg-d">${x.dist != null ? fmtDist(x.dist) : ''}</span></div>`);
+  }
+  const key = (c, t2) => `<span class="lg-k"><i style="background:${c}"></i>${t2}</span>`;
+  return `<div class="lg">${rows.join('')}<div class="lg-keys">${key(BIO_COL.new, 'sin muestrear')}${key(BIO_COL.cur, 'en curso')}${key(BIO_COL.curIn, 'demasiado cerca')}${key(BIO_COL.mark, 'marcada')}</div></div>`;
+}
+
 /**
  * Radar de muestreo (panel de nave): tú en el centro (norte arriba), aro de rumbo con el morro marcado, barrido, anillos de distancia,
  * cada muestra con su círculo de distancia mínima (rojo dentro, verde fuera), las plantas escaneadas aún sin muestrear (ámbar) y el
@@ -73,15 +146,16 @@ function bioMinimap(s, E, W, H) {
       const col = inside ? '#ff5a5a' : '#4be08a'; const rr = range * sc;
       return `<circle cx="${f(q.x)}" cy="${f(q.y)}" r="${f(rr)}" fill="url(#bz-${inside ? 'r' : 'g'})" stroke="${col}" stroke-width="1.2" stroke-opacity=".5"/>
         <circle class="rdr-dash" cx="${f(q.x)}" cy="${f(q.y)}" r="${f(rr)}" fill="none" stroke="${col}" stroke-width="2.2" stroke-dasharray="9 6" style="animation-delay:${phase(9000)}" filter="url(#bz-glow)"/>
-        <polygon points="${f(q.x)},${f(q.y - 8)} ${f(q.x + 7)},${f(q.y)} ${f(q.x)},${f(q.y + 8)} ${f(q.x - 7)},${f(q.y)}" fill="${col}" stroke="#04101c" stroke-width="1.2" filter="url(#bz-glow)"/>
-        <circle cx="${f(q.x)}" cy="${f(q.y)}" r="2" fill="#04101c"/>`;
+        ${bioGlyphAt(bioGenusOf(E.current.genusKey || E.current.species), f(q.x), f(q.y), 17, col)}`;
     }
-    return `<polygon points="${f(q.x)},${f(q.y - 6)} ${f(q.x + 5)},${f(q.y)} ${f(q.x)},${f(q.y + 6)} ${f(q.x - 5)},${f(q.y)}" fill="${p.x.done ? 'rgba(120,160,210,.55)' : 'rgba(200,210,230,.5)'}" stroke="#04101c"/>`;
+    return bioGlyphAt(bioGenusOf(p.x.genusKey || p.x.species), f(q.x), f(q.y), 13, p.x.done ? BIO_COL.other : '#cfd8e6');
   }).join('');
-  // plantas escaneadas sin muestrear: hexágono ámbar
+  // plantas escaneadas sin muestrear: su icono en ámbar (la marcada, en magenta con un anillo)
+  const tg = s.surfaceTarget && s.surfaceTarget.name ? s.surfaceTarget : null;
+  const isMk = (x) => !!(tg && Math.abs(x.lat - tg.lat) < 1e-4 && Math.abs(x.lon - tg.lon) < 1e-4);
   const scanned = (E.scans || []).filter((x) => x.here && !x.sampled).map((x) => {
-    const q = P(x); const hx = Array.from({ length: 6 }, (_, k) => `${f(q.x + 7 * Math.cos(r(60 * k)))},${f(q.y + 7 * Math.sin(r(60 * k)))}`).join(' ');
-    return `<polygon points="${hx}" fill="none" stroke="${AM}" stroke-width="1.8" filter="url(#bz-glow)"/><circle cx="${f(q.x)}" cy="${f(q.y)}" r="1.8" fill="${AM}"/>`;
+    const q = P(x); if (Math.hypot(q.x - cx, q.y - cy) > RI - 8) return '';
+    return isMk(x) ? '' : bioGlyphAt(x.genus, f(q.x), f(q.y), 16, BIO_COL.new);
   }).join('');
   // distancia a la muestra más cercana de la especie en curso
   let link = '';
@@ -91,7 +165,10 @@ function bioMinimap(s, E, W, H) {
   if (s.surfaceTarget && (!s.surfaceTarget.body || s.surfaceTarget.body === s.status.bodyName)) {
     const t = P(s.surfaceTarget); const dx = t.x - cx; const dy = t.y - cy; const d = Math.hypot(dx, dy);
     if (d > RI - 10) { const k = (RI - 10) / d; target = `<g transform="translate(${f(cx + dx * k)},${f(cy + dy * k)}) rotate(${f((Math.atan2(dx, -dy) * 180) / Math.PI)})" filter="url(#bz-glow)"><path d="M0,-11 L9,7 L0,3 L-9,7 Z" fill="#ff5ac8" stroke="#04101c"/></g>`; }
-    else target = `<g transform="translate(${f(t.x)},${f(t.y)})" filter="url(#bz-glow)"><path d="M0,-11 L9,0 L0,11 L-9,0 Z" fill="none" stroke="#ff5ac8" stroke-width="2.2"/><circle r="2.4" fill="#ff5ac8"/></g>`;
+    else {
+      const tgn = bioGenusOf(s.surfaceTarget.name);
+      target = `<line x1="${cx}" y1="${cy}" x2="${f(t.x)}" y2="${f(t.y)}" stroke="#ff5ac8" stroke-opacity=".6" stroke-dasharray="2 4"/><circle class="rdr-dash" cx="${f(t.x)}" cy="${f(t.y)}" r="17" fill="none" stroke="#ff5ac8" stroke-width="1.6" stroke-dasharray="5 4" style="animation-delay:${phase(9000)}"/>${s.surfaceTarget.name ? bioGlyphAt(tgn, f(t.x), f(t.y), 16, BIO_COL.mark) : `<path transform="translate(${f(t.x)},${f(t.y)})" d="M0,-11 L9,0 L0,11 L-9,0 Z" fill="none" stroke="#ff5ac8" stroke-width="2.2"/>`}`;
+    }
   }
   // morro: haz de luz con degradado y línea de rumbo; marca y valor sobre el bisel
   let beam = ''; let bezelMark = '';
@@ -154,7 +231,8 @@ function screenExobiologia(s, v) {
   const left = `<section class="pn card" style="min-height:0;overflow:hidden">
     <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Muestreo</span><span class="eb dim">${esc(b ? b.name : E.bodyName || '')}</span></div>
     ${curHtml}
-    <div style="flex:1;min-height:0;display:flex">${bioMinimap(s, E, 560, 640)}</div>
+    <div style="flex:1;min-height:0;display:flex">${bioMinimap(s, E, 560, 560)}</div>
+    ${bioLegend(s, E, 5)}
     <span class="soft" style="font-size:12px;line-height:1.35">Círculo: distancia mínima a cada muestra de la especie en curso; rojo mientras estás dentro, verde cuando ya puedes tomar la siguiente. Puntos grises: especies ya analizadas. Flecha rosa: destino fijado.</span>
   </section>`;
 
