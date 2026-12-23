@@ -3,6 +3,8 @@
 /* Tests del motor de datos de ED BUBBLE (core/). Se ejecutan con `npm test` en app/. */
 
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const model = require('../../core/model');
 const derive = require('../../core/derive');
 const combat = require('../../core/combat');
@@ -430,6 +432,18 @@ testAsync('dónde comprar con varias mercancías: una condición por mercancía 
   assert.strictEqual(sent.body.size, 100);
   assert.deepStrictEqual(l.map((x) => x.station), ['Todo']);
   assert.deepStrictEqual(l[0].items, [{ name: 'Steel', supply: 900, price: 3000 }, { name: 'Titanium', supply: 500, price: 1200 }]);
+  sp.setFetch((...a) => fetch(...a));
+});
+
+testAsync('dónde comprar: cada estación trae los otros materiales pedidos (want) que también vende', async () => {
+  const sp = require('../../core/spansh');
+  sp.setFetch(async () => ({ ok: true, json: async () => ({ results: [
+    { name: 'Hub', system_name: 'A', type: 'Coriolis Starport', distance: 5, market: [{ commodity: 'Steel', supply: 900, buy_price: 3000 }, { commodity: 'Copper', supply: 700, buy_price: 1000 }, { commodity: 'Polymers', supply: 0, buy_price: 800 }, { commodity: 'Gold', supply: 50, buy_price: 9000 }] },
+    { name: 'Solo', system_name: 'B', type: 'Coriolis Starport', distance: 6, market: [{ commodity: 'Steel', supply: 900, buy_price: 3000 }] }] }) }));
+  const l = await sp.markets({ commodity: 'Steel', reference: 'Aquí-want', minSupply: 100, want: ['Copper', 'Polymers', 'Steel'] });
+  assert.deepStrictEqual(l[0].others, [{ name: 'copper', supply: 700, price: 1000 }]); // sin stock no cuenta, ni el material buscado, ni lo no pedido
+  assert.deepStrictEqual(l[1].others, []);
+  assert.ok(!('_market' in l[0]));
   sp.setFetch((...a) => fetch(...a));
 });
 
@@ -3180,6 +3194,55 @@ testAsync('Raven Colonial: normaliza los proyectos activos, calcula el progreso 
   raven.setFetch(async () => ({ status: 200, ok: true, json: async () => [{ name: 'Hulse Vision', status: 'complete' }, { name: 'Tesla Town', status: 'build' }, { status: 'plan' }] }));
   assert.deepStrictEqual((await raven.sites(633138778810)).map((x) => `${x.name}:${x.status}`), ['Hulse Vision:complete', 'Tesla Town:build']);
 });
+
+test('Canonn: lee las plantas de un sistema (muestra real), las pone en su cuerpo y no repite', () => {
+  const canonn = require('../../core/canonn');
+  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'canonn-synuefe.json'), 'utf8'));
+  const r = canonn.parse(raw, 'Synuefe XO-P c22-17');
+  assert.deepStrictEqual(Object.keys(r.bodies).sort(), ['Synuefe XO-P c22-17 AB 4', 'Synuefe XO-P c22-17 C 3 a', 'Synuefe XO-P c22-17 D 3']);
+  assert.strictEqual(r.bodies['Synuefe XO-P c22-17 C 3 a'].length, 2, 'dos plantas con posición en C 3 a');
+  const st = r.bodies['Synuefe XO-P c22-17 AB 4'];
+  assert.strictEqual(st.length, 2, 'la fila sin posición no cuenta');
+  assert.deepStrictEqual([st[0].species, st[0].variant, st[0].lat], ['Stratum Tectonicas', 'Lime', -46.72669], 'la variante sale de ScanOrganic y las coordenadas pasan de texto a número');
+  assert.strictEqual(r.bio['Synuefe XO-P c22-17 C 5'], 5);
+  assert.deepStrictEqual(canonn.parse(null, 'X'), { system: 'X', bodies: {}, bio: {} });
+});
+
+test('Canonn + Spansh: se juntan sin repetir la misma planta y cada punto dice de dónde viene', () => {
+  const canonn = require('../../core/canonn');
+  const spansh = [{ species: 'Roseum Brain Tree', value: 1000, count: 1, points: [{ lat: 19.6476, lon: 135.882 }] }];
+  const plants = [{ species: 'Roseum Brain Tree', variant: null, lat: 19.64762, lon: 135.88203 }, { species: 'Roseum Brain Tree', variant: null, lat: -5.8, lon: -68.65 }, { species: 'Fumerola Aquatis', variant: null, lat: 1, lon: 2 }];
+  const m = canonn.merge(spansh, plants, (n) => (n === 'Fumerola Aquatis' ? 6280000 : null));
+  const bt = m.find((x) => x.species === 'Roseum Brain Tree');
+  assert.deepStrictEqual(bt.points.map((p) => p.src), ['ambos', 'canonn'], 'la que coincide se marca como de ambos y no se repite');
+  assert.strictEqual(bt.value, 1000, 'el valor de Spansh se respeta');
+  const fu = m.find((x) => x.species === 'Fumerola Aquatis');
+  assert.deepStrictEqual([fu.value, fu.points[0].src], [6280000, 'canonn'], 'especie nueva con su pago base');
+  assert.deepStrictEqual(canonn.merge(null, [], null), []);
+});
+
+testAsync('Canonn: una sola consulta por sistema, guarda el resultado y si falla no insiste ni rompe nada', async () => {
+  const canonn = require('../../core/canonn');
+  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'canonn-synuefe.json'), 'utf8'));
+  let calls = 0; let urls = []; let saved = null; const logs = [];
+  const mk = (impl) => canonn.createClient({ fetchImpl: impl, log: (m) => logs.push(m), load: () => saved, save: (o) => { saved = o; } });
+  const c = mk(async (url) => { calls += 1; urls.push(url); return { ok: true, json: async () => raw }; });
+  const [a, b] = await Promise.all([c.system('Synuefe XO-P c22-17'), c.system('synuefe xo-p c22-17')]);
+  assert.strictEqual(calls, 1, 'dos peticiones a la vez, una sola consulta');
+  assert.ok(a === b && Object.keys(a.bodies).length === 3);
+  assert.ok(/system=Synuefe%20XO-P%20c22-17&odyssey=Y$/.test(urls[0]) && !/cmdr/i.test(urls[0]), 'solo el nombre del sistema, sin datos del comandante');
+  await c.system('Synuefe XO-P c22-17'); assert.strictEqual(calls, 1, 'la segunda vez sale de la caché');
+  assert.ok(saved && Object.keys(saved).length === 1, 'se guarda en disco');
+  const c2 = mk(async () => { calls += 1; throw new Error('sin red'); });
+  assert.ok((await c2.system('Synuefe XO-P c22-17')).bodies, 'el reinicio usa lo guardado');
+  const c3 = canonn.createClient({ fetchImpl: async () => { calls += 1; throw new Error('sin red'); }, log: (m) => logs.push(m) });
+  const before = calls;
+  assert.strictEqual(await c3.system('Otro Sistema'), null);
+  assert.strictEqual(await c3.system('Otro Sistema'), null);
+  assert.strictEqual(calls - before, 1, 'tras un fallo no insiste durante unos minutos');
+  assert.strictEqual(logs.filter((m) => /sin red/.test(m)).length, 1, 'el fallo se anota una sola vez');
+});
+
 
 (async () => {
   for (const [name, fn] of asyncTests) {
