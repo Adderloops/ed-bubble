@@ -192,6 +192,8 @@ document.addEventListener('pointerdown', (ev) => {
   if (cmS) { const n = (v0) => ((ui.snap && ui.snap.view.cmdr.stats.length) || 1); if (cmS.dataset.cmdrstatgo != null) ui.cmdrStat = Number(cmS.dataset.cmdrstatgo); else ui.cmdrStat = ((ui.cmdrStat || 0) + Number(cmS.dataset.cmdrstat) + n()) % n(); render(); return; }
   const ut = ev.target.closest('button[data-linkid], button[data-linkact], button[data-linkkind], button[data-linkmove], button[data-calctab], button[data-calcgo], button[data-calccargo], button[data-calctrip], button[data-stlink]');
   if (ut && !ut.disabled) { utilClick(ut); return; }
+  const srvTab = ev.target.closest('[data-srvtab]');
+  if (srvTab) { ui.srvTab = srvTab.dataset.srvtab; render(); return; }
   const srvT = ev.target.closest('button[data-srvto]');
   if (srvT) { ui.srvTo = srvT.dataset.srvto; render(); return; }
   const bgB = ev.target.closest('button[data-bgs]');

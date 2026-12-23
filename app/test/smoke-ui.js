@@ -92,10 +92,20 @@ function snapshot(state) {
   state.updatedAt = new Date(Date.UTC(2026, 11, 1, 13, 0, 0)).toISOString();
   return { state, view: derive.view(state) };
 }
+
+/** En la superficie con un vehículo desplegado (pestañas SRV / RHINO / NOMAD de la página SRV). */
+function onSurface(type, launch, flags, extra) {
+  const st = play([...BASE, ...PLACE, ...FLIGHT, launch]);
+  Object.assign(st.status, { bodyName: 'Alpha Centauri A 1', latitude: 12.34, longitude: -40.52, altitude: 361, heading: 261, planetRadius: 3300000, fireGroup: 0, flags, ...extra });
+  return snapshot(st);
+}
 const SNAPSHOTS = [
   ['vacío (recién arrancado)', () => snapshot(model.createState())],
   ['comandante atracado', () => snapshot(play([...BASE, ...PLACE]))],
   ['en vuelo y combate', () => snapshot(play([...BASE, ...PLACE, ...FLIGHT, ...COMBAT]))],
+  ['en el Scarab', () => onSurface('testbuggy', { event: 'LaunchSRV', SRVType: 'testbuggy', SRVType_Localised: 'SRV Scarab', Loadout: 'starter', ID: 1, PlayerControlled: true }, { isInSRV: true, areLightsOn: true })],
+  ['en el Rhino', () => onSurface('mev_rhino', { event: 'LaunchSRV', SRVType: 'mev_rhino', SRVType_Localised: 'Rhino', Loadout: 'starter', ID: 2, PlayerControlled: true }, { isInSRV: true })],
+  ['en la Nomad', () => onSurface('lander01', { event: 'LaunchVessel', VesselType: 'lander01', VesselType_Localised: 'Nomad', Loadout: 'starter', ID: 31, PlayerControlled: true }, { isInSRV: true, isNightVision: true })],
 ];
 
 /* ---------- stubs de window.edbubble ---------- */
