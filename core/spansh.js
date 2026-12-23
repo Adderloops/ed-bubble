@@ -445,27 +445,57 @@ function speciesValue(name) {
   });
 }
 
-/**
- * Ruta con estrellas de neutrones (Neutron Plotter de Spansh). Lanza el cálculo y espera el resultado.
- * Devuelve { from, to, range, efficiency, total, jumps: [{ system, jumps, neutron, left, dist }] }.
- */
-async function neutronRoute({ from, to, range, efficiency = 60, maxWaitMs = 90000 }) {
-  const form = new URLSearchParams({ efficiency: String(efficiency), range: String(range), from, to });
-  const start = await getJson('https://spansh.co.uk/api/route', { method: 'POST', body: form.toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-  if (start.error) throw new Error(start.error);
-  if (!start.job) throw new Error('Spansh no devolvió el trabajo');
+const sysName = (x, fallback) => (x && typeof x === 'object' ? x.name : x) || fallback;
+/** Espera el resultado de un trabajo de Spansh (se lanza y se consulta /api/results/ID). */
+async function waitJob(job, maxWaitMs) {
   const t0 = Date.now();
   for (;;) {
     await new Promise((r) => setTimeout(r, 1500));
-    const d = await getJson(`https://spansh.co.uk/api/results/${encodeURIComponent(start.job)}`);
+    const d = await getJson(`https://spansh.co.uk/api/results/${encodeURIComponent(job)}`);
     if (d.error) throw new Error(d.error);
-    if (d.status === 'ok' && d.result) {
-      const R = d.result;
-      return { from: R.source_system || from, to: R.destination_system || to, range: Number(R.range) || range, efficiency, total: R.total_jumps ?? null,
-        jumps: (R.system_jumps || []).map((j) => ({ system: j.system, jumps: j.jumps || 0, neutron: !!j.neutron_star, left: j.distance_left ?? null, dist: j.distance_jumped ?? null })) };
-    }
+    if (d.status === 'ok' && d.result) return d;
     if (Date.now() - t0 > maxWaitMs) throw new Error('Spansh tarda demasiado en calcular la ruta');
   }
+}
+async function startJob(path, form) {
+  const start = await getJson(`https://spansh.co.uk${path}`, { method: 'POST', body: form.toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+  if (start.error) throw new Error(start.error);
+  if (!start.job) throw new Error('Spansh no devolvió el trabajo');
+  return start.job;
+}
+
+/**
+ * Ruta con estrellas de neutrones (Neutron Plotter de Spansh). Lanza el cálculo y espera el resultado.
+ * vias: sistemas intermedios; overcharge: supercarga x6 en vez de x4.
+ * Devuelve { from, to, range, efficiency, total, jumps: [{ system, jumps, neutron, left, dist }] }.
+ */
+async function neutronRoute({ from, to, range, efficiency = 60, vias = [], overcharge = false, maxWaitMs = 90000 }) {
+  const form = new URLSearchParams({ range: String(range), from, to, supercharge_multiplier: overcharge ? '6' : '4' });
+  if (efficiency) form.set('efficiency', String(efficiency));
+  for (const v of vias) if (v) form.append('via', v);
+  const d = await waitJob(await startJob('/api/route', form), maxWaitMs);
+  const R = d.result;
+  return { from: sysName(R.source_system, from), to: sysName(R.destination_system, to), range: Number(R.range) || range, efficiency, total: R.total_jumps ?? null, overcharge: !!overcharge,
+    jumps: (R.system_jumps || []).map((j) => ({ system: j.system, jumps: j.jumps || 0, neutron: !!j.neutron_star, left: j.distance_left ?? null, dist: j.distance_jumped ?? null })) };
+}
+
+const ALGORITHMS = ['beam', 'fuel', 'fuel_jumps', 'guided', 'optimistic', 'pessimistic'];
+/**
+ * Galaxy Plotter de Spansh (/api/generic/route): ruta exacta con combustible, supercargas e inyecciones.
+ * ship: números del FSD (core/shipfsd.js); o: opciones de la web. Devuelve el JSON del resultado de Spansh
+ * ({ parameters, result: { jumps } }) para leerlo con core/routeimport.js.
+ */
+async function galaxyRoute({ from, to, ship, shipBuild = '', cargo = 0, reserve = 0, alreadySupercharged = false, useSupercharge = true, injections = false, injectionsWhenRequired = false, excludeSecondary = false, refuelEveryScoopable = true, algorithm = 'beam', maxTime = 60, maxWaitMs = 150000 }) {
+  const b = (x) => (x ? '1' : '0');
+  const form = new URLSearchParams({
+    source: from, destination: to, is_supercharged: b(alreadySupercharged), use_supercharge: b(useSupercharge), use_injections: b(injections), use_injections_when_required: b(injectionsWhenRequired),
+    exclude_secondary: b(excludeSecondary), refuel_every_scoopable: b(refuelEveryScoopable), fuel_power: String(ship.fuel_power), fuel_multiplier: String(ship.fuel_multiplier), optimal_mass: String(ship.optimal_mass),
+    base_mass: String(ship.base_mass), tank_size: String(ship.tank_size), internal_tank_size: String(ship.internal_tank_size), reserve_size: String(Number(reserve) || 0), max_fuel_per_jump: String(ship.max_fuel_per_jump),
+    range_boost: String(ship.range_boost || 0), ship_build: String(shipBuild || ''), max_time: String(Math.min(120, Math.max(60, Number(maxTime) || 60))), cargo: String(Number(cargo) || 0),
+    algorithm: ALGORITHMS.includes(algorithm) ? algorithm : 'beam', supercharge_multiplier: String(ship.supercharge_multiplier || 4), injection_multiplier: String(ship.injection_multiplier || 2),
+  });
+  const d = await waitJob(await startJob('/api/generic/route', form), maxWaitMs);
+  return d;
 }
 
 /**
@@ -514,4 +544,4 @@ function recordCleaners({ reference }) {
   });
 }
 
-module.exports = { recordCleaners, finishedDepot, cleanStations, applyFacts, journalType, inProgress, finalName, body, dump, neutronRoute, speciesValue, sellSearch, tradeRoute, bodyId64, markets, outfitting, setFetch, suggest, system, normalise, stationKind, padSize };
+module.exports = { recordCleaners, finishedDepot, cleanStations, applyFacts, journalType, inProgress, finalName, body, dump, neutronRoute, galaxyRoute, ALGORITHMS, speciesValue, sellSearch, tradeRoute, bodyId64, markets, outfitting, setFetch, suggest, system, normalise, stationKind, padSize };

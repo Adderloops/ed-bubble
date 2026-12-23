@@ -86,6 +86,8 @@ contextBridge.exposeInMainWorld('edbubble', {
   shipExport: (kind) => ipcRenderer.invoke('ed:ship-export', kind),
   buySearch: (item) => ipcRenderer.invoke('ed:buy-search', item),
   cleanerSearch: () => ipcRenderer.invoke('ed:cleaner-search'),
+  spanshShip: () => ipcRenderer.invoke('ed:spansh-ship'),
+  spanshPlot: (o) => ipcRenderer.invoke('ed:spansh-plot', o),
   neutronPlot: (opts) => ipcRenderer.invoke('ed:neutron-plot', opts),
   exoSystem: (name) => ipcRenderer.invoke('ed:exo-system', name),
   exoPlan: (p) => ipcRenderer.invoke('ed:exo-plan', p),

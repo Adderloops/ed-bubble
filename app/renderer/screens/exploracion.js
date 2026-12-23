@@ -84,32 +84,144 @@ function exploTab(s, v) {
   return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;min-height:0;flex:1"><div style="display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0">${left}</div><div style="display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0">${mid}</div></div>`;
 }
 
+
+/* ---------- Rutas de Spansh: formulario (Neutron Plotter y Galaxy Plotter) ---------- */
+const SP_ALGS = [
+  ['beam', 'Beam', 'Explora muchas rutas a la vez y se queda con las más prometedoras. Suele dar las mejores y más rápido.'],
+  ['fuel', 'Fuel', 'Busca la ruta que gasta menos combustible.'],
+  ['fuel_jumps', 'Fuel jumps', 'Reduce el combustible y los saltos a la vez.'],
+  ['guided', 'Guided', 'Sigue la línea recta hacia el destino.'],
+  ['optimistic', 'Optimistic', 'Supone el mejor caso en cada salto: rápido, pero puede no encontrar ruta.'],
+  ['pessimistic', 'Pessimistic', 'Supone el peor caso en cada salto: más seguro, pero más lento.'],
+];
+const SP_CHECKS = [
+  ['superAlready', 'Ya supercargado', 'Sales ya con el FSD sobrecargado (acabas de pasar por una estrella de neutrones).'],
+  ['useSuper', 'Usar supercarga', 'Usa estrellas de neutrones para sobrecargar el FSD.'],
+  ['injAlways', 'Inyecciones FSD siempre', 'Sintetiza un impulso cada vez que no hay estrella de neutrones.'],
+  ['injReq', 'Inyecciones FSD solo si hace falta', 'Sintetiza con moderación cuando no hay estrella de neutrones.'],
+  ['exSec', 'Excluir estrellas secundarias', 'Solo repostar y supercargar en la estrella principal del sistema.'],
+  ['refuel', 'Repostar en cada scoopable', 'Para a repostar en toda estrella recogible del camino.'],
+];
+function spState() {
+  if (!ui.sp) ui.sp = { mode: 'neutron', from: '', vias: [], to: '', oc: null, range: null, cargo: null, reserve: '0', time: '60', alg: 'beam', chk: { superAlready: false, useSuper: true, injAlways: false, injReq: false, exSec: false, refuel: true }, info: null };
+  return ui.sp;
+}
+function spanshForm(s, hasRoute, fixedDest) {
+  const P = spState();
+  const key = `${s.ship.type}|${s.ship.name}|${s.ship.maxJumpRange}|${s.ship.fsdSize}`;
+  if (P.infoKey !== key && !P.infoBusy) { P.infoBusy = true; window.edbubble.spanshShip().then((r) => { P.info = r; P.infoKey = key; P.infoBusy = false; render(); }).catch(() => { P.infoBusy = false; }); }
+  const I = P.info || {};
+  const busy = !!(ui.nr && ui.nr.busy);
+  const galaxy = P.mode === 'galaxy';
+  const dest = fixedDest || (ui.nrDest || '').trim();
+  const fld = (label, inner) => `<div style="display:flex;flex-direction:column;gap:4px;min-width:0"><span class="soft" style="font-size:12px">${label}</span>${inner}</div>`;
+  const inp = (id, val, ph, extra = '') => `<input id="${id}" class="search" type="text" spellcheck="false" autocomplete="off" placeholder="${esc(ph)}" value="${esc(val)}" ${extra}>`;
+  const sug = (ui.nrSug || []).slice(0, 5).map((r) => `<button type="button" class="pick" data-nrpick="${esc(r.name)}"><span>${esc(r.name)}</span></button>`).join('');
+  const vias = galaxy ? '' : P.vias.map((v, i) => `<div style="display:flex;gap:8px;align-items:center"><span class="soft nowrap" style="width:48px">Vía ${i + 1}</span>${inp(`sp-via-${i}`, v, 'Sistema intermedio…')}<button type="button" class="tab small" data-sp="viadel:${i}">Quitar</button></div>`).join('');
+  const range = P.range != null ? P.range : (I.range != null ? String(Math.round(I.range * 100) / 100) : '');
+  const oc = P.oc != null ? P.oc : !!I.mk2;
+  const radio = (on, label, k) => `<button type="button" class="tab ${on ? 'on' : ''}" data-sp="${k}" style="flex:1">${label}</button>`;
+  let opts;
+  if (!galaxy) {
+    opts = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+        ${fld('Alcance de salto (al) · de tu nave, editable', inp('sp-range', range, 'Alcance', 'inputmode="decimal"'))}
+        ${fld('Supercarga', `<div style="display:flex;gap:8px">${radio(!oc, 'Normal (×4)', 'oc:0')}${radio(oc, 'Overcharge (×6)', 'oc:1')}</div>`)}
+      </div>
+      <span class="soft" style="font-size:12px">Overcharge solo si llevas un FSD con supercargador «Overcharge Booster»${I.mk2 ? ' (lo he detectado en tu nave).' : '.'}</span>`;
+  } else {
+    const cargo = P.cargo != null ? P.cargo : (I.cargo != null ? String(I.cargo) : '0');
+    const checks = SP_CHECKS.map(([k, t, d]) => `<button type="button" class="in" data-sp="chk:${k}" style="display:flex;gap:10px;align-items:flex-start;text-align:left;padding:6px 10px;${P.chk[k] ? 'border-color:var(--cyan)' : ''}"><span class="va" style="width:20px;flex:none;color:var(--cyan)">${P.chk[k] ? '✓' : '○'}</span><span style="display:flex;flex-direction:column"><span class="va" style="font-size:14px">${t}</span><span class="soft" style="font-size:11.5px">${d}</span></span></button>`).join('');
+    const alg = SP_ALGS.find((a) => a[0] === P.alg) || SP_ALGS[0];
+    opts = `<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+        ${fld('Carga (t) · de tu nave', inp('sp-cargo', cargo, '0', 'inputmode="decimal"'))}
+        ${fld('Combustible de reserva (t)', inp('sp-reserve', P.reserve, '0', 'inputmode="decimal"'))}
+        ${fld('Tiempo máximo (s)', inp('sp-time', P.time, '60', 'inputmode="numeric"'))}
+      </div>
+      <div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px"><span class="soft" style="font-size:12.5px">${I.fsd ? `FSD ${esc(I.fsd)} · leído del equipo de tu nave (con ingeniería)` : `<span class="red">${esc(I.fsdError || 'Esperando el equipo de tu nave…')}</span>`}</span><button type="button" class="tab small" data-sp="slef" title="Copia el SLEF de tu nave por si quieres pegarlo en la web de Spansh">Copiar SLEF</button></div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${checks}</div>
+      <div style="display:grid;grid-template-columns:200px minmax(0,1fr);gap:8px;align-items:end">
+        ${fld('Algoritmo', `<select id="sp-alg" class="skin-select" style="height:40px;font-size:15px">${SP_ALGS.map(([k, n]) => `<option value="${k}" ${k === P.alg ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
+        <span class="soft" style="font-size:12px;line-height:1.35">${esc(alg[1])}: ${esc(alg[2])}</span>
+      </div>`;
+  }
+  const msg = P.msg ? `<span class="eb cyan">${esc(P.msg)}</span>` : ui.nr && ui.nr.error ? `<span class="eb red">${esc(ui.nr.error)}</span>` : busy ? `<span class="eb cyan">Calculando la ruta en Spansh… ${galaxy ? 'el Galaxy Plotter puede tardar hasta un par de minutos' : ''}</span>` : !dest ? '<span class="eb dim">Escribe el sistema de destino para calcular la ruta.</span>' : '';
+  return `
+    ${hasRoute ? '<button type="button" class="tab" data-sp="back" style="align-self:flex-start">← Volver a la ruta actual</button>' : ''}
+    <div style="display:flex;gap:8px;align-items:center">
+      <span class="eb">Tipo de ruta</span>
+      <button type="button" class="tab ${!galaxy ? 'on' : ''}" data-sp="mode:neutron">Neutron Plotter</button>
+      <button type="button" class="tab ${galaxy ? 'on' : ''}" data-sp="mode:galaxy">Galaxy Plotter</button>
+      <span class="soft" style="margin-left:auto;font-size:13px">Nave: <b class="va">${esc(I.ship || s.ship.typeLocalised || s.ship.type || '—')}${I.name ? ` · «${esc(I.name)}»` : ''}</b></span>
+    </div>
+    <span class="soft" style="font-size:12.5px;line-height:1.35">${galaxy ? 'Ruta exacta con combustible, repostajes, supercargas e inyecciones, según el equipo real de tu nave.' : 'Ruta por estrellas de neutrones: al cruzar su chorro, el FSD se sobrecarga y salta mucho más lejos.'}</span>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+      ${fld('Origen · vacío = tu sistema actual' + (s.location.system ? ` (${esc(clean(s.location.system))})` : ''), inp('sp-from', P.from, clean(s.location.system) || 'Sistema de origen…'))}
+      ${fixedDest ? fld('Destino · este sistema', `<div class="in" style="display:flex;justify-content:space-between;align-items:center;height:42px;padding:0 12px"><span class="va" style="font-size:16px">${esc(fixedDest)}</span><span class="eb cyan">fijo</span></div>`) : fld('Destino', inp('nr-dest', ui.nrDest || '', 'Sistema de destino…'))}
+    </div>
+    ${sug && !fixedDest ? `<div style="display:flex;flex-direction:column;gap:4px">${sug}</div>` : ''}
+    <div style="display:grid;grid-template-columns:repeat(${galaxy || fixedDest ? 1 : 2},minmax(0,1fr));gap:8px">${galaxy ? '' : '<button type="button" class="tab" data-sp="viaadd">＋ Añadir vía</button>'}${fixedDest ? '' : '<button type="button" class="tab" data-sp="swap">⇄ Invertir ruta</button>'}</div>
+    ${vias}
+    ${opts}
+    <button type="button" class="act" data-sp="${fixedDest ? 'gohere' : 'go'}" ${busy || !dest ? 'disabled' : ''} style="height:56px">${busy ? 'Calculando…' : fixedDest ? `Calcular ruta a ${esc(fixedDest)}` : 'Calcular ruta'}</button>
+    ${msg}
+    ${fixedDest ? '<span class="soft" style="font-size:12px">El resultado se carga como ruta trazada y se sigue solo al saltar (pestaña «Rutas de Spansh»).</span>' : ''}
+    ${fixedDest ? '' : `<div style="display:flex;gap:8px;margin-top:auto;align-items:center"><button type="button" class="tab" data-routeimport="1" style="height:46px" title="Archivo CSV o JSON exportado de Spansh (Neutron Plotter, Exact Plotter…) u otros programas">Importar ruta de Spansh…</button><span class="soft" style="font-size:12px;line-height:1.35">La ruta se guarda hasta que la borres.</span></div>`}`;
+}
+function spPayload(to) {
+  const P = spState(); const I = P.info || {};
+  const num = (x) => Number(String(x).replace(',', '.'));
+  const base = { mode: P.mode, from: (P.from || '').trim(), to };
+  if (P.mode === 'galaxy') {
+    const c = P.chk;
+    return { ...base, cargo: num(P.cargo != null ? P.cargo : (I.cargo || 0)) || 0, reserve: num(P.reserve) || 0, maxTime: num(P.time) || 60, algorithm: P.alg, alreadySupercharged: c.superAlready, useSupercharge: c.useSuper, injections: c.injAlways, injectionsWhenRequired: c.injReq, excludeSecondary: c.exSec, refuelEveryScoopable: c.refuel };
+  }
+  return { ...base, vias: P.vias.map((v) => v.trim()).filter(Boolean), range: num(P.range != null ? P.range : (I.range || 0)) || null, overcharge: P.oc != null ? P.oc : !!I.mk2 };
+}
+async function spanshPlot(to, fromSearch) {
+  if (!to || (ui.nr && ui.nr.busy)) return;
+  ui.nr = { busy: true }; ui.nrSug = []; render();
+  const r = await window.edbubble.spanshPlot(spPayload(to));
+  ui.nr = r.ok ? null : { error: r.error }; ui.xNrPage = 0;
+  if (r.ok) { if (!fromSearch) ui.nrDest = ''; spState().editing = false; if (fromSearch) { ui.navTab = 'spansh'; } }
+  render();
+}
+/** Clics del formulario de Rutas de Spansh (data-sp="accion:valor"). */
+function spanshClick(spec) {
+  const P = spState(); const [k, v] = [spec.split(':')[0], spec.split(':').slice(1).join(':')];
+  if (k === 'new') { P.editing = true; P.msg = null; if (ui.nr && ui.nr.error) ui.nr = null; }
+  else if (k === 'back') P.editing = false;
+  else if (k === 'mode') { P.mode = v; if (ui.nr && ui.nr.error) ui.nr = null; }
+  else if (k === 'chk') P.chk[v] = !P.chk[v];
+  else if (k === 'oc') P.oc = v === '1';
+  else if (k === 'viaadd') P.vias.push('');
+  else if (k === 'viadel') P.vias.splice(Number(v), 1);
+  else if (k === 'swap') { const cur = (ui.snap && ui.snap.state.location.system) || ''; const a = (P.from || cur).trim(); P.from = (ui.nrDest || '').trim(); ui.nrDest = a; ui.nrSug = []; if (P.mode === 'neutron' && P.vias.length) P.vias.reverse(); }
+  else if (k === 'slef') { window.edbubble.shipExport('slef').then((r) => { P.msg = r && r.ok ? 'SLEF copiado: pégalo en la web de Spansh (Ship Build).' : ((r && r.error) || 'No se pudo copiar.'); render(); }); return; }
+  else if (k === 'gohere') { P.msg = null; spanshPlot(ui.sel && ui.sel.name, true); return; }
+  else if (k === 'go') { P.msg = null; spanshPlot((ui.nrDest || '').trim()); return; }
+  render();
+}
+/** Escritura en los campos del formulario (sin repintar, para no perder el foco). */
+function spanshInput(id, value) {
+  const P = spState();
+  if (id === 'sp-from') P.from = value; else if (id === 'sp-range') P.range = value; else if (id === 'sp-cargo') P.cargo = value;
+  else if (id === 'sp-reserve') P.reserve = value; else if (id === 'sp-time') P.time = value; else if (id === 'sp-alg') { P.alg = value; render(); }
+  else if (/^sp-via-\d+$/.test(id)) P.vias[Number(id.slice(7))] = value;
+}
+
 function neutronCard(s, v) { return `<section class="pn card" style="min-height:0;overflow:hidden">${neutronBody(s, v)}</section>`; }
 /** Contenido de la tarjeta de rutas de Spansh (Navegación › Rutas de Spansh). */
 function neutronBody(s, v) {
   const N = v.neutron;
   const busy = ui.nr && ui.nr.busy;
   const msg = ui.nr && ui.nr.error ? `<span class="eb red">${esc(ui.nr.error)}</span>` : busy ? '<span class="eb cyan">Calculando la ruta en Spansh…</span>' : !(ui.nrDest || '').trim() ? '<span class="eb dim">Escribe el sistema de destino para calcular la ruta.</span>' : '';
-  if (!N) {
-    const sug = (ui.nrSug || []).slice(0, 5).map((r) => `<button type="button" class="pick" data-nrpick="${esc(r.name)}"><span>${esc(r.name)}</span></button>`).join('');
-    return `
-      <span class="ti" style="font-size:16px">Ruta de neutrones</span>
-      <span class="soft" style="font-size:13px;line-height:1.35">Calcula con el Neutron Plotter de Spansh una ruta que pasa por estrellas de neutrones: al cruzar su chorro, el FSD se sobrecarga y salta cuatro veces más lejos.</span>
-      <input id="nr-dest" class="search" type="text" spellcheck="false" autocomplete="off" placeholder="Sistema de destino…" value="${esc(ui.nrDest || '')}">
-      ${sug ? `<div style="display:flex;flex-direction:column;gap:4px">${sug}</div>` : ''}
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${statName('Desde', clean(s.location.system) || '—', 16)}${stat('Alcance de salto', s.ship.maxJumpRange ? `${nf(s.ship.maxJumpRange, 2)} al` : '—')}</div>
-      <button type="button" class="act" data-nrplot="1" ${busy || !(ui.nrDest || '').trim() ? 'disabled' : ''} style="height:56px">${busy ? 'Calculando…' : 'Calcular ruta'}</button>
-      ${msg}
-      <button type="button" class="tab" data-routeimport="1" style="height:46px" title="Archivo CSV o JSON exportado de Spansh (Neutron Plotter, Exact Plotter…) u otros programas">Importar ruta de Spansh…</button>
-      <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">Usa el alcance de tu nave actual y una eficiencia del 60 %. La ruta se guarda hasta que la borres.</span>
-    `;
-  }
+  if (!N || spState().editing) return spanshForm(s, !!N);
   const rest = N.jumps.slice(N.at + 1);
   const pdis = !!(ui.plot && ui.plot.running) || !plotReady();
   const ptip = plotReady() ? '' : 'Tienes que asignar en el juego las teclas para trazar ruta: mira Teclas pendientes en Ajustes';
   const plotBtn = (name, label) => `<button type="button" class="tab small" data-impplot="${esc(name)}" ${pdis ? 'disabled' : ''} title="${esc(ptip || `Trazar ruta a ${name}`)}">${label}</button>`;
   const nPer = fitN('xnr', 6); const pages = Math.max(1, Math.ceil(Math.max(0, rest.length - 1) / nPer)); ui.xNrPage = Math.min(ui.xNrPage || 0, pages - 1);
-  const up = rest.slice(1).slice(ui.xNrPage * nPer, ui.xNrPage * nPer + nPer).map((j) => `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 10px"><span class="va nowrap" style="font-size:14px">${esc(j.system)}</span><span style="display:flex;gap:6px;align-items:center">${j.neutron ? '<span class="eb cyan" style="font-size:9px">Neutrones</span>' : ''}<span class="num soft" style="font-size:13px">${nf(j.jumps)} saltos</span>${plotBtn(j.system, 'Trazar aquí')}</span></div>`).join('');
+  const up = rest.slice(1).slice(ui.xNrPage * nPer, ui.xNrPage * nPer + nPer).map((j) => `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 10px"><span class="va nowrap" style="font-size:14px">${esc(j.system)}</span><span style="display:flex;gap:6px;align-items:center">${j.refuel ? '<span class="eb amber" style="font-size:9px">Repostar</span>' : ''}${j.inject ? '<span class="eb amber" style="font-size:9px">Inyección</span>' : ''}${j.neutron ? '<span class="eb cyan" style="font-size:9px">Neutrones</span>' : ''}<span class="num soft" style="font-size:13px">${nf(j.jumps)} saltos${j.fuel != null ? ` · ${nf(j.fuel, 1)} t` : ''}</span>${plotBtn(j.system, 'Trazar aquí')}</span></div>`).join('');
   const nx = N.next;
   const next = N.arrived ? '<div class="in" style="padding:14px;display:flex;flex-direction:column;gap:4px"><span class="eb cyan">Has llegado</span><span class="va" style="font-size:20px">' + esc(N.to) + '</span></div>'
     : nx ? `<div class="in" style="padding:12px 14px;display:flex;flex-direction:column;gap:6px;border-color:var(--amber)">
@@ -118,23 +230,16 @@ function neutronBody(s, v) {
         <span style="display:flex;gap:6px">${nx.neutron ? '<span class="eb cyan">Estrella de neutrones</span>' : '<span class="eb dim">Sin neutrones</span>'}<span class="eb dim">${nf(nx.jumps)} saltos</span>${nx.dist != null ? `<span class="eb dim">${nf(nx.dist)} al</span>` : ''}</span>
       </div>` : '';
   return `
-    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="ti nowrap" style="font-size:16px">Ruta a ${esc(N.to)}</span><span class="eb dim">${nf(N.range, 2)} al</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="ti nowrap" style="font-size:16px">Ruta a ${esc(N.to)}${N.kind === 'galaxy' ? ' · Galaxy Plotter' : N.kind === 'neutron' ? ' · Neutron Plotter' : ''}</span><span class="eb dim">${N.range ? `${nf(N.range, 2)} al` : ''}${N.overcharge ? ' · Overcharge' : ''}</span></div>
     ${meter('Recorrido', `${nf(N.done * 100)} %`, N.done, 'on')}
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Saltos que quedan', nf(N.jumpsLeft))}${stat('Quedan', N.left != null ? `${nf(N.left)} al` : '—')}${stat('Punto', `${nf(N.at + 1)} / ${nf(N.jumps.length)}`)}</div>
     <button type="button" class="act" data-impplot="${esc(N.to)}" ${pdis || N.arrived ? 'disabled' : ''} style="height:44px" title="${esc(ptip)}">${N.arrived ? 'Has llegado' : `Trazar ruta hasta el destino final · ${esc(N.to)}`}</button>
     ${next}
     ${up ? `<div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">Después</span>${pager2('xnr', ui.xNrPage, pages)}</div><div style="display:flex;flex-direction:column;gap:4px">${up}</div>` : ''}
     ${ui.nr && (ui.nr.error || ui.nr.busy) ? msg : ''}${plotLine()}
-    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:auto"><button type="button" class="tab" data-nrreplot="1" ${busy ? 'disabled' : ''}>Recalcular</button><button type="button" class="tab" data-routeimport="1" title="Archivo CSV o JSON exportado de Spansh u otros programas">Importar otra ruta…</button><button type="button" class="tab" data-nrclear="1">Borrar ruta</button></div>`;
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:auto"><button type="button" class="tab" data-sp="new" title="Elegir Neutron o Galaxy Plotter y otro destino">Nueva ruta…</button><button type="button" class="tab" data-nrreplot="1" ${busy ? 'disabled' : ''}>Recalcular</button><button type="button" class="tab" data-routeimport="1" title="Archivo CSV o JSON exportado de Spansh u otros programas">Importar otra ruta…</button><button type="button" class="tab" data-nrclear="1">Borrar ruta</button></div>`;
 }
-async function neutronPlot(to) {
-  if (!to || (ui.nr && ui.nr.busy)) return;
-  ui.nr = { busy: true }; ui.nrSug = []; render();
-  const r = await window.edbubble.neutronPlot({ to });
-  ui.nr = r.ok ? null : { error: r.error }; ui.xNrPage = 0;
-  if (r.ok) ui.nrDest = '';
-  render();
-}
+async function neutronPlot(to) { return spanshPlot(to); }
 
 function screenCombate(s, v) {
   const c = v.combat || {};
