@@ -159,6 +159,34 @@ function predict(props, known = {}) {
   return [...out.values()];
 }
 
+/**
+ * Todas las especies y variantes que existen en una región (solo mira la regla de región de cada especie, no el clima del cuerpo).
+ * regionId null = toda la galaxia. Devuelve [{ genus, species, variants: ['Green', ...] }] en el orden de las reglas.
+ */
+const CATALOG = new Map();
+function catalog(regionId) {
+  const key = regionId == null ? 'all' : Number(regionId);
+  if (CATALOG.has(key)) return CATALOG.get(key);
+  const bySpecies = new Map();
+  const walk = (node, genus, species, variant, common) => {
+    const cc = node.commonChildren || common;
+    genus = node.genus ?? genus; species = node.species ?? species; variant = node.variant ?? variant;
+    if (regionId != null) for (const c of node.query) if (c.prop === 'regions' && clauseOk(c, { Region: Number(regionId) }) === false) return;
+    if (genus && species && variant) {
+      const full = fullSpecies(genus, species);
+      const x = bySpecies.get(full) || { genus, species: full, variants: [] };
+      if (!x.variants.includes(variant)) x.variants.push(variant);
+      bySpecies.set(full, x);
+    }
+    const kids = node.useCommonChildren ? cc : node.children;
+    for (const k of kids || []) walk(k, genus, species, variant, cc);
+  };
+  for (const root of criteria()) walk(root, null, null, null, null);
+  const out = [...bySpecies.values()];
+  CATALOG.set(key, out);
+  return out;
+}
+
 /* ---------- Datos del cuerpo ---------- */
 
 /** Tipo de estrella simplificado como lo usan las reglas (D, W, C, M en vez de M_RedGiant…). */
@@ -304,4 +332,4 @@ function bodyProps(body, all, starPos) {
   };
 }
 
-module.exports = { predict, bodyProps, normBody, parseClause, flatStar, regionAt, regionName, nebulaDist, setNebulae, inGuardianBubble, criteria };
+module.exports = { catalog, predict, bodyProps, normBody, parseClause, flatStar, regionAt, regionName, nebulaDist, setNebulae, inGuardianBubble, criteria };

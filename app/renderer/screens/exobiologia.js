@@ -242,7 +242,7 @@ function screenExobiologia(s, v) {
 
   // ---- este cuerpo
   let mid;
-  if (!b) mid = `<section class="pn card"><span class="ti" style="font-size:16px">Este cuerpo</span><div class="empty" style="flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">No estás cerca de un cuerpo</span><span style="font-size:14px">Al acercarte a un planeta con señales biológicas verás aquí sus géneros, especies posibles y su valor.</span></div></section>`;
+  if (!b) mid = `<section class="pn card">${exoMidTabs()}<div class="empty" style="flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">No estás cerca de un cuerpo</span><span style="font-size:14px">Al acercarte a un planeta con señales biológicas verás aquí sus géneros, especies posibles y su valor.</span></div></section>`;
   else {
     const jb = b.jb; const sp = b.sp || {};
     const genuses = (jb.genuses || []).length ? jb.genuses : (xb && xb.genuses) || [];
@@ -278,7 +278,7 @@ function screenExobiologia(s, v) {
     const rel = nav && nav.relative;
     const navLine = s.surfaceTarget ? `<div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-color:#ff5ac8"><span style="display:flex;flex-direction:column"><span class="eb" style="color:#ff5ac8">Destino fijado</span><span class="num" style="font-size:18px">${nav ? `${fmtM(nav.distance)} · ${rel == null ? '' : Math.abs(rel) <= 5 ? 'de frente' : `gira ${nf(Math.abs(rel))}° a la ${rel > 0 ? 'derecha' : 'izquierda'}`}` : 'en otro cuerpo'}</span></span><button type="button" class="tab small" data-coord="clear">Quitar</button></div>` : '';
     mid = `<section class="pn card" style="min-height:0;overflow:hidden">
-      <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti nowrap" style="font-size:16px">Este cuerpo</span>${pager2('exobody', ui.exoBodyPage, pages)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center">${exoMidTabs()}${pager2('exobody', ui.exoBodyPage, pages)}</div>
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Señales biológicas', b.bio != null ? nf(b.bio) : '—', b.bio ? 'cyan' : '')}${stat('Analizadas', `${scans.filter((x) => x.step >= 3).length}${b.bio ? ` / ${b.bio}` : ''}`)}${stat('Primera pisada', xb && xb.wasFootfalled != null ? (xb.wasFootfalled ? 'No' : 'Sí · ×5') : '—', firstFoot ? 'cyan' : '')}</div>
       <div style="display:flex;flex-direction:column;gap:4px">${rows.slice(ui.exoBodyPage * _pg_exobody, (ui.exoBodyPage + 1) * _pg_exobody).map((r) => r.html).join('') || `<span class="soft" style="font-size:14px">${b.bio ? 'Escanea el cuerpo con el DSS (sondas) para ver los géneros.' : b.bio === 0 ? `Este cuerpo no tiene señales biológicas.${others.length ? ` En este sistema las hay en ${others.map(esc).join(', ')}.` : ''}` : 'Sin señales biológicas conocidas.'}</span>`}</div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><span class="eb">Ubicaciones de otros comandantes · Spansh y Canonn</span>${pager2('exoknown', ui.exoKnownPage, kpages)}</div>
@@ -310,6 +310,7 @@ function screenExobiologia(s, v) {
     ${U.list.length > 3 ? '<button type="button" class="tab small" data-goto="exploracion" style="align-self:flex-start">Ver todas en Navegación › Exploración</button>' : ''}
     <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">Se venden en Vista Genomics. Si mueres, se pierden.</span>
   </section>`;
+  if (ui.exoMid === 'variantes') mid = exoVariantsPanel(s, v, b);
   return `<div style="display:grid;grid-template-columns:600px minmax(0,1fr) 400px;gap:12px;min-height:0;height:100%">${left}${mid}${right}</div>`;
 }
 
@@ -405,6 +406,51 @@ function exoScanFilter(kind, v) {
 }
 const genusLabel = (id) => BIO_GENUS[id] || id;
 /** «Tus escaneos»: plantas con coordenadas que has escaneado o muestreado, con filtros y «Ver todas». */
+/** Pestañas del panel central: este cuerpo / variantes por región. */
+function exoMidTabs() {
+  const on = ui.exoMid === 'variantes';
+  return `<span style="display:flex;gap:6px"><button type="button" class="tab small ${on ? '' : 'on'}" data-exomid="cuerpo">Este cuerpo</button><button type="button" class="tab small ${on ? 'on' : ''}" data-exomid="variantes">Variantes</button></span>`;
+}
+const VAR_COL = { Green: '#4fd05a', Yellow: '#f0d93a', Teal: '#2fb5a8', Turquoise: '#2fd0c4', Emerald: '#1fae6a', Lime: '#b8e03a', Sage: '#8fae7a', Mauve: '#b07ac8', Amethyst: '#a45cf0', Grey: '#9aa4b0', Gray: '#9aa4b0', Indigo: '#5a63e0', Ocher: '#c8a03a', Orange: '#f09a2b', Red: '#e5483c', Cobalt: '#3f6cf0', Gold: '#e0b030', Cyan: '#39d5ff', Magenta: '#e03ac8', Blue: '#3f8cf0', Peach: '#f0a888', Mulberry: '#a03a70', Aquamarine: '#5ae0c0', White: '#e8eef5', Violet: '#8a4cf0', Brown: '#9a6a3a', Black: '#556070', Rose: '#f06ab4', Pink: '#f06ab4', Purple: '#9a4cd0', Silver: '#c0c8d0', Copper: '#c87a3a', Bronze: '#b08040', Tungsten: '#8090a0', Zinc: '#a8b8c8', Tin: '#b0b8a8', Iron: '#b06a50', Nickel: '#a0a890', Chromium: '#90a0b0', Titanium: '#98a8b8', Vanadium: '#a07ac0', Ruthenium: '#6a8a9a', Selenium: '#c0a86a', Antimony: '#a0a0b8', Technetium: '#70a0a0', Niobium: '#8070b0', Manganese: '#b08090', Mercury: '#c0c8d8', Molybdenum: '#8aa0b0', Polonium: '#a0b080', Arsenic: '#90a070', Cadmium: '#d0a060', Germanium: '#a0b8a0', Lead: '#808890', Phosphorus: '#e0b0b0', Rhenium: '#a090a0', Ruby: '#e03a5a' };
+const varColor = (n) => VAR_COL[n] || (() => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 60% 58%)`; })();
+/** Pide al programa las variantes descubiertas (cada pocos segundos mientras se ve la pestaña). */
+function bioVarLoad() {
+  if (ui.bioVarBusy || !window.edbubble.bioVariants) return;
+  if (ui.bioVar && Date.now() - (ui.bioVarAt || 0) < 6000) return;
+  ui.bioVarBusy = true;
+  window.edbubble.bioVariants().then((r) => { ui.bioVar = r || ui.bioVar || { error: true }; ui.bioVarAt = Date.now(); }).catch(() => { ui.bioVar = ui.bioVar || { error: true }; ui.bioVarAt = Date.now(); }).finally(() => { ui.bioVarBusy = false; if (ui.exoMid === 'variantes') render(); });
+}
+/** Panel «Variantes»: especies y variantes que existen en la región (o en toda la galaxia) y cuáles tienes. */
+function exoVariantsPanel(s, v, b) {
+  if (!ui.bioVar || Date.now() - (ui.bioVarAt || 0) >= 6000) setTimeout(bioVarLoad, 0);
+  const D = ui.bioVar;
+  const scope = ui.exoVarScope === 'galaxia' || !D || !D.here ? 'galaxia' : 'aqui';
+  const miss = !!ui.exoVarMiss;
+  const head = `<div style="display:flex;justify-content:space-between;align-items:center">${exoMidTabs()}<span class="eb cyan nowrap">${D && D.region ? esc(D.region.name) : 'región desconocida'}</span></div>`;
+  if (!D) return `<section class="pn card" style="min-height:0">${head}<div class="empty">${ui.bioVarBusy ? 'Leyendo tus diarios…' : 'Sin datos todavía.'}</div></section>`;
+  if (D.error) return `<section class="pn card" style="min-height:0">${head}<div class="empty">No se pudieron leer las variantes.</div></section>`;
+  const X = scope === 'aqui' ? D.here : D.galaxy;
+  // lo que puede dar este cuerpo (las predicciones de la página Órbita planetaria) y aún no tienes
+  const info = b ? ui.bodyInfo[b.name] : null;
+  const haveSet = new Set(); for (const x of X.species) for (const q of x.variants) if (q.have) haveSet.add(`${x.species}|${q.name}`.toLowerCase());
+  const bodyNew = info && info.predictions ? info.predictions.filter((p) => p.species && p.variant && !haveSet.has(`${p.species}|${p.variant}`.toLowerCase())).length : null;
+  const stat3 = (l, val, cls) => `<div class="in" style="padding:6px 10px"><div class="eb dim" style="font-size:10px">${l}</div><div class="num ${cls || ''}" style="font-size:22px">${val}</div></div>`;
+  const byGenus = new Map();
+  for (const x of X.species) { const vs = miss ? x.variants.filter((q) => !q.have) : x.variants; if (!vs.length) continue; (byGenus.get(x.genus) || byGenus.set(x.genus, []).get(x.genus)).push({ ...x, variants: vs, all: x.variants }); }
+  const groups = [...byGenus.entries()];
+  const per = 2; const pages = Math.max(1, Math.ceil(groups.length / per)); ui.exoVarPage = Math.min(ui.exoVarPage || 0, pages - 1);
+  const rows = groups.slice(ui.exoVarPage * per, ui.exoVarPage * per + per).map(([g, sp]) => {
+    const tot = sp.reduce((n, x) => n + x.all.length, 0); const got = sp.reduce((n, x) => n + x.all.filter((q) => q.have).length, 0);
+    return `<div class="in" style="padding:8px 12px;display:flex;flex-direction:column;gap:6px"><span style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="display:flex;align-items:center;gap:8px">${bioGlyph(bioGenusOf(g), 22, '#cfd8e6')}<span class="va" style="font-size:16px">${esc(g)}</span></span><span class="num ${got === tot ? 'amber' : ''}" style="font-size:15px">${got} / ${tot}</span></span>${sp.map((x) => `<div style="display:grid;grid-template-columns:minmax(120px,170px) minmax(0,1fr);gap:8px;align-items:center"><span class="nowrap" style="font-size:14px">${esc(x.species)}</span><span style="display:flex;flex-wrap:wrap;row-gap:4px">${x.variants.map((q) => `<span title="${esc(q.name)}${q.have ? '' : ' · te falta'}" style="display:inline-flex;align-items:center;gap:4px;margin-right:8px"><span style="width:14px;height:14px;border-radius:50%;box-sizing:border-box;background:${q.have ? varColor(q.name) : 'transparent'};border:2px solid ${varColor(q.name)};${q.have ? '' : 'opacity:.7'}"></span><span class="eb ${q.have ? '' : 'dim'}" style="font-size:10px">${esc(q.name)}</span></span>`).join('')}</span></div>`).join('')}</div>`;
+  }).join('') || `<div class="empty">${miss ? 'No te falta ninguna variante aquí.' : 'No hay variantes que mostrar.'}</div>`;
+  const tb = (act, on, txt) => `<button type="button" class="tab small ${on ? 'on' : ''}" data-exovar="${act}">${txt}</button>`;
+  return `<section class="pn card" style="min-height:0;overflow:hidden">${head}
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat3('Variantes que tienes', `${nf(X.have)} / ${nf(X.total)}`)}${stat3(scope === 'aqui' ? 'Te faltan en esta región' : 'Te faltan en la galaxia', nf(X.total - X.have), 'amber')}${stat3('Este cuerpo puede dar', bodyNew == null ? '—' : `${nf(bodyNew)} nueva${bodyNew === 1 ? '' : 's'}`, 'cyan')}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="display:flex;gap:6px">${D.here ? tb('aqui', scope === 'aqui', 'Región actual') : ''}${tb('galaxia', scope === 'galaxia', 'Toda la galaxia')}${tb('miss', miss, 'Solo las que me faltan')}</span>${pager2('exovar', ui.exoVarPage || 0, pages)}</div>
+    <div style="display:flex;flex-direction:column;gap:6px;min-height:0;flex:1;overflow:auto">${rows}</div>
+    <span class="soft" style="font-size:12px;line-height:1.35;flex:none">Se rellena sola releyendo tu diario (lectura completa de escaneos orgánicos y entradas del códex), igual que el códex del juego: cada variante cuenta por región. Círculo lleno: ya la tienes; vacío: te falta.</span>
+  </section>`;
+}
 function exoScansBlock(s) {
   const all = ((ui.snap && ui.snap.view && ui.snap.view.exobio && ui.snap.view.exobio.scans) || []);
   if (!all.length) return '';

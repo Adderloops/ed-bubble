@@ -3232,6 +3232,37 @@ testAsync('Canonn: una sola consulta por sistema, guarda el resultado y si falla
   assert.strictEqual(logs.filter((m) => /sin red/.test(m)).length, 1, 'el fallo se anota una sola vez');
 });
 
+test('variantes por región: se apuntan del diario (Analyse y códex), cuentan por región y el catálogo sale de las reglas', () => {
+  const bv = require('../../core/biovariants');
+  const bp = require('../../core/biopredict');
+  const home = bp.regionAt([0, 0, 0]); // la región de Sol
+  assert.strictEqual(bp.regionName(home), 'Inner Orion Spur');
+  const jl = [
+    { event: 'Location', StarPos: [0, 0, 0] },
+    { event: 'ScanOrganic', ScanType: 'Log', Species_Localised: 'Fumerola Aquatis', Variant_Localised: 'Fumerola Aquatis - Cobalt' },
+    { event: 'ScanOrganic', ScanType: 'Analyse', Species_Localised: 'Cactoida Lapis', Variant_Localised: 'Cactoida Lapis - Amethyst' },
+    { event: 'CodexEntry', Category: '$Codex_Category_Biology;', SubCategory: '$Codex_SubCategory_Organic_Structures;', Name_Localised: 'Fumerola Aquatis - Cobalt', Region: '$Codex_RegionName_3;' },
+    { event: 'CodexEntry', Category: '$Codex_Category_Biology;', SubCategory: '$Codex_SubCategory_Geology;', Name_Localised: 'Sulphur Dioxide Fumarole', Region: '$Codex_RegionName_18;' },
+  ].map((e) => JSON.stringify(e)).join('\n');
+  const acc = {};
+  assert.strictEqual(bv.scanText(jl, acc), 2 + 0, 'solo Analyse y la entrada del códex orgánica; Log y geología no cuentan');
+  assert.deepStrictEqual(Object.keys(acc).sort(), [`${home}|cactoida lapis|amethyst`, '3|fumerola aquatis|cobalt'].sort());
+  const v = bv.view({ bioVariants: acc, location: { starPos: [0, 0, 0] } });
+  assert.strictEqual(v.region.name, 'Inner Orion Spur');
+  const cl = v.here.species.find((x) => x.species === 'Cactoida Lapis');
+  assert.ok(cl && cl.variants.find((q) => q.name === 'Amethyst').have, 'Cactoida Lapis Amethyst: la tienes aquí');
+  const fa = v.galaxy.species.find((x) => x.species === 'Fumerola Aquatis');
+  assert.ok(fa.variants.find((q) => q.name === 'Cobalt').have, 'en la galaxia cuenta aunque sea de otra región');
+  const faHere = v.here.species.find((x) => x.species === 'Fumerola Aquatis');
+  assert.ok(!faHere || !faHere.variants.find((q) => q.name === 'Cobalt').have, 'en la Inner Orion Spur no, porque la descubriste en otra región');
+  assert.ok(v.here.total < v.galaxy.total && v.here.total > 300, 'el catálogo de una región es menor que el de la galaxia');
+  assert.ok(bp.catalog(home).every((x) => x.variants.length > 0));
+  // el estado en vivo no viaja en el snapshot (pesa)
+  const st = { location: { starPos: [0, 0, 0] } };
+  bv.live(st, JSON.parse(jl.split('\n')[2]));
+  assert.ok(st.bioVariants && Object.keys(st.bioVariants).length === 1 && !JSON.stringify(st).includes('amethyst'));
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }

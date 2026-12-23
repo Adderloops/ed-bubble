@@ -309,7 +309,7 @@ document.addEventListener('pointerdown', (ev) => {
     if (d.routeimport) { window.edbubble.routeImport().then((r) => { if (r && r.canceled) return; ui.nr = r && r.ok ? null : { error: (r && r.error) || 'No se pudo importar' }; if (r && r.ok) ui.navTab = 'spansh'; render(); }); return; }
   }
   const minPgBtn = ev.target.closest('button[data-mpager]');
-  if (minPgBtn && !minPgBtn.disabled) { ev.preventDefault(); const k = { sites: 'sitesPage', prosp: 'prospPage', lock: 'lockPage', mod: 'modPage', eng: 'engPage', plan: 'planPage', eqship: 'eqShipPage', eqgrp: 'eqGrpPage', engexp: 'engExpPage', xbody: 'xBodyPage', xcarto: 'xCartoPage', xbio: 'xBioPage', xnr: 'xNrPage', xexo: 'xExoPage', exobody: 'exoBodyPage', exoknown: 'exoKnownPage', exosys: 'exoSysPage', trade: 'trPage', trwhere: 'trWherePage', trroute: 'trRoutePage', trbuy: 'trBuyPage', ppmine: 'ppMinePage', cmdrfleet: 'cmdrFleetPage', fclog: 'fcLogPage', links: 'linkPage', keys: 'keysPage', watch: 'watchPage', watchlog: 'watchLogPage', bgssys: 'bgsPage', bgsfac: 'bgsFacPage', live: 'livePage', fcfol: 'fcFolPage', fcbar: 'fcBarPage', exonear: 'exoNearPage', exoscan: 'exoScanPage' }[minPgBtn.dataset.mpager];
+  if (minPgBtn && !minPgBtn.disabled) { ev.preventDefault(); const k = { sites: 'sitesPage', prosp: 'prospPage', lock: 'lockPage', mod: 'modPage', eng: 'engPage', plan: 'planPage', eqship: 'eqShipPage', eqgrp: 'eqGrpPage', engexp: 'engExpPage', xbody: 'xBodyPage', xcarto: 'xCartoPage', xbio: 'xBioPage', xnr: 'xNrPage', xexo: 'xExoPage', exobody: 'exoBodyPage', exoknown: 'exoKnownPage', exovar: 'exoVarPage', exosys: 'exoSysPage', trade: 'trPage', trwhere: 'trWherePage', trroute: 'trRoutePage', trbuy: 'trBuyPage', ppmine: 'ppMinePage', cmdrfleet: 'cmdrFleetPage', fclog: 'fcLogPage', links: 'linkPage', keys: 'keysPage', watch: 'watchPage', watchlog: 'watchLogPage', bgssys: 'bgsPage', bgsfac: 'bgsFacPage', live: 'livePage', fcfol: 'fcFolPage', fcbar: 'fcBarPage', exonear: 'exoNearPage', exoscan: 'exoScanPage' }[minPgBtn.dataset.mpager];
     if (!k && /^eq(core|hard|opt)$/.test(minPgBtn.dataset.mpager)) { const kk = minPgBtn.dataset.mpager.slice(2); ui.eqPages[kk] = Math.max(0, (ui.eqPages[kk] || 0) + Number(minPgBtn.dataset.d)); render(); return; } ui[k] = Math.max(0, ui[k] + Number(minPgBtn.dataset.d)); render(); return; }
   const rigBtn = ev.target.closest('button[data-rig]');
   if (rigBtn && !rigBtn.disabled) {
@@ -413,6 +413,10 @@ document.addEventListener('pointerdown', (ev) => {
     if (fcf.dataset.fcfollowadd) { window.edbubble.eddnFollow(ui.fcFollowText, true); ui.fcFollowText = ''; } else window.edbubble.eddnFollow(fcf.dataset.fcfollow, fcf.dataset.on === '1');
     return;
   }
+  const exm = ev.target.closest('button[data-exomid]');
+  if (exm) { ev.preventDefault(); ui.exoMid = exm.dataset.exomid; ui.exoVarPage = 0; render(); return; }
+  const exv = ev.target.closest('button[data-exovar]');
+  if (exv) { ev.preventDefault(); const k = exv.dataset.exovar; if (k === 'miss') ui.exoVarMiss = !ui.exoVarMiss; else ui.exoVarScope = k; ui.exoVarPage = 0; render(); return; }
   const exr = ev.target.closest('button[data-exoright]');
   if (exr) { ev.preventDefault(); ui.exoRight = exr.dataset.exoright; ui.exoNearPage = 0; render(); return; }
   const ca = ev.target.closest('button[data-colaside]');

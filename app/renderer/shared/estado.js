@@ -41,7 +41,7 @@ const ui = {
   prefs: { autoJump: true, jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true }, rigMin: 75, startSection: 'puente', lastSection: 'puente', alerts: { dock: true, fuelRoute: true, prohibited: true, bgs: true, colLive: true, trade: true, wish: true, carrier: true, bartender: true }, fullscreen: false, skin: 'aura', eddn: { enabled: true, radius: 40 }, web: { enabled: false } },
   bgsWin: 0, bgsSys: null, bgsFac: null, bgsPage: 0, bgsFacPage: 0, bgsMsg: null, // BGS
   watchSel: null, watchPage: 0, watchLogPage: 0, livePage: 0, livePick: null, liveList: [], eddnSt: null, // datos en vivo (EDDN)
-  exoBodyPage: 0, exoKnownPage: 0, exoSysPage: 0, // Exobiología
+  exoBodyPage: 0, exoKnownPage: 0, exoVarPage: 0, exoMid: 'cuerpo', exoSysPage: 0, // Exobiología
   trTab: 'cargo', trPage: 0, trWhere: null, trWherePage: 0, trRoute: null, trRoutePage: null, trSide: 'route', trBuy: { q: '', sels: [], large: null, surface: true, carriers: false, cargo: false, page: 0 }, trBuyPage: 0, // Comercio
   xTab: 'all', xBodyPage: 0, xCartoPage: 0, xBioPage: 0, xNrPage: 0, nrDest: '', nrSug: [], nr: null, // Exploración
   displays: null, info: null, // Ajustes: pantallas conectadas y datos de la app

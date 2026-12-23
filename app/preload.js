@@ -89,6 +89,7 @@ contextBridge.exposeInMainWorld('edbubble', {
   neutronPlot: (opts) => ipcRenderer.invoke('ed:neutron-plot', opts),
   exoSystem: (name) => ipcRenderer.invoke('ed:exo-system', name),
   exoPlan: (p) => ipcRenderer.invoke('ed:exo-plan', p),
+  bioVariants: () => ipcRenderer.invoke('ed:bio-variants'),
   routeImport: () => ipcRenderer.invoke('ed:route-import'),
   neutronClear: () => ipcRenderer.invoke('ed:neutron-clear'),
   tradeSell: (q) => ipcRenderer.invoke('ed:trade-sell', q),
