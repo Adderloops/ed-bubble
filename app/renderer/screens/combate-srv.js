@@ -47,7 +47,7 @@ function screenSrv(s, v) {
   const inSrv = live;
   const tabsBar = `<section class="pn card" style="flex-direction:row;align-items:center;gap:8px;padding:8px 12px;flex:0 0 auto">${SRV_TABS.map(([k, l]) => `<button type="button" class="tab ${tab === k ? 'on' : ''}" data-srvtab="${k}">${l}${dep === k ? ' <span class="dot on"></span>' : ''}</button>`).join('')}<span class="soft" style="margin-left:auto;font-size:13px">${dep ? 'El punto marca lo que tienes desplegado. Pulsa otra pestaña para verla.' : 'Despliega un vehículo desde el panel derecho de la nave.'}</span></section>`;
   if (!tab) {
-    const info = { srv: [['Escáner', 'Ondas del SRV: afloramientos y cristales'], ['Armas', 'Torreta y grupo de fuego'], ['Manejo', 'Conducción con freno de mano y asistencia']], rhino: [['Escáner', 'Ondas del SRV y sesión de Skull Mining'], ['Armas', 'Torreta y grupo de fuego'], ['Manejo', 'Conducción; zonas y taladros en Minería']], nomad: [['Escáner', 'Descubrimiento Mk II: señales biológicas'], ['Armas', 'Sin armas'], ['Manejo', 'Vuelo con propulsores; muestras en Exobiología']] };
+    const info = { srv: [['Escáner', 'Ondas del SRV: afloramientos y cristales'], ['Armas', 'Torreta y grupo de fuego'], ['Manejo', 'Conducción con freno de mano y asistencia']], rhino: [['Escáner', 'Ondas del SRV y sesión de Skull Mining'], ['Armas', 'Torreta y grupo de fuego'], ['Manejo', 'Conducción; zonas y taladros en Minería']], nomad: [['Escáner', 'Descubrimiento Mk II: señales biológicas'], ['Manejo', 'Vuelo con propulsores; muestras en Exobiología']] };
     const cards = [['srv', 'SRV', 'Scarab y Scorpion: conducción, torreta, escáner de ondas y materiales en bruto.'], ['rhino', 'RHINO', 'Minería de superficie: sesión, taladros y materiales.'], ['nomad', 'NOMAD', 'Exploración y exobiología: Escáner de descubrimiento, brújula y muestras.']].map(([k, t, d]) => `<button type="button" class="pn card" data-srvtab="${k}" style="text-align:left;cursor:pointer;gap:10px"><span class="ti" style="font-size:24px;color:var(--cyan)">${t}</span><span class="soft" style="font-size:15px">${d}</span>${info[k].map(([a, b]) => `<div class="in" style="padding:8px 12px;display:flex;flex-direction:column;gap:2px"><span class="eb">${a}</span><span class="va" style="font-size:15px">${b}</span></div>`).join('')}</button>`).join('');
     const rawAll = srvRawGrid(V, false);
     return `<div style="display:flex;flex-direction:column;gap:12px;min-height:0;flex:1">${tabsBar}
@@ -119,10 +119,8 @@ function screenSrv(s, v) {
 
   // Derecha: armas y controles del vehículo
   const fg = st.fireGroup != null ? st.fireGroup + 1 : null;
-  const arms = tab === 'nomad'
-    ? '<section class="pn card" style="flex:0 0 auto"><span class="ti" style="font-size:16px">Armas</span><div class="in" style="padding:8px 12px"><span class="va" style="font-size:16px">Sin armas</span><div class="note">La ficha oficial de la Nomad no lista ninguna.</div></div></section>'
-    : `<section class="pn card" style="flex:0 0 auto"><span class="ti" style="font-size:16px">Armas y torreta</span><div class="in" style="display:flex;justify-content:space-between;padding:8px 12px"><span class="eb">Grupo de fuego</span><span class="num" style="font-size:20px;color:var(--cyan)">${fg != null && live ? nf(fg) : '—'}</span></div><div style="display:grid;grid-template-columns:1fr;gap:6px">${(() => { const a = actAttrs('srv_turret'); return `<button type="button" class="ctl ${fl.isSRVUsingTurretView ? 'on' : ''}${a.cls || ''}" data-act="srv_turret" ${a.dis} title="${esc(a.title)}">${toggleHex('srv_turret')}<span class="ctl-lb" style="display:flex;align-items:center;gap:8px"><span class="dot ${fl.isSRVUsingTurretView ? 'on' : ''}"></span>Torreta</span>${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; })()}</div></section>`;
-  const tg = tab === 'nomad' ? SRV_TOGGLES.filter((x) => SRV_TOGGLES_NOMAD.includes(x[2])) : SRV_TOGGLES.filter((x) => x[2] !== 'srv_turret');
+  const arms = '';
+  const tg = tab === 'nomad' ? SRV_TOGGLES.filter((x) => SRV_TOGGLES_NOMAD.includes(x[2])) : SRV_TOGGLES;
   const ac = tab === 'nomad' ? SRV_ACTIONS_NOMAD : SRV_ACTIONS;
   const toggles = tg.map(([l, k, id]) => { const a = actAttrs(id); return `<button type="button" class="ctl ${fl[k] ? 'on' : ''}${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${toggleHex(id)}<span class="ctl-lb" style="display:flex;align-items:center;gap:8px"><span class="dot ${fl[k] ? 'on' : ''}"></span>${l}</span>${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
   const actions = ac.map(([l, id]) => { const a = actAttrs(id); return `<button type="button" class="act${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${l}${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
@@ -130,10 +128,10 @@ function screenSrv(s, v) {
   const right = `<aside style="display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0">
       ${arms}
       <section class="pn card">
-        <span class="ti" style="font-size:16px">Controles ${ctlName}</span>
-        <div style="display:grid;grid-template-columns:1fr;gap:6px">${toggles}</div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="ti" style="font-size:16px">Controles ${ctlName}</span>${tab !== 'nomad' && live && fg != null ? `<span class="eb">Grupo de fuego <b class="num cyan" style="font-size:16px">${nf(fg)}</b></span>` : ''}</div>
+        <div style="display:grid;grid-template-columns:${tab === 'nomad' ? '1fr' : '1fr 1fr'};gap:6px">${toggles}</div>
         ${feedbackLine()}
-        ${motivoHtml([...tg.map((x) => x[2]), ...ac.map((x) => x[1]), 'srv_turret'])}
+        ${motivoHtml([...tg.map((x) => x[2]), ...ac.map((x) => x[1])])}
       </section>
       <section class="pn card" style="flex:1;min-height:0;overflow:auto">
         <span class="ti" style="font-size:16px">Acciones</span>
