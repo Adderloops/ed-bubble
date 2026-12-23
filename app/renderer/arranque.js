@@ -76,6 +76,7 @@ document.addEventListener('input', (ev) => {
   if (ev.target.id === 'tr-buy') { ui.trBuy.q = ev.target.value; render(); return; }
   if (ev.target.id === 'set-search') { ui.setQ = ev.target.value; render(); return; } // Ajustes: buscador
   if (ev.target.id === 'fc-follow') { ui.fcFollowText = ev.target.value.toUpperCase(); render(); return; }
+  if (/^sp-/.test(ev.target.id || '')) { spanshInput(ev.target.id, ev.target.value); return; }
   if (ev.target.id === 'nr-dest') {
     ui.nrDest = ev.target.value; clearTimeout(searchTimer);
     const q = ui.nrDest.trim();
@@ -293,14 +294,15 @@ document.addEventListener('pointerdown', (ev) => {
     if (d.trroute) { tradeRoutePlot(); return; }
     if (d.trrouteclear) { window.edbubble.tradeRouteClear(); ui.trRoute = null; return; }
   }
-  const xBtn = ev.target.closest('[data-xtab], [data-nrplot], [data-nrpick], [data-nrreplot], [data-nrclear], [data-exocopy], [data-exoretry], [data-exoplan], [data-exoplanclear], [data-exomark], [data-exoscanf], [data-routeimport], [data-impplot]');
+  const xBtn = ev.target.closest('[data-sp], [data-xtab], [data-nrplot], [data-nrpick], [data-nrreplot], [data-nrclear], [data-exocopy], [data-exoretry], [data-exoplan], [data-exoplanclear], [data-exomark], [data-exoscanf], [data-routeimport], [data-impplot]');
   if (xBtn && !xBtn.disabled) {
     ev.preventDefault(); const d = xBtn.dataset;
     if (d.xtab) { ui.xTab = d.xtab; ui.xBodyPage = 0; render(); return; }
-    if (d.nrpick) { ui.nrDest = d.nrpick; ui.nrSug = []; neutronPlot(d.nrpick); return; }
+    if (d.sp) { spanshClick(d.sp); return; }
+    if (d.nrpick) { ui.nrDest = d.nrpick; ui.nrSug = []; render(); return; }
     if (d.nrplot) { neutronPlot((ui.nrDest || '').trim()); return; }
     if (d.nrreplot) { const N = ui.snap && ui.snap.view.neutron; if (N) neutronPlot(N.to); return; }
-    if (d.nrclear) { window.edbubble.neutronClear(); ui.nr = null; return; }
+    if (d.nrclear) { window.edbubble.neutronClear(); ui.nr = null; if (ui.sp) ui.sp.editing = false; return; }
     if (d.impplot) { window.edbubble.plot(d.impplot, 0); return; }
     if (d.exoretry) { ui.exoSys = null; render(); return; }
     if (d.exocopy) { exoCopy(...d.exocopy.split(':').map(Number)); return; }

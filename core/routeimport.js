@@ -123,4 +123,4 @@ function parseRoute(text, name = '') {
   return fromCsv(s);
 }
 
-module.exports = { parseRoute, parseCsv };
+module.exports = { parseRoute, parseCsv, fromJson };

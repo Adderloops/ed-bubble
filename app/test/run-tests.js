@@ -3275,6 +3275,44 @@ test('variantes por región: se apuntan del diario (Analyse y códex), cuentan p
   assert.ok(st.bioVariants && Object.keys(st.bioVariants).length === 1 && !JSON.stringify(st).includes('amethyst'));
 });
 
+
+testAsync('Rutas de Spansh: el FSD sale del Loadout (ingeniería, SCO Mk II, guardián) y coincide con el cálculo de la web', async () => {
+  const { fsdParams } = require('../../core/shipfsd');
+  const L = (item, mods, boost) => ({ UnladenMass: 512.4, FuelCapacity: { Main: 32, Reserve: 0.63 }, Modules: [{ Slot: 'FrameShiftDrive', Item: item, Engineering: mods ? { Modifiers: mods } : undefined }, ...(boost ? [{ Slot: 'Slot05_Size5', Item: boost }] : [])] });
+  const a = fsdParams(L('int_hyperdrive_size5_class5'));
+  assert.deepStrictEqual(a.params, { fuel_power: 2.45, fuel_multiplier: 0.012, optimal_mass: 1050, base_mass: 513.03, tank_size: 32, internal_tank_size: 0.63, max_fuel_per_jump: 5, range_boost: 0, supercharge_multiplier: 4, injection_multiplier: 2 });
+  const b = fsdParams(L('int_hyperdrive_size5_class5', [{ Label: 'FSDOptimalMass', Value: 1312.5 }, { Label: 'MaxFuelPerJump', Value: 5.4 }], 'int_guardianfsdbooster_size5'));
+  assert.strictEqual(b.params.optimal_mass, 1312.5); assert.strictEqual(b.params.max_fuel_per_jump, 5.4); assert.strictEqual(b.params.range_boost, 10.5);
+  const c = fsdParams(L('int_hyperdrive_overcharge_size8_class5_overchargebooster_mkii'));
+  assert.strictEqual(c.params.supercharge_multiplier, 6); assert.strictEqual(c.params.fuel_power, 2.5025); assert.strictEqual(c.fsd, '8A SCO');
+  assert.strictEqual(fsdParams(null).ok, false); assert.strictEqual(fsdParams({ Modules: [] }).ok, false);
+});
+
+testAsync('Rutas de Spansh: Neutron (vías, Overcharge, origen y destino como objetos) y Galaxy (opciones de la web) con respuestas reales', async () => {
+  const sp = require('../../core/spansh'); const { fromJson } = require('../../core/routeimport');
+  const fx = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, 'spansh', n), 'utf8'));
+  const calls = [];
+  sp.setFetch(async (url, opts = {}) => {
+    calls.push({ url, body: opts.body ? Object.fromEntries(new URLSearchParams(opts.body)) : null, vias: opts.body ? new URLSearchParams(opts.body).getAll('via') : [] });
+    const json = /api\/results\/N/.test(url) ? fx('neutron-sol-merope.json') : /api\/results\/G/.test(url) ? fx('galaxy-sol-merope.json') : { status: 'queued', job: /generic/.test(url) ? 'G1' : 'N1' };
+    return { ok: true, json: async () => json };
+  });
+  try {
+    const n = await sp.neutronRoute({ from: 'Sol', to: 'Merope', range: 40, vias: ['Pléyades'], overcharge: true });
+    assert.strictEqual(calls[0].body.supercharge_multiplier, '6'); assert.deepStrictEqual(calls[0].vias, ['Pléyades']);
+    assert.strictEqual(n.from, 'Sol'); assert.strictEqual(n.to, 'Merope'); assert.strictEqual(n.total, 11); assert.strictEqual(n.jumps.length, 2);
+    const { fsdParams } = require('../../core/shipfsd');
+    const f = fsdParams({ UnladenMass: 420, FuelCapacity: { Main: 32, Reserve: 0.63 }, Modules: [{ Slot: 'FrameShiftDrive', Item: 'int_hyperdrive_size5_class5' }] });
+    const g = await sp.galaxyRoute({ from: 'Sol', to: 'Merope', ship: f.params, shipBuild: 'SLEF', cargo: 12, reserve: 1, useSupercharge: true, injections: true, algorithm: 'guided', maxTime: 999 });
+    const q = calls.find((c) => /generic\/route/.test(c.url)).body;
+    assert.strictEqual(q.source, 'Sol'); assert.strictEqual(q.destination, 'Merope'); assert.strictEqual(q.use_injections, '1'); assert.strictEqual(q.is_supercharged, '0'); assert.strictEqual(q.refuel_every_scoopable, '1');
+    assert.strictEqual(q.algorithm, 'guided'); assert.strictEqual(q.max_time, '120'); assert.strictEqual(q.cargo, '12'); assert.strictEqual(q.reserve_size, '1'); assert.strictEqual(q.ship_build, 'SLEF'); assert.strictEqual(q.optimal_mass, '1050');
+    assert.ok(!('via' in q));
+    const r = fromJson(g);
+    assert.ok(r.ok); assert.strictEqual(r.route.to, 'Merope'); assert.strictEqual(r.route.jumps.length, 15); assert.strictEqual(r.route.jumps[1].system, 'Tabit'); assert.strictEqual(r.route.jumps[1].refuel, true);
+  } finally { sp.setFetch((...a) => fetch(...a)); }
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }

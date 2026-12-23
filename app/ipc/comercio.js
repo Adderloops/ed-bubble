@@ -10,6 +10,8 @@ const spansh = require('../../core/spansh');
 const { app, dialog } = require('electron');
 const { parseRoute } = require('../../core/routeimport');
 const shipdata = require('../../core/data/shipdata.json');
+const builds = require('../../core/builds');
+const { fsdParams } = require('../../core/shipfsd');
 
 function register(ctx) {
   const { handle, logLine } = ctx;
@@ -27,6 +29,43 @@ function register(ctx) {
       ctx.engine.setNeutronRoute({ ...r, at: new Date().toISOString(), reached: 0 });
       return { ok: true };
     } catch (e) { logLine(`[spansh] ruta de neutrones: ${e.message}`); return { ok: false, error: /400|422/.test(e.message) ? 'Spansh no conoce ese sistema' : e.message }; }
+  });
+  // Datos de la nave para rellenar el formulario de Rutas de Spansh (solo lo que la app ya sabe)
+  handle('ed:spansh-ship', () => {
+    const st = (ctx.last || ctx.engine.snapshot()).state;
+    const f = fsdParams(st.ship.loadout);
+    const sco = (st.ship.loadout && st.ship.loadout.Modules || []).some((m) => /overchargebooster_mkii/i.test(m.Item || ''));
+    return { ok: true, range: st.ship.maxJumpRange || null, from: st.location.system || '', cargo: Math.round((st.cargo && st.cargo.count) || 0), reserve: 0, mk2: sco, fsd: f.ok ? f.fsd : null, fsdError: f.ok ? null : f.error, ship: st.ship.typeLocalised || st.ship.type || null, name: st.ship.name || null };
+  });
+  // Calcula la ruta en Spansh (Neutron o Galaxy Plotter) y la carga como ruta trazada
+  handle('ed:spansh-plot', async (_e, o) => {
+    o = o || {};
+    const st = (ctx.last || ctx.engine.snapshot()).state;
+    const clip = (x) => String(x || '').trim().slice(0, 80);
+    const from = clip(o.from) || clip(st.location.system); const to = clip(o.to);
+    if (!to) return { ok: false, error: 'Escribe el sistema de destino' };
+    if (!from) return { ok: false, error: 'Aún no sé en qué sistema estás' };
+    try {
+      if (o.mode === 'galaxy') {
+        const f = fsdParams(st.ship.loadout);
+        if (!f.ok) return f;
+        const L = st.ship.loadout;
+        const d = await spansh.galaxyRoute({ from, to, ship: f.params, shipBuild: builds.toSlef(L, require('../../package.json').version),
+          cargo: o.cargo, reserve: o.reserve, alreadySupercharged: !!o.alreadySupercharged, useSupercharge: o.useSupercharge !== false, injections: !!o.injections, injectionsWhenRequired: !!o.injectionsWhenRequired,
+          excludeSecondary: !!o.excludeSecondary, refuelEveryScoopable: o.refuelEveryScoopable !== false, algorithm: o.algorithm, maxTime: o.maxTime });
+        const p = require('../../core/routeimport').fromJson(d);
+        if (!p.ok) return p;
+        ctx.engine.setNeutronRoute({ ...p.route, kind: 'galaxy', algorithm: o.algorithm || 'beam', at: new Date().toISOString(), reached: 0 });
+        return { ok: true };
+      }
+      const range = Number(o.range) || st.ship.maxJumpRange;
+      if (!range) return { ok: false, error: 'Aún no sé el alcance de salto de tu nave (sale al cargar la partida)' };
+      const vias = (Array.isArray(o.vias) ? o.vias : []).map(clip).filter(Boolean).slice(0, 20);
+      const r = await spansh.neutronRoute({ from, to, range: Math.round(range * 100) / 100, vias, overcharge: !!o.overcharge });
+      if (!r.jumps.length) return { ok: false, error: 'Spansh no encontró ruta' };
+      ctx.engine.setNeutronRoute({ ...r, kind: 'neutron', at: new Date().toISOString(), reached: 0 });
+      return { ok: true };
+    } catch (e) { logLine(`[spansh] ruta (${o.mode || 'neutron'}): ${e.message}`); return { ok: false, error: /400|422/.test(e.message) ? 'Spansh no conoce ese sistema (o no puede hacer esa ruta)' : e.message }; }
   });
   // Importar una ruta exportada por otro programa (Spansh, SrvSurvey, OD Explorer…) en CSV o JSON
   handle('ed:route-import', async () => {
