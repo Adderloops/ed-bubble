@@ -25,7 +25,12 @@ function register(ctx) {
       const commodity = commodities.englishName(q && q.symbol) || String((q && q.commodity) || '').slice(0, 80);
       // varias a la vez (Comercio › Dónde comprar): estaciones que venden todas
       const many = q && Array.isArray(q.symbols) && q.symbols.length > 1 ? q.symbols.slice(0, 5).map((x, i) => commodities.englishName(x) || String((q.names && q.names[i]) || '').slice(0, 80)).filter(Boolean) : null;
-      const list = await spansh.markets({ commodity, commodities: many, reference: here, minSupply: Number(q && q.minSupply) || 1, largePad: !!(q && q.largePad) });
+      const list = await spansh.markets({ commodity, commodities: many, reference: here, minSupply: Number(q && q.minSupply) || 1, largePad: !!(q && q.largePad),
+        want: q && Array.isArray(q.want) ? q.want.slice(0, 60).map((x) => commodities.englishName(x)).filter(Boolean) : [] });
+      // cada «otro material» lleva la clave interna para casarlo con la tabla de materiales
+      const keyOf = {};
+      for (const x of (q && Array.isArray(q.want) ? q.want.slice(0, 60) : [])) { const en = commodities.englishName(x); if (en) keyOf[en.toLowerCase()] = x; }
+      for (const st of list) st.others = (st.others || []).map((o) => ({ ...o, key: keyOf[o.name] || null })).filter((o) => o.key);
       return { ok: true, list, reference: here };
     } catch (e) { return { ok: false, error: e.message }; }
   });
