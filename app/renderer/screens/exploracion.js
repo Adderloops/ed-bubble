@@ -106,14 +106,14 @@ function spState() {
   if (!ui.sp) ui.sp = { mode: 'neutron', from: '', vias: [], to: '', oc: null, range: null, cargo: null, reserve: '0', time: '60', alg: 'beam', chk: { superAlready: false, useSuper: true, injAlways: false, injReq: false, exSec: false, refuel: true }, info: null };
   return ui.sp;
 }
-function spanshForm(s, hasRoute) {
+function spanshForm(s, hasRoute, fixedDest) {
   const P = spState();
   const key = `${s.ship.type}|${s.ship.name}|${s.ship.maxJumpRange}|${s.ship.fsdSize}`;
   if (P.infoKey !== key && !P.infoBusy) { P.infoBusy = true; window.edbubble.spanshShip().then((r) => { P.info = r; P.infoKey = key; P.infoBusy = false; render(); }).catch(() => { P.infoBusy = false; }); }
   const I = P.info || {};
   const busy = !!(ui.nr && ui.nr.busy);
   const galaxy = P.mode === 'galaxy';
-  const dest = (ui.nrDest || '').trim();
+  const dest = fixedDest || (ui.nrDest || '').trim();
   const fld = (label, inner) => `<div style="display:flex;flex-direction:column;gap:4px;min-width:0"><span class="soft" style="font-size:12px">${label}</span>${inner}</div>`;
   const inp = (id, val, ph, extra = '') => `<input id="${id}" class="search" type="text" spellcheck="false" autocomplete="off" placeholder="${esc(ph)}" value="${esc(val)}" ${extra}>`;
   const sug = (ui.nrSug || []).slice(0, 5).map((r) => `<button type="button" class="pick" data-nrpick="${esc(r.name)}"><span>${esc(r.name)}</span></button>`).join('');
@@ -156,15 +156,16 @@ function spanshForm(s, hasRoute) {
     <span class="soft" style="font-size:12.5px;line-height:1.35">${galaxy ? 'Ruta exacta con combustible, repostajes, supercargas e inyecciones, según el equipo real de tu nave.' : 'Ruta por estrellas de neutrones: al cruzar su chorro, el FSD se sobrecarga y salta mucho más lejos.'}</span>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
       ${fld('Origen · vacío = tu sistema actual' + (s.location.system ? ` (${esc(clean(s.location.system))})` : ''), inp('sp-from', P.from, clean(s.location.system) || 'Sistema de origen…'))}
-      ${fld('Destino', inp('nr-dest', ui.nrDest || '', 'Sistema de destino…'))}
+      ${fixedDest ? fld('Destino · este sistema', `<div class="in" style="display:flex;justify-content:space-between;align-items:center;height:42px;padding:0 12px"><span class="va" style="font-size:16px">${esc(fixedDest)}</span><span class="eb cyan">fijo</span></div>`) : fld('Destino', inp('nr-dest', ui.nrDest || '', 'Sistema de destino…'))}
     </div>
-    ${sug ? `<div style="display:flex;flex-direction:column;gap:4px">${sug}</div>` : ''}
-    <div style="display:grid;grid-template-columns:repeat(${galaxy ? 1 : 2},minmax(0,1fr));gap:8px">${galaxy ? '' : '<button type="button" class="tab" data-sp="viaadd">＋ Añadir vía</button>'}<button type="button" class="tab" data-sp="swap">⇄ Invertir ruta</button></div>
+    ${sug && !fixedDest ? `<div style="display:flex;flex-direction:column;gap:4px">${sug}</div>` : ''}
+    <div style="display:grid;grid-template-columns:repeat(${galaxy || fixedDest ? 1 : 2},minmax(0,1fr));gap:8px">${galaxy ? '' : '<button type="button" class="tab" data-sp="viaadd">＋ Añadir vía</button>'}${fixedDest ? '' : '<button type="button" class="tab" data-sp="swap">⇄ Invertir ruta</button>'}</div>
     ${vias}
     ${opts}
-    <button type="button" class="act" data-sp="go" ${busy || !dest ? 'disabled' : ''} style="height:56px">${busy ? 'Calculando…' : 'Calcular ruta'}</button>
+    <button type="button" class="act" data-sp="${fixedDest ? 'gohere' : 'go'}" ${busy || !dest ? 'disabled' : ''} style="height:56px">${busy ? 'Calculando…' : fixedDest ? `Calcular ruta a ${esc(fixedDest)}` : 'Calcular ruta'}</button>
     ${msg}
-    <div style="display:flex;gap:8px;margin-top:auto;align-items:center"><button type="button" class="tab" data-routeimport="1" style="height:46px" title="Archivo CSV o JSON exportado de Spansh (Neutron Plotter, Exact Plotter…) u otros programas">Importar ruta de Spansh…</button><span class="soft" style="font-size:12px;line-height:1.35">La ruta se guarda hasta que la borres.</span></div>`;
+    ${fixedDest ? '<span class="soft" style="font-size:12px">El resultado se carga como ruta trazada y se sigue solo al saltar (pestaña «Rutas de Spansh»).</span>' : ''}
+    ${fixedDest ? '' : `<div style="display:flex;gap:8px;margin-top:auto;align-items:center"><button type="button" class="tab" data-routeimport="1" style="height:46px" title="Archivo CSV o JSON exportado de Spansh (Neutron Plotter, Exact Plotter…) u otros programas">Importar ruta de Spansh…</button><span class="soft" style="font-size:12px;line-height:1.35">La ruta se guarda hasta que la borres.</span></div>`}`;
 }
 function spPayload(to) {
   const P = spState(); const I = P.info || {};
@@ -176,12 +177,12 @@ function spPayload(to) {
   }
   return { ...base, vias: P.vias.map((v) => v.trim()).filter(Boolean), range: num(P.range != null ? P.range : (I.range || 0)) || null, overcharge: P.oc != null ? P.oc : !!I.mk2 };
 }
-async function spanshPlot(to) {
+async function spanshPlot(to, fromSearch) {
   if (!to || (ui.nr && ui.nr.busy)) return;
   ui.nr = { busy: true }; ui.nrSug = []; render();
   const r = await window.edbubble.spanshPlot(spPayload(to));
   ui.nr = r.ok ? null : { error: r.error }; ui.xNrPage = 0;
-  if (r.ok) { ui.nrDest = ''; spState().editing = false; }
+  if (r.ok) { if (!fromSearch) ui.nrDest = ''; spState().editing = false; if (fromSearch) { ui.navTab = 'spansh'; } }
   render();
 }
 /** Clics del formulario de Rutas de Spansh (data-sp="accion:valor"). */
@@ -196,6 +197,7 @@ function spanshClick(spec) {
   else if (k === 'viadel') P.vias.splice(Number(v), 1);
   else if (k === 'swap') { const cur = (ui.snap && ui.snap.state.location.system) || ''; const a = (P.from || cur).trim(); P.from = (ui.nrDest || '').trim(); ui.nrDest = a; ui.nrSug = []; if (P.mode === 'neutron' && P.vias.length) P.vias.reverse(); }
   else if (k === 'slef') { window.edbubble.shipExport('slef').then((r) => { P.msg = r && r.ok ? 'SLEF copiado: pégalo en la web de Spansh (Ship Build).' : ((r && r.error) || 'No se pudo copiar.'); render(); }); return; }
+  else if (k === 'gohere') { P.msg = null; spanshPlot(ui.sel && ui.sel.name, true); return; }
   else if (k === 'go') { P.msg = null; spanshPlot((ui.nrDest || '').trim()); return; }
   render();
 }

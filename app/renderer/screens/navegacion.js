@@ -250,11 +250,12 @@ function systemDetail(s) {
     </div>
     <div class="in" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><span class="eb">Powerplay</span><span class="amber nowrap" style="font-size:16px">${pp}${conflict}</span></div>`;
 
-  const tabs = [['stations', `Estaciones · ${ui.sysKinds.length || ui.sysLarge ? `${y.stations.filter((st) => (!ui.sysKinds.length || ui.sysKinds.includes(st.label)) && (!ui.sysLarge || st.pad === 'L')).length}/` : ''}${y.stations.length}`], ['factions', `Facciones · ${y.factions.length}`], ['bodies', `Cuerpos · ${y.bodyCount}`]];
+  const tabs = [['stations', `Estaciones · ${ui.sysKinds.length || ui.sysLarge ? `${y.stations.filter((st) => (!ui.sysKinds.length || ui.sysKinds.includes(st.label)) && (!ui.sysLarge || st.pad === 'L')).length}/` : ''}${y.stations.length}`], ['factions', `Facciones · ${y.factions.length}`], ['bodies', `Cuerpos · ${y.bodyCount}`], ['spansh', 'Ruta de Spansh hasta aquí']];
   const { bar, shown, filtering } = stationFilter(y.stations, 'sys');
+  const spTab = ui.sysTab === 'spansh';
   const filterBar = ui.sysTab === 'stations' && y.stations.length > 1 ? bar : '';
-  const per = fitN(`sys_${ui.sysTab}`, { stations: 7, factions: 9, bodies: 11 }[ui.sysTab], '[data-pager="sys"]');
-  const items = ui.sysTab === 'stations' ? shown : ui.sysTab === 'factions' ? y.factions : y.bodies;
+  const per = fitN(`sys_${ui.sysTab}`, { stations: 7, factions: 9, bodies: 11, spansh: 7 }[ui.sysTab], '[data-pager="sys"]');
+  const items = spTab ? [] : ui.sysTab === 'stations' ? shown : ui.sysTab === 'factions' ? y.factions : y.bodies;
   const pages = Math.max(1, Math.ceil(items.length / per));
   ui.sysPage = Math.min(ui.sysPage, pages - 1);
   const slice = items.slice(ui.sysPage * per, (ui.sysPage + 1) * per);
@@ -290,5 +291,5 @@ function systemDetail(s) {
   const pager = pages > 1 ? `<span style="display:flex;align-items:center;gap:8px"><button type="button" class="pg" data-pager="sys" data-d="-1" ${ui.sysPage === 0 ? 'disabled' : ''}>‹</button><span class="num soft" style="font-size:13px">${ui.sysPage + 1}/${pages}</span><button type="button" class="pg" data-pager="sys" data-d="1" ${ui.sysPage >= pages - 1 ? 'disabled' : ''}>›</button></span>` : '';
   return `${head(extra)}${stats}
     <div style="display:flex;gap:8px;align-items:center">${tabs.map(([k, t]) => `<button type="button" class="tab small ${ui.sysTab === k ? 'on' : ''}" data-systab="${k}">${t}</button>`).join('')}<span style="margin-left:auto">${pager}</span></div>${filterBar}
-    <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${rows}</div>`;
+    ${spTab ? `<div style="display:flex;flex-direction:column;gap:10px;min-height:0">${spanshForm(s, false, sel.name)}</div>` : `<div style="display:flex;flex-direction:column;gap:4px;min-height:0">${rows}</div>`}`;
 }
