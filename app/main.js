@@ -348,9 +348,11 @@ function exploreFor(st, pos) {
   if (!m) { m = exploreCore.add(exploreStore, key, exploreCore.newMap(pos.lat, pos.lon, pos.radius)); exploreDirty = 1; }
   exploreKey = key; exploreL = exploreCore.live(m); return exploreL;
 }
+/** La Nomad y el Scarab también cuentan como SRV en Status.json: el radar de exploración es solo del Rhino. */
+const inRhino = (st) => !!(st.status.flags && st.status.flags.isInSRV && /rhino/i.test((st.srv && st.srv.type) || ''));
 /** Pinta si vas en el Rhino y devuelve lo que dibuja el radar (null fuera del Rhino). */
 function exploreView(st, pos) {
-  if (!pos || !(st.status.flags && st.status.flags.isInSRV)) return null;
+  if (!pos || !inRhino(st)) return null;
   const L = exploreFor(st, pos);
   if (exploreCore.paint(L, pos.lat, pos.lon)) { exploreDirty = 1; exploreSave(false); }
   return exploreCore.view(L, pos, skull.zones && skull.zones.zone_anchors);
@@ -1154,7 +1156,7 @@ app.whenReady().then(() => {
     get plotting() { return plotting; }, set plotting(v) { plotting = v; },
     get rigs() { return rigs; }, set rigs(v) { rigs = v; },
     getRigHist, setRigHist, rigsCore, knownRigs, seenRigs, saveSeen,
-    exploreOp(op) { const st = (last || (typeof engine !== 'undefined' && engine && engine.snapshot()) || {}).state; const pos = st && minePos(st); if (!pos || !st.status.flags.isInSRV) return false; const L = exploreFor(st, pos); const r = exploreCore.apply(L, String(op), pos, skull.zones && skull.zones.zone_anchors); if (r) { exploreDirty = 1; exploreSave(true); } return r; },
+    exploreOp(op) { const st = (last || (typeof engine !== 'undefined' && engine && engine.snapshot()) || {}).state; const pos = st && minePos(st); if (!pos || !inRhino(st)) return false; const L = exploreFor(st, pos); const r = exploreCore.apply(L, String(op), pos, skull.zones && skull.zones.zone_anchors); if (r) { exploreDirty = 1; exploreSave(true); } return r; },
     get settings() { return settings; }, set settings(v) { settings = v; },
     get web() { return web; }, set web(v) { web = v; },
     get webQrUrl() { return webQrUrl; }, set webQrUrl(v) { webQrUrl = v; },
