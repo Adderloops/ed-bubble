@@ -759,7 +759,8 @@ function predictBody(me, list, pos, jb, rawDump, bioScans) {
   const spBio = dSig ? dSig['$SAA_SignalType_Biological;'] || 0 : 0;
   known.allGenusKnown = known.genus.length > 0 && known.genus.length >= (bioCount || spBio);
   const noBio = !bioCount && !spBio && !known.genus.length && !!((jSig && jSig.length) || (dSig && Object.keys(dSig).length));
-  const predictions = me.landable === false || noBio ? [] : biopredict.predict(biopredict.bodyProps(me, list, pos), known);
+  const basePayout = require('../core/exosys').basePayout;
+  const predictions = (me.landable === false || noBio ? [] : biopredict.predict(biopredict.bodyProps(me, list, pos), known)).map((p) => ({ ...p, value: basePayout(p.species) }));
   return { knownGenus: known.genus, predictions, noBio, bio: bioCount || spBio };
 }
 

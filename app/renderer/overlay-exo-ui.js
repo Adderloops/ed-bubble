@@ -39,10 +39,10 @@ function drawOverlay() {
     const near = hereScans.filter((x) => !x.sampled && x.dist != null).sort((a, b) => a.dist - b.dist)[0];
     const sysN0 = String((st && st.location && st.location.system) || ''); const bn0 = String(E.bodyName || '');
     const short0 = sysN0 && bn0.toLowerCase().startsWith(sysN0.toLowerCase()) ? bn0.slice(sysN0.length).trim() || bn0 : bn0;
-    el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px">Plantas · ${esc(short0)}</span></div>
-      <div class="o-s">${todo ? `${todo} por muestrear` : hereScans.length ? 'Todas muestreadas' : 'Aún sin escanear con el escáner de composición'}</div>
-      <div style="height:340px">${bioMinimap(s, E, 340, 340)}</div>
-      ${bioLegend(s, E, 4)}
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px">Plantas · ${esc(short0)}</span><span class="eb" style="font-size:10px;color:var(--cyan)">▲ MORRO ARRIBA</span></div>
+      <div class="o-s">${todo ? `${todo} por muestrear` : hereScans.length ? 'Todas muestreadas' : 'Sin escaneos aquí todavía'}</div>
+      <div style="height:340px">${bioMinimap(s, E, 340, 340, true)}</div>
+      ${hereScans.length ? '' : genusRows(jb, E)}${bioLegend(s, E, 4)}
       <div class="o-f" style="margin:0"><span>${near ? `▶ Más cercana ${fmtM(near.dist)}` : ''}</span><span></span></div>`;
     el.hidden = false; reportSize(el.offsetWidth, el.offsetHeight); return;
   }
@@ -56,11 +56,29 @@ function drawOverlay() {
   el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(C.species || C.genus)}</span><span class="dots">${dots}</span></div>
     <div class="o-s">${sub}</div>
     <div class="st" style="color:${okCol}">${status}</div>
-    <div style="height:340px">${bioMinimap(s, E, 340, 340)}</div>
+    <div style="height:340px">${bioMinimap(s, E, 340, 340, true)}</div>
     ${bioLegend(s, E, 4)}
     <div class="o-f" style="margin:0"><span>${C.nearest != null ? `▶ Más cercana ${fmtM(C.nearest)}` : ''}</span><span>${analysed ? `${analysed} analizada${analysed === 1 ? '' : 's'}` : ''}</span></div>`;
   el.hidden = false;
   reportSize(el.offsetWidth, el.offsetHeight);
+}
+
+/** Géneros posibles en el cuerpo (con su valor), para cuando aún no hay escaneos: de las predicciones o, si faltan, de las señales del diario. */
+function genusRows(jb, E) {
+  const info = (ui.bodyInfo && ui.bodyInfo[E.bodyName]) || null;
+  const by = new Map();
+  for (const p of (info && info.predictions) || []) {
+    if (!p.genus) continue;
+    const g = by.get(p.genus) || { name: p.genus, lo: null, hi: null };
+    if (p.value != null) { g.lo = g.lo == null ? p.value : Math.min(g.lo, p.value); g.hi = g.hi == null ? p.value : Math.max(g.hi, p.value); }
+    by.set(p.genus, g);
+  }
+  if (!by.size) for (const g of jb.genuses || []) by.set(g.name, { name: g.name, lo: null, hi: null });
+  if (!by.size) return '';
+  const M = (v) => `${(v / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 2 })} M`;
+  const all = [...by.values()];
+  const rows = all.slice(0, 4).map((g) => `<div class="lg-r">${bioGlyph(bioGenusOf(g.name), 22, '#cfd8e6')}<span class="lg-n"><b>${esc(g.name)}</b><i>posible</i></span><span class="lg-d">${g.lo == null ? '' : g.lo === g.hi ? M(g.lo) : `${M(g.lo)} – ${M(g.hi)}`}</span></div>`).join('');
+  return `<div class="eb" style="font-size:10px">Géneros en este cuerpo${all.length > 4 ? ` · +${all.length - 4} más` : ''}</div>${rows}`;
 }
 
 let lastSize = '';
@@ -81,5 +99,8 @@ if (window.edbubble.onOverlayTest) window.edbubble.onOverlayTest((until) => { ui
   if (window.edbubble.onOverlayPrefs) window.edbubble.onOverlayPrefs(loadPrefs);
   // Esta ventana no recibe los cambios por 'ed:update': los pide ella (el minimapa tiene que moverse contigo)
   setInterval(async () => { try { const s = await window.edbubble.snapshot(); if (s) { ui.snap = s; drawOverlay(); } } catch (e) { /* lo intenta de nuevo */ } }, 700);
+  // predicciones de especies del cuerpo (las de la página Órbita planetaria): se piden cada pocos segundos
+  const loadBodies = async () => { try { const b = await window.edbubble.bodies(); if (b) { ui.bodyInfo = { ...(ui.bodyInfo || {}), ...b }; drawOverlay(); } } catch (e) { /* sin predicciones */ } };
+  loadBodies(); setInterval(loadBodies, 6000);
   drawOverlay();
 })();

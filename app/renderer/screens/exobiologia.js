@@ -108,7 +108,8 @@ function bioLegend(s, E, max) {
  * cada muestra con su círculo de distancia mínima (rojo dentro, verde fuera), las plantas escaneadas aún sin muestrear (ámbar) y el
  * destino marcado. Los colores salen de la skin (--cyan / --nv-hi / --amber) salvo los de aviso (rojo y verde).
  */
-function bioMinimap(s, E, W, H) {
+/** Radar de muestreo. up = true: el morro queda siempre arriba y es el aro (el norte) el que gira, como el radar de una nave. */
+function bioMinimap(s, E, W, H, up) {
   const pos = E.pos;
   const R = E.radius;
   const all = E.species.flatMap((x) => x.points.map((p) => ({ ...p, x, cur: E.current && x.genusKey === E.current.genusKey })));
@@ -117,13 +118,16 @@ function bioMinimap(s, E, W, H) {
   const r = (d) => (d * Math.PI) / 180;
   const proj = (p) => ({ x: (p.lon - center.lon) * Math.cos(r(center.lat)) * r(1) * R, y: -(p.lat - center.lat) * r(1) * R });
   const curRange = E.current ? E.current.range || 0 : 0;
-  const far = Math.max(150, curRange * 1.6, ...all.filter((p) => p.cur || !p.x.done).map((p) => Math.hypot(proj(p).x, proj(p).y) * 1.2));
+  const far = Math.max(150, curRange * 1.6, ...all.filter((p) => p.cur || !p.x.done).map((p) => Math.hypot(proj(p).x, proj(p).y) * 1.2), ...(E.scans || []).filter((x) => x.here && !x.sampled && x.dist != null && x.dist < 2000).map((x) => x.dist * 1.15)); // la escala abarca las plantas escaneadas hasta 2 km
   const cx = W / 2; const cy = H / 2;
   const RO = Math.min(W, H) / 2 - 4; // aro exterior (bisel)
   const RI = RO - 26; // zona del radar
   const sc = (RI - 6) / far;
-  const P = (p) => { const q = proj(p); return { x: cx + q.x * sc, y: cy + q.y * sc }; };
   const hd = pos && pos.heading != null ? pos.heading : null;
+  const upMode = !!up && hd != null;
+  const rot = upMode ? -hd : 0; // giro de todo el mapa (grados, en sentido de las agujas) para que el morro quede arriba
+  const hv = upMode ? 0 : hd; // rumbo con el que se dibujan el haz y la flecha de la nave
+  const P = (p) => { const q = proj(p); const c = Math.cos(r(rot)); const sn = Math.sin(r(rot)); return { x: cx + (q.x * c - q.y * sn) * sc, y: cy + (q.x * sn + q.y * c) * sc }; };
   const A = 'var(--cyan,#39d5ff)'; const HI = 'var(--nv-hi,#8fe8ff)'; const AM = 'var(--amber,#f0a443)';
   const pol = (deg, rr) => [cx + rr * Math.sin(r(deg)), cy - rr * Math.cos(r(deg))];
   const f = (n) => n.toFixed(1);
@@ -132,10 +136,10 @@ function bioMinimap(s, E, W, H) {
     const a = i * 5; const len = a % 30 === 0 ? 11 : a % 10 === 0 ? 7 : 4; const [x1, y1] = pol(a, RO); const [x2, y2] = pol(a, RO - len);
     return `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${a % 90 === 0 ? HI : A}" stroke-opacity="${a % 30 === 0 ? 0.9 : 0.45}" stroke-width="${a % 30 === 0 ? 1.8 : 1}"/>`;
   }).join('');
-  const card = [['N', 0, '#ff6b6b'], ['E', 90, '#cfe3f5'], ['S', 180, '#cfe3f5'], ['O', 270, '#cfe3f5']].map(([t, a, c]) => { const [x, y] = pol(a, RO - 19); return `<text x="${f(x)}" y="${f(y)}" text-anchor="middle" dominant-baseline="middle" font-family="Rajdhani" font-weight="700" font-size="${Math.max(11, Math.round(RO / 15))}" fill="${c}">${t}</text>`; }).join('');
+  const card = [['N', 0, '#ff6b6b'], ['E', 90, '#cfe3f5'], ['S', 180, '#cfe3f5'], ['O', 270, '#cfe3f5']].map(([t, a, c]) => { const [x, y] = pol(a, RO - 19); return `<text${upMode ? ` transform="rotate(${f(-rot)} ${f(x)} ${f(y)})"` : ''} x="${f(x)}" y="${f(y)}" text-anchor="middle" dominant-baseline="middle" font-family="Rajdhani" font-weight="700" font-size="${Math.max(11, Math.round(RO / 15))}" fill="${c}">${t}</text>`; }).join('');
   // anillos de distancia (con su valor) y rejilla
   const step = [50, 100, 200, 250, 500, 1000, 2000, 5000].find((v) => v * sc >= 44) || 5000;
-  const rings = [1, 2, 3, 4, 5].map((i) => i * step).filter((v) => v * sc < RI - 4).map((v) => `<circle cx="${cx}" cy="${cy}" r="${f(v * sc)}" fill="none" stroke="${A}" stroke-opacity=".22" stroke-dasharray="2 5"/><text x="${f(cx + 5)}" y="${f(cy - v * sc - 3)}" fill="${HI}" fill-opacity=".6" font-family="Rajdhani" font-weight="600" font-size="11">${v >= 1000 ? `${v / 1000} km` : `${v} m`}</text>`).join('');
+  const rings = [1, 2, 3, 4, 5].map((i) => i * step).filter((v) => v * sc < RI - 4).map((v) => `<circle cx="${cx}" cy="${cy}" r="${f(v * sc)}" fill="none" stroke="${A}" stroke-opacity=".22" stroke-dasharray="2 5"/><text x="${f(upMode ? cx + v * sc * 0.64 + 4 : cx + 5)}" y="${f(upMode ? cy - v * sc * 0.77 : cy - v * sc - 3)}" fill="${HI}" fill-opacity=".6" font-family="Rajdhani" font-weight="600" font-size="11">${v >= 1000 ? `${v / 1000} km` : `${v} m`}</text>`).join('');
   const grid = [0, 45, 90, 135].map((a) => { const [x1, y1] = pol(a, RI); const [x2, y2] = pol(a + 180, RI); return `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${A}" stroke-opacity="${a % 90 === 0 ? 0.28 : 0.1}"/>`; }).join('');
   // muestras
   const near = E.current ? all.filter((p) => p.cur && p.dist != null).sort((a, b) => a.dist - b.dist)[0] : null;
@@ -172,22 +176,22 @@ function bioMinimap(s, E, W, H) {
   }
   // morro: haz de luz con degradado y línea de rumbo; marca y valor sobre el bisel
   let beam = ''; let bezelMark = '';
-  if (hd != null) {
-    const L = RI; const [x1, y1] = pol(hd - 22, L); const [x2, y2] = pol(hd + 22, L); const [ex, ey] = pol(hd, L);
+  if (hv != null) {
+    const L = RI; const [x1, y1] = pol(hv - 22, L); const [x2, y2] = pol(hv + 22, L); const [ex, ey] = pol(hv, L);
     beam = `<polygon points="${cx},${cy} ${f(x1)},${f(y1)} ${f(x2)},${f(y2)}" fill="url(#bz-beam)"/><line x1="${cx}" y1="${cy}" x2="${f(ex)}" y2="${f(ey)}" stroke="${HI}" stroke-width="1.6" stroke-opacity=".85"/>`;
-    const [tx, ty] = pol(hd, RO + 1); const [ax, ay] = pol(hd - 3.2, RO - 12); const [bx, by] = pol(hd + 3.2, RO - 12);
+    const [tx, ty] = pol(hv, RO + 1); const [ax, ay] = pol(hv - 3.2, RO - 12); const [bx, by] = pol(hv + 3.2, RO - 12);
     bezelMark = `<polygon points="${f(tx)},${f(ty)} ${f(ax)},${f(ay)} ${f(bx)},${f(by)}" fill="${HI}" filter="url(#bz-glow)"/>`;
   }
   const hudSz = Math.max(11, Math.round(RO / 16));
-  const hud = `<text x="${f(cx - RI * 0.78)}" y="${f(cy - RI * 0.84)}" fill="${HI}" fill-opacity=".85" font-family="Rajdhani" font-weight="700" font-size="${hudSz}" letter-spacing="1">${hd != null ? `MORRO ${String(Math.round(hd)).padStart(3, '0')}°` : 'MORRO —'}</text>
+  const hud = `<text x="${f(cx - RI * 0.78)}" y="${f(cy - RI * 0.84)}" fill="${HI}" fill-opacity=".85" font-family="Rajdhani" font-weight="700" font-size="${hudSz}" letter-spacing="1">${hd != null ? `${upMode ? 'RUMBO' : 'MORRO'} ${String(Math.round(hd)).padStart(3, '0')}°` : 'MORRO —'}</text>
     <text x="${f(cx + RI * 0.78)}" y="${f(cy - RI * 0.84)}" text-anchor="end" fill="${HI}" fill-opacity=".6" font-family="Rajdhani" font-weight="600" font-size="${hudSz}" letter-spacing="1">ESC ${fmtM(step)}</text>`;
-  const me = pos ? `<g transform="translate(${cx},${cy}) rotate(${hd || 0})" filter="url(#bz-glow)"><path d="M0,-12 L8,9 L0,4 L-8,9 Z" fill="#fff" stroke="#04101c" stroke-width="1.2"/></g>` : '';
+  const me = pos ? `<g transform="translate(${cx},${cy}) rotate(${hv || 0})" filter="url(#bz-glow)"><path d="M0,-12 L8,9 L0,4 L-8,9 Z" fill="#fff" stroke="#04101c" stroke-width="1.2"/></g>` : '';
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="display:block;overflow:visible">
     <defs>
       <radialGradient id="bz-bg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#0b2236"/><stop offset=".7" stop-color="#06131f"/><stop offset="1" stop-color="#030a12"/></radialGradient>
       <radialGradient id="bz-r" cx="50%" cy="50%" r="50%"><stop offset=".55" stop-color="#ff5a5a" stop-opacity=".02"/><stop offset="1" stop-color="#ff5a5a" stop-opacity=".3"/></radialGradient>
       <radialGradient id="bz-g" cx="50%" cy="50%" r="50%"><stop offset=".55" stop-color="#4be08a" stop-opacity=".02"/><stop offset="1" stop-color="#4be08a" stop-opacity=".24"/></radialGradient>
-      ${hd != null ? `<linearGradient id="bz-beam" gradientUnits="userSpaceOnUse" x1="${cx}" y1="${cy}" x2="${f(pol(hd, RI)[0])}" y2="${f(pol(hd, RI)[1])}"><stop offset="0" stop-color="${HI}" stop-opacity=".4"/><stop offset="1" stop-color="${HI}" stop-opacity="0"/></linearGradient>` : ''}
+      ${hv != null ? `<linearGradient id="bz-beam" gradientUnits="userSpaceOnUse" x1="${cx}" y1="${cy}" x2="${f(pol(hv, RI)[0])}" y2="${f(pol(hv, RI)[1])}"><stop offset="0" stop-color="${HI}" stop-opacity=".4"/><stop offset="1" stop-color="${HI}" stop-opacity="0"/></linearGradient>` : ''}
       <linearGradient id="bz-sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${A}" stop-opacity="0"/><stop offset="1" stop-color="${A}" stop-opacity=".35"/></linearGradient>
       <filter id="bz-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       <clipPath id="bz-clip"><circle cx="${cx}" cy="${cy}" r="${RI}"/></clipPath>
@@ -195,9 +199,9 @@ function bioMinimap(s, E, W, H) {
     <circle cx="${cx}" cy="${cy}" r="${RO}" fill="url(#bz-bg)" stroke="${A}" stroke-opacity=".7" stroke-width="1.5"/>
     <circle cx="${cx}" cy="${cy}" r="${RO - 26}" fill="none" stroke="${A}" stroke-opacity=".5"/>
     <circle cx="${cx}" cy="${cy}" r="${RO + 3}" fill="none" stroke="${A}" stroke-opacity=".25" stroke-dasharray="1 6"/>
-    ${ticks}${card}${bezelMark}
+    ${upMode ? `<g transform="rotate(${f(rot)} ${cx} ${cy})">${ticks}${card}</g>` : `${ticks}${card}`}${bezelMark}
     <g clip-path="url(#bz-clip)">
-      ${grid}${rings}${beam}
+      ${upMode ? `<g transform="rotate(${f(rot)} ${cx} ${cy})">${grid}</g>` : grid}${rings}${beam}
       <g class="rdr-sweep" style="animation-delay:${phase(6000)}"><path d="M${cx} ${cy} L${cx} ${cy - RI} A${RI} ${RI} 0 0 1 ${f(pol(40, RI)[0])} ${f(pol(40, RI)[1])} Z" fill="url(#bz-sw)" opacity=".7"/><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - RI}" stroke="${HI}" stroke-opacity=".7"/></g>
       ${link}${marks}${scanned}${target}
     </g>
