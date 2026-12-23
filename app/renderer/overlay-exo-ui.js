@@ -42,7 +42,7 @@ function drawOverlay() {
     el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px">Plantas · ${esc(short0)}</span><span class="eb" style="font-size:10px;color:var(--cyan)">▲ MORRO ARRIBA</span></div>
       <div class="o-s">${todo ? `${todo} por muestrear` : hereScans.length ? 'Todas muestreadas' : 'Sin escaneos aquí todavía'}</div>
       <div style="height:340px">${bioMinimap(s, E, 340, 340, true)}</div>
-      ${hereScans.length ? '' : genusRows(jb, E)}${bioLegend(s, E, 4)}
+      ${hereScans.length ? '' : genusRows(jb, E) + knownRow(E, s)}${bioLegend(s, E, 4)}
       <div class="o-f" style="margin:0"><span>${near ? `▶ Más cercana ${fmtM(near.dist)}` : ''}</span><span></span></div>`;
     el.hidden = false; reportSize(el.offsetWidth, el.offsetHeight); return;
   }
@@ -79,6 +79,32 @@ function genusRows(jb, E) {
   const all = [...by.values()];
   const rows = all.slice(0, 4).map((g) => `<div class="lg-r">${bioGlyph(bioGenusOf(g.name), 22, '#cfd8e6')}<span class="lg-n"><b>${esc(g.name)}</b><i>posible</i></span><span class="lg-d">${g.lo == null ? '' : g.lo === g.hi ? M(g.lo) : `${M(g.lo)} – ${M(g.hi)}`}</span></div>`).join('');
   return `<div class="eb" style="font-size:10px">Géneros en este cuerpo${all.length > 4 ? ` · +${all.length - 4} más` : ''}</div>${rows}`;
+}
+
+/** La planta conocida más cercana por otros comandantes (Spansh o Canonn), con distancia y hacia dónde queda respecto al morro. */
+function knownRow(E, s) {
+  const info = (ui.bodyInfo && ui.bodyInfo[E.bodyName]) || null;
+  if (!info || !E.pos || !E.radius) return '';
+  const tg = s && s.surfaceTarget && s.surfaceTarget.name ? s.surfaceTarget : null;
+  let best = null;
+  for (const x of info.species || []) {
+    const pts = x.points && x.points.length ? x.points : x.lat != null ? [{ lat: x.lat, lon: x.lon }] : [];
+    for (const p of pts) {
+      if (tg && Math.abs(p.lat - tg.lat) < 1e-4 && Math.abs(p.lon - tg.lon) < 1e-4) continue; // la marcada ya sale en la leyenda
+      const d = haversine(E.pos, p, E.radius);
+      if (!best || d < best.d) best = { d, p, name: x.species, src: p.src };
+    }
+  }
+  if (!best) return '';
+  const r = (v) => (v * Math.PI) / 180;
+  const y = Math.sin(r(best.p.lon - E.pos.lon)) * Math.cos(r(best.p.lat));
+  const x = Math.cos(r(E.pos.lat)) * Math.sin(r(best.p.lat)) - Math.sin(r(E.pos.lat)) * Math.cos(r(best.p.lat)) * Math.cos(r(best.p.lon - E.pos.lon));
+  const brg = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  let rel = E.pos.heading != null ? brg - E.pos.heading : null;
+  if (rel != null) { rel = ((rel + 540) % 360) - 180; }
+  const where = rel == null ? '' : Math.abs(rel) <= 5 ? 'de frente' : `${Math.round(Math.abs(rel))}° a la ${rel > 0 ? 'derecha' : 'izquierda'}`;
+  const src = best.src === 'canonn' ? 'Canonn' : best.src === 'ambos' ? 'Spansh + Canonn' : 'Spansh';
+  return `<div class="lg-r">${bioGlyph(bioGenusOf(best.name), 22, '#cfd8e6')}<span class="lg-n"><b>${esc(best.name)}</b><i>más cercana conocida · ${rel == null ? '' : `<span style="display:inline-block;transform:rotate(${Math.round(rel)}deg)">▲</span> `}${where} · ${src}</i></span><span class="lg-d">${fmtDist(best.d)}</span></div>`;
 }
 
 let lastSize = '';

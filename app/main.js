@@ -38,6 +38,14 @@ const builds = require('../core/builds');
 const odymods = require('../core/odymods');
 const derive = require('../core/derive');
 const exploration = require('../core/exploration');
+const canonnCore = require('../core/canonn');
+/** Plantas conocidas por otros comandantes (Canonn): una consulta por sistema, guardada en memoria y en canonn-cache.json. */
+const canonn = canonnCore.createClient({
+  fetchImpl: (url, opts) => ((typeof net !== 'undefined' && net.fetch) ? net.fetch(url, opts) : fetch(url, opts)),
+  log: (m) => logLine(m),
+  load: () => { try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'canonn-cache.json'), 'utf8')); } catch (e) { return null; } },
+  save: (o) => { try { require('../core/atomic').writeAtomic(path.join(app.getPath('userData'), 'canonn-cache.json'), JSON.stringify(o)); } catch (e) { /* sin caché */ } },
+});
 
 /* ---------- Canales con la ventana (y con la tablet) ---------- */
 // Cada canal de ipcMain.handle se guarda también aquí para que el cliente web de la tablet
@@ -821,6 +829,14 @@ async function lookBody(snap) {
     try { const b = await spansh.body(id); spanshOk(bodyKey); if (b) info = { ...b, body: a.body }; } catch (e) { if (/ 404/.test(e.message)) spanshOk(bodyKey); else { bodyPartial = true; spanshFail(bodyKey, `cuerpo ${a.body}`, e); } }
   } else if (!spanshOffline()) bodyPartial = true;
   if (info.species) engine.learnBioValues(Object.fromEntries(info.species.filter((x) => x.species && x.value).map((x) => [exploration.nameKey(x.species), x.value])));
+  // plantas conocidas de otros comandantes: Canonn se junta con lo de Spansh (sin repetir la misma planta); cada punto dice de cuál viene
+  try {
+    const sysName = snap.state.location.system;
+    const cn = sysName ? await canonn.system(sysName) : null;
+    const plants = (cn && cn.bodies[a.body]) || [];
+    if (plants.length || (info.species && info.species.length)) info.species = canonnCore.merge(info.species, plants, require('../core/exosys').basePayout);
+    info.canonn = plants.length;
+  } catch (e) { logLine(`[canonn] ${e.message}`); }
   // predicción de exobiología con los datos del diario y, para lo que falte, el volcado de Spansh
   try {
     let dumpSys = null;
