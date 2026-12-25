@@ -22,7 +22,7 @@ function drawOverlay() {
   const vt = String((st && st.srv && st.srv.type) || '');
   if (!testing && flags.isInSRV && vt && !/rhino/i.test(vt)) {
     if (ui.ovlWhy !== 'vehiculo') { ui.ovlWhy = 'vehiculo'; if (window.edbubble.log) window.edbubble.log('[overlay-radar] solo con el Rhino'); }
-    el.hidden = true; el.innerHTML = ''; lastHtml = ''; reportSize(0, 0); return;
+    el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return;
   }
   let sites = (mv.sites || []).filter((x) => x.dist != null);
   let ex = inSrv ? mv.explore : null;
@@ -36,7 +36,7 @@ function drawOverlay() {
   }
   const why = !pos ? 'no estás en la superficie de un planeta' : !(inSrv || sites.length || testing) ? 'en la nave solo se muestra con sitios de la flota' : 'visible';
   if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay-radar] ${why}`); }
-  if (why !== 'visible') { el.hidden = true; el.innerHTML = ''; lastHtml = ''; reportSize(0, 0); return; }
+  if (why !== 'visible') { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
   const exr = ex ? { ...ex, range: ex.autoRange || null } : null;
   const near = sites.find((x) => x.usable !== false) || sites[0];
   const byMin = {};
@@ -46,19 +46,12 @@ function drawOverlay() {
   if (ex) bits.push(ex.pct != null ? `▶ ${ex.pct} % explorado` : `▶ ${nf(ex.km2, 1)} km² recorridos`);
   if (ex && !ex.center) bits.push('▶ sin centro marcado');
   if (near) bits.push(`▶ ${esc(near.mineral || near.type || '?')} ${fmtDist(near.dist)} ${turnArrow(near.rel)}`);
-  const html = `<div class="o-h ti">${inSrv ? 'Radar · Rhino' : 'Radar · sitios'}</div>${siteRadar(sites, null, pos, true, 560, exr, heading)}${legend}${bits.length ? `<div class="o-f">${bits.map((b) => `<span>${b}</span>`).join('')}</div>` : ''}`;
-  if (html !== lastHtml) { // solo se redibuja si algo cambió, y la animación sigue donde iba (si no, el barrido se reiniciaba cada segundo)
-    lastHtml = html; el.innerHTML = html;
-    const t = Date.now();
-    el.querySelectorAll('.rd-sweep').forEach((n) => { n.style.animationDelay = `-${t % 5000}ms`; });
-    el.querySelectorAll('.rd-ping').forEach((n) => { const d = parseFloat(n.style.animationDelay) || 0; n.style.animationDelay = `${d - (t % 2400) / 1000}s`; });
-  }
+  el.innerHTML = `<div class="o-h ti">${inSrv ? 'Radar · Rhino' : 'Radar · sitios'}</div>${siteRadar(sites, null, pos, true, 560, exr, heading)}${legend}${bits.length ? `<div class="o-f">${bits.map((b) => `<span>${b}</span>`).join('')}</div>` : ''}`;
   el.hidden = false;
   reportSize(el.offsetWidth, el.offsetHeight);
 }
 
 let lastSize = '';
-let lastHtml = '';
 function reportSize(w, h) {
   const k = `${w}x${h}`;
   if (k === lastSize) return;

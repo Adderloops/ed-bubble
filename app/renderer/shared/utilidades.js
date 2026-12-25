@@ -74,3 +74,31 @@ function ovChip(key, label) {
   const on = !!(ui.prefs && ui.prefs[key] && ui.prefs[key].enabled);
   return `<span style="display:inline-flex;gap:6px;align-items:center;flex:none"><button type="button" class="tab small${on ? ' on' : ''}" data-set="${key}.enabled" title="${on ? 'Quitar' : 'Poner'} el overlay ${label} sobre el juego">Overlay ${label}: ${on ? 'ACTIVADO' : 'desactivado'}</button><button type="button" class="tab small" data-gosettings="${key}" title="Ajustes del overlay ${label}: posición, tamaño, opacidad, atajo">⚙</button></span>`;
 }
+
+/* Overlays (ventanas aparte): se redibujan cada poco y cada «innerHTML =» reiniciaba las animaciones (el barrido del radar volvía a
+ * empezar cada segundo). Aquí, en el contenedor #ovl: si el contenido es idéntico no se toca, y si cambia, las animaciones infinitas
+ * se reenganchan según el reloj para que sigan donde iban. */
+(function ovlContinuo() {
+  const el = typeof document !== 'undefined' && /overlay[\w-]*\.html$/.test(location.pathname) ? document.getElementById('ovl') : null;
+  if (!el) return;
+  const nativo = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  let ultimo = null;
+  Object.defineProperty(el, 'innerHTML', {
+    get() { return nativo.get.call(this); },
+    set(html) {
+      const h = String(html);
+      if (h === ultimo) return;
+      ultimo = h; nativo.set.call(this, h);
+      if (!h || !this.getAnimations) return;
+      const ahora = Date.now();
+      this.getAnimations({ subtree: true }).forEach((a) => {
+        try {
+          const t = a.effect.getTiming();
+          if (t.iterations !== Infinity || !(t.duration > 0)) return;
+          const periodo = t.duration * (/alternate/.test(t.direction) ? 2 : 1);
+          a.currentTime = (ahora % periodo) + (Number(t.delay) || 0);
+        } catch (e) { /* una animación rara no impide pintar el overlay */ }
+      });
+    },
+  });
+})();
