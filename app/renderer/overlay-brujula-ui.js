@@ -18,6 +18,11 @@ function drawOverlay() {
   let name = v && v.navTarget ? v.navTarget.name : null;
   const testing = Date.now() < (ui.ovlTestUntil || 0);
   if (testing && !(nav && nav.sameBody)) { nav = { heading: 28, bearing: 52, relative: 24, distance: 1840, sameBody: true }; name = 'Cactoida Pullulanta'; } // datos de ejemplo para «Probar overlay»
+  const flags = (ui.snap && ui.snap.state && ui.snap.state.status && ui.snap.state.status.flags) || {};
+  if (!testing && flags.isInSRV) { // la brújula del overlay es de la nave: en el Rhino, el Scarab, el Scorpion o la Nomad no sale
+    if (ui.ovlWhy !== 'vehiculo') { ui.ovlWhy = 'vehiculo'; if (window.edbubble.log) window.edbubble.log('[overlay-brujula] solo en la nave'); }
+    el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return;
+  }
   const why = !nav ? 'sin destino de superficie' : !nav.sameBody ? 'el destino está en otro cuerpo' : nav.distance == null ? 'sin distancia (no estás en la superficie)' : 'visible';
   if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay-brujula] ${why}`); }
   if (why !== 'visible') { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }

@@ -20,7 +20,9 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl .o-r .o-m { font-weight: 400; font-size: 11px; margin-right: 6px; }
 #ovl .o-r.off { opacity: .4; }
 /* Overlay del radar de minería (overlay-radar.html): el radar ocupa todo el ancho; debajo, una línea con lo que importa */
-#ovl.rd { width: 460px; gap: 4px; }
+#ovl.rd { width: 560px; gap: 4px; } /* el mismo tamaño que el radar grande de la app */
+#ovl.rd .o-lg { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 16px; color: var(--text, #fff); }
+#ovl.rd .o-lg i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
 #ovl.rd svg { display: block; width: 100%; height: auto; }
 #ovl.rd .o-f { margin-top: 2px; font-size: 15px; gap: 12px; }
 #ovl.rd .o-f span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
