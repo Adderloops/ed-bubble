@@ -28,16 +28,26 @@ function register(ctx) {
   // Marcar el sitio donde estás y enviarlo a la web de la flota (mismo registro que el formulario del plugin)
   handle('ed:skull-mark', async (_e, f) => {
     const conf = ctx.settings.skull || {};
-    if (!conf.url || !conf.token) return { ok: false, error: 'La flota no está configurada (Ajustes › Skull Mining)' };
     const st = (ctx.last || ctx.engine.snapshot()).state;
-    const r = mining.markRecord(f, minePos(st), { cmdr: st.cmdr.name, system: st.location.system }, Date.now());
+    const pos = minePos(st);
+    const r = mining.markRecord(f, pos, { cmdr: st.cmdr.name, system: st.location.system }, Date.now());
     if (r.error) return { ok: false, error: r.error };
+    // siempre se guarda en la app (así lo ven también quienes no tienen Skull Mining); si hay flota, además se envía
+    ctx.setMySites(ctx.mysites.add(ctx.getMySites(), r.rec, pos.radius));
+    if (ctx.last) { ctx.last.view.mine = mineView(ctx.last); broadcast('ed:update', ctx.last); }
+    if (!conf.url || !conf.token) return { ok: true, local: true };
     try {
       const res = await net.fetch(conf.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: conf.token, kind: 'mark', data: r.rec }), signal: AbortSignal.timeout(30000) });
       const txt = await res.text();
       if (res.status === 200 && txt.replace(/ /g, '').includes('"ok":true')) { if (ctx.engine) skullSites(ctx.engine.snapshot(), true); return { ok: true }; }
-      return { ok: false, error: txt.replace(/ /g, '').includes('"error":"token"') ? 'Clave de la flota incorrecta' : `La web respondió ${res.status}` };
-    } catch (e) { return { ok: false, error: `Sin conexión con la web (${e.message})` }; }
+      return { ok: false, saved: true, error: `Guardado en la app, pero la flota no lo aceptó: ${txt.replace(/ /g, '').includes('"error":"token"') ? 'clave incorrecta' : `la web respondió ${res.status}`}` };
+    } catch (e) { return { ok: false, saved: true, error: `Guardado en la app, pero sin conexión con la flota (${e.message})` }; }
+  });
+  // Borrar un sitio propio (los de la flota no se pueden borrar desde aquí)
+  handle('ed:site-del', (_e, id) => {
+    ctx.setMySites(ctx.mysites.remove(ctx.getMySites(), String(id)));
+    if (ctx.last) { ctx.last.view.mine = mineView(ctx.last); broadcast('ed:update', ctx.last); }
+    return true;
   });
   handle('ed:rig', (_e, op) => {
     const pos = minePos((ctx.last || ctx.engine.snapshot()).state);

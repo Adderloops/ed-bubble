@@ -173,7 +173,7 @@ function screenAjustes(s, v) {
     </section>`;
   const SW = (ui.skull && ui.skull.web) || {};
   const skullCard = `<section class="pn card"><span class="ti" style="font-size:16px">Skull Mining · web de la flota</span>
-      <span class="soft" style="font-size:14px">Opcional. Con la conexión a la web de tu flota, Minería muestra los sitios de la flota (radar y lista) y deja marcar un sitio nuevo desde la app. Sin ella, nada de eso aparece.</span>
+      <span class="soft" style="font-size:14px">Opcional. Con la conexión a la web de tu flota, Minería muestra los sitios de la flota (radar y lista) y deja marcar un sitio nuevo desde la app. Sin ella, puedes marcar tus propios sitios: se guardan en la app y salen en la lista, el radar y el overlay.</span>
       <div class="in" style="display:flex;flex-direction:column;gap:6px;padding:10px 14px"><span class="eb ${SW.configured ? 'cyan' : 'dim'}">${SW.configured ? `Conectado${SW.host ? ' · ' + esc(SW.host) : ''}` : 'Sin configurar'}</span>${SW.status ? `<span class="red" style="font-size:13px">${esc(SW.status)}</span>` : ''}</div>
       ${isWeb ? '<span class="soft" style="font-size:14px">Se configura desde el PC.</span>' : `
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tab" data-skull="connect">Usar la conexión de Skull Mining (EDMC)</button>${SW.configured ? '<button type="button" class="tab" data-skull="refresh">Probar ahora</button><button type="button" class="tab" data-skull="disconnect">Desconectar</button>' : ''}</div>
