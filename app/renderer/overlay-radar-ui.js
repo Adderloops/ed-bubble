@@ -39,11 +39,14 @@ function drawOverlay() {
   if (why !== 'visible') { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
   const exr = ex ? { ...ex, range: ex.autoRange || null } : null;
   const near = sites.find((x) => x.usable !== false) || sites[0];
+  const byMin = {};
+  sites.forEach((x) => { const k = x.mineral || x.type || '?'; (byMin[k] = byMin[k] || { n: 0, x }).n += 1; });
+  const legend = Object.keys(byMin).length ? `<div class="o-lg">${Object.entries(byMin).map(([k, v]) => `<span><i style="background:${mineColor(v.x)}"></i>${esc(k)} ${v.n}</span>`).join('')}</div>` : ''; // minerales del radar, como el panel de la app
   const bits = [];
   if (ex) bits.push(ex.pct != null ? `▶ ${ex.pct} % explorado` : `▶ ${nf(ex.km2, 1)} km² recorridos`);
   if (ex && !ex.center) bits.push('▶ sin centro marcado');
   if (near) bits.push(`▶ ${esc(near.mineral || near.type || '?')} ${fmtDist(near.dist)} ${turnArrow(near.rel)}`);
-  el.innerHTML = `<div class="o-h ti">${inSrv ? 'Radar · Rhino' : 'Radar · sitios'}</div>${siteRadar(sites, null, pos, true, 460, exr, heading)}${bits.length ? `<div class="o-f">${bits.map((b) => `<span>${b}</span>`).join('')}</div>` : ''}`;
+  el.innerHTML = `<div class="o-h ti">${inSrv ? 'Radar · Rhino' : 'Radar · sitios'}</div>${siteRadar(sites, null, pos, true, 560, exr, heading)}${legend}${bits.length ? `<div class="o-f">${bits.map((b) => `<span>${b}</span>`).join('')}</div>` : ''}`;
   el.hidden = false;
   reportSize(el.offsetWidth, el.offsetHeight);
 }
