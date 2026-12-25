@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('edbubble', {
   overlayTestRare: () => ipcRenderer.invoke('ed:overlay-test-rare'),
   overlayTestExo: () => ipcRenderer.invoke('ed:overlay-test-exo'),
   onOverlayTest: (cb) => ipcRenderer.on('ed:overlay-test', (_e, until) => cb(until)),
+  onPrefsChanged: (cb) => ipcRenderer.on('ed:prefs-changed', () => cb()),
   onOverlayPrefs: (cb) => ipcRenderer.on('ed:overlay-prefs', () => cb()),
   raven: (force) => ipcRenderer.invoke('ed:raven', force),
   shipData: () => ipcRenderer.invoke('ed:shipdata'),

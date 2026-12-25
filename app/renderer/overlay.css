@@ -56,3 +56,4 @@ body::before, body::after, html::before, html::after { display: none !important;
 @keyframes rareBlinkO { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { #ovl.rr .rc { animation: none; } }
 #ovl.rd.nofr.nobg.pn { padding: 4px 6px; }
+#ovl.rd .o-rg { font-size: 16px; letter-spacing: .08em; color: var(--nv-hi, var(--cyan)); border: 1px solid currentColor; padding: 0 8px; }
