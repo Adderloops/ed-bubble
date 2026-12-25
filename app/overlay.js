@@ -17,7 +17,7 @@ const MARGIN = 20;
  * Un overlay = una ventana. Hay dos: la lista de Materiales Colonización (ajustes «overlay», overlay.html, Ctrl+Alt+O) y el radar de
  * minería (ajustes «radarOverlay», overlay-radar.html, Ctrl+Alt+R). opts.key / page / hotkey / name los distinguen.
  */
-function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine: writeLog, key = 'overlay', page = 'overlay.html', hotkey = 'CommandOrControl+Alt+O', name = 'overlay' }) {
+function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine: writeLog, key = 'overlay', page = 'overlay.html', hotkey = 'CommandOrControl+Alt+O', name = 'overlay', rangeKeys = null }) {
   const HOTKEY = hotkey;
   const logLine = (m) => { writeLog(`[${name}] ${m.replace(/^\[overlay\] /, '')}`); console.warn(`[${name}] ${m.replace(/^\[overlay\] /, '')}`); }; // también en la consola de PowerShell, donde se mira el registro
   let win = null;
@@ -38,9 +38,19 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
     win.setBounds({ x: b.x, y: b.y, width: b.w, height: b.h });
   }
 
+  // Teclas del alcance (solo mientras el overlay está a la vista, para no quitarle Re Pág / Av Pág al juego el resto del tiempo)
+  let keysOn = false;
+  function setRangeKeys(on) {
+    if (!rangeKeys || on === keysOn) return;
+    try {
+      if (on) { globalShortcut.register('PageUp', () => rangeKeys(1)); globalShortcut.register('PageDown', () => rangeKeys(-1)); } else { globalShortcut.unregister('PageUp'); globalShortcut.unregister('PageDown'); }
+      keysOn = on;
+    } catch (err) { logLine(`[overlay] teclas del alcance: ${err.message}`); }
+  }
+
   function show() {
-    if (!live()) return;
-    if (size.w > 0 && size.h > 0 && (cfg().enabled || testing) && (!hiddenByUser || testing) && (testing || fg.gameInFront())) { place(); if (!win.isVisible()) win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); } else if (win.isVisible()) win.hide();
+    if (!live()) return setRangeKeys(false);
+    if (size.w > 0 && size.h > 0 && (cfg().enabled || testing) && (!hiddenByUser || testing) && (testing || fg.gameInFront())) { place(); if (!win.isVisible()) win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); setRangeKeys(!testing); } else { setRangeKeys(false); if (win.isVisible()) win.hide(); }
   }
 
   function build() {
@@ -94,7 +104,7 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
       if (!globalShortcut.register(HOTKEY, () => { hiddenByUser = !hiddenByUser; show(); })) logLine(`[overlay] no se pudo registrar el atajo ${HOTKEY} (lo usa otra aplicación)`);
     } catch (err) { logLine(`[overlay] atajo: ${err.message}`); }
   }
-  function dispose() { fg.stop(); try { globalShortcut.unregister(HOTKEY); } catch (e) { /* nada */ } if (live()) win.close(); }
+  function dispose() { setRangeKeys(false); fg.stop(); try { globalShortcut.unregister(HOTKEY); } catch (e) { /* nada */ } if (live()) win.close(); }
 
   /** Reenvía a la ventana del overlay (si está abierta y cargada) un mensaje del proceso principal. */
   function send(ch, data) { if (live() && !win.webContents.isLoading()) win.webContents.send(ch, data); }

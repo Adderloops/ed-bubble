@@ -135,7 +135,7 @@ const DEFAULT_PREFS = {
   startSection: 'puente', lastSection: 'puente', // al abrir: Puente o la última sección vista
   alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, trade: true }, // avisos opcionales en la cabecera
   overlay: { enabled: false, x: 100, y: 0, scale: 100, frame: true, bg: true, opacity: 85, onlyMarket: true }, // overlay de la lista de compra sobre el juego (ventana aparte)
-  radarOverlay: { enabled: true, x: 100, y: 55, scale: 60, frame: false, bg: false, opacity: 100 }, // overlay del radar de minería (arriba a la derecha, justo debajo de la brújula)
+  radarOverlay: { enabled: true, x: 100, y: 55, scale: 60, frame: false, bg: false, opacity: 100, range: 0 }, // overlay del radar de minería (arriba a la derecha, justo debajo de la brújula)
   brujulaOverlay: { enabled: false, x: 100, y: 0, scale: 100, frame: false, bg: false, opacity: 100 }, // overlay de la brújula de superficie (sin marco ni fondo por defecto)
   exoOverlay: { enabled: false, x: 0, y: 100, scale: 100, frame: true, bg: true, opacity: 85 }, // overlay del radar de muestras de exobiología
   rareRules: [], // alarma de planetas raros: reglas del comandante (core/rareplanets.js)
@@ -1370,7 +1370,9 @@ app.whenReady().then(() => {
   ctx.overlay.registerHotkey();
   ctx.overlay.apply();
   // Overlay del radar de minería (otra ventana, otros ajustes y otro atajo)
-  ctx.radarOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'radarOverlay', page: 'overlay-radar.html', hotkey: 'CommandOrControl+Alt+R', name: 'overlay-radar' });
+  ctx.radarOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'radarOverlay', page: 'overlay-radar.html', hotkey: 'CommandOrControl+Alt+R', name: 'overlay-radar',
+    // Re Pág agranda el alcance del radar y Av Pág lo encoge (solo mientras el overlay se ve): Auto · 2 · 5 · 10 km
+    rangeKeys: (dir) => { const steps = [0, 2000, 5000, 10000]; const cur = Math.max(0, steps.indexOf(Number((prefs().radarOverlay || {}).range) || 0)); const nx = steps[Math.min(steps.length - 1, Math.max(0, cur + dir))]; if (nx === steps[cur]) return; settings.radarOverlay = { ...(settings.radarOverlay || {}), range: nx }; saveSettings(); ctx.radarOverlay.apply(); if (win && !win.isDestroyed()) win.webContents.send('ed:prefs-changed'); } });
   ctx.radarOverlay.registerHotkey();
   ctx.radarOverlay.apply();
   // Overlays de la brújula (Ctrl+Alt+B) y del radar de muestras de exobiología (Ctrl+Alt+E)

@@ -37,7 +37,11 @@ function drawOverlay() {
   const why = !pos ? 'no estás en la superficie de un planeta' : !(inSrv || sites.length || testing) ? 'en la nave solo se muestra con sitios de la flota' : 'visible';
   if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay-radar] ${why}`); }
   if (why !== 'visible') { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
-  const exr = ex ? { ...ex, range: ex.autoRange || null } : null;
+  const exr = ex ? { ...ex, range: radarRangeM() || ex.autoRange || null } : null;
+  const rg = radarRangeM();
+  if (ui.lastRange !== undefined && ui.lastRange !== rg) ui.rangeUntil = Date.now() + 4000; // al cambiar el alcance se enseña 4 s
+  ui.lastRange = rg;
+  const rangeTag = Date.now() < (ui.rangeUntil || 0) ? `<span class="o-rg">ALCANCE ${rg ? `${rg / 1000} km` : 'AUTO'}</span>` : '';
   const near = sites.find((x) => x.usable !== false) || sites[0];
   const byMin = {};
   sites.forEach((x) => { const k = x.mineral || x.type || '?'; (byMin[k] = byMin[k] || { n: 0, x }).n += 1; });
@@ -46,7 +50,7 @@ function drawOverlay() {
   if (ex) bits.push(ex.pct != null ? `▶ ${ex.pct} % explorado` : `▶ ${nf(ex.km2, 1)} km² recorridos`);
   if (ex && !ex.center) bits.push('▶ sin centro marcado');
   if (near) bits.push(`▶ ${esc(near.mineral || near.type || '?')} ${fmtDist(near.dist)} ${turnArrow(near.rel)}`);
-  el.innerHTML = `<div class="o-h ti">${inSrv ? 'Radar · Rhino' : 'Radar · sitios'}</div>${siteRadar(sites, null, pos, true, 560, exr, heading)}${legend}${bits.length ? `<div class="o-f">${bits.map((b) => `<span>${b}</span>`).join('')}</div>` : ''}`;
+  el.innerHTML = `<div class="o-h ti" style="display:flex;justify-content:space-between;align-items:baseline"><span>${inSrv ? 'Radar · Rhino' : 'Radar · sitios'}</span>${rangeTag}</div>${siteRadar(sites, null, pos, true, 560, exr, heading)}${legend}${bits.length ? `<div class="o-f">${bits.map((b) => `<span>${b}</span>`).join('')}</div>` : ''}`;
   el.hidden = false;
   reportSize(el.offsetWidth, el.offsetHeight);
 }

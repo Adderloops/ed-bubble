@@ -24,6 +24,7 @@ function clean(key, value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return undefined;
   if (sub === 'x' || sub === 'y') return n >= 0 && n <= 100 ? Math.round(n) : undefined;
+  if (sub === 'range') return m[1] === 'radarOverlay' && [0, 2000, 5000, 10000].includes(n) ? n : undefined; // alcance del radar de minería (0 = auto)
   if (sub === 'scale') return n >= 25 && n <= 200 ? Math.round(n) : undefined;
   if (sub === 'opacity') return n >= 30 && n <= 100 ? Math.round(n) : undefined;
   return undefined;

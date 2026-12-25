@@ -322,6 +322,8 @@ document.addEventListener('pointerdown', (ev) => {
   }
   const rigDel = ev.target.closest('[data-rigdel]');
   if (rigDel) { ev.preventDefault(); window.edbubble.rig('del:' + rigDel.dataset.rigdel); return; }
+  const rgStep = ev.target.closest('button[data-rangestep]');
+  if (rgStep && !rgStep.disabled) { ev.preventDefault(); const steps = [0, 2000, 5000, 10000]; const cur = Math.max(0, steps.indexOf(Number(ui.prefs.radarOverlay && ui.prefs.radarOverlay.range) || 0)); setPref('radarOverlay.range', steps[Math.min(3, Math.max(0, cur + Number(rgStep.dataset.rangestep)))]); return; }
   const exRangeBtn = ev.target.closest('button[data-exrange]');
   if (exRangeBtn) { ev.preventDefault(); ui.exRange = Number(exRangeBtn.dataset.exrange) || 0; render(); return; }
   const exploreBtn = ev.target.closest('button[data-explore]');
@@ -531,7 +533,7 @@ document.addEventListener('pointerdown', (ev) => {
   if (sw && !sw.disabled) {
     ev.preventDefault();
     const key = sw.dataset.set;
-    if (sw.dataset.val !== undefined) setPref(key, /^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay)\.(scale|opacity)$/.test(key) ? Number(sw.dataset.val) : sw.dataset.val);
+    if (sw.dataset.val !== undefined) setPref(key, /^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay)\.(scale|opacity|range)$/.test(key) ? Number(sw.dataset.val) : sw.dataset.val);
     else { const [g, k] = key.split('.'); setPref(key, key === 'onlyActive' ? ui.prefs.onlyActive === false : !(k ? ui.prefs[g][k] : ui.prefs[key])); }
     if (/^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay)\.(frame|bg|scale|opacity)$/.test(key)) ovlPreview(key.split('.')[0]);
     return;
@@ -556,6 +558,7 @@ fit();
 renderRail(null);
 if (window.edbubble) {
   window.edbubble.onUpdate((snap) => { ui.snap = snap; render(); });
+  if (window.edbubble.onPrefsChanged) window.edbubble.onPrefsChanged(async () => { try { const p = await window.edbubble.settings(); if (p) { ui.prefs = p; render(); } } catch (e) { /* sigue con los de antes */ } }); // el alcance del radar cambiado con las teclas del overlay
   if (window.edbubble.onRare) window.edbubble.onRare((list) => { if ((list || []).some((a) => a.sound && a.app !== false)) rareBeep(); }); // alarma de planetas raros: sonido en la ventana principal
   // Ajustes: mensajes por minuto y MB recibidos de EDDN
   if (window.edbubble.eddnStatus) setInterval(() => { if (ui.section === 'ajustes') window.edbubble.eddnStatus().then((st) => { ui.eddnSt = st; render(); }); }, 5000);
