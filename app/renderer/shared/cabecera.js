@@ -12,7 +12,7 @@ function fitAlerts(box) {
   const room = limit - 70; // sitio para el chip
   let keep = 0;
   while (keep < items.length - 1 && right(items[keep]) <= room) keep += 1;
-  keep = Math.max(1, keep, items.filter((x) => x.classList.contains('danger')).length); // los avisos de peligro nunca se esconden
+  keep = Math.max(1, keep, items.filter((x) => x.classList.contains('danger') || x.classList.contains('rare')).length); // los avisos de peligro y de planeta raro nunca se esconden
   const hidden = items.slice(keep);
   const title = hidden.map((x) => x.textContent).join(' · ');
   ui.alertsHidden = hidden.map((x) => x.outerHTML); // se enseñan en el desplegable del chip «+N»
@@ -34,12 +34,13 @@ function renderHeader(s, v) {
   $('hdr-section').textContent = `ED BUBBLE · ${secLabel(SECTIONS.find((x) => x.id === ui.section))}`;
   $('hdr-settings').classList.toggle('on', ui.section === 'ajustes');
   $('hdr-system').textContent = or(clean(s.location.system), 'Esperando al juego…');
-  const a = v.alerts.filter((x) => !x.kind || ui.prefs.alerts[x.kind] !== false);
+  const a = v.alerts.filter((x) => (!x.kind || ui.prefs.alerts[x.kind] !== false) && (x.level !== 'rare' || rareLive(x)));
   $('hdr-alerts').innerHTML = a.length
     ? `<span class="eb">Alertas</span>${a.map((x) => {
       const go = x.goto || (x.level === 'info' ? 'vuelo' : null);
       const title = x.title || (x.level === 'info' && !x.goto ? 'Ver el esquema de atraque en Vuelo' : '');
-      return `<span class="alert ${x.level}"${go ? ` data-goto="${go}"` : ''}${x.tab ? ` data-gotab="${esc(x.tab)}"` : ''}${title ? ` title="${esc(title)}"` : ''}${go && x.level !== 'info' ? ' style="cursor:pointer"' : ''}>${esc(x.text)}</span>`;
+      const st = `${x.level === 'rare' ? rareStyle(x.color) : ''}${go && x.level !== 'info' ? 'cursor:pointer' : ''}`;
+      return `<span class="alert ${x.level}"${go ? ` data-goto="${go}"` : ''}${x.tab ? ` data-gotab="${esc(x.tab)}"` : ''}${title ? ` title="${esc(title)}"` : ''}${st ? ` style="${st}"` : ''}>${esc(x.text)}</span>`;
     }).join('')}`
     : '<span class="eb dim">Alertas</span><span class="va soft" style="font-size:17px">Sin alertas activas</span>';
   ui.alertsHidden = null;

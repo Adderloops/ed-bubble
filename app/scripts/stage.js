@@ -26,7 +26,7 @@ for (const f of ['main.js', 'preload.js', 'webserver.js', 'updater.js', 'overlay
 // está en las dependencias del package.json del stage (y sin ellos la app usa letras más anchas
 // y los paneles se descuadran)
 fs.cpSync(path.join(appDir, 'node_modules', '@fontsource'), path.join(stage, 'app', 'renderer', 'fontsource'), { recursive: true });
-for (const page of ['index.html', 'overlay.html', 'overlay-radar.html', 'overlay-brujula.html', 'overlay-exo.html']) { // la ventana principal y las de los overlays
+for (const page of ['index.html', 'overlay.html', 'overlay-radar.html', 'overlay-brujula.html', 'overlay-exo.html', 'overlay-rare.html']) { // la ventana principal y las de los overlays
   const idx = path.join(stage, 'app', 'renderer', page);
   const html = fs.readFileSync(idx, 'utf8');
   if (!html.includes('../node_modules/@fontsource/')) throw new Error(`[stage] ${page} ya no enlaza los tipos de letra de node_modules`);

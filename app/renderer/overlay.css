@@ -41,3 +41,15 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl .dots i.on { background: var(--cyan, #7fd6ff); box-shadow: 0 0 6px var(--cyan, #7fd6ff); }
 /* sin marco: tampoco los adornos de esquina de las skins */
 #ovl.nofr::before, #ovl.nofr::after, #ovl.nofr *::before, #ovl.nofr *::after { display: none !important; }
+/* Overlay de la alarma de planetas raros (overlay-rare.html): una tarjeta por aviso, con el color de la alarma y parpadeo */
+#ovl.rr { width: 440px; gap: 10px; background: none; border: none; box-shadow: none; padding: 0; }
+#ovl.rr .rc { padding: 12px 16px; background: color-mix(in srgb, #05020a 90%, var(--rc)); border: 2px solid var(--rc); box-shadow: 0 0 22px var(--rc), 0 0 50px color-mix(in srgb, var(--rc) 45%, transparent); animation: rareBlinkO 1s ease-in-out infinite; }
+#ovl.rr.nofr .rc { border-color: transparent; box-shadow: none; }
+#ovl.rr.nobg .rc { background: none; text-shadow: 0 0 3px #000, 0 0 6px #000, 0 0 10px #000; }
+#ovl.rr .rk { display: flex; align-items: center; gap: 8px; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; font-weight: 700; color: var(--rc); }
+#ovl.rr .rk i { width: 11px; height: 11px; border-radius: 50%; background: var(--rc); box-shadow: 0 0 10px var(--rc); }
+#ovl.rr .rn { font-size: 28px; font-weight: 700; letter-spacing: .04em; margin: 2px 0; color: #fff; }
+#ovl.rr .rl { font-size: 18px; color: color-mix(in srgb, #fff 80%, var(--rc)); }
+#ovl.rr .rs { font-size: 14px; margin-top: 4px; color: color-mix(in srgb, #fff 60%, var(--rc)); }
+@keyframes rareBlinkO { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { #ovl.rr .rc { animation: none; } }

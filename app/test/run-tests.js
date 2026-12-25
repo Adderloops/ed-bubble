@@ -3313,6 +3313,80 @@ testAsync('Rutas de Spansh: Neutron (vías, Overcharge, origen y destino como ob
   } finally { sp.setFetch((...a) => fetch(...a)); }
 });
 
+/* ---------- alarma de planetas raros (core/rareplanets.js) ---------- */
+const rare = require('../../core/rareplanets');
+const scanEv = (extra = {}) => ({ timestamp: new Date().toISOString(), event: 'Scan', BodyName: 'Chroalks 5 f', BodyID: 7, SystemAddress: 111, StarSystem: 'Chroalks', PlanetClass: 'Rocky body', Atmosphere: 'thin ammonia rich atmosphere', Volcanism: '', Landable: true, SurfaceGravity: 4.02, TerraformState: '', DistanceFromArrivalLS: 3420, WasDiscovered: false, ...extra });
+test('Planetas raros: la rareza sale de Spansh y los nombres del diario casan con los de Spansh', () => {
+  const f = rare.factsFromScan(scanEv());
+  assert.strictEqual(f.atmo, 'Thin Ammonia-rich'); assert.strictEqual(f.volc, 'No volcanism'); assert.strictEqual(rare.rarity(f).known, 13);
+  const g = rare.factsFromScan(scanEv({ PlanetClass: 'Earthlike body', Atmosphere: 'suitable for water based life atmosphere' }));
+  assert.strictEqual(g.cls, 'Earth-like world'); assert.strictEqual(g.atmo, 'Suitable for water-based life');
+  assert.strictEqual(rare.factsFromScan(scanEv({ PlanetClass: 'Sudarsky class V gas giant', Atmosphere: '' })).atmoKey, null);
+});
+test('Planetas raros: una regla avisa solo si cumple todos sus criterios y una vacía no avisa nunca', () => {
+  const [a, b, c, d] = rare.cleanRules([{ id: 'a', maxKnown: 100 }, { id: 'b', atmo: ['Thin Ammonia-rich'], landable: true, range: { gravity: [0.3, 0.5] } }, { id: 'c', atmo: ['Thin Ammonia-rich'], landable: false }, { id: 'd', name: 'vacía' }]);
+  const f = rare.factsFromScan(scanEv());
+  assert.ok(rare.matches(a, f)); assert.ok(rare.matches(b, f)); assert.ok(!rare.matches(c, f)); assert.ok(!rare.matches(d, f));
+  assert.ok(!rare.matches(a, rare.factsFromScan(scanEv({ Atmosphere: 'thin carbon dioxide atmosphere' }))));
+  assert.ok(!rare.matches(b, rare.factsFromScan(scanEv({ SurfaceGravity: 30 })))); // 3 g: fuera del rango
+});
+test('Planetas raros: cleanRules descarta lo inválido y limita los rangos', () => {
+  assert.strictEqual(rare.cleanRules('no'), undefined);
+  const [r] = rare.cleanRules([{ id: 'x y' }, { id: 'ok', name: '  ', color: 'rojo', blink: '9', range: { gravity: ['a', 99999], temp: [null, null] }, cls: ['A', 5] }]);
+  assert.strictEqual(r.name, 'Alarma'); assert.strictEqual(r.color, 'auto'); assert.strictEqual(r.blink, 'seen'); assert.deepStrictEqual(r.range, { gravity: [null, 50] }); assert.deepStrictEqual(r.cls, ['A']);
+});
+test('Planetas raros: el motor avisa al escanear, no repite, ignora lo viejo y «Visto» quita el parpadeo', () => {
+  const { Engine } = require('../../core/engine');
+  const eng = new Engine({ folder: require('os').tmpdir() });
+  eng.setRareRules(rare.cleanRules([{ id: 'a', name: 'Muy raras', maxKnown: 100, color: '#ff4fd8' }]));
+  const got = []; eng.on('rare', (l) => got.push(...l));
+  eng.tailer.emit('event', scanEv());
+  assert.strictEqual(got.length, 1); assert.strictEqual(got[0].known, 13);
+  eng.tailer.emit('event', scanEv()); // el mismo cuerpo otra vez (escaneo detallado): no repite
+  assert.strictEqual(got.length, 1);
+  eng.tailer.emit('event', scanEv({ BodyName: 'Chroalks 6', BodyID: 8, timestamp: '2020-01-01T00:00:00Z' })); // reescaneo de un diario viejo
+  assert.strictEqual(got.length, 1);
+  const al = derive.alerts(eng.state).find((x) => x.level === 'rare');
+  assert.ok(al && al.color === '#ff4fd8' && /Thin Ammonia-rich/.test(al.text) && al.tab === 'raros');
+  assert.strictEqual(derive.alerts(eng.state)[0].level, 'rare'); // la alerta rara va la primera
+  eng.rareSeen(got[0].id);
+  assert.ok(!derive.alerts(eng.state).some((x) => x.level === 'rare')); assert.strictEqual(eng.state.rare.log.length, 1);
+});
+test('Planetas raros: al llegar avisa de lo que Spansh ya conoce y el historial guardado evita repetir', () => {
+  const { Engine } = require('../../core/engine');
+  const eng = new Engine({ folder: require('os').tmpdir() });
+  const rules = rare.cleanRules([{ id: 'h', name: 'Helio', cls: ['Helium gas giant'] }]);
+  eng.setRareRules(rules);
+  eng.state.exploration.system = { address: 52, name: '52 Herculis' };
+  const bodies = [{ type: 'Planet', subType: 'Helium gas giant', bodyId: 1, name: '52 Herculis 1' }, { type: 'Planet', subType: 'Icy body', bodyId: 2, name: '52 Herculis 2', atmosphereType: null, volcanismType: null }];
+  const got = []; eng.on('rare', (l) => got.push(...l));
+  eng.setSpanshSystem(52, bodies);
+  assert.strictEqual(got.length, 1); assert.strictEqual(got[0].src, 'spansh'); assert.strictEqual(got[0].known, 18);
+  const saved = eng.state.rare.log;
+  const eng2 = new Engine({ folder: require('os').tmpdir() });
+  eng2.setRareRules(rules); eng2.setRareLog(saved); eng2.state.exploration.system = { address: 52, name: '52 Herculis' };
+  const got2 = []; eng2.on('rare', (l) => got2.push(...l));
+  eng2.setSpanshSystem(52, bodies);
+  assert.strictEqual(got2.length, 0);
+});
+test('Planetas raros: las señales biológicas se miran cuando llegan y una regla apagada no avisa', () => {
+  const st = model.createState();
+  const rules = rare.cleanRules([{ id: 'b', cls: ['Rocky body'], bio: true }, { id: 'off', on: false, cls: ['Rocky body'] }]);
+  const e = scanEv(); model.applyEvent(st, e);
+  assert.strictEqual(rare.onJournal(st, e, rules).length, 0); // aún sin señales
+  const sg = { timestamp: e.timestamp, event: 'FSSBodySignals', BodyName: e.BodyName, BodyID: 7, SystemAddress: 111, Signals: [{ Type: '$SAA_SignalType_Biological;', Count: 2 }] };
+  model.applyEvent(st, sg);
+  assert.strictEqual(rare.onJournal(st, sg, rules).map((a) => a.ruleId).join(), 'b');
+});
+test('Planetas raros: la pantalla, el overlay y el ajuste están enlazados', () => {
+  const all = readRendererAll();
+  assert.ok(/data-navtab="raros"/.test(all) && /rarosTab\(s, v\)/.test(all) && /rareStyle\(x\.color\)/.test(all));
+  const main = readMainAll();
+  assert.ok(/rareRules/.test(main) && /overlay-rare\.html/.test(main) && /ed:rare/.test(main));
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'renderer', 'overlay-rare.html')));
+  assert.strictEqual(require('../../core/overlayprefs').clean('rareOverlay.x', 40), 40);
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }

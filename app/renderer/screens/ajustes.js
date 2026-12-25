@@ -187,6 +187,7 @@ function screenAjustes(s, v) {
   const RV = p.radarOverlay || {};
   const BV = p.brujulaOverlay || {};
   const XV = p.exoOverlay || {};
+  const PV = p.rareOverlay || {};
   const ovBtns = (group, key, cur, list) => `<div style="display:grid;grid-template-columns:repeat(${list.length},minmax(0,1fr));gap:6px">${list.map(([v, t]) => `<button type="button" class="tab small${String(cur) === String(v) ? ' on' : ''}" data-set="${group}.${key}" data-val="${v}">${t}</button>`).join('')}</div>`;
   // Un overlay = una tarjeta: arriba el interruptor grande (lo primero que se ve), luego posición, tamaño, opacidad y prueba
   // Un overlay = una tarjeta: arriba el interruptor grande (lo primero que se ve), luego marco, posición, tamaño, opacidad y prueba.
@@ -220,6 +221,7 @@ function screenAjustes(s, v) {
   const radarOvCard = ovCard('radarOverlay', RV, 'Overlay · Radar de minería', 'El radar de Minería sobre el juego: en el Rhino con lo explorado, el centro y el borde del sitio; en la nave, con los sitios de la flota. Usa la skin de la app.', 'Ctrl + Alt + R', '', 'data-ovltest-radar="1"');
   const brujulaOvCard = ovCard('brujulaOverlay', BV, 'Overlay · Brújula', 'La brújula sobre el juego, con la distancia y el giro hacia el destino de superficie: la planta que marcas en Exobiología, un destino del juego o unas coordenadas. Sale en la superficie, en el SRV, a pie y en órbita baja cuando el destino está en ese cuerpo. Por defecto va sin marco ni fondo para que no moleste; actívalos aquí si los quieres.', 'Ctrl + Alt + B', '', 'data-ovltest-brujula="1"');
   const exoOvCard = ovCard('exoOverlay', XV, 'Overlay · Muestras de exobiología', 'El radar de muestreo sobre el juego: sale al tomar la primera muestra de una planta y se oculta al analizarla. Enseña cuánto te falta para poder tomar la siguiente, el círculo de distancia mínima y hacia dónde apunta el morro de la nave.', 'Ctrl + Alt + E', '', 'data-ovltest-exo="1"');
+  const rareOvCard = ovCard('rareOverlay', PV, 'Overlay · Planetas raros', 'El aviso de tus alarmas de planetas raros sobre el juego (Navegación › Planetas raros): una tarjeta parpadeante con el color de la alarma que sale sola al entrar en un sistema con un planeta que la cumple, y se quita al pulsar «Visto» en la app. En cada alarma eliges si usa el overlay.', 'Ctrl + Alt + P', '', 'data-ovltest-rare="1"');
   const aspect = forgeAspect(p, pickers);
   const tabletBlock = `<section class="pn card"><span class="ti" style="font-size:16px">Tablet</span>${webBlock}</section>`;
   const nUnbound = probs.filter((x) => x.status === 'unbound').length;
@@ -234,6 +236,7 @@ function screenAjustes(s, v) {
         { id: 'tablet', label: 'Tablet', html: tabletBlock, tag: webOn && nClients ? `${nClients} ${nClients === 1 ? 'conectada' : 'conectadas'}` : '', kw: 'movil navegador pin qr wifi cliente web' }]),
     { id: 'overlay', label: 'Overlay · Colonización', html: overlayCard, tag: OV.enabled ? 'activado' : '', kw: 'overlay materiales lista compra colonizacion raven superposicion juego ventana posicion transparencia' },
     { id: 'overlaybrujula', label: 'Overlay · Brújula', html: brujulaOvCard, tag: BV.enabled ? 'activado' : '', kw: 'overlay brujula destino planta marcada exobiologia superficie coordenadas superposicion juego ventana posicion transparencia' },
+    { id: 'overlayrare', label: 'Overlay · Planetas raros', html: rareOvCard, tag: PV.enabled ? 'activado' : '', kw: 'overlay planetas raros alarma aviso atmosfera exploracion superposicion juego ventana posicion transparencia' },
     { id: 'overlayexo', label: 'Overlay · Muestras de exobiología', html: exoOvCard, tag: XV.enabled ? 'activado' : '', kw: 'overlay muestras exobiologia plantas radar distancia minima morro superposicion juego ventana posicion transparencia' },
     { id: 'overlayradar', label: 'Overlay · Radar de minería', html: radarOvCard, tag: RV.enabled ? 'activado' : '', kw: 'overlay radar mineria rhino exploracion sitios flota superposicion juego ventana posicion transparencia' },
     { id: 'skull', label: 'Skull Mining (flota)', html: skullCard, tag: SW.configured ? 'conectado' : '', kw: 'skull mining flota web sitios minería url clave marcar' },
