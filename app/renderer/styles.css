@@ -1274,6 +1274,9 @@ button.mrow.urg .mic{color:var(--red)}
 @keyframes rd-pg { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rd-sweep, .rd-ping { animation: none; } }
 .mine-col > * { flex-shrink: 0; }
+/* Radar del Rhino: se encoge a la altura que quede para que los botones y la lista de abajo siempre se vean */
+.mine-col > .rd-fit { flex: 1 1 0; min-height: 150px; flex-shrink: 1; }
+.rd-fit > svg { width: auto !important; height: 100%; max-height: 100%; max-width: 100%; }
 
 /* --- Indicadores de estado (Vuelo y SRV): cuadros compactos de esquinas cortadas; el activo usa el color ALTERNATIVO de cada skin (--alt) --- */
 body { --alt: #f0a443; }
@@ -1332,3 +1335,5 @@ body[data-tint="forge"] { --alt: var(--f-a2); }
 .rr-sw.on { border-color: #fff; box-shadow: 0 0 8px rgba(255,255,255,.6); }
 .rr-new { border: 1px solid var(--rc); background: color-mix(in srgb, var(--rc) 14%, transparent); padding: 8px 12px; display: flex; align-items: center; gap: 12px; }
 .rr-new b { color: var(--rc); }
+/* Si en una ventana pequeña algo de la tarjeta de Minería no cabe, se puede bajar con la rueda en vez de quedar cortado */
+.pn.card.mine-col { overflow-y: auto !important; scrollbar-width: thin; }
