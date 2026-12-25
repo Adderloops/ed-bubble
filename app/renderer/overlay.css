@@ -55,3 +55,4 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl.rr .rs { font-size: 14px; margin-top: 4px; color: color-mix(in srgb, #fff 60%, var(--rc)); }
 @keyframes rareBlinkO { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { #ovl.rr .rc { animation: none; } }
+#ovl.rd.nofr.nobg.pn { padding: 4px 6px; }

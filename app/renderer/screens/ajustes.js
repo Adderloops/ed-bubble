@@ -210,8 +210,8 @@ function screenAjustes(s, v) {
         <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${corner(0, 0, 'Arriba izq.')}${corner(100, 0, 'Arriba der.')}${corner(0, 100, 'Abajo izq.')}${corner(100, 100, 'Abajo der.')}</div>
         ${ovRange(group, 'x', 'Horizontal', 0, 100, ox)}${ovRange(group, 'y', 'Vertical', 0, 100, oy)}</div></div>
       <span class="eb">Tamaño</span>
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${[[85, 'Pequeño'], [100, 'Mediano'], [125, 'Grande']].map(([v, tx]) => `<button type="button" class="tab small${sc === v ? ' on' : ''}" data-set="${group}.scale" data-val="${v}">${tx}</button>`).join('')}</div>
-      ${ovRange(group, 'scale', 'Ajuste fino', 50, 200, sc)}
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${(group === 'radarOverlay' ? [[40, 'Pequeño'], [60, 'Mediano'], [85, 'Grande']] : [[85, 'Pequeño'], [100, 'Mediano'], [125, 'Grande']]).map(([v, tx]) => `<button type="button" class="tab small${sc === v ? ' on' : ''}" data-set="${group}.scale" data-val="${v}">${tx}</button>`).join('')}</div>
+      ${ovRange(group, 'scale', 'Ajuste fino', 25, 200, sc)}
       <span class="eb">Opacidad</span>${ovBtns(group, 'opacity', O.opacity, [[50, '50 %'], [70, '70 %'], [85, '85 %'], [100, '100 %']])}
       <button type="button" class="tab" ${testAttr} style="align-self:flex-start" title="Lo muestra 15 segundos con datos de ejemplo">Probar overlay (15 s)</button>${extra}`}
     </section>`;
