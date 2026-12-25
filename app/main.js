@@ -135,7 +135,7 @@ const DEFAULT_PREFS = {
   startSection: 'puente', lastSection: 'puente', // al abrir: Puente o la última sección vista
   alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, trade: true }, // avisos opcionales en la cabecera
   overlay: { enabled: false, x: 100, y: 0, scale: 100, frame: true, bg: true, opacity: 85, onlyMarket: true }, // overlay de la lista de compra sobre el juego (ventana aparte)
-  radarOverlay: { enabled: false, x: 100, y: 85, scale: 100, frame: true, bg: true, opacity: 85 }, // overlay del radar de minería (arriba a la derecha, justo debajo de la brújula)
+  radarOverlay: { enabled: true, x: 100, y: 85, scale: 100, frame: true, bg: true, opacity: 85 }, // overlay del radar de minería (arriba a la derecha, justo debajo de la brújula)
   brujulaOverlay: { enabled: false, x: 100, y: 0, scale: 100, frame: false, bg: false, opacity: 100 }, // overlay de la brújula de superficie (sin marco ni fondo por defecto)
   exoOverlay: { enabled: false, x: 0, y: 100, scale: 100, frame: true, bg: true, opacity: 85 }, // overlay del radar de muestras de exobiología
   rareRules: [], // alarma de planetas raros: reglas del comandante (core/rareplanets.js)

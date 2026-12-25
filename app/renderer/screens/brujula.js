@@ -321,7 +321,9 @@ function planetBgAttach() {
   if (!B.raf) { planetDraw(performance.now()); B.raf = requestAnimationFrame(planetLoop); }
 }
 
-function compassBlock(s, nav, size, top) {
+/** Brújula que se encoge para caber en la altura que haya (en vez de salirse del panel). */
+const fitSvg = (svg) => svg.replace(/width="370" height="370" style="display:block;flex:none;overflow:visible"/, 'width="100%" height="100%" style="display:block;flex:1 1 0;min-height:0;min-width:0;overflow:visible"');
+function compassBlock(s, nav, size, top, fit) {
   if (!nav.sameBody) return '<div class="in empty" style="flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">El destino está en otro cuerpo</span><span style="font-size:14px">La brújula aparecerá al acercarte al cuerpo donde lo fijaste.</span></div>';
   const rel = nav.relative;
   const ahead = rel != null && Math.abs(rel) <= 5;
@@ -329,7 +331,7 @@ function compassBlock(s, nav, size, top) {
   const box = (label, value, cls) => `<div class="chamf"><div style="padding:8px 10px;display:flex;flex-direction:column;gap:2px"><span class="eb" style="font-size:10px">${label}</span><span class="num ${cls || ''}" style="font-size:20px">${value}</span></div></div>`;
   return `<div class="orb-wrap" style="display:flex;flex-direction:column;align-items:center;gap:12px;min-height:0;flex:1;justify-content:${top ? 'flex-start' : 'center'};position:relative">
       <div class="orb-bg" aria-hidden="true"></div>
-      ${document.body.dataset.skin === 'nave' ? compassSvgScify(nav, size || 370) : compassSvg(nav, size || 370)}
+      ${fit ? fitSvg(document.body.dataset.skin === 'nave' ? compassSvgScify(nav, 370) : compassSvg(nav, 370)) : document.body.dataset.skin === 'nave' ? compassSvgScify(nav, size || 370) : compassSvg(nav, size || 370)}
       <div style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px;width:100%">
         <div class="chamf amber"><div style="padding:12px 14px;display:flex;flex-direction:column;gap:6px;height:100%">
           <span class="eb">Distancia</span>
