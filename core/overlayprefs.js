@@ -2,7 +2,7 @@
 
 /**
  * ED BUBBLE · ajustes y colocación de los overlays (ventanas sobre el juego).
- * x / y = posición en la pantalla (0-100 %, 0 = izquierda / arriba), scale = tamaño (50-200 %), frame = con marco (borde y brillo), bg = con fondo (panel oscuro).
+ * x / y = posición en la pantalla (0-100 %, 0 = izquierda / arriba), scale = tamaño (25-200 %), frame = con marco (borde y brillo), bg = con fondo (panel oscuro).
  * Sin dependencias de Electron para poder probarlo en app/test/run-tests.js.
  */
 
@@ -24,7 +24,7 @@ function clean(key, value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return undefined;
   if (sub === 'x' || sub === 'y') return n >= 0 && n <= 100 ? Math.round(n) : undefined;
-  if (sub === 'scale') return n >= 50 && n <= 200 ? Math.round(n) : undefined;
+  if (sub === 'scale') return n >= 25 && n <= 200 ? Math.round(n) : undefined;
   if (sub === 'opacity') return n >= 30 && n <= 100 ? Math.round(n) : undefined;
   return undefined;
 }
@@ -34,7 +34,7 @@ function clean(key, value) {
  * La escala pedida nunca pasa de la pantalla: si el contenido no cabe a ese tamaño, se reduce hasta que quepa.
  */
 function place(o, size, wa, margin) {
-  const z = Math.min(2, Math.max(0.5, (Number(o.scale) || 100) / 100));
+  const z = Math.min(2, Math.max(0.25, (Number(o.scale) || 100) / 100));
   const fit = Math.min(1, (wa.width - 2 * margin) / Math.max(1, size.w * z), (wa.height - 2 * margin) / Math.max(1, size.h * z));
   const zoom = z * fit;
   const w = Math.max(1, Math.round(size.w * zoom)); const h = Math.max(1, Math.round(size.h * zoom));
