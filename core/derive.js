@@ -118,7 +118,7 @@ function neutronView(state) {
 
 /** Avisos por gravedad: peligro, aviso (con el atraque concedido) e información; dentro de cada grupo se conserva el orden. */
 function sortAlerts(list) {
-  const rank = (a) => (a.level === 'danger' ? 0 : a.level === 'warn' || a.kind === 'dock' ? 1 : 2);
+  const rank = (a) => (a.level === 'rare' ? -1 : a.level === 'danger' ? 0 : a.level === 'warn' || a.kind === 'dock' ? 1 : 2);
   return list.map((a, i) => [a, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map((p) => p[0]);
 }
 
@@ -154,6 +154,16 @@ function alerts(state) {
   }
   // atraque concedido: visible desde cualquier sección
   if (state.docking && state.docking.active && state.docking.pad && !f.isDocked && !f.isLanded) out.unshift({ kind: 'dock', level: 'info', text: `Atraque · plataforma ${state.docking.pad}` });
+  // planetas raros (alarma configurable): parpadean hasta «Visto» o el tiempo elegido; el color lo pone la regla («auto» = el que contrasta con la skin)
+  const rp = require('./rareplanets');
+  const byBody = new Map();
+  for (const a of rp.live(state)) { const k = `${a.address}|${a.bodyId ?? a.body}`; if (!byBody.has(k)) byBody.set(k, []); byBody.get(k).push(a); } // un solo aviso por cuerpo aunque lo cumplan varias alarmas
+  for (const list of byBody.values()) {
+    const a = list[0];
+    const what = a.atmo && !/^no atmosphere$/i.test(a.atmo) ? a.atmo : a.cls;
+    out.push({ kind: 'rare', level: 'rare', id: a.id, ids: list.map((x) => x.id), color: a.color, goto: 'navegacion', tab: 'raros', at: a.at, blink: a.blink, text: `★ Raro · ${what} · ${a.body || a.system}`,
+      title: `${list.map((x) => x.ruleName).join(' + ')} · ${rp.summary(a)}${a.known ? ` · 1 de ${a.known} conocidos` : ''} · pulsa para ver y marcar «Visto»` });
+  }
   return sortAlerts(out);
 }
 
@@ -388,6 +398,7 @@ function view(state) {
     neutron: neutronView(state),
     shipLayout: state.ship && state.ship.type ? require('./builds').layout(state.ship.type, state.ship.modules) : null,
     alerts: alerts(state),
+    rare: require('./rareplanets').view(state),
     fuel: fuel(state),
     route: routeView(state),
     scoopableHere: isScoopable(state.location.starClass),

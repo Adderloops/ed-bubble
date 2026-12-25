@@ -1315,3 +1315,20 @@ body[data-tint="forge"] { --alt: var(--f-a2); }
 .lg-k { display: inline-flex; align-items: center; gap: 5px; }
 .lg-k i { width: 8px; height: 8px; display: inline-block; transform: rotate(45deg); }
 .nv-sub { display: block; font-size: 10px; letter-spacing: .06em; opacity: .7; font-weight: 400; text-transform: none; }
+
+/* ---------- Alarma de planetas raros: color propio (--rc / --rt, ver shared/raros-color.js) y parpadeo ---------- */
+.alert.rare { display: inline-flex; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; color: var(--rt, #14040f); background: var(--rc, #ff4fd8); outline: 2px solid rgba(255,255,255,.75); outline-offset: 0; box-shadow: 0 0 14px var(--rc, #ff4fd8), 0 0 30px color-mix(in srgb, var(--rc, #ff4fd8) 60%, transparent); animation: rareBlink 1s ease-in-out infinite; }
+.alert.rare::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
+.tab.rare-new { color: var(--rc, #ff4fd8); border-color: var(--rc, #ff4fd8); box-shadow: 0 0 10px color-mix(in srgb, var(--rc, #ff4fd8) 55%, transparent); animation: rareBlink 1s ease-in-out infinite; }
+.tab.rare-new.on { background: color-mix(in srgb, var(--rc, #ff4fd8) 22%, #000); }
+@keyframes rareBlink { 0%, 100% { filter: brightness(1.15); } 50% { filter: brightness(.55); } }
+@media (prefers-reduced-motion: reduce) { .alert.rare, .tab.rare-new { animation: none; } }
+.rr-card { display: flex; align-items: center; gap: 10px; padding: 8px 10px; text-align: left; cursor: pointer; min-width: 0; }
+.rr-card.sel { border-color: var(--amber); }
+.rr-dot { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.rr-ch { height: 30px; padding: 0 10px; font-size: 12px; }
+.rr-ch i { font-style: normal; margin-left: 6px; color: var(--amber); font-size: 11px; }
+.rr-sw { width: 26px; height: 26px; border-radius: 4px; border: 2px solid transparent; cursor: pointer; padding: 0; font: 700 11px Rajdhani, sans-serif; }
+.rr-sw.on { border-color: #fff; box-shadow: 0 0 8px rgba(255,255,255,.6); }
+.rr-new { border: 1px solid var(--rc); background: color-mix(in srgb, var(--rc) 14%, transparent); padding: 8px 12px; display: flex; align-items: center; gap: 12px; }
+.rr-new b { color: var(--rc); }

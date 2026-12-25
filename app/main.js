@@ -138,6 +138,8 @@ const DEFAULT_PREFS = {
   radarOverlay: { enabled: false, x: 100, y: 85, scale: 100, frame: true, bg: true, opacity: 85 }, // overlay del radar de minería (arriba a la derecha, justo debajo de la brújula)
   brujulaOverlay: { enabled: false, x: 100, y: 0, scale: 100, frame: false, bg: false, opacity: 100 }, // overlay de la brújula de superficie (sin marco ni fondo por defecto)
   exoOverlay: { enabled: false, x: 0, y: 100, scale: 100, frame: true, bg: true, opacity: 85 }, // overlay del radar de muestras de exobiología
+  rareRules: [], // alarma de planetas raros: reglas del comandante (core/rareplanets.js)
+  rareOverlay: { enabled: true, x: 100, y: 0, scale: 100, frame: true, bg: true, opacity: 95 }, // overlay de la alarma de planetas raros (sale solo al saltar una alarma)
   ravenActive: [], ravenPaused: [], ravenHidden: [], // Raven Colonial (solo lectura): proyectos que haces ahora (casilla) y proyectos quitados de la lista (×)
   eddn: { enabled: true, radius: 40 }, // datos en vivo de EDDN: activado y radio (al) de las ofertas de colonización
   fullscreen: false,
@@ -167,10 +169,12 @@ function prefs() {
   p.radarOverlay = ovl(DEFAULT_PREFS.radarOverlay, settings.radarOverlay);
   p.brujulaOverlay = ovl(DEFAULT_PREFS.brujulaOverlay, settings.brujulaOverlay);
   p.exoOverlay = ovl(DEFAULT_PREFS.exoOverlay, settings.exoOverlay);
+  p.rareOverlay = ovl(DEFAULT_PREFS.rareOverlay, settings.rareOverlay);
+  p.rareRules = require('../core/rareplanets').cleanRules(settings.rareRules) || [];
   if (!settings.jump || settings.jump.apie === undefined) p.jump.apie = p.jump.vuelo; // A pie salía antes con el ajuste de Vuelo: se conserva hasta que se toque
   if (p.skin === 'graphite') p.skin = 'neon'; // Grafito se sustituyó por Neón (2026-11-30)
   delete p.ppTracked; delete p.skull; delete p.bindsFile; delete p.eddnWatch; delete p.eddnCarriers; delete p.webPin; delete p.webPort; // datos internos, no son ajustes de la ventana
-  delete p.bgsWebhook; delete p.bgsMy; delete p.bgsExclude; delete p.bgsAutoLast; // BGS: van en el snapshot (view.bgs); la URL del webhook nunca sale del proceso principal
+  delete p.rareLog; delete p.bgsWebhook; delete p.bgsMy; delete p.bgsExclude; delete p.bgsAutoLast; // BGS: van en el snapshot (view.bgs); la URL del webhook nunca sale del proceso principal
   return p;
 }
 const SECTION_IDS = ['puente', 'crimen', 'vuelo', 'orbita', 'combate', 'exploracion', 'exobiologia', 'comercio', 'equipo', 'mineria', 'apie', 'ingenieros', 'navegacion', 'colonizacion', 'estacion', 'powerplay', 'bgs', 'misiones', 'ajustes', 'controles', 'srv', 'cmdr', 'carrier', 'camara', 'utilidades'];
@@ -204,7 +208,8 @@ function cleanPref(key, value) {
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // 'in' aceptaba claves heredadas como 'toString'
   if (group === 'jump' && own(DEFAULT_PREFS.jump, sub)) return bool(value);
   if (group === 'alerts' && own(DEFAULT_PREFS.alerts, sub)) return bool(value);
-  if (/^(overlay|radarOverlay|brujulaOverlay|exoOverlay)\./.test(key)) return overlayPrefs.clean(key, value);
+  if (key === 'rareRules') return require('../core/rareplanets').cleanRules(value);
+  if (/^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay)\./.test(key)) return overlayPrefs.clean(key, value);
   if (key === 'eddn.enabled') return bool(value);
   if (key === 'web.enabled') return bool(value);
   if (key === 'eddn.radius') { const n = Number(value); return Number.isFinite(n) && n >= 10 && n <= 500 ? Math.round(n) : undefined; }
@@ -1341,11 +1346,20 @@ app.whenReady().then(() => {
   // Ajustes guardados (sistema de Powerplay seguido, …)
   const saveSettings = () => { try { fs.writeFileSync(`${SETTINGS_FILE}.tmp`, JSON.stringify(settings, null, 2)); fs.renameSync(`${SETTINGS_FILE}.tmp`, SETTINGS_FILE); } catch (e) { logLine(`[ajustes] ${e.message}`); } };
   persistSettings = saveSettings;
+  // Alarma de planetas raros: reglas e historial de avisos guardados; cada aviso nuevo se guarda y suena/parpadea en la ventana
+  engine.setRareRules(prefs().rareRules);
+  engine.setRareLog(settings.rareLog);
+  engine.on('rare', (list) => {
+    settings.rareLog = (engine.state.rare && engine.state.rare.log || []).slice(0, 50); saveSettings();
+    for (const a of list) logLine(`[raros] ${a.ruleName}: ${a.body || a.system} · ${a.cls || ''} ${a.atmo || ''} (${a.src})`);
+    broadcast('ed:rare', list.map((a) => ({ id: a.id, sound: a.sound, app: a.app })));
+  });
   if (settings.ppTracked) engine.setTrackedSystem(settings.ppTracked);
   require('./ipc/ajustes').register(ctx); // ajustes, pantallas y controles del juego
   require('./ipc/datos').register(ctx); // datos de naves, builds y recetas
   require('./ipc/mineria').register(ctx); // minería (Skull Mining)
   require('./ipc/utilidades').register(ctx); // destino en planeta, portapapeles e información
+  require('./ipc/rareplanets').register(ctx); // alarma de planetas raros
   require('./ipc/crimen').register(ctx); // Crimen: Record Cleaner cerca
   logLine(`[inicio] ED BUBBLE ${pkg.version} · Journal: ${engine.folder}`);
   webApply();
@@ -1366,7 +1380,10 @@ app.whenReady().then(() => {
   ctx.exoOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'exoOverlay', page: 'overlay-exo.html', hotkey: 'CommandOrControl+Alt+E', name: 'overlay-exo' });
   ctx.exoOverlay.registerHotkey();
   ctx.exoOverlay.apply();
-  win.on('closed', () => { ctx.overlay.dispose(); ctx.radarOverlay.dispose(); ctx.brujulaOverlay.dispose(); ctx.exoOverlay.dispose(); });
+  ctx.rareOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'rareOverlay', page: 'overlay-rare.html', hotkey: 'CommandOrControl+Alt+P', name: 'overlay-rare' });
+  ctx.rareOverlay.registerHotkey();
+  ctx.rareOverlay.apply();
+  win.on('closed', () => { ctx.overlay.dispose(); ctx.radarOverlay.dispose(); ctx.brujulaOverlay.dispose(); ctx.exoOverlay.dispose(); ctx.rareOverlay.dispose(); });
   // Actualizador: avisa en la ventana si hay una release más nueva en GitHub (ver updater.js)
   {
     const { Updater } = require('./updater');
