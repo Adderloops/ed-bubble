@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld('edbubble', {
   onSkull: (cb) => ipcRenderer.on('ed:skull', (_e, x) => cb(x)),
   skullConnect: () => ipcRenderer.invoke('ed:skull-connect'),
   skullSet: (url, token) => ipcRenderer.invoke('ed:skull-set', url, token),
+  siteDel: (id) => ipcRenderer.invoke('ed:site-del', id),
   skullMark: (f) => ipcRenderer.invoke('ed:skull-mark', f),
   skullDisconnect: () => ipcRenderer.invoke('ed:skull-disconnect'),
   explore: (op) => ipcRenderer.invoke('ed:explore', op),

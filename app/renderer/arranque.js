@@ -336,6 +336,8 @@ document.addEventListener('pointerdown', (ev) => {
   if (rigMinBtn) { ev.preventDefault(); setPref('rigMin', Math.max(30, Math.min(200, (ui.prefs.rigMin || 75) + Number(rigMinBtn.dataset.rigmin)))); return; }
   const mz = ev.target.closest('[data-minezone]');
   if (mz) { ev.preventDefault(); const z = Number(mz.dataset.minezone); ui.mineZone = !z || ui.mineZone === z ? null : z; ui.sitesPage = 0; render(); return; }
+  const siteDel = ev.target.closest('button[data-sitedel]');
+  if (siteDel) { ev.preventDefault(); window.edbubble.siteDel(siteDel.dataset.sitedel); return; }
   const markBtn = ev.target.closest('button[data-mark]');
   if (markBtn) { ev.preventDefault(); markAction(markBtn.dataset.mark); return; }
   const skullBtn = ev.target.closest('button[data-skull]');

@@ -34,7 +34,7 @@ function drawOverlay() {
     const pts = []; for (let a = 0; a < 300; a += 5) pts.push([Math.round(-900 + 3750 * Math.cos((a * Math.PI) / 180)), Math.round(700 + 3750 * Math.sin((a * Math.PI) / 180))]);
     ex = { pts, scanM: 2000, km2: 61.2, pct: 58, borderM: 6300, rings: [3750, 5500], center: { x: -900, y: 700, src: 'manual' }, autoRange: 9000 };
   }
-  const why = !pos ? 'no estás en la superficie de un planeta' : !(inSrv || sites.length || testing) ? 'en la nave solo se muestra con sitios de la flota' : 'visible';
+  const why = !pos ? 'no estás en la superficie de un planeta' : !(inSrv || sites.length || testing) ? 'en la nave solo se muestra con sitios (de la flota o marcados por ti)' : 'visible';
   if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay-radar] ${why}`); }
   if (why !== 'visible') { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
   const exr = ex ? { ...ex, range: radarRangeM() || ex.autoRange || null } : null;

@@ -311,6 +311,12 @@ const rigsCore = require('../core/rigs');
 const RIGHIST_FILE = () => path.join(app.getPath('userData'), 'rig-history.json');
 let rigs = rigsCore.fresh(null);
 let rigHist = null;
+// Sitios de minería marcados por el propio comandante (core/mysites.js)
+const mysites = require('../core/mysites');
+const MYSITES_FILE = () => path.join(app.getPath('userData'), 'my-sites.json');
+let mySites = null;
+function getMySites() { if (!mySites) mySites = readJson(MYSITES_FILE()) || {}; return mySites; }
+function setMySites(v) { mySites = v; try { writeAtomic(MYSITES_FILE(), JSON.stringify(v)); } catch (e) { warnSave('my-sites.json', e); } }
 function getRigHist() { if (!rigHist) rigHist = readJson(RIGHIST_FILE()) || {}; return rigHist; }
 function setRigHist(h) { if (h === rigHist) return; rigHist = h; try { writeAtomic(RIGHIST_FILE(), JSON.stringify(h)); } catch (e) { warnSave('rig-history.json', e); } }
 function minePos(st) {
@@ -380,7 +386,11 @@ function mineView(snap) {
     analysis: mining.analysis(skull.live, settings.rigMin || 75),
     saved: pos ? rigsCore.savedInfo(getRigHist(), pos.body, Date.now()) : null,
     zone: pos && live ? mining.zoneAt(skull.zones && skull.zones.zone_anchors, pos.body, pos.lat, pos.lon, pos.radius) : null,
-    sites: sameBody && skull.sites ? mining.sitesView(skull.sites, pos, pos ? pos.radius : null) : null,
+    sites: (() => { // los de la flota (si hay) y los propios; los propios que la flota ya tiene no se repiten
+      const fleet = sameBody && skull.sites ? skull.sites : null;
+      const own = target ? mysites.view(getMySites(), snap.state.location.system, target, mining.MINERALS, fleet, pos ? pos.radius : null) : [];
+      return fleet || own.length ? mining.sitesView([...(fleet || []), ...own], pos, pos ? pos.radius : null) : null;
+    })(),
     explore: exploreView(snap.state, pos),
   };
 }
@@ -1131,7 +1141,7 @@ app.whenReady().then(() => {
     warnLoad,
     warnSave,
     minePos,
-    mineView,
+    mineView, getMySites, setMySites, mysites,
     prefs,
     pushLive,
     readEdmcSkull,

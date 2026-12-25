@@ -3387,6 +3387,21 @@ test('Planetas raros: la pantalla, el overlay y el ajuste están enlazados', () 
   assert.strictEqual(require('../../core/overlayprefs').clean('rareOverlay.x', 40), 40);
 });
 
+test('Sitios propios de minería: se guardan sin flota, no se repiten, se borran y no duplican los de la flota', () => {
+  const my = require('../../core/mysites'); const mining = require('../../core/mining');
+  const pos = { lat: 10, lon: 20, body: 'Sol 1 a', radius: 1000000 };
+  const rec = mining.markRecord({ mineral: 'platinum', rigs: 3, zone: 2, amount: 'Alta', density: 'Alta' }, pos, { cmdr: 'X', system: 'Sol' }, Date.parse('2026-12-25T10:00:00Z')).rec;
+  let st = my.add({}, rec, pos.radius);
+  st = my.add(st, { ...rec, time: '2026-12-25T10:05:00Z' }, pos.radius); // el mismo sitio otra vez: sustituye
+  let v = my.view(st, 'Sol', 'Sol 1 a', mining.MINERALS, null, pos.radius);
+  assert.strictEqual(v.length, 1); assert.strictEqual(v[0].mineral, 'Platino'); assert.strictEqual(v[0].own, true);
+  assert.strictEqual(my.view(st, 'Sol', 'Otro', mining.MINERALS).length, 0, 'solo los de ese cuerpo');
+  assert.strictEqual(my.view(st, 'Sol', 'Sol 1 a', mining.MINERALS, [{ lat: 10, lon: 20.00001, type: 'platinum' }], pos.radius).length, 0, 'la flota ya lo tiene');
+  const sv = mining.sitesView(v, { lat: 10, lon: 20.001, heading: 0 }, pos.radius);
+  assert.ok(sv[0].dist > 0 && sv[0].own && sv[0].usable);
+  assert.strictEqual(my.view(my.remove(st, v[0].id), 'Sol', 'Sol 1 a', mining.MINERALS).length, 0);
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }
