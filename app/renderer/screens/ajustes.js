@@ -291,7 +291,7 @@ function screenAjustes(s, v) {
   } else body = flat(cat.html);
   const portrait = !!ui.portrait;
   const head = toks.length ? `<span class="ti" style="font-size:18px">Resultados de la búsqueda</span>` : `<span class="ti" style="font-size:18px">${esc(cat.label)}</span>`;
-  const catBtns = CATS.map((k) => `<button type="button" class="tab${!toks.length && k.id === cat.id ? ' on' : ''}" data-setcat="${k.id}" aria-pressed="${!toks.length && k.id === cat.id}" style="${portrait ? 'padding:0 12px;white-space:nowrap' : 'width:100%;height:42px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left'}"><span>${esc(k.label)}</span>${k.tag ? `<span class="amber" style="font-size:12px;letter-spacing:.06em;white-space:nowrap">${esc(k.tag)}</span>` : ''}</button>`).join('');
+  const catBtns = CATS.map((k) => `<button type="button" class="tab${!toks.length && k.id === cat.id ? ' on' : ''}" data-setcat="${k.id}" aria-pressed="${!toks.length && k.id === cat.id}" style="${portrait ? 'padding:0 12px;white-space:nowrap' : 'width:100%;height:38px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left'}"><span>${esc(k.label)}</span>${k.tag ? `<span class="amber" style="font-size:12px;letter-spacing:.06em;white-space:nowrap">${esc(k.tag)}</span>` : ''}</button>`).join('');
   const left = `<section class="pn card" style="${portrait ? 'gap:10px;padding:14px 16px' : 'gap:12px;overflow-y:auto'}">
       <span class="ti" style="font-size:18px">Ajustes</span>
       <input id="set-search" class="search" type="search" spellcheck="false" autocomplete="off" aria-label="Buscar ajuste" placeholder="Buscar ajuste…" value="${esc(ui.setQ || '')}" style="${portrait ? 'height:40px' : ''}">

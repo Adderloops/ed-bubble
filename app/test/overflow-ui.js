@@ -91,12 +91,14 @@ function scenarios() {
 const PREFS = {
   ...fx.PREFS, radarOverlay: { enabled: true, x: 100, y: 55, scale: 60, frame: false, bg: false, opacity: 100, range: 0 },
   tutorial: { on: false, seen: {} }, overlay: { enabled: false }, brujulaOverlay: { enabled: true }, exoOverlay: { enabled: true }, rareOverlay: { enabled: true },
+  carrierTwitch: { enabled: true, file: '', template: '' },
 };
 function initScript(snap, isWeb, unbound) {
   const data = JSON.stringify({ snap, prefs: PREFS, real: { ...fx.REAL, controls: unbound ? fx.REAL.controls : fx.REAL.controlsBound }, isWeb });
   return `(() => { const D = ${data};
     const ok = (v) => () => Promise.resolve(v);
     const known = { snapshot: ok(D.snap), settings: ok(D.prefs), setSetting: ok(D.prefs), controls: ok(D.real.controls), displays: ok([]), info: ok({ version: '0.7.0', journalFolder: '', log: '' }),
+      carrierTwitch: ok({ enabled: true, file: 'C:\\\\Users\\\\NombreDeUsuarioMuyLargo\\\\Documents\\\\ED BUBBLE\\\\carrier.txt', customFile: false, template: 'Mi carrier {nombre} ({indicativo}) está en {sistema}. {salto}', preview: 'Mi carrier ESPERANZA (K7X-42Z) está en Merope. Salto a Sol programado a las 21:45.', at: '2026-12-26T16:08:00Z', error: null }),
       eddnStatus: ok(null), webInfo: ok(null), bodies: ok({}), skull: ok(null), here: ok(null), links: ok([]), commodityList: ok(D.real.commodityList), shipData: ok(D.real.shipData),
       builds: ok([]), recipes: ok(D.real.recipes), colCosts: ok(D.real.colCosts), clipboardRead: ok(''), copy: ok(true), open: ok(true), log: () => {} };
     window.edbubble = new Proxy(known, { get(t, k) {
@@ -155,7 +157,7 @@ async function main() {
         await page.addInitScript(initScript(snap, !!vp.web, /vacío/.test(st.name)));
         await page.goto(pathToFileURL(path.join(RENDERER, 'index.html')).href);
         await page.waitForFunction(() => typeof ui !== 'undefined' && ui.snap && ui.prefsLoaded, null, { timeout: 15000 });
-        await page.evaluate(() => { ui.setupDismissed = true; ui.prefs.setupSeenVersion = '0.7.0'; });
+        await page.evaluate(() => { ui.setupDismissed = true; ui.prefs.setupSeenVersion = '0.7.0'; ui.ctw = { enabled: true, file: 'C:\\Users\\NombreDeUsuarioMuyLargo\\Documents\\ED BUBBLE\\carrier.txt', customFile: false, template: 'Mi carrier {nombre} ({indicativo}) está en {sistema}. {salto}', preview: 'Mi carrier ESPERANZA (K7X-42Z) está en Merope. Salto a Sol programado a las 21:45.', at: '2026-12-26T16:08:00Z', error: null }; });
         // aplicar el escenario de Minería (view.mine, skull, overlay…) a la instantánea de la página
         if (sc) {
           await page.evaluate(([sc, setup]) => {
@@ -202,7 +204,7 @@ async function main() {
                 const out = [];
                 for (const b of document.querySelectorAll('#screen button')) {
                   for (const a of b.attributes) {
-                    if (/^data-[a-z0-9]*(tab|mode|view|src|kind)$/.test(a.name) || a.name === 'data-minetab') { const key = `${a.name}=${a.value}`; if (!done.includes(key) && !b.disabled) out.push({ key, sel: `#screen button[${a.name}="${CSS.escape(a.value)}"]` }); }
+                    if (/^data-[a-z0-9]*(tab|mode|view|src|kind)$/.test(a.name) || a.name === 'data-setcat' || a.name === 'data-minetab') { const key = `${a.name}=${a.value}`; if (!done.includes(key) && !b.disabled) out.push({ key, sel: `#screen button[${a.name}="${CSS.escape(a.value)}"]` }); }
                   }
                 }
                 return out[0] || null;
