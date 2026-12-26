@@ -86,7 +86,40 @@ const TUT_TIPS = {
     { sel: '[data-modtarget]', title: 'Mejoras de ingeniero', html: 'Las ranuras de mejora son una por grado a partir de G2. Los materiales salen como «tienes X, hacen falta Y».' },
   ],
   combate: [
-    { sel: '[data-goto="exobiologia"]', title: 'Saltos rápidos', html: 'Desde Combate puedes abrir <b>Exobiología</b> o <b>Minería</b> según lo que estés haciendo.' },
+    { sel: '[data-cbtab="cobrar"]', title: 'Por cobrar', html: 'Lo que has ganado en combate y aún no has cobrado, para que no se te olvide pasar por la oficina.' },
+    { sel: '[data-cbtab="masacre"]', title: 'Masacres', html: 'El avance de tus misiones de masacre: cuántas bajas llevas de las que hacen falta.' },
+    { sel: '[data-cbtab="conflictos"]', title: 'Conflictos', html: 'Las zonas de conflicto del sistema donde estás.' },
+    { sel: '[data-cbtab="cerca"]', title: 'Cerca de ti', html: 'Zonas de combate, RES y balizas comprometidas que otros comandantes han detectado cerca (datos EDDN).' },
+  ],
+  vuelo: [
+    { sel: '.ind-grid', title: 'Estado de la nave', html: 'Cuadros con lo que el juego dice ahora. Con «solo activos» (Ajustes › Pantalla) solo se ven los encendidos.' },
+    { sel: '.tg-grid [data-act]', title: 'Interruptores', html: 'Pulsa uno y ED BUBBLE <b>pulsa su tecla en el juego</b> (tren de aterrizaje, luces, hardpoints…). Se enciende cuando el juego lo confirma. Si salen apagados, faltan teclas: mira <b>Controles</b>.' },
+    { sel: '[data-act="dock"]', title: 'Solicitar atraque', html: 'Pide permiso de atraque. Cuando te lo conceden aparece la plataforma; pulsar volver atrás cierra el panel.' },
+    { sel: ['[data-act="eject"]', '[data-act="heatsink"]'], title: 'Acciones', html: 'Disipador, modo silencioso, expulsar carga, siguiente sistema… Cada botón muestra su tecla. Algunas acciones piden confirmar: púlsalas otra vez.' },
+  ],
+  srv: [
+    { sel: '.ind-grid', title: 'Estado del SRV', html: 'Freno de mano, asistencia, torreta… tal como los marca el juego.' },
+    { sel: '.ctl[data-act]', title: 'Controles del SRV', html: 'Luces, cosechador y demás: pulsa y ED BUBBLE pulsa la tecla en el juego.' },
+    { sel: '[data-srvto]', title: 'Brújula', html: '<b>A la nave</b> apunta a tu nave aparcada y <b>Al destino</b>, al que hayas fijado. Es la misma brújula de Órbita.' },
+    { sel: ['[data-goto="mineria"]', '[data-goto="exobiologia"]'], title: 'Saltos rápidos', html: 'Desde aquí abres <b>Minería</b> o <b>Exobiología</b> según lo que vayas a hacer con el SRV.' },
+  ],
+  estacion: [
+    { sel: '#screen .pn', title: 'Dónde estás atracado', html: 'Servicios, plataformas, economías, gobierno y facción de la estación, su mercado y, si lo hay, el objetivo comunitario.' },
+  ],
+  misiones: [
+    { sel: '[data-mi^="type:"]', title: 'Filtros', html: 'Filtra por <b>tipo</b> y por <b>recompensa</b> (dinero, reputación, influencia, materiales) y ordena por las que <b>caducan antes</b> o las de <b>mayor pago</b>.' },
+    { sel: '[data-mipick]', title: 'Tus misiones', html: 'En rojo, las que caducan en menos de 1 h. «Entrégala» marca las ya cumplidas. <b>Pulsa una</b> y abajo puedes trazar la ruta a su destino.' },
+    { sel: ['[data-trplot]', '[data-mipick]'], title: 'Trazar ruta y copiar', html: '<b>Trazar ruta</b> abre el mapa del juego y la traza (necesita las teclas asignadas). <b>Copiar sistema</b> lo deja listo para pegar en el mapa galáctico.' },
+  ],
+  cmdr: [
+    { sel: '#screen .pn', title: 'Tu ficha de comandante', html: 'Rangos y progreso, reputación con las superpotencias, finanzas, estadísticas y registro de tu diario.' },
+    { sel: '[data-cmdrstat]', title: 'Estadísticas', html: 'Pasa las páginas con <b>‹ ›</b> para ver todas las estadísticas del juego.' },
+  ],
+  camara: [
+    { sel: ['[data-act="cam_ship"]', '[data-act="cam_foot"]', '[data-act="cam_srv"]'], title: 'Abrir la cámara', html: 'Abre la cámara de lo que llevas (nave, a pie o SRV). <b>Anterior</b> y <b>Siguiente</b> cambian de posición y <b>Salir</b> la cierra.' },
+    { sel: '[data-act="cam_1"]', title: 'Cámaras fijas', html: 'Las diez posiciones de la cámara de la nave. Desde cualquiera puedes pasar a la cámara libre.' },
+    { sel: '[data-act="cam_free"]', title: 'Cámara libre', html: 'Muévela por donde quieras con la nave parada. <b>Fijar a la nave</b> la hace viajar con ella; <b>Fijar al mundo</b>, quedarse en su sitio.' },
+    { sel: '#screen aside', title: 'Ayuda y teclas', html: 'Los pasos para empezar y las teclas de tu preset. Captura de pantalla: <b>F10</b> (Alt+F10 en alta resolución).' },
   ],
   carrier: [
     { sel: '[data-fctab]', title: 'Tu carrier y los de otros', html: 'Tu carrier y los que sigues. Un portanaves seguido te avisa cuando <b>cambia de sistema</b>.' },
