@@ -3416,6 +3416,16 @@ test('Planetas raros: las señales biológicas se miran cuando llegan y una regl
   model.applyEvent(st, sg);
   assert.strictEqual(rare.onJournal(st, sg, rules).map((a) => a.ruleId).join(), 'b');
 });
+test('Planetas raros: valor aproximado de cartografiar solo para los tipos que compensan (Specter)', () => {
+  const v = (extra) => rare.mapValue(rare.factsFromScan(scanEv({ MassEM: 1, WasDiscovered: true, ...extra })));
+  const ww = v({ PlanetClass: 'Water world', Atmosphere: 'thick water atmosphere' }); const wwT = v({ PlanetClass: 'Water world', Atmosphere: 'thick water atmosphere', TerraformState: 'Terraformable' });
+  assert.ok(ww > 300000 && wwT > ww * 2); // terraformable vale bastante más
+  assert.ok(v({ PlanetClass: 'Earthlike body', Atmosphere: 'suitable for water based life atmosphere' }) > 1000000 && v({ PlanetClass: 'Ammonia world', Atmosphere: 'ammonia atmosphere' }) > 300000);
+  assert.strictEqual(v({ PlanetClass: 'High metal content body', TerraformState: '' }), null); // metálico sin terraformar: no compensa
+  assert.ok(v({ PlanetClass: 'High metal content body', TerraformState: 'Terraformable' }) > 300000);
+  assert.strictEqual(v({ PlanetClass: 'Rocky body' }), null);
+  assert.ok(rare.PRESETS.some((p) => p.rule.cls && p.rule.cls[0] === 'High metal content world' && p.rule.terra === true));
+});
 test('Planetas raros: la pantalla, el overlay y el ajuste están enlazados', () => {
   const all = readRendererAll();
   assert.ok(/data-navtab="raros"/.test(all) && /rarosTab\(s, v\)/.test(all) && /rareStyle\(x\.color\)/.test(all));
