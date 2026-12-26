@@ -30,6 +30,7 @@ function register(ctx) {
     if (key === 'fullscreen' && ctx.win && !ctx.win.isDestroyed()) ctx.win.setFullScreen(v);
     if (group === 'eddn') eddnApply();
     if (group === 'web') webApply();
+    if (group === 'carrierTwitch' && ctx.carrierTwitch) ctx.carrierTwitch.write();
     if (group === 'overlay' && ctx.overlay) ctx.overlay.apply();
     if (group === 'radarOverlay' && ctx.radarOverlay) ctx.radarOverlay.apply();
     if (group === 'brujulaOverlay' && ctx.brujulaOverlay) ctx.brujulaOverlay.apply();
@@ -74,6 +75,16 @@ function register(ctx) {
   handle('ed:binds-folder', () => {
     const f = ctx.controls.folder || binds.defaultBindingsFolder();
     return fs.existsSync(f) ? shell.openPath(f) : 'No existe la carpeta';
+  });
+  // Carrier para Twitch: el archivo de texto que lee el bot del chat (app/carrier-twitch.js)
+  handle('ed:carrier-twitch', () => ctx.carrierTwitch.info());
+  handle('ed:carrier-twitch-now', () => { ctx.carrierTwitch.write(true); return ctx.carrierTwitch.info(); });
+  handle('ed:carrier-twitch-file', async () => {
+    const r = await dialog.showSaveDialog(ctx.win, { title: 'Dónde guardar el archivo del carrier', defaultPath: ctx.carrierTwitch.info().file, filters: [{ name: 'Texto', extensions: ['txt'] }] });
+    if (r.canceled || !r.filePath) return ctx.carrierTwitch.info();
+    ctx.settings.carrierTwitch = { ...(ctx.settings.carrierTwitch || {}), file: r.filePath };
+    saveSettings(); ctx.carrierTwitch.write(true);
+    return ctx.carrierTwitch.info();
   });
   handle('ed:bodies', () => bodyInfo);
 }

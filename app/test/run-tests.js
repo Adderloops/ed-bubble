@@ -1370,6 +1370,43 @@ test('CMDR: rangos, reputación y flota con los cambios de nave', () => {
   assert.strictEqual(V.fleet.find((x) => x.id === 1).station, 'A');
 });
 
+test('Carrier para Twitch: frase, ajustes y archivo de texto', () => {
+  const fs = require('fs'); const os = require('os'); const path = require('path');
+  const m = require('../../core/model'); const C = require('../../core/carrier');
+  const s = m.createState();
+  const ev = (e) => m.applyEvent(s, { timestamp: '2026-11-27T10:00:00Z', ...e });
+  assert.strictEqual(C.twitchText(C.view(s)), 'Todavía no sé dónde está mi carrier.');
+  ev({ event: 'CarrierLocation', CarrierType: 'FleetCarrier', CarrierID: 7, StarSystem: 'Merope', SystemAddress: 1, BodyID: 2 });
+  ev({ event: 'CarrierStats', CarrierID: 7, Callsign: 'K7X-42Z', Name: 'ESPERANZA', DockingAccess: 'all', FuelLevel: 812, Crew: [] });
+  assert.strictEqual(C.twitchText(C.view(s)), 'Mi carrier ESPERANZA (K7X-42Z) está en Merope.');
+  ev({ event: 'CarrierJumpRequest', CarrierType: 'FleetCarrier', CarrierID: 7, SystemName: 'Sol', SystemAddress: 3, DepartureTime: '2099-01-01T21:45:00Z' });
+  assert.ok(/^Mi carrier ESPERANZA \(K7X-42Z\) está en Merope\. Salto a Sol programado a las \d\d:\d\d\.$/.test(C.twitchText(C.view(s))));
+  assert.strictEqual(C.twitchText(C.view(s), '{nombre}: {combustible}\n{sistema} {nada}'), 'ESPERANZA: 812 t de tritio {sistema}'.replace('{sistema}', 'Merope {nada}'), 'una sola línea; las etiquetas desconocidas se dejan');
+  assert.strictEqual(C.twitchClean('carrierTwitch.enabled', true), true);
+  assert.strictEqual(C.twitchClean('carrierTwitch.enabled', 'si'), undefined);
+  assert.strictEqual(C.twitchClean('carrierTwitch.template', 'a\nb'), 'a b');
+  assert.strictEqual(C.twitchClean('carrierTwitch.file', 'C:\\Users\\x\\carrier.txt'), 'C:\\Users\\x\\carrier.txt');
+  assert.strictEqual(C.twitchClean('carrierTwitch.file', 'a|b'), undefined);
+  assert.strictEqual(C.twitchClean('carrierTwitch.otro', 1), undefined);
+  // el archivo: solo se escribe si está activado, solo cuando la frase cambia y se crea la carpeta
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edb-ctw-'));
+  const P = { carrierTwitch: { enabled: false, file: '', template: '' } };
+  const W = require('../carrier-twitch').create({ prefs: () => P, documentsDir: () => dir, getState: () => s });
+  const f = path.join(dir, 'ED BUBBLE', 'carrier.txt');
+  assert.strictEqual(W.write(), false); assert.ok(!fs.existsSync(f), 'desactivado: no escribe');
+  P.carrierTwitch.enabled = true;
+  assert.strictEqual(W.write(), true);
+  assert.ok(fs.readFileSync(f, 'utf8').startsWith('Mi carrier ESPERANZA (K7X-42Z) está en Merope.'));
+  assert.strictEqual(W.write(), false, 'sin cambios no reescribe');
+  ev({ event: 'CarrierJumpCancelled', CarrierType: 'FleetCarrier', CarrierID: 7 });
+  assert.strictEqual(W.write(), true); assert.strictEqual(fs.readFileSync(f, 'utf8'), 'Mi carrier ESPERANZA (K7X-42Z) está en Merope.\n');
+  P.carrierTwitch.file = path.join(dir, 'otra', 'x.txt');
+  assert.strictEqual(W.write(), true); assert.ok(fs.existsSync(P.carrierTwitch.file), 'otra ruta: crea la carpeta');
+  P.carrierTwitch.file = path.join(f, 'no-se-puede.txt'); // «carrier.txt» es un archivo: no puede ser carpeta
+  assert.strictEqual(W.write(), false); assert.ok(W.info().error, 'el fallo se explica en la interfaz');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('Carrier: estadísticas, salto programado, tritio y carrier de otro', () => {
   const m = require('../../core/model');
   const C = require('../../core/carrier');
@@ -3043,7 +3080,7 @@ test('#121 instalador: todo lo que core/ y app/ cargan de src/ y definitions/ es
       const t = resolveReq(f, m[1]); if (!t) continue;
       const rel = path.relative(repo, t).split(path.sep).join('/');
       if (!/^(src|definitions)\//.test(rel) && !/^app\/(?!node_modules)/.test(rel) && !rel.startsWith('core/')) continue;
-      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver|updater|overlay|foreground)\.js$|^app\/ipc\/[a-z]+\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
+      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver|updater|overlay|carrier-twitch|foreground)\.js$|^app\/ipc\/[a-z]+\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
       if (!inStage(rel)) missing.push(`${path.relative(repo, f).split(path.sep).join('/')} -> ${rel}`);
       queue.push(t);
     }

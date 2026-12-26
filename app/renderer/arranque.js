@@ -65,6 +65,7 @@ document.addEventListener('change', (ev) => {
   if (ev.target && ev.target.id === 'skin-select') { const v = ev.target.value; ev.target.blur(); setPref('skin', v); }
   if (ev.target && ev.target.id === 'font-select') { const v = ev.target.value; ev.target.blur(); setPref('skinFont', v); }
   if (ev.target && ev.target.id === 'btn-select') { const v = ev.target.value; ev.target.blur(); setPref('skinBtn', v); }
+  if (ev.target && ev.target.id === 'ctw-template') setPref('carrierTwitch.template', ev.target.value);
   if (ev.target && ev.target.id === 'layout-select') { const v = ev.target.value; ev.target.blur(); setPref('layoutMode', v); }
 });
 document.addEventListener('input', (ev) => {
@@ -342,6 +343,16 @@ document.addEventListener('pointerdown', (ev) => {
   if (siteDel) { ev.preventDefault(); window.edbubble.siteDel(siteDel.dataset.sitedel); return; }
   const markBtn = ev.target.closest('button[data-mark]');
   if (markBtn) { ev.preventDefault(); markAction(markBtn.dataset.mark); return; }
+  const ctwBtn = ev.target.closest('button[data-ctw]');
+  if (ctwBtn && !ctwBtn.disabled) {
+    ev.preventDefault(); const a = ctwBtn.dataset.ctw; const E = window.edbubble;
+    if (a === 'file') E.carrierTwitchFile().then((i) => { ui.ctw = i; render(); });
+    else if (a === 'now') E.carrierTwitchNow().then((i) => { ui.ctw = i; render(); });
+    else { E.copy(a === 'copyfile' ? (ui.ctw && ui.ctw.file) || '' : '%line%'); ui.ctwMsg = a === 'copyfile' ? 'Ruta copiada. Pégala en «File to read from».' : 'Copiado: %line%'; render(); setTimeout(() => { ui.ctwMsg = null; render(); }, 4000); }
+    return;
+  }
+  const ctwChip = ev.target.closest('button[data-ctwchip]');
+  if (ctwChip) { ev.preventDefault(); const inp = document.getElementById('ctw-template'); setPref('carrierTwitch.template', `${inp ? inp.value.trimEnd() : ''} ${ctwChip.dataset.ctwchip}`.trim()); return; }
   const skullBtn = ev.target.closest('button[data-skull]');
   if (skullBtn) { ev.preventDefault(); skullAction(skullBtn.dataset.skull); return; }
   const spotc = ev.target.closest('button[data-spotcopy]');

@@ -134,4 +134,34 @@ function view(state, now = Date.now()) {
   };
 }
 
-module.exports = { create, apply, view, ROLE, FUEL_MAX };
+/* ---- Frase para el chat de Twitch (archivo de texto que lee el bot del streamer) ---- */
+const TWITCH_DEFAULT = 'Mi carrier {nombre} ({indicativo}) está en {sistema}. {salto}';
+const TWITCH_TAGS = ['nombre', 'indicativo', 'sistema', 'salto', 'combustible'];
+const TWITCH_MAX = 200;
+const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+/** La frase ya rellena a partir de view(); una sola línea (el bot lee la línea 1). */
+function twitchText(v, template) {
+  if (!v || !v.has || !(v.location && v.location.system)) return 'Todavía no sé dónde está mi carrier.';
+  const dep = v.jump && Date.parse(v.jump.departure || '');
+  const vals = {
+    nombre: v.name || 'carrier',
+    indicativo: v.callsign || '',
+    sistema: v.location.system,
+    salto: v.jump && v.jump.system ? `Salto a ${v.jump.system}${dep ? ` programado a las ${hhmm(dep)}` : ' programado'}.` : '',
+    combustible: v.fuel != null ? `${Math.round(v.fuel)} t de tritio` : '',
+  };
+  const t = String(template == null || template === '' ? TWITCH_DEFAULT : template).replace(/\{(\w+)\}/g, (m, k) => (k in vals ? vals[k] : m));
+  return t.replace(/\(\s*\)/g, '').replace(/[\r\n]+/g, ' ').replace(/\s{2,}/g, ' ').replace(/\s+([.,;:])/g, '$1').trim();
+}
+
+/** Valida un ajuste «carrierTwitch.*»; undefined si no vale. */
+function twitchClean(key, value) {
+  const sub = String(key).split('.')[1];
+  if (sub === 'enabled') return typeof value === 'boolean' ? value : undefined;
+  if (sub === 'template') return typeof value === 'string' ? value.replace(/[\r\n]+/g, ' ').slice(0, TWITCH_MAX) : undefined;
+  if (sub === 'file') return typeof value === 'string' && value.length <= 500 && !/[\0<>|"*?]/.test(value.replace(/^[A-Za-z]:/, '')) ? value : undefined;
+  return undefined;
+}
+
+module.exports = { create, apply, view, ROLE, FUEL_MAX, twitchText, twitchClean, TWITCH_DEFAULT, TWITCH_TAGS };

@@ -171,6 +171,32 @@ function screenAjustes(s, v) {
       <span class="soft" style="font-size:14px">ED BUBBLE puede mirar en GitHub, al abrirse, si hay una versión nueva, y avisarte en la ventana.</span>
       ${setRow('autoUpdate', 'Buscar actualizaciones al iniciar', 'Comprueba en GitHub si hay una versión nueva y te avisa', p.autoUpdate !== false)}
     </section>`;
+  // Carrier para Twitch: archivo de texto que lee el bot del chat (!carrier)
+  const CT = ui.ctw || {}; const CTP = p.carrierTwitch || {};
+  const ctwStep = (n, html) => `<div style="display:flex;gap:12px;align-items:flex-start"><span class="num amber" style="flex:none;width:26px;height:26px;border:1px solid var(--amber);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px">${n}</span><span style="font-size:15px;line-height:1.4;min-width:0">${html}</span></div>`;
+  const carrierTwitchCard = `<section class="pn card">
+      <span class="ti" style="font-size:16px">Carrier para Twitch</span>
+      <span class="soft" style="font-size:15px;line-height:1.4">La app escribe la ubicación de tu carrier en un archivo de texto. Tu bot del chat (Streamer.bot) lo lee cuando alguien escribe <span class="num amber">!carrier</span>. Tú no haces nada más.</span>
+      ${setRow('carrierTwitch.enabled', 'Escribir el archivo del carrier', CTP.enabled ? 'Se reescribe solo cuando el carrier cambia' : 'Desactivado', !!CTP.enabled)}
+      <span class="eb">Archivo</span>
+      <div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px"><span class="num nowrap" style="min-width:0;overflow:hidden;text-overflow:ellipsis" title="${esc(CT.file || '')}">${esc(CT.file || '…')}</span><button type="button" class="tab small" data-ctw="file" style="flex:none">Cambiar</button></div>
+      <span class="eb">Frase (puedes editarla)</span>
+      <input id="ctw-template" class="search" type="text" maxlength="200" spellcheck="false" autocomplete="off" value="${esc(CT.template || '')}" style="height:42px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="soft" style="font-size:13px">Insertar:</span>${['nombre', 'indicativo', 'sistema', 'salto', 'combustible'].map((t) => `<button type="button" class="tab small" data-ctwchip="{${t}}">{${t}}</button>`).join('')}</div>
+      <span class="eb">Así lo verán en el chat</span>
+      <div class="in" style="padding:10px 14px;border-color:var(--cyan)"><span style="font-size:16px;line-height:1.35">${esc(CT.preview || '—')}</span></div>
+      <div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px">
+        <span style="min-width:0;font-size:14px">${CT.error ? `<span class="red">${esc(CT.error)}</span>` : CTP.enabled ? (CT.at ? `<span class="cyan">● Archivo actualizado</span> <span class="soft">· ${new Date(CT.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>` : '<span class="soft">Esperando datos del carrier…</span>') : '<span class="soft">Desactivado</span>'}</span>
+        <button type="button" class="tab small" data-ctw="now" style="flex:none"${CTP.enabled ? '' : ' disabled'}>Escribir ahora</button></div>
+      <div class="in" style="display:flex;flex-direction:column;gap:10px;padding:14px 16px">
+        <span class="eb">Conectarlo con Streamer.bot · solo la primera vez</span>
+        ${ctwStep(1, 'Instala <b>Streamer.bot</b> (es gratis) y conecta tu cuenta de Twitch.')}
+        ${ctwStep(2, 'En <b>Commands</b> crea un comando <span class="num amber">!carrier</span>. En su acción añade <b>Core › File I/O › Read Specific Line From File</b>: elige este archivo y la línea 1.')}
+        ${ctwStep(3, 'Añade <b>Twitch › Chat › Send Message</b> y escribe <span class="num amber">%line%</span>. Listo: el chat responde con la frase de arriba.')}
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tab small" data-ctw="copyfile">Copiar la ruta del archivo</button><button type="button" class="tab small" data-ctw="copyline">Copiar %line%</button></div>
+        ${ui.ctwMsg ? `<span class="cyan" style="font-size:13px">${esc(ui.ctwMsg)}</span>` : ''}
+      </div>
+    </section>`;
   const SW = (ui.skull && ui.skull.web) || {};
   const skullCard = `<section class="pn card"><span class="ti" style="font-size:16px">Skull Mining · web de la flota</span>
       <span class="soft" style="font-size:14px">Opcional. Con la conexión a la web de tu flota, Minería muestra los sitios de la flota (radar y lista) y deja marcar un sitio nuevo desde la app. Sin ella, puedes marcar tus propios sitios: se guardan en la app y salen en la lista, el radar y el overlay.</span>
@@ -239,6 +265,7 @@ function screenAjustes(s, v) {
     { id: 'overlayrare', label: 'Overlay · Planetas raros', html: rareOvCard, tag: PV.enabled ? 'activado' : '', kw: 'overlay planetas raros alarma aviso atmosfera exploracion superposicion juego ventana posicion transparencia' },
     { id: 'overlayexo', label: 'Overlay · Muestras de exobiología', html: exoOvCard, tag: XV.enabled ? 'activado' : '', kw: 'overlay muestras exobiologia plantas radar distancia minima morro superposicion juego ventana posicion transparencia' },
     { id: 'overlayradar', label: 'Overlay · Radar de minería', html: radarOvCard, tag: RV.enabled ? 'activado' : '', kw: 'overlay radar mineria rhino exploracion sitios flota superposicion juego ventana posicion transparencia' },
+    ...(isWeb ? [] : [{ id: 'carriertwitch', label: 'Carrier para Twitch', html: carrierTwitchCard, tag: CTP.enabled ? 'activado' : '', kw: 'carrier twitch chat bot streamer.bot comando directo streaming txt archivo ubicacion' }]),
     { id: 'skull', label: 'Skull Mining (flota)', html: skullCard, tag: SW.configured ? 'conectado' : '', kw: 'skull mining flota web sitios minería url clave marcar' },
     { id: 'avisos', label: 'Al abrir y avisos', html: start, kw: 'alertas cabecera inicio abrir arrancar' },
     { id: 'eddn', label: 'Datos en vivo (EDDN)', html: eddnCard, kw: 'eddn comunidad vigilados radio colonizacion' },
@@ -264,7 +291,7 @@ function screenAjustes(s, v) {
   } else body = flat(cat.html);
   const portrait = !!ui.portrait;
   const head = toks.length ? `<span class="ti" style="font-size:18px">Resultados de la búsqueda</span>` : `<span class="ti" style="font-size:18px">${esc(cat.label)}</span>`;
-  const catBtns = CATS.map((k) => `<button type="button" class="tab${!toks.length && k.id === cat.id ? ' on' : ''}" data-setcat="${k.id}" aria-pressed="${!toks.length && k.id === cat.id}" style="${portrait ? 'padding:0 12px;white-space:nowrap' : 'width:100%;height:42px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left'}"><span>${esc(k.label)}</span>${k.tag ? `<span class="amber" style="font-size:12px;letter-spacing:.06em;white-space:nowrap">${esc(k.tag)}</span>` : ''}</button>`).join('');
+  const catBtns = CATS.map((k) => `<button type="button" class="tab${!toks.length && k.id === cat.id ? ' on' : ''}" data-setcat="${k.id}" aria-pressed="${!toks.length && k.id === cat.id}" style="${portrait ? 'padding:0 12px;white-space:nowrap' : 'width:100%;height:38px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left'}"><span>${esc(k.label)}</span>${k.tag ? `<span class="amber" style="font-size:12px;letter-spacing:.06em;white-space:nowrap">${esc(k.tag)}</span>` : ''}</button>`).join('');
   const left = `<section class="pn card" style="${portrait ? 'gap:10px;padding:14px 16px' : 'gap:12px;overflow-y:auto'}">
       <span class="ti" style="font-size:18px">Ajustes</span>
       <input id="set-search" class="search" type="search" spellcheck="false" autocomplete="off" aria-label="Buscar ajuste" placeholder="Buscar ajuste…" value="${esc(ui.setQ || '')}" style="${portrait ? 'height:40px' : ''}">
