@@ -34,6 +34,7 @@ function renderHeader(s, v) {
   $('hdr-section').textContent = `ED BUBBLE · ${secLabel(SECTIONS.find((x) => x.id === ui.section))}`;
   $('hdr-settings').classList.toggle('on', ui.section === 'ajustes');
   $('hdr-system').textContent = or(clean(s.location.system), 'Esperando al juego…');
+  { const hs = $('hdr-system'); hs.style.fontSize = ''; if (hs.clientWidth && hs.scrollWidth > hs.clientWidth) { const fs = parseFloat(getComputedStyle(hs).fontSize); hs.style.fontSize = `${Math.max(12, Math.floor(fs * hs.clientWidth / hs.scrollWidth) - 1)}px`; } } // nombres de sistema largos: se reduce la letra para que quepan enteros
   const a = v.alerts.filter((x) => (!x.kind || ui.prefs.alerts[x.kind] !== false) && (x.level !== 'rare' || rareLive(x)));
   $('hdr-alerts').innerHTML = a.length
     ? `<span class="eb">Alertas</span>${a.map((x) => {

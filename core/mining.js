@@ -137,7 +137,7 @@ function analysis(live, minM) {
   const tips = [];
   if (sp.nn_mean_m != null && minM && sp.nn_mean_m > minM * 1.25) tips.push({ kind: 'rigs', text: `Taladros a ${Math.round(sp.nn_mean_m)} m de media: puedes acercarlos a ~${Math.round(minM * 1.15)} m y acortar cada vuelta.` });
   else if (sp.nn_min_m != null && minM && sp.nn_min_m < minM * 0.9) tips.push({ kind: 'rigs', text: `Hay taladros a ${Math.round(sp.nn_min_m)} m: por debajo de tu mínimo de ${minM} m.`, warn: true });
-  if (sum.sinuosity_median != null && sum.sinuosity_median > 1.4 && worst) tips.push({ kind: 'route', text: `La vuelta da rodeos (${String(sum.sinuosity_median).replace('.', ',')}× la línea recta; hasta ${String(worst.sinuosity).replace('.', ',')}× del taladro ${worst.from} al ${worst.to}).`, warn: true });
+  if (sum.sinuosity_median != null && sum.sinuosity_median > 1.4 && worst) tips.push({ kind: 'route', text: `La vuelta da rodeos (${String(sum.sinuosity_median).replace('.', ',')}× la línea recta; hasta ${String(worst.sinuosity).replace('.', ',')}×${worst.from != null && worst.to != null ? ` del taladro ${worst.from} al ${worst.to}` : ' en el tramo peor'}).`, warn: true });
   if (gaps.length) tips.push({ kind: 'pause', text: `${gaps.length === 1 ? 'Una pausa' : `${gaps.length} pausas`} de más de 5 min (la mayor, ${Math.round(Math.max(...gaps) / 60)} min): traspasos de carga o paradas.` });
   return { last10, cycleS: sum.cycle_s_median ?? null, transfers: loads.length, transferT: loads.reduce((a, b) => a + b, 0), tips: tips.slice(0, 3) };
 }
