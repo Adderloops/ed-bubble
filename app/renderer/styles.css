@@ -121,6 +121,8 @@ button { font: inherit; }
 .mine-head .tab, .mine-ctl .tab { white-space: nowrap; }
 .plot-btn { height: 44px; width: 170px; font-family: Rajdhani, sans-serif; font-weight: 700; font-size: 16px; letter-spacing: .1em; text-transform: uppercase; color: #1a1402; background: var(--amber); border: 1px solid var(--amber); border-radius: 2px; cursor: pointer; }
 .plot-btn:hover { filter: brightness(1.1); }
+/* Variante que sigue el color de acento de la skin (en vez del ámbar fijo) */
+.plot-btn.skin { color: var(--bg); background: var(--cyan); border-color: var(--cyan); }
 .plot-btn:disabled { color: var(--dim); background: #1a1610; border-color: #3a3020; cursor: default; }
 .pad { justify-self: center; width: 34px; height: 30px; display: flex; align-items: center; justify-content: center; font-family: 'Share Tech Mono', monospace; font-size: 17px; border-radius: 2px; border: 1px solid var(--line2); color: var(--soft, #cfe3f5); }
 .pad-L { color: #1a1402; background: var(--amber); border-color: var(--amber); }
@@ -421,7 +423,7 @@ body:is([data-skin="phosphor"],[data-skin="amethyst"],[data-skin="neon"]) .chamf
 
 /* elementos que solo usa la skin Nave (ocultos en las demás) */
 .nv-ic { display: none; }
-.nv-lb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nv-lb { letter-spacing: .09em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ship-slot { display: none; }
 
 /* ======================================================================
@@ -475,6 +477,7 @@ body[data-skin="nave"] .chamf { background: #39d5ff; } body[data-skin="nave"] .c
 
 /* menú lateral: marco con esquinas cortadas, icono en su compartimento, 3D */
 body[data-skin="nave"] .nv { gap: 0; padding: 0 8px 0 0; color: #d6f2ff; background: linear-gradient(180deg, #133a55, #0a2237); border: 1px solid #2a86ab; border-left: 1px solid #2a86ab; border-bottom: 3px solid #04121c; border-radius: 0; box-shadow: inset 0 1px 0 rgba(160,230,255,.18); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
+body[data-skin="nave"] .nv-lb { font-size: 13px; letter-spacing: .06em; } /* con el icono a la izquierda queda menos sitio */
 body[data-skin="nave"] .nv-ic { display: flex; align-items: center; justify-content: center; align-self: stretch; width: 36px; flex: none; margin-right: 10px; color: #7fe3ff; border-right: 1px solid #1d6a92; }
 body[data-skin="nave"] .nv:hover:not(:disabled) { border-color: #7fe3ff; }
 body[data-skin="nave"] .nv.on, body[data-skin="nave"] .nv:active:not(:disabled) { color: #fff; transform: translateY(2px); border-bottom-width: 1px; border-color: #8fe8ff; background: linear-gradient(180deg, #1d6488, #0f3d58); box-shadow: inset 0 0 14px rgba(57,213,255,.5); text-shadow: 0 0 8px rgba(127,227,255,.8); }
