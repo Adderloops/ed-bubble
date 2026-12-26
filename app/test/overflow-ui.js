@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const audit = require('./overflow-audit');
+const textAudit = require('./text-audit');
 const fx = require('./ui-fixtures');
 const model = require('../../core/model');
 const derive = require('../../core/derive');
@@ -193,7 +194,7 @@ async function main() {
           for (const sec of secList) {
             const tag = (extra) => `${vp.id} · ${st.name} · ${skin.label}${font ? ` · fuente ${font}` : ''}${btn ? ` · botones ${btn}` : ''} · ${sec}${extra ? ` › ${extra}` : ''}`;
             const measure = async (extra) => {
-              const res = await page.evaluate(`(() => { fit(); render(); return (${audit.toString()})(); })()`);
+              const res = await page.evaluate(`(() => { fit(); render(); return [...(${audit.toString()})(), ...(${textAudit.toString()})()]; })()`);
               audits += 1;
               if (process.env.OVERFLOW_ALLSHOTS) { fs.mkdirSync(process.env.OVERFLOW_ALLSHOTS, { recursive: true }); await page.screenshot({ path: path.join(process.env.OVERFLOW_ALLSHOTS, `${vp.id}__${st.name}__${skin.id}__${sec}__${extra || 'inicio'}`.replace(/[^\wáéíóúñ.-]+/g, '_').slice(0, 150) + '.png') }); }
               for (const f of res) {
