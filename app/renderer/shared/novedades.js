@@ -38,7 +38,7 @@ function novDialogHtml() {
     <div class="nov-top"><span class="eb">${NOV.manual ? 'Novedades' : 'Acabas de actualizar'}</span><span class="nov-sp"></span>${from}<span class="num nov-cur">${esc(cur)}</span></div>
     <span class="ti nov-title" id="nov-title">Novedades de ED BUBBLE</span>
     <div class="nov-body">${list.map((e) => novBlockHtml(e, list.length > 1)).join('')}</div>
-    <div class="nov-foot"><span class="soft nov-hint">Siempre podrás releer esto en Ajustes › Novedades, o con Ctrl K.</span>
+    <div class="nov-foot"><span class="soft nov-hint">Siempre podrás releer esto en Ajustes › Puesta a punto, o con Ctrl K.</span>
       ${hasOld && !NOV.all ? '<button type="button" class="tab" data-nov="all">Ver versiones anteriores</button>' : ''}
       <button type="button" class="tab on" data-nov="ok">Entendido</button></div></section>`;
 }
@@ -100,7 +100,7 @@ document.addEventListener('click', (ev) => {
   else if (t.dataset.nov === 'show') novShow();
 });
 
-/** Tarjeta de Ajustes › Novedades. */
+/** Tarjeta de Ajustes › Puesta a punto. */
 function novCardHtml() {
   return `<section class="pn card"><span class="ti" style="font-size:16px">Novedades</span>
     <span class="soft" style="font-size:14px">Lo que ha cambiado en esta versión${ui.info ? ` (${esc(ui.info.version)})` : ''}. Sale sola la primera vez que abres la app tras actualizar.</span>
