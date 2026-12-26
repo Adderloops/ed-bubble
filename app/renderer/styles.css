@@ -121,6 +121,8 @@ button { font: inherit; }
 .mine-head .tab, .mine-ctl .tab { white-space: nowrap; }
 .plot-btn { height: 44px; width: 170px; font-family: Rajdhani, sans-serif; font-weight: 700; font-size: 16px; letter-spacing: .1em; text-transform: uppercase; color: #1a1402; background: var(--amber); border: 1px solid var(--amber); border-radius: 2px; cursor: pointer; }
 .plot-btn:hover { filter: brightness(1.1); }
+/* Variante que sigue el color de acento de la skin (en vez del ámbar fijo) */
+.plot-btn.skin { color: var(--bg); background: var(--cyan); border-color: var(--cyan); }
 .plot-btn:disabled { color: var(--dim); background: #1a1610; border-color: #3a3020; cursor: default; }
 .pad { justify-self: center; width: 34px; height: 30px; display: flex; align-items: center; justify-content: center; font-family: 'Share Tech Mono', monospace; font-size: 17px; border-radius: 2px; border: 1px solid var(--line2); color: var(--soft, #cfe3f5); }
 .pad-L { color: #1a1402; background: var(--amber); border-color: var(--amber); }

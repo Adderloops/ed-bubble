@@ -67,7 +67,7 @@ function screenPowerplay(s, v) {
       <span class="num" style="text-align:right">${nf(cur)}${old ? `<br><span class="soft" style="font-size:12px">${nf(old.v)}</span>` : ''}</span></div>`;
   };
   const head = y.nextState
-    ? `<span class="num amber" style="font-size:36px">Faltan ${nf(y.remaining)} PC</span><span class="soft" style="font-size:15px">${esc(y.name)} está ${esc((PP_STATE[y.state] || y.state).toLowerCase())} al ${pct(y.progress)}. Al llegar al 100 % sube a ${esc(PP_STATE[y.nextState])} en el siguiente corte del jueves y el sobrante pasa al estado nuevo.</span>`
+    ? `<span class="num amber" style="font-size:36px">Faltan ${nf(y.remaining)} PC <span class="soft" style="font-size:20px">≈ ${nf(ppMer(y.remaining))} méritos</span></span><span class="soft" style="font-size:15px">${esc(y.name)} está ${esc((PP_STATE[y.state] || y.state).toLowerCase())} al ${pct(y.progress)}. Al llegar al 100 % sube a ${esc(PP_STATE[y.nextState])} en el siguiente corte del jueves y el sobrante pasa al estado nuevo.</span>`
     : `<span class="num amber" style="font-size:36px">Nivel máximo</span><span class="soft" style="font-size:15px">${esc(y.name)} es Stronghold al ${pct(y.progress)}. El progreso protege el sistema frente al undermining.</span>`;
   const main = `
     <main style="display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0">
@@ -105,13 +105,16 @@ function ppKnownSystems(s, p) {
   return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
 
+/* Equivalencia de la app: 1 PC ≈ 4 méritos (exploración 6); se redondea a centenas porque es una estimación */
+const ppMer = (cp) => Math.round((cp * 4) / 100) * 100;
+
 /* Adquisición: cada potencia frente a los 120.000 PC para reclamar el sistema */
 function ppAcquisitionCards(A, p) {
   const pct = (x) => `${nf(x * 100, 1)} %`;
   const mine = A.powers.find((x) => x.mine);
   const head = mine
     ? (mine.cp >= A.cap ? `<span class="num cyan" style="font-size:36px">Umbral alcanzado</span><span class="soft" style="font-size:15px">Tu potencia tiene ${nf(mine.cp)} PC. Si es la que más tiene en el corte del jueves, el sistema pasa a ser suyo.</span>`
-      : `<span class="num amber" style="font-size:36px">Faltan ${nf(mine.toClaim)} PC</span><span class="soft" style="font-size:15px">Tu potencia lleva ${nf(mine.cp)} de 120.000 PC. Al llegar, se lo queda en el corte del jueves si es la que más tiene; si no llega, lo hecho se guarda para el ciclo siguiente.</span>`)
+      : `<span class="num amber" style="font-size:36px">Faltan ${nf(mine.toClaim)} PC <span class="soft" style="font-size:20px">≈ ${nf(ppMer(mine.toClaim))} méritos</span></span><span class="soft" style="font-size:15px">Tu potencia lleva ${nf(mine.cp)} de 120.000 PC. Al llegar, se lo queda en el corte del jueves si es la que más tiene; si no llega, lo hecho se guarda para el ciclo siguiente.</span>`)
     : `<span class="num amber" style="font-size:36px">${A.leader ? `${esc(A.leader.power)} · ${pct(A.leader.progress)}` : 'Sin progreso'}</span><span class="soft" style="font-size:15px">${p.pilot.power ? `${esc(p.pilot.power)} no tiene progreso aquí todavía. Para empezar, el sistema debe estar a 20 al de un sistema fortificado de tu potencia o a 30 al de un Stronghold.` : 'Sistema sin potencia: las potencias compiten por quedárselo.'}</span>`;
   const rows = A.powers.slice(0, 4).map((x) => {
     const w = Math.min(1, x.cp / A.cap) * 100;
