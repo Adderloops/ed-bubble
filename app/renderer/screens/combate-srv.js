@@ -70,7 +70,7 @@ function screenSrv(s, v) {
   const headCard = `<section class="pn card" style="border-left:3px solid ${inSrv ? 'var(--cyan)' : 'var(--line2)'};flex:0 0 auto">
       <div style="display:flex;gap:16px;align-items:stretch;justify-content:space-between">
         <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1">
-          <span class="eb">${kindName}${since}</span>
+          <span class="eb" style="white-space:normal">${kindName}${since}</span>
           <span class="ti nowrap" style="font-size:34px">${title}</span>
           <span class="soft nowrap" style="font-size:15px">${place}</span>
         </div>

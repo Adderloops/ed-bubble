@@ -74,7 +74,7 @@ function screenPowerplay(s, v) {
       <section class="pn card" style="border-left:3px solid var(--amber)">
         <span class="eb" style="display:flex;align-items:center;gap:6px">${powerEmblem(y.power, 20)}Control del sistema · ${esc(y.power || '—')}${y.stale ? ' · <span class="yellow">datos de un ciclo anterior</span>' : ''}</span>
         <span class="ti nowrap" style="font-size:32px">${esc(y.name)}</span>
-        <div style="display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:end">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:end">
           <div style="display:flex;flex-direction:column;gap:6px">${head}</div>
           <div style="display:flex;flex-direction:column;gap:4px;text-align:right"><span class="eb">Siguiente estado</span><span class="va" style="font-size:22px">${esc(y.nextState ? PP_STATE[y.nextState] : '—')}</span><span class="eb dim" style="font-size:10px">Tope ${nf(y.cap)} PC · datos ${String(y.at).slice(0, 10)} ${hhmm(y.at)} UTC</span></div>
         </div>
@@ -130,7 +130,7 @@ function ppAcquisitionCards(A, p) {
       <span class="ti nowrap" style="font-size:32px">${esc(A.name)}</span>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:end">
         <div style="display:flex;flex-direction:column;gap:6px">${head}</div>
-        <div style="display:flex;flex-direction:column;gap:4px;text-align:right"><span class="eb">Estado</span><span class="va ${A.contested ? 'yellow' : ''}" style="font-size:22px">${A.contested ? 'Disputado' : 'En adquisición'}</span><span class="eb dim" style="font-size:10px">Reclamar 120.000 PC · datos ${String(A.at).slice(0, 10)} ${hhmm(A.at)} UTC</span></div>
+        <div style="display:flex;flex-direction:column;gap:4px;text-align:right"><span class="eb">Estado</span><span class="va ${A.contested ? 'yellow' : ''}" style="font-size:22px">${A.contested ? 'Disputado' : 'En adquisición'}</span><span class="eb dim" style="font-size:10px;white-space:normal;line-height:1.5">Reclamar 120.000 PC · datos ${String(A.at).slice(0, 10)} ${hhmm(A.at)} UTC</span></div>
       </div>
     </section>
     <section class="pn card">

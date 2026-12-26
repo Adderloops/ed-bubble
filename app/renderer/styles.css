@@ -18,6 +18,7 @@ button { font: inherit; }
 .big { font-size: 28px; font-weight: 700; letter-spacing: .06em; }
 .soft { color: var(--soft); } .dim { color: var(--dim); } .cyan { color: var(--cyan); } .amber { color: var(--amber); } .yellow { color: var(--yellow); } .red { color: var(--red); } .green { color: var(--green); }
 .nowrap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat > .eb { white-space: normal; line-height: 1.25; } /* etiquetas largas («Ganancia si vendes aquí») bajan de línea en vez de salirse del cuadro */
 .pn { background: linear-gradient(180deg, var(--pn1) 0%, var(--pn2) 100%); border: 1px solid var(--line); border-radius: 3px; }
 .in { background: var(--inner); border: 1px solid var(--inline); border-radius: 2px; }
 .accent { border-left: 3px solid var(--amber) !important; }
