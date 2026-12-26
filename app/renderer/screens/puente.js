@@ -161,7 +161,7 @@ function controlsPanel() {
       const [txt, cls] = CTL_STATUS[p.status] || [p.status, 'yellow'];
       const sub = p.status === 'shared' ? `${esc(p.key)} · también ${esc(p.with.join(', '))}` : p.status === 'unsupported' ? esc(p.key) : esc(p.groups.join(' · '));
       return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--inline)">
-        <span style="display:flex;flex-direction:column;min-width:0"><span class="nowrap" style="font-size:15px">${esc(p.label)}</span><span class="eb dim nowrap" style="font-size:10px;letter-spacing:.08em">${sub}</span></span>
+        <span style="display:flex;flex-direction:column;min-width:0"><span class="nowrap" style="font-size:15px">${esc(p.label)}</span><span class="eb dim" style="font-size:10px;letter-spacing:.08em;white-space:normal;line-height:1.25">${sub}</span></span>
         <span class="eb ${cls}" style="font-size:11px">${txt}</span></div>`;
     }).join('');
     const pager = pages > 1 ? `<span style="display:flex;align-items:center;gap:8px"><button type="button" class="pg" data-ctlpage="-1" ${ui.ctlPage === 0 ? 'disabled' : ''}>‹</button><span class="num soft" style="font-size:13px">${ui.ctlPage + 1}/${pages}</span><button type="button" class="pg" data-ctlpage="1" ${ui.ctlPage >= pages - 1 ? 'disabled' : ''}>›</button></span>` : '';
@@ -201,7 +201,9 @@ function meter(label, value, ratio, cls) {
   return `<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between"><span class="eb">${esc(label)}</span><span class="num" style="font-size:17px">${esc(value)}</span></div>${seg(ratio, cls)}</div>`;
 }
 function stat(label, value, cls = '') {
-  return `<div class="in stat"><span class="eb" style="font-size:10px">${esc(label)}</span><span class="num ${cls}" style="font-size:18px">${esc(value)}</span></div>`;
+  const t = String(value == null ? '' : value);
+  const size = t.length > 10 ? Math.max(11, Math.floor((18 * 10) / t.length)) : 18; // valores largos (población, créditos…): la letra se ajusta para que quepan enteros
+  return `<div class="in stat"${t.length > 10 ? ` title="${esc(t)}"` : ''}><span class="eb" style="font-size:10px">${esc(label)}</span><span class="num ${cls}" style="font-size:${size}px">${esc(value)}</span></div>`;
 }
 /** Como stat, para nombres largos (sistemas): la letra se ajusta para que quepa entero y el nombre completo sale al pasar el ratón. */
 function statName(label, value, chars = 18, style = '') {

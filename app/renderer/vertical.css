@@ -35,3 +35,15 @@ html.portrait .vuelo-hero > .in { grid-column: 1 / -1; }
 /* filas cabecera con título + botones: que los botones bajen en vez de salirse */
 html.portrait .screen .pn > div[style*="justify-content:space-between"][style*="display:flex"] { flex-wrap: wrap; }
 html.portrait .screen .pn > div[style*="justify-content:space-between"] > span[style*="display:flex;gap"] { flex-wrap: wrap; }
+
+/* Ingenieros: la lista y la ficha una debajo de otra (en columnas, los nombres se quedaban en 20 px) */
+html.portrait .eng-main { grid-template-columns: minmax(0,1fr) !important; grid-template-rows: auto auto; }
+html.portrait .eng-main > section { overflow: visible !important; }
+
+/* Minería: los cuadros (brújula / sitios / radar / taladros) uno debajo de otro; en dos columnas el radar se salía del cuadro */
+html.portrait .mine-grid { grid-template-columns: minmax(0,1fr) !important; grid-template-rows: none !important; flex: none !important; }
+html.portrait .mine-grid > section { min-height: 0; }
+
+/* Estación: la ficha en dos filas (con 4 columnas fijas el nombre se quedaba en 50 px) */
+html.portrait .st-hero { grid-template-columns: 96px minmax(0,1fr) !important; row-gap: 14px; }
+html.portrait .st-hero > :nth-child(n+3) { grid-column: 1 / -1; }

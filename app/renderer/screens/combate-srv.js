@@ -133,7 +133,7 @@ function screenSrv(s, v) {
         ${feedbackLine()}
         ${motivoHtml([...tg.map((x) => x[2]), ...ac.map((x) => x[1])])}
       </section>
-      <section class="pn card" style="flex:1;min-height:0;overflow:auto">
+      <section class="pn card" data-scroll-ok style="flex:1;min-height:0;overflow:auto">
         <span class="ti" style="font-size:16px">Acciones</span>
         <div style="display:grid;grid-template-columns:1fr;gap:6px">${actions}</div>
         <span class="note" style="margin-top:auto">Los botones pulsan tus teclas del juego (las del SRV${tab === 'nomad' ? ', también en la Nomad' : ''}).</span</span>

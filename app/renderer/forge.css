@@ -107,6 +107,7 @@ body[data-tint="forge"][data-fbtn="neon"] :is(.bt, .nav-btn, .set-row, .disp, .k
 /* glass */
 body[data-tint="forge"][data-fbtn="glass"] :is(.bt, .nav-btn, .set-row, .disp, .kf, .tab, .pg, .nv) { border-radius: 10px; clip-path: inset(0 round 10px); background: linear-gradient(180deg, rgba(255,255,255,.11), rgba(255,255,255,.02)); border: 1px solid rgba(255,255,255,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.28); backdrop-filter: blur(4px); }
 /* holographic: cristal con borde degradado */
+body[data-tint="forge"][data-fbtn="neon"] .nv { margin: 0 3px; } /* el menú lateral no puede crecer en alto: 25 botones × 6 px de margen lo sacaban de la ventana */
 body[data-tint="forge"][data-fbtn="holo"] :is(.bt, .nav-btn, .set-row, .disp, .kf, .tab, .pg, .nv) { border-radius: 999px; clip-path: inset(0 round 999px); border: 1px solid transparent; background: linear-gradient(180deg, color-mix(in srgb, var(--f-pn1) 90%, transparent), color-mix(in srgb, var(--f-pn2) 90%, transparent)) padding-box, linear-gradient(90deg, var(--f-a), var(--f-a2)) border-box; box-shadow: 0 0 calc(10px * var(--f-g)) color-mix(in srgb, var(--f-a) 35%, transparent); }
 body[data-tint="forge"][data-fbtn="holo"] .nv { border-radius: 16px; clip-path: inset(0 round 16px); }
 /* acción principal */
@@ -182,3 +183,5 @@ body[data-tint="forge"] :is(.ctl, .ctl:disabled) .ctl-lb { color: var(--f-soft);
 body[data-tint="forge"] .ctl.on .ctl-lb { color: var(--f-hi); }
 body[data-flight] svg text { fill-opacity: 1; }
 body[data-flight] :is(.nv.on, .tab.on) { color: var(--f-hi); text-shadow: none; }
+/* Menú lateral: «ÓRBITA PLANETARIA» y «PUENTE DE MANDO» llegaban justos al borde en Solar Flare y acababan en «…» */
+body[data-tint="forge"] .nv-lb { letter-spacing: .08em; }

@@ -142,7 +142,7 @@ function screenIngenieros(s, v) {
   const feedback = ui.navFeedback && Date.now() - ui.navFeedback.at < 3000 ? `<span class="eb cyan">${esc(ui.navFeedback.text)}</span>` : '';
   return `<div style="display:flex;flex-direction:column;gap:12px;min-height:0;height:100%">
     <section class="pn card" style="gap:10px">${tabs}${chips}</section>
-    <div style="flex:1;display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:12px;min-height:0">
+    <div class="eng-main" style="flex:1;display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:12px;min-height:0">
       <section class="pn card" style="min-height:0;overflow:hidden">
         <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">${mod ? `Quién mejora: ${esc(modName)}` : kind === 'ship' ? 'Ingenieros de naves' : 'Ingenieros de equipo a pie'}</span><span class="eb dim">${list.length} ingenieros</span></div>
         <div class="eng-grid">${cards}</div>

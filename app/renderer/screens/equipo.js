@@ -41,7 +41,7 @@ function engLine(e) {
   const R = ui.recipes && ui.recipes !== 'loading' ? ui.recipes : null;
   const bp = R && R.blueprints[e.bp] ? R.blueprints[e.bp].name : e.bp.replace(/^[^_]*_/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
   const ex = e.exp ? (R && R.specials[e.exp] ? R.specials[e.exp].name : (e.expName || e.exp)) : '';
-  return `<span class="eb cyan" style="font-size:10px">${esc(bp)} G${esc(e.level ?? '?')}${e.pinned ? EI_PIN : ''}${ex ? ` · ${esc(ex)}${EI_EXP}${fxIcon(e)}` : ''}</span>`;
+  return `<span class="eb cyan" style="font-size:10px;white-space:normal;line-height:1.3">${esc(bp)} G${esc(e.level ?? '?')}${e.pinned ? EI_PIN : ''}${ex ? ` · ${esc(ex)}${EI_EXP}${fxIcon(e)}` : ''}</span>`;
 }
 /** Iconos de Equipo (EDAssets: tipo de montaje y de daño; fan-made, ver THIRD_PARTY_NOTICES.md). Se pintan con máscaras CSS en el color de la skin. */
 const EI_NUT = '<span class="ei ei-nut" title="Módulo con ingeniería"></span>';

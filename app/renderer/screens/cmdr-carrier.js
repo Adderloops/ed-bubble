@@ -12,7 +12,7 @@ function fmtStat(r) {
 }
 function screenCmdr(s, v) {
   const C = v.cmdr;
-  const box = (label, value, cls) => `<div class="in" style="display:flex;flex-direction:column;gap:2px;padding:10px 12px;min-width:0"><span class="eb" style="font-size:10px">${label}</span><span class="va nowrap ${cls || ''}" style="font-size:19px">${value}</span></div>`;
+  const box = (label, value, cls) => { const plain = String(value).replace(/<[^>]*>/g, '').replace(/&[a-z#0-9]+;/g, 'x'); const size = plain.length > 12 ? Math.max(12, Math.floor((19 * 12) / plain.length)) : 19; return `<div class="in" style="display:flex;flex-direction:column;gap:2px;padding:10px 12px;min-width:0"><span class="eb" style="font-size:10px">${label}</span><span class="va nowrap ${cls || ''}" style="font-size:${size}px">${value}</span></div>`; };
   const pp = v.powerplay.pilot;
   const head = `<section class="pn card" style="border-left:3px solid var(--amber)">
       <span class="eb">Comandante</span>
@@ -158,7 +158,7 @@ function screenCarrier(s, v) {
   }
   const L = F.location || {};
   const dist = F.here ? 0 : carrierDistance(L.system);
-  const box = (label, value, cls) => `<div class="in" style="display:flex;flex-direction:column;gap:2px;padding:10px 12px;min-width:0"><span class="eb" style="font-size:10px">${label}</span><span class="va nowrap ${cls || ''}" style="font-size:19px">${value}</span></div>`;
+  const box = (label, value, cls) => { const plain = String(value).replace(/<[^>]*>/g, '').replace(/&[a-z#0-9]+;/g, 'x'); const size = plain.length > 12 ? Math.max(12, Math.floor((19 * 12) / plain.length)) : 19; return `<div class="in" style="display:flex;flex-direction:column;gap:2px;padding:10px 12px;min-width:0"><span class="eb" style="font-size:10px">${label}</span><span class="va nowrap ${cls || ''}" style="font-size:${size}px">${value}</span></div>`; };
   const head = `<section class="pn card" style="border-left:3px solid var(--amber)">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
         <span style="display:flex;flex-direction:column;gap:4px;min-width:0"><span class="eb">Fleet carrier${F.decommission ? ' · <span class="red">desmantelamiento pendiente</span>' : ''}</span><span class="ti nowrap" style="font-size:34px">${esc(F.name || 'Tu carrier')}</span><span class="num amber" style="font-size:18px">${esc(F.callsign || '')}</span></span>

@@ -156,7 +156,7 @@ body[data-skin="nave"][data-sbtn="escalon"] .stat::before, body[data-skin="nave"
 body[data-skin="nave"][data-sbtn="escalon"] .in.accent { border-left-width: 0 !important; }
 
 /* ---- Interruptores (Scify): hexágono +30 %, etiqueta grande, iconos nuevos y micro-animación al encender ---- */
-body[data-skin="nave"] .vuelo-estado .ctl { height: 124px; gap: 8px; font-size: calc(18px * var(--fx-fit, 1)); letter-spacing: .06em; }
+body[data-skin="nave"] .vuelo-estado .ctl { min-height: 124px; height: auto; gap: 8px; font-size: calc(18px * var(--fx-fit, 1)); letter-spacing: .06em; }
 body[data-skin="nave"] .vuelo-estado .ctl .hxw { zoom: 1.3; }
 body[data-skin="nave"] .ctl .hxi svg { width: 30px; height: 30px; }
 body[data-skin="nave"] .vuelo-estado .ctl .hxi svg { width: 40px; height: 40px; }

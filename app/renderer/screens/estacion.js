@@ -11,7 +11,7 @@ function screenEstacion(s, v) {
   const econ = st.economies.slice(0, 4);
   const econTotal = st.economies.reduce((a, e) => a + e.proportion, 0) || 1;
   const hero = `
-    <section class="pn card" style="display:grid;grid-template-columns:96px minmax(0,1fr) 420px 360px;gap:22px;align-items:center">
+    <section class="pn card st-hero" style="display:grid;grid-template-columns:96px minmax(0,1fr) 420px 360px;gap:22px;align-items:center">
       <span style="display:flex;justify-content:center">${stationImg(icon, { type: st.type, name: st.name, label: STATION_TYPES[st.type] }, 88)}</span>
       <span style="display:flex;flex-direction:column;gap:4px;min-width:0">
         <span class="eb">${st.here ? '<span class="cyan">Atracado</span>' : `Último atraque · ${st.at ? `${String(st.at).slice(0, 10)} ${hhmm(st.at)} UTC` : '—'}`}</span>

@@ -104,8 +104,8 @@ function rarosTab(s, v) {
 </div>`;
   const N = S.near && S.near.id === S.sel ? S.near : null;
   const near = `<div style="display:flex;flex-direction:column;gap:6px;min-height:0">
-    <div style="display:flex;align-items:center;gap:12px"><span class="ti" style="font-size:15px">Cerca de ti</span><span class="eb dim">opcional · Spansh · cuerpos que otros ya han escaneado</span>
-      <button type="button" class="tab small" data-rr-near ${r ? '' : 'disabled'} style="margin-left:auto">${N && N.loading ? 'Buscando…' : 'Buscar para «' + esc(r ? r.name : '—') + '»'}</button></div>
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px"><span class="ti" style="font-size:15px">Cerca de ti</span><span class="eb dim">opcional · Spansh · cuerpos que otros ya han escaneado</span>
+      <button type="button" class="tab small" data-rr-near ${r ? '' : 'disabled'} style="margin-left:auto;flex:none;white-space:nowrap">${N && N.loading ? 'Buscando…' : 'Buscar para «' + esc(r ? r.name : '—') + '»'}</button></div>
     ${N && N.error ? `<span class="red" style="font-size:13px">${esc(N.error)}</span>` : ''}
     ${N && N.list ? (N.list.length ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 22px">${N.list.map((x) => `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--inline);padding:3px 0;font-size:13px"><span class="nowrap" style="overflow:hidden;text-overflow:ellipsis" title="${esc(x.body)}"><span class="va">${esc(x.body)}</span> <span class="dim">${esc([x.atmo, x.cls, x.volc].filter(Boolean).join(' · '))}</span></span><span style="display:flex;gap:8px;align-items:center;flex:none"><span class="amber num">${nf(x.distance, 0)} al</span><button type="button" class="tab small" data-copy="1" data-name="${esc(x.system)}" title="Copiar el sistema">Copiar</button></span></div>`).join('')}</div>` : '<span class="soft" style="font-size:13px">Spansh no conoce ningún cuerpo así.</span>') : ''}
   </div>`;
