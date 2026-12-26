@@ -329,7 +329,9 @@ document.addEventListener('pointerdown', (ev) => {
   const exploreBtn = ev.target.closest('button[data-explore]');
   if (exploreBtn) { ev.preventDefault(); const op = exploreBtn.dataset.explore;
     if (op === 'clear' && !ui.exClear) { ui.exClear = true; render(); setTimeout(() => { ui.exClear = false; render(); }, 4000); return; } // borrar pide pulsar dos veces
-    ui.exClear = false; window.edbubble.explore(op); return; }
+    ui.exClear = false; window.edbubble.explore(op);
+    if (op === 'border' && ui.prefs.radarOverlay && Number(ui.prefs.radarOverlay.range)) setPref('radarOverlay.range', 0); // al marcar el borde, el radar vuelve a Auto y se ajusta a la zona
+    return; }
   const siteBtn = ev.target.closest('button[data-minesite]');
   if (siteBtn) { ev.preventDefault(); ui.mineSite = siteBtn.dataset.minesite; ui.coordText = siteBtn.dataset.minesite.replace(',', ', '); coordAction('set'); render(); return; }
   const rigMinBtn = ev.target.closest('button[data-rigmin]');

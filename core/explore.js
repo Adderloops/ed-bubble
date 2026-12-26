@@ -125,7 +125,12 @@ function view(L, pos, anchors) {
   const pts = m.stamps.map(([la, lo]) => { const [x, y] = xy(m, la, lo); return [Math.round(x - px), Math.round(y - py)]; });
   // con centro y borde el radar abarca todo el sitio; solo con centro, hasta el segundo círculo; sin nada, 5 km
   let autoRange = 5000;
-  if (center) { const need = Math.hypot(center.x, center.y) + (m.borderM || ringRadii(null)[1]); autoRange = Math.min(15000, Math.ceil((need * 1.06) / 500) * 500); }
+  if (center) {
+    const dc = Math.hypot(center.x, center.y); const zone = m.borderM || ringRadii(null)[1];
+    // con borde y dentro de la zona: el alcance es la zona (no cambia mientras conduces); fuera, lo que haga falta para verla entera
+    const need = m.borderM && dc <= m.borderM ? m.borderM : dc + zone;
+    autoRange = Math.min(15000, Math.ceil((need * 1.06) / 500) * 500);
+  }
   return { pts, scanM: SCAN_M, km2: Math.round(st.km2 * 10) / 10, pct: st.pct, borderM: m.borderM || null, center, rings: center ? ringRadii(m.borderM) : [], autoRange };
 }
 

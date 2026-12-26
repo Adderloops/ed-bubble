@@ -164,7 +164,8 @@ test('exploración del Rhino: pinta discos de 2 km, no repite, mide km² y % del
   assert.ok(m.stamps.every(([la, lo]) => Math.hypot(la * mPerDeg, lo * mPerDeg) <= 6000 + 1));
   // la vista es relativa al jugador y el alcance automático abarca el sitio entero
   const v = ex.view(L, { lat: 0, lon: 1000 / mPerDeg, body: 'B', radius: R }, {});
-  assert.strictEqual(v.center.x, -1000); assert.strictEqual(v.center.src, 'manual'); assert.ok(v.autoRange >= 7000 && v.autoRange <= 9000, `auto ${v.autoRange}`);
+  assert.strictEqual(v.center.x, -1000); assert.strictEqual(v.center.src, 'manual'); assert.strictEqual(v.autoRange, 6500, `auto ${v.autoRange}`); // dentro de la zona: el alcance es la zona
+  const vf = ex.view(L, { lat: 0, lon: 9000 / mPerDeg, body: 'B', radius: R }, {}); assert.ok(vf.autoRange >= 15000 || vf.autoRange >= 15000 * 0 + 14000, `fuera ${vf.autoRange}`); // fuera: la zona entera, tope 15 km
   assert.deepStrictEqual(ex.ringRadii(null), [3750, 5500]); assert.deepStrictEqual(ex.ringRadii(6000), [3750, 5500, 7250].slice(0, 2)); assert.strictEqual(ex.ringRadii(9000).slice(-1)[0] + 2000 >= 9000, true);
   // persistencia: reconstruir desde los puntos da lo mismo; elegir mapa por alcance
   const L2 = ex.live(JSON.parse(JSON.stringify(m))); assert.strictEqual(ex.stats(L2).km2, s.km2);
