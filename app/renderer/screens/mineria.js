@@ -77,6 +77,7 @@ const ACCENT = '#ff4d6d';
  * big = versión grande con anillos, marcas de rumbo, etiquetas y barrido animado; si no, la pequeña del modo Rhino.
  */
 /** Alcance fijado por el jugador para el radar (ajuste radarOverlay.range, el mismo en la app y en el overlay): 0 = automático. */
+const radarOpt = (k) => !(ui.prefs && ui.prefs.radarOverlay && ui.prefs.radarOverlay[k] === false); // barrido animado y «norte arriba»: sí salvo que el jugador los quite
 const radarRangeM = () => Number(ui.prefs && ui.prefs.radarOverlay && ui.prefs.radarOverlay.range) || 0;
 const MINE_NO_SITES = '<div class="empty">Aún no has marcado sitios en este cuerpo. En la superficie, pulsa «Marcar este sitio».</div>';
 const RANGE_STEPS = [[0, 'Auto'], [2000, '2 km'], [5000, '5 km'], [10000, '10 km']]; // 10 km = el radio de zona de Skull Mining
@@ -93,7 +94,8 @@ function siteRadar(list, sel, pos, big, maxW, ex, heading) {
   let range = Math.max(big ? 400 : 120, Math.min(5000, Math.ceil(Math.max(0, ...near.map((x) => x.dist), sel && sel.dist || 0) * 1.1 / 50) * 50));
   if (fixed) range = fixed; // alcance fijado por el jugador (2 / 5 / 10 km)
   if (ex && ex.range) range = ex.range;
-  const ang = (x) => (((x.rel != null ? x.rel : x.bearing) * Math.PI) / 180);
+  const nUp = radarOpt('north'), sweepOn = radarOpt('sweep'), hd = heading || 0; // norte arriba: el mapa no gira y la flecha marca tu rumbo; si no, el rumbo va arriba
+  const ang = (x) => ((((nUp && x.bearing != null) ? x.bearing : (x.rel != null ? x.rel : x.bearing)) * Math.PI) / 180);
   const pt = (x) => { const a = ang(x), k = Math.min(x.dist / range, 1) * (R - 12); return [c + Math.sin(a) * k, c - Math.cos(a) * k, x.dist > range]; };
   let g = '';
   for (let i = 1; i <= 4; i++) g += `<circle cx="${c}" cy="${c}" r="${(R * i) / 4}" fill="none" stroke="var(--cyan)" stroke-opacity="${i === 4 ? 0 : 0.35}" stroke-dasharray="3 6"/>${big || i === 2 ? `<text x="${c + 4}" y="${c - (R * i) / 4 - 4}" fill="var(--nv-hi, var(--soft))" font-size="${big ? 11 : 18}" font-family="inherit">${fmtDist((range * i) / 4)}</text>` : ''}`;
@@ -102,14 +104,14 @@ function siteRadar(list, sel, pos, big, maxW, ex, heading) {
     g += `<line x1="${c + sx * R}" y1="${c - cy * R}" x2="${c + sx * (R - l)}" y2="${c - cy * (R - l)}" stroke="var(--cyan)" stroke-opacity=".7"/>`;
   }
   g += `<line x1="${c}" y1="${c - R}" x2="${c}" y2="${c + R}" stroke="var(--cyan)" stroke-opacity=".25"/><line x1="${c - R}" y1="${c}" x2="${c + R}" y2="${c}" stroke="var(--cyan)" stroke-opacity=".25"/>`;
-  if (big) g += `<g class="rd-sweep"><path d="M${c} ${c} L${c + Math.sin(-1.05) * R} ${c - Math.cos(-1.05) * R} A${R} ${R} 0 0 1 ${c + Math.sin(-0.35) * R} ${c - Math.cos(-0.35) * R} Z" fill="url(#rdsw)"/><line x1="${c}" y1="${c}" x2="${c + Math.sin(-0.35) * R}" y2="${c - Math.cos(-0.35) * R}" stroke="var(--nv-hi, var(--cyan))" stroke-width="2"/></g>`;
-  const exl = ex ? exploreLayer(ex, heading, range, R, c) : '';
+  if (big && sweepOn) g += `<g class="rd-sweep"><path d="M${c} ${c} L${c + Math.sin(-1.05) * R} ${c - Math.cos(-1.05) * R} A${R} ${R} 0 0 1 ${c + Math.sin(-0.35) * R} ${c - Math.cos(-0.35) * R} Z" fill="url(#rdsw)"/><line x1="${c}" y1="${c}" x2="${c + Math.sin(-0.35) * R}" y2="${c - Math.cos(-0.35) * R}" stroke="var(--nv-hi, var(--cyan))" stroke-width="2"/></g>`;
+  const exl = ex ? exploreLayer(ex, nUp ? 0 : heading, range, R, c) : '';
   let dots = '', labels = '', n = 0;
   [...withD].reverse().forEach((x) => {
     const [px, py, out] = pt(x), cl = mineColor(x), isSel = sel && x.lat === sel.lat && x.lon === sel.lon;
     if (isSel) dots += `<line x1="${c}" y1="${c}" x2="${px}" y2="${py}" stroke="${ACCENT}" stroke-width="2" stroke-dasharray="5 4"/>`;
     if (out) { dots += `<circle cx="${px}" cy="${py}" r="4" fill="none" stroke="${cl}" stroke-width="2"/>`; return; }
-    dots += big ? `<circle class="rd-ping" cx="${px}" cy="${py}" r="10" fill="none" stroke="${cl}" style="animation-delay:${(n % 7) / 4}s"/><circle cx="${px}" cy="${py}" r="${isSel ? 20 : 15}" fill="${cl}" fill-opacity=".18"/><circle cx="${px}" cy="${py}" r="${isSel ? 9 : 7}" fill="none" stroke="${isSel ? ACCENT : cl}" stroke-width="2"/><circle cx="${px}" cy="${py}" r="3.5" fill="#fff"/>`
+    dots += big ? `${sweepOn ? `<circle class="rd-ping" cx="${px}" cy="${py}" r="10" fill="none" stroke="${cl}" style="animation-delay:${(n % 7) / 4}s"/>` : ''}<circle cx="${px}" cy="${py}" r="${isSel ? 20 : 15}" fill="${cl}" fill-opacity=".18"/><circle cx="${px}" cy="${py}" r="${isSel ? 9 : 7}" fill="none" stroke="${isSel ? ACCENT : cl}" stroke-width="2"/><circle cx="${px}" cy="${py}" r="3.5" fill="#fff"/>`
       : `<circle cx="${px}" cy="${py}" r="6" fill="${cl}" stroke="${cl}" stroke-width="2"/>${isSel ? `<circle cx="${px}" cy="${py}" r="11" fill="none" stroke="${ACCENT}" stroke-width="2"/>` : ''}`;
     n += 1;
     if (!big) { labels += `<text x="${px + 13}" y="${py + 4}" fill="${cl}" font-size="21" font-family="inherit">${esc(x.mineral || x.type || '?')}${x.zone != null ? ` z${x.zone}` : ''}</text>`; return; }
@@ -118,9 +120,10 @@ function siteRadar(list, sel, pos, big, maxW, ex, heading) {
       labels += `<g transform="translate(${lx},${ly})"><polygon points="9,0 118,0 118,25 109,34 0,34 0,9" fill="var(--bg, #031322)" fill-opacity=".88" stroke="${isSel ? ACCENT : cl}" stroke-width="1.4" stroke-linejoin="round"/><text x="8" y="14" fill="var(--text, #fff)" font-size="12" font-weight="700" font-family="inherit">${esc(x.mineral || x.type || '?')}${x.rigs ? ` ×${x.rigs}` : ''}</text><text x="8" y="28" fill="${isSel ? ACCENT : cl}" font-size="11" font-family="inherit">${fmtDist(x.dist)} · ${deg}°</text></g>`;
     }
   });
-  const rose = big ? `<g fill="var(--text, #fff)" font-size="13" text-anchor="middle" font-family="inherit"><text x="${c}" y="20">0° N</text><text x="${c}" y="${S - 8}">180° S</text><text x="26" y="${c + 5}">270° O</text><text x="${S - 28}" y="${c + 5}">90° E</text></g>` : '';
+  const roseAt = (t, a) => { const th = ((a - (nUp ? 0 : hd)) * Math.PI) / 180; return `<text x="${(c + Math.sin(th) * 226).toFixed(1)}" y="${(c - Math.cos(th) * 226 + 5).toFixed(1)}">${t}</text>`; };
+  const rose = big ? `<g fill="var(--text, #fff)" font-size="13" text-anchor="middle" font-family="inherit">${roseAt('0° N', 0)}${roseAt('90° E', 90)}${roseAt('180° S', 180)}${roseAt('270° O', 270)}</g>` : '';
   const defs = big ? `<defs><filter id="rdgl" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><radialGradient id="rdsw" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(${c} ${c}) scale(${R})"><stop offset="0" stop-color="var(--cyan)" stop-opacity=".55"/><stop offset="1" stop-color="var(--cyan)" stop-opacity="0"/></radialGradient><radialGradient id="rdbg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="var(--pn1, #0a3a55)"/><stop offset="1" stop-color="var(--bg, #020c18)"/></radialGradient></defs>` : '';
-  return `<svg viewBox="0 0 ${S} ${S}" style="width:100%;max-width:${maxW || (big ? 500 : 330)}px;aspect-ratio:1;align-self:center;justify-self:center;margin:0 auto;display:block">${defs}<circle cx="${c}" cy="${c}" r="${R + 4}" fill="${big ? 'url(#rdbg)' : 'rgba(6,20,34,.72)'}" stroke="var(--nv-hi, var(--amber, #ffc857))" stroke-width="3"${big ? ' filter="url(#rdgl)"' : ''}/>${exl}${g}${dots}${labels}${rose}<polygon points="${c},${c - 14} ${c - 10},${c + 11} ${c},${c + 5} ${c + 10},${c + 11}" fill="#fff" stroke="#000"/></svg>`;
+  return `<svg viewBox="0 0 ${S} ${S}"${big ? ' data-bigradar="1"' : ''} style="width:100%;max-width:${maxW || (big ? 500 : 330)}px;aspect-ratio:1;align-self:center;justify-self:center;margin:0 auto;display:block">${defs}<circle cx="${c}" cy="${c}" r="${R + 4}" fill="${big ? 'url(#rdbg)' : 'rgba(6,20,34,.72)'}" stroke="var(--nv-hi, var(--amber, #ffc857))" stroke-width="3"${big ? ' filter="url(#rdgl)"' : ''}/>${exl}${g}${dots}${labels}${rose}<polygon${nUp && hd ? ` transform="rotate(${hd.toFixed(0)} ${c} ${c})"` : ''} points="${c},${c - 14} ${c - 10},${c + 11} ${c},${c + 5} ${c + 10},${c + 11}" fill="#fff" stroke="#000"/></svg>`;
 }
 
 /**
@@ -145,6 +148,9 @@ function exploreLayer(ex, heading, range, R, c) {
 /** Cuadro con esquinas cortadas (el de la brújula): hereda el color de cada skin; accent = borde coral (seleccionado). */
 const chamfBox = (inner, accent, pad) => `<div class="chamf"${accent ? ` style="background:${ACCENT};filter:drop-shadow(0 0 6px rgba(255,77,109,.55))"` : ''}><div style="padding:${pad || '8px 12px'}">${inner}</div></div>`;
 
+/** Opciones del radar (app y overlay): barrido animado y orientación. */
+const radarOptsBox = () => chamfBox(`<span class="eb">Radar</span><div style="display:flex;flex-direction:column;gap:5px;margin-top:5px"><button type="button" class="tab small${radarOpt('sweep') ? ' on' : ''}" data-set="radarOverlay.sweep" title="Quita la animación del barrido y de los destellos">Animación: ${radarOpt('sweep') ? 'sí' : 'no'}</button><button type="button" class="tab small${radarOpt('north') ? ' on' : ''}" data-set="radarOverlay.north" title="Norte arriba: el mapa no gira y la flecha marca tu rumbo. Rumbo arriba: el mapa gira contigo.">${radarOpt('north') ? 'Norte arriba' : 'Rumbo arriba'}</button></div>`);
+
 /** Paneles laterales del radar grande: sitio seleccionado, minerales y leyenda. */
 function radarSide(list, sel) {
   const byMin = {};
@@ -154,10 +160,10 @@ function radarSide(list, sel) {
     : chamfBox('<span class="eb">Sitio seleccionado</span><br><span class="soft" style="font-size:13px">Elige uno de la lista.</span>');
   const mins = chamfBox(`<span class="eb">Minerales</span>${Object.entries(byMin).slice(0, 5).map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:8px;min-width:0"><span class="nowrap" style="color:${mineColor(v.x)};min-width:0;overflow:hidden;text-overflow:ellipsis" title="${esc(k)}">◆ ${esc(k)}</span><span class="num">${v.n}</span></div>`).join('')}`);
   const leg = chamfBox(`<span class="eb">Leyenda</span><br><span style="font-size:12px;color:${ACCENT}">◉ objetivo elegido</span><br><span style="font-size:12px;color:#8c8c8c">◉ agotado</span><br><span style="font-size:12px;color:#ff5d5d">◉ no rentable</span>`);
-  return `<div style="display:flex;flex-direction:column;gap:8px">${selBox}${mins}${leg}</div>`;
+  return `<div style="display:flex;flex-direction:column;gap:8px">${selBox}${mins}${leg}${radarOptsBox()}</div>`;
 }
 
-const bigRadarOn = (h) => /rd-sweep/.test(h || '');
+const bigRadarOn = (h) => /data-bigradar/.test(h || '');
 
 const inRhinoNow = (s) => !!(s.status.flags && s.status.flags.isInSRV);
 
@@ -252,7 +258,7 @@ function mineSurface(s, v) {
     const key = (x) => `${x.lat},${x.lon}`;
     const sel = list.find((x) => key(x) === ui.mineSite) || null;
     const bigRadar = true;
-    if (list.some((x) => x.dist != null)) radar = bigRadar ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;align-items:start;min-width:0">${siteRadar(list, sel, pos, true, (s.status.flags && s.status.flags.isInSRV) ? 360 : 500)}${radarSide(list, sel)}</div>` : siteRadar(list, sel, pos, false);
+    if (list.some((x) => x.dist != null)) radar = bigRadar ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;align-items:start;min-width:0">${siteRadar(list, sel, pos, true, (s.status.flags && s.status.flags.isInSRV) ? 360 : 500, null, s.status.heading)}${radarSide(list, sel)}</div>` : siteRadar(list, sel, pos, false);
     if (sel && sel.dist != null) pickedInfo = `<div class="in" style="padding:8px 12px;border-color:#ffd23f"><span class="eb" style="color:#ffd23f">→ ${esc(sel.mineral || sel.type || '?')}${sel.zone != null ? ` · zona ${sel.zone}` : ''}</span><br><span class="va">${fmtDist(sel.dist)}</span> <span class="soft" style="font-size:14px">· ${turnText(sel.rel)} ${turnArrow(sel.rel)}</span></div>`;
     const _pg_sites = fitN('sites', SKULL_PAGE); const pages = Math.max(1, Math.ceil(list.length / _pg_sites));
     ui.sitesPage = Math.min(ui.sitesPage, pages - 1);
@@ -281,8 +287,8 @@ function mineSurface(s, v) {
     </div>`;
   const zoneChips = ui.mineZone != null ? '<button type="button" class="tab small" data-minezone="0">Todas las zonas</button>' : '';
   const sitesCard = `<section class="pn card mine-col" style="min-height:0;overflow:hidden">
-      <div class="mine-head"><span class="ti" style="font-size:16px">${web.configured ? 'Sitios de la flota' : 'Mis sitios'}${ui.mineZone != null ? ` · zona ${ui.mineZone}` : ''}</span>${zoneChips}<span class="mine-ctl">${rangeChipsHtml()}${ovChip('radarOverlay', 'radar')}<span style="display:flex;gap:6px;flex:none"><button type="button" class="tab small${ui.markOpen ? ' on' : ''}" data-mark="${ui.markOpen ? 'close' : 'open'}">Marcar este sitio</button>${web.configured ? '<button type="button" class="tab small" data-skull="web">Web Skullmining</button>' : ''}</span></span></div>
-      ${ui.markOpen ? markForm : `${radar}${bigRadarOn(radar) ? '' : pickedInfo}
+      <div class="mine-head"><span class="ti" style="font-size:16px">${web.configured ? 'Sitios de la flota' : 'Mis sitios'}${ui.mineZone != null ? ` · zona ${ui.mineZone}` : ''}</span>${zoneChips}<span class="mine-ctl">${rangeChipsHtml()}${ovChip('radarOverlay', 'radar')}${web.configured ? '<span style="display:flex;gap:6px;flex:none"><button type="button" class="tab small" data-skull="web">Web Skullmining</button></span>' : ''}</span></div>
+      ${`${radar}${bigRadarOn(radar) ? '' : pickedInfo}
       <div data-fitlist="sites" style="display:flex;flex-direction:column;gap:4px;min-height:0">${sitesBody}</div>`}
     </section>`;
 
@@ -296,13 +302,13 @@ function mineSurface(s, v) {
     const exr = ex ? { ...ex, range: radarRangeM() || ex.autoRange || null } : null;
     const ctr = (l, v2, c) => `<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="soft" style="font-size:12px">${l}</span><span class="num ${c || ''}" style="font-size:15px">${v2}</span></div>`;
     const exBox = chamfBox(`<span class="eb">Exploración</span>${ex ? `<div style="margin-top:4px">${ctr('Recorrido', `${nf(ex.km2, 1)} km²`, 'cyan')}${ex.pct != null ? ctr('Del sitio', `${ex.pct} %`, ex.pct >= 90 ? 'cyan' : '') : ''}${ex.borderM ? ctr('Radio', fmtDist(ex.borderM)) : ''}${ex.center ? ctr('Centro', ex.center.src === 'plugin' ? 'del plugin' : 'marcado') : ctr('Centro', 'sin marcar', 'amber')}</div>` : '<br><span class="soft" style="font-size:12px">Conduce y se irá pintando.</span>'}`);
-    const side = `<div style="display:flex;flex-direction:column;gap:8px">${exBox}${fsel ? chamfBox(`<span class="eb" style="color:${ACCENT}">Sitio seleccionado</span><br><span class="va" style="font-size:16px">${esc(fsel.mineral || fsel.type || '?')}${fsel.rigs ? ` ×${fsel.rigs}` : ''}</span><div style="margin-top:4px">${ctr('Distancia', fsel.dist != null ? fmtDist(fsel.dist) : '—')}${ctr('Rumbo', fsel.rel != null ? `${Math.round(Math.abs(fsel.rel))}° ${turnArrow(fsel.rel)}` : '—')}</div>`, true) : ''}${chamfBox(`<span class="eb">Leyenda</span><br><span style="font-size:12px;color:var(--cyan)">▮ terreno recorrido</span><br><span style="font-size:12px;color:var(--nv-hi, var(--amber))">✛ centro · ◌ borde</span><br><span style="font-size:12px;color:var(--text)">┈ círculos a recorrer</span>`)}</div>`;
+    const side = `<div style="display:flex;flex-direction:column;gap:8px">${exBox}${fsel ? chamfBox(`<span class="eb" style="color:${ACCENT}">Sitio seleccionado</span><br><span class="va" style="font-size:16px">${esc(fsel.mineral || fsel.type || '?')}${fsel.rigs ? ` ×${fsel.rigs}` : ''}</span><div style="margin-top:4px">${ctr('Distancia', fsel.dist != null ? fmtDist(fsel.dist) : '—')}${ctr('Rumbo', fsel.rel != null ? `${Math.round(Math.abs(fsel.rel))}° ${turnArrow(fsel.rel)}` : '—')}</div>`, true) : ''}${chamfBox(`<span class="eb">Leyenda</span><br><span style="font-size:12px;color:var(--cyan)">▮ terreno recorrido</span><br><span style="font-size:12px;color:var(--nv-hi, var(--amber))">✛ centro · ◌ borde</span><br><span style="font-size:12px;color:var(--text)">┈ círculos a recorrer</span>`)}${radarOptsBox()}</div>`;
     const rangeChips = rangeChipsHtml();
-    const fleetBtns = `<button type="button" class="tab small${ui.markOpen ? ' on' : ''}" data-mark="${ui.markOpen ? 'close' : 'open'}">Marcar este sitio</button>${web.configured ? '<button type="button" class="tab small" data-skull="web">Web Skullmining</button>' : ''}`;
-    const acts = `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><button type="button" class="tab" data-explore="center" ${pos ? '' : 'disabled'}>Marcar centro aquí</button><button type="button" class="tab" data-explore="border" ${pos && ex && ex.center ? '' : 'disabled'} title="${ex && ex.center ? 'Ponte en el borde exterior del sitio' : 'Marca primero el centro'}">Marcar borde aquí</button><button type="button" class="tab" data-explore="clear" ${ex && ex.pts && ex.pts.length ? '' : 'disabled'}>${ui.exClear ? '¿Seguro? Pulsa otra vez' : 'Borrar exploración'}</button></div>`;
-    const flistHtml = mv.sites ? flist.slice(0, 3).map((x) => `<div class="chamf" style="${fsel && fkey(x) === fkey(fsel) ? `background:${ACCENT}` : ''}"><div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto${x.own ? ' auto' : ''};gap:10px;align-items:center;padding:6px 14px"><span class="va nowrap" style="font-size:16px">${esc(x.mineral || x.type || '?')}${x.rigs ? ` ×${x.rigs}` : ''} <span class="eb dim" style="font-size:10px">${x.zone != null ? `Zona ${x.zone}` : ''}</span></span><span class="num" style="font-size:16px">${x.dist != null ? `${fmtDist(x.dist)} ${turnArrow(x.rel)}` : '—'}</span><button type="button" class="tab small" data-minesite="${x.lat},${x.lon}">${fsel && fkey(x) === fkey(fsel) ? 'Objetivo' : 'Elegir'}</button>${x.own ? `<button type="button" class="tab small" data-sitedel="${esc(x.id)}" title="Borrar este sitio (es tuyo)" aria-label="Borrar este sitio">✕</button>` : ''}</div></div>`).join('') : '';
+    const fleetBtns = web.configured ? '<button type="button" class="tab small" data-skull="web">Web Skullmining</button>' : '';
+    const acts = `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"><button type="button" class="tab" data-explore="center" ${pos ? '' : 'disabled'}>Marcar centro aquí</button><button type="button" class="tab" data-explore="border" ${pos && ex && ex.center ? '' : 'disabled'} title="${ex && ex.center ? 'Ponte en el borde exterior del sitio' : 'Marca primero el centro'}">Marcar borde aquí</button><button type="button" class="tab" data-explore="clear" ${ex && ex.pts && ex.pts.length ? '' : 'disabled'}>${ui.exClear ? '¿Seguro? Pulsa otra vez' : 'Borrar exploración'}</button><button type="button" class="tab${ui.markOpen ? ' on' : ''}" data-mark="${ui.markOpen ? 'close' : 'open'}" title="Guarda el sitio donde estás: sale en la lista, el radar y el overlay">Marcar este sitio</button></div>`;
+    const flistHtml = mv.sites ? flist.map((x) => `<div class="chamf" style="${fsel && fkey(x) === fkey(fsel) ? `background:${ACCENT}` : ''}"><div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto${x.own ? ' auto' : ''};gap:10px;align-items:center;padding:6px 14px"><span class="va nowrap" style="font-size:16px">${esc(x.mineral || x.type || '?')}${x.rigs ? ` ×${x.rigs}` : ''} <span class="eb dim" style="font-size:10px">${x.zone != null ? `Zona ${x.zone}` : ''}</span></span><span class="num" style="font-size:16px">${x.dist != null ? `${fmtDist(x.dist)} ${turnArrow(x.rel)}` : '—'}</span><button type="button" class="tab small" data-minesite="${x.lat},${x.lon}">${fsel && fkey(x) === fkey(fsel) ? 'Objetivo' : 'Elegir'}</button>${x.own ? `<button type="button" class="tab small" data-sitedel="${esc(x.id)}" title="Borrar este sitio (es tuyo)" aria-label="Borrar este sitio">✕</button>` : ''}</div></div>`).join('') : '';
     radarCardRhino = `<section class="pn card mine-col" style="min-height:0;overflow:hidden"><div class="mine-head"><span class="ti" style="font-size:16px">Radar</span><span class="mine-ctl">${ovChip('radarOverlay', 'radar')}${rangeChips}</span></div>
-      ${ui.markOpen ? markForm : `<div class="rd-fit" style="display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;align-items:start;min-width:0">${siteRadar(flist, fsel, pos, true, 560, exr, s.status.heading)}${side}</div>${acts}<div style="display:flex;flex-direction:column;gap:4px;min-height:0">${flistHtml}</div>${fleetBtns ? `<div style="display:flex;gap:8px;justify-content:flex-end">${fleetBtns}</div>` : ''}`}</section>`;
+      ${ui.markOpen ? markForm : `<div class="rd-fit" style="display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;align-items:start;min-width:0">${siteRadar(flist, fsel, pos, true, 560, exr, s.status.heading)}${side}</div>${acts}<div data-fitlist="rhino" style="display:flex;flex-direction:column;gap:4px;flex:0 1 auto;min-height:88px;max-height:200px;overflow-y:auto;scrollbar-gutter:stable;padding-right:2px">${flistHtml}</div>${fleetBtns ? `<div style="display:flex;gap:8px;justify-content:flex-end">${fleetBtns}</div>` : ''}`}</section>`;
   }
 
   // --- Modo Rhino: franja de sesión + guía de taladros + sitios. Modo nave: brújula + sitios.
@@ -321,7 +327,7 @@ function mineSurface(s, v) {
     return `<div class="mine-grid" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;flex:1;min-height:0"><div style="grid-column:1/-1;display:flex;flex-direction:column">${strip}</div>${guideCard}${radarCardRhino}</div>`;
   }
   const nav = v.surfaceNav;
-  const compassCard = `<section class="pn card" style="min-height:0;overflow:hidden"><div style="display:flex;align-items:center;min-height:34px"><span class="ti" style="font-size:16px">Brújula${nav && nav.sameBody && web.configured ? ' · al sitio elegido' : ''}</span></div>
+  const compassCard = `<section class="pn card" style="min-height:0;overflow:hidden"><div style="display:flex;align-items:center;min-height:34px"><span class="ti" style="font-size:16px;flex:1">Brújula${nav && nav.sameBody && web.configured ? ' · al sitio elegido' : ''}</span><span class="mine-ctl">${nav ? '<button type="button" class="tab small" data-coord="clear" title="Quita el destino: la brújula y su overlay se apagan">Quitar destino</button>' : ''}${ovChip('brujulaOverlay', 'brújula')}</span></div>
       ${nav ? compassBlock(s, nav, 500, true) : '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin destino</span><span style="font-size:14px">' + (web.configured ? 'Elige un sitio de la flota y la brújula te lleva hasta él al entrar en órbita.' : 'Fija un destino en el juego y la brújula te lleva hasta él al entrar en órbita.') + '</span></div>'}</section>`;
   return `<div class="mine-grid" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;flex:1;min-height:0">${compassCard}${sitesCard}</div>`;
 }

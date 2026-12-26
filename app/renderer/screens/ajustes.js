@@ -231,6 +231,7 @@ function screenAjustes(s, v) {
       <span class="soft" style="font-size:13px;line-height:1.35">${about} Solo se ve con Elite en ventana sin bordes o en ventana; en pantalla completa exclusiva el juego lo tapa. No captura el ratón.</span>
       ${setRow(`${group}.frame`, 'Marco', O.frame === false ? 'Sin marco: sin borde ni brillo' : 'Con borde y brillo', O.frame !== false)}
       ${setRow(`${group}.bg`, 'Fondo', O.bg === false ? 'Sin fondo: el contenido flota sobre el juego' : 'Con el panel oscuro detrás', O.bg !== false)}
+      ${group === 'radarOverlay' ? setRow('radarOverlay.sweep', 'Animación del radar', O.sweep === false ? 'Sin barrido ni destellos' : 'Con barrido y destellos', O.sweep !== false) + setRow('radarOverlay.north', 'Orientación', O.north === false ? 'Rumbo arriba: el mapa gira contigo' : 'Norte arriba: el mapa fijo y la flecha marca tu rumbo', O.north !== false) : ''}
       <span class="eb">Posición en pantalla</span>
       <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">${mini}<div style="display:flex;flex-direction:column;gap:8px;flex:1 1 320px;min-width:0">
         <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${corner(0, 0, 'Arriba izq.')}${corner(100, 0, 'Arriba der.')}${corner(0, 100, 'Abajo izq.')}${corner(100, 100, 'Abajo der.')}</div>

@@ -20,7 +20,7 @@ function clean(key, value) {
   const m = /^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay)\.(\w+)$/.exec(key);
   if (!m) return undefined;
   const sub = m[2];
-  if (sub === 'enabled' || sub === 'frame' || sub === 'bg' || (sub === 'onlyMarket' && m[1] === 'overlay')) return typeof value === 'boolean' ? value : undefined;
+  if (sub === 'enabled' || sub === 'frame' || sub === 'bg' || (/^(sweep|north)$/.test(sub) && m[1] === 'radarOverlay') || (sub === 'onlyMarket' && m[1] === 'overlay')) return typeof value === 'boolean' ? value : undefined;
   const n = Number(value);
   if (!Number.isFinite(n)) return undefined;
   if (sub === 'x' || sub === 'y') return n >= 0 && n <= 100 ? Math.round(n) : undefined;
