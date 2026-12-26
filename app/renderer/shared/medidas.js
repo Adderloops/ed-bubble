@@ -15,7 +15,7 @@ function fitScreen(s, v) {
   if (ui.fitBusy) return;
   ui.fitBusy = true;
   try {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5; i++) {
       if (!fitPass()) break;
       ui.fitUsed = {};
       ui.screenHtml = screenHtml(s, v);
@@ -104,7 +104,9 @@ function fitPass() {
     const free = inner - lb - below;
     let n = used;
     // más filas si sobra sitio; menos solo si la propia lista se sale del panel (no por otro contenido)
-    if (free >= rowH + gap) n = used + Math.floor((free + 1) / (rowH + gap));
+    const over = card.hasAttribute("data-scroll-ok") ? 0 : card.scrollHeight - card.clientHeight;
+    if (over > 2) n = Math.max(1, used - Math.ceil(over / (rowH + gap))); // algo debajo de la lista (paginador, nota) se sale del panel
+    else if (free >= rowH + gap) n = used + Math.floor((free + 1) / (rowH + gap));
     else if (lb > inner + 1) n = Math.max(1, used - Math.ceil((lb - inner) / (rowH + gap)));
     const cap = ui.fitCap && ui.fitCap[key];
     if (cap && cap.sig === `${ui.stageW}x${$('stage').style.height}` && n > cap.n) n = cap.n;
