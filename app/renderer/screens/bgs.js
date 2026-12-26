@@ -48,7 +48,7 @@ function screenBgs(s, v) {
         <span style="display:flex;flex-direction:column;min-width:150px;align-items:center"><span class="va nowrap" style="font-size:15px">${winName}</span><span class="num soft nowrap" style="font-size:12px">${nf(W.n || 0)} acci${W.n === 1 ? 'ón' : 'ones'} · ${wi + 1}/${wins.length}</span></span>
         <button type="button" class="pg" data-bgs="win" data-v="${wi - 1}" ${wi === 0 ? 'disabled' : ''} title="Tick siguiente">›</button>
       </span>
-      ${msg ? '' : `<span class="eb dim nowrap" style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(winTxt)}</span>`}
+      ${msg ? '' : `<span class="eb dim" style="min-width:0;white-space:normal;line-height:1.25">${esc(winTxt)}</span>`}
       <span style="flex:1"></span>${msg}
       <button type="button" class="tab small" data-bgs="copy" style="white-space:nowrap;flex-shrink:0" title="Copia el informe al portapapeles del PC">Copiar informe</button>
       ${G.my ? `<button type="button" class="tab small" data-bgs="post" data-v="mine" style="white-space:nowrap;flex-shrink:0;${net.webhook ? '' : 'opacity:.55'}" title="Envía a Discord solo lo que has hecho por ${esc(G.my)}">Enviar ⚑ mi facción</button>` : ''}

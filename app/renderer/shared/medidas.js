@@ -22,7 +22,15 @@ function fitScreen(s, v) {
       $('screen').innerHTML = ui.screenHtml;
     }
     eqFontFit();
+    titleCut();
   } catch (e) { /* medir nunca debe romper la pantalla */ } finally { ui.fitBusy = false; }
+}
+/** Un nombre largo que no cabe y acaba en «…» enseña el texto completo al pasar el ratón (y la prueba de desbordes sabe que es a propósito). */
+function titleCut() {
+  for (const el of document.querySelectorAll('#screen :is(.nowrap,.va,.soft)')) {
+    if (el.title) continue;
+    if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow === 'ellipsis') { const t = (el.textContent || '').replace(/\s+/g, ' ').trim(); if (t) el.title = t; }
+  }
 }
 /** Equipo: letra lo más grande posible dentro de cada cuadro (zoom de la lista, sin cambiar las filas por página). */
 function eqFontFit() {
@@ -33,7 +41,14 @@ function eqFontFit() {
     const cs = getComputedStyle(card);
     const free = () => card.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom || 0) - parseFloat(cs.borderBottomWidth || 0) - L.getBoundingClientRect().bottom;
     const fits = () => free() >= -0.5 && ![...L.querySelectorAll('.nowrap')].some((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width > e.getBoundingClientRect().width + 1; });
-    if (!fits()) continue;
+    if (!fits()) { // ni a tamaño normal cabe (página con pocas filas pero cuadro bajo): se encoge hasta que quepa, hasta el 60 %
+      let sl = 0.6; let sh = 1;
+      L.style.setProperty('--eqs', String(sl));
+      if (!fits()) continue; // ni así: queda al 60 % y la lista pagina con menos filas
+      for (let i = 0; i < 6; i++) { const mid = (sl + sh) / 2; L.style.setProperty('--eqs', String(mid)); if (fits()) sl = mid; else sh = mid; }
+      L.style.setProperty('--eqs', String(Math.floor(sl * 100) / 100));
+      continue;
+    }
     let lo = 1; let hi = 1.9;
     for (let i = 0; i < 7; i++) {
       const mid = (lo + hi) / 2;
@@ -50,7 +65,23 @@ function fitPass() {
   let changed = false;
   for (const [key, used] of Object.entries(ui.fitUsed)) {
     const P = document.querySelector(`#screen :is(${ui.fitSel[key]})`);
-    if (!P) continue; // una sola página: ya cabe todo
+    if (!P) { // una sola página: normalmente cabe todo, pero si el cuadro se desborda (el tamaño de página venía de cuando había sitio) se encoge
+      const Lc = document.querySelector(`#screen [data-fitlist="${key}"]`);
+      const cardL = Lc && (Lc.closest('.card') || Lc.closest('section'));
+      if (!cardL) continue;
+      const rowsL = [...Lc.children].filter((c) => R(c).h > 4);
+      if (rowsL.length < 2) continue;
+      const csL = getComputedStyle(cardL);
+      const innerL = R(cardL).bottom - parseFloat(csL.paddingBottom || 0) - parseFloat(csL.borderBottomWidth || 0);
+      const lbL = R(rowsL[rowsL.length - 1]).bottom;
+      if (lbL > innerL + 1) {
+        const rowH = Math.max(...rowsL.map((r) => R(r).h)) + (parseFloat(getComputedStyle(Lc).rowGap) || 0);
+        const n = Math.max(1, rowsL.length - Math.ceil((lbL - innerL + 36) / rowH)); // +36: el paginador que aparece al partir la lista
+        (ui.fitCap = ui.fitCap || {})[key] = { n, sig: `${ui.stageW}x${$('stage').style.height}` }; // tope: así no vuelve a crecer y a desbordarse en el pase siguiente
+        if (n !== ui.fit[key]) { ui.fit[key] = n; changed = true; }
+      }
+      continue;
+    }
     const card = P.closest('.card') || P.closest('section');
     if (!card) continue;
     const L = fitFindList(card, P, used, R);
@@ -75,6 +106,8 @@ function fitPass() {
     // más filas si sobra sitio; menos solo si la propia lista se sale del panel (no por otro contenido)
     if (free >= rowH + gap) n = used + Math.floor((free + 1) / (rowH + gap));
     else if (lb > inner + 1) n = Math.max(1, used - Math.ceil((lb - inner) / (rowH + gap)));
+    const cap = ui.fitCap && ui.fitCap[key];
+    if (cap && cap.sig === `${ui.stageW}x${$('stage').style.height}` && n > cap.n) n = cap.n;
     if (n !== used) { ui.fit[key] = n; changed = true; }
   }
   return changed;

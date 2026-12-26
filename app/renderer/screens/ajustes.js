@@ -3,7 +3,7 @@
 /* ---------- Ajustes ---------- */
 function setRow(key, label, sub, on, disabled) {
   return `<button type="button" class="set-row${on ? ' on' : ''}" data-set="${key}"${disabled ? ' disabled' : ''}>
-    <span style="display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left"><span class="va nowrap" style="font-size:18px">${label}</span>${sub ? `<span class="soft nowrap" style="font-size:13px">${sub}</span>` : ''}</span>
+    <span style="display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left"><span class="va nowrap" style="font-size:18px">${label}</span>${sub ? `<span class="soft" style="font-size:13px;line-height:1.25">${sub}</span>` : ''}</span>
     <span class="sw${on ? ' on' : ''}"></span></button>`;
 }
 

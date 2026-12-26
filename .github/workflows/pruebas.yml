@@ -20,3 +20,23 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Pruebas
         run: npm test
+  desbordes:
+    # Abre la interfaz en Chromium de verdad con datos simulados y mide que ningún botón, texto ni panel se salga de su sitio
+    # (todas las pantallas y pestañas × todas las skins × ventana de PC, vertical y tablet). Ver app/test/overflow-ui.js.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Dependencias de las pruebas (jsdom, playwright)
+        working-directory: app
+        run: npm ci --ignore-scripts
+      - name: Chromium para Playwright
+        working-directory: app
+        run: npx playwright install --with-deps chromium
+      - name: Pruebas de desbordes
+        working-directory: app
+        run: node test/overflow-ui.js
+        env:
+          CI: 'true'

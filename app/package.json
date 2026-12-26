@@ -7,6 +7,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/run-tests.js",
+    "test:desbordes": "node test/overflow-ui.js",
     "stage": "node scripts/stage.js",
     "dist": "node scripts/stage.js && electron-builder --win --x64 --dir && node scripts/make-installer.js"
   },
@@ -21,6 +22,7 @@
     "electron": "^45.4.1",
     "electron-builder": "^25.1.8",
     "jsdom": "^31.3.0",
+    "playwright": "^1.63.0",
     "resedit": "^2.0.3"
   },
   "build": {
