@@ -152,6 +152,7 @@ const DEFAULT_PREFS = {
   skinFont: 'rajdhani', // fuente de títulos de las skins Scify (ver SKIN_FONTS en app.js)
   autoUpdate: true, // buscar una versión nueva en GitHub al iniciar
   rigMin: 75, // guía de taladros: distancia mínima entre taladros (m)
+  carrierTwitch: { enabled: false, file: '', template: '' }, // archivo de texto con la ubicación del carrier para el bot del chat de Twitch (app/carrier-twitch.js); file vacío = Documentos\\ED BUBBLE\\carrier.txt
   web: { enabled: false }, // cliente web para tablet (servidor en la red local, con PIN)
   bgsAuto: false, // BGS: enviar a Discord el informe de cada tick al terminar (necesita el webhook)
   setupSeenVersion: '', // Puesta a punto: última versión para la que se enseñó la ventana (vacío = nunca; ver shared/puesta-a-punto.js)
@@ -163,6 +164,7 @@ function prefs() {
   p.alerts = { ...DEFAULT_PREFS.alerts, ...(settings.alerts || {}) };
   p.eddn = { ...DEFAULT_PREFS.eddn, ...(settings.eddn || {}) };
   p.web = { ...DEFAULT_PREFS.web, ...(settings.web || {}) };
+  p.carrierTwitch = { ...DEFAULT_PREFS.carrierTwitch, ...(settings.carrierTwitch || {}) };
   // Overlays: x / y = posición (0-100 %), scale = tamaño (50-200 %), frame = con marco; los ajustes antiguos se convierten (core/overlayprefs.js)
   const ovl = overlayPrefs.normalize;
   p.overlay = ovl(DEFAULT_PREFS.overlay, settings.overlay);
@@ -210,6 +212,7 @@ function cleanPref(key, value) {
   if (group === 'alerts' && own(DEFAULT_PREFS.alerts, sub)) return bool(value);
   if (key === 'rareRules') return require('../core/rareplanets').cleanRules(value);
   if (/^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay)\./.test(key)) return overlayPrefs.clean(key, value);
+  if (group === 'carrierTwitch') return require('../core/carrier').twitchClean(key, value);
   if (key === 'eddn.enabled') return bool(value);
   if (key === 'web.enabled') return bool(value);
   if (key === 'eddn.radius') { const n = Number(value); return Number.isFinite(n) && n >= 10 && n <= 500 ? Math.round(n) : undefined; }
@@ -958,7 +961,7 @@ function watchControls() {
 
 /* ---------- Cliente web para tablet ---------- */
 // Canales que la tablet no puede usar: abren diálogos o ventanas en el PC, o tocan el propio servidor
-const WEB_DENY = new Set(['ed:bgs-webhook-paste', 'ed:bgs-webhook-clear', 'ed:binds-import', 'ed:link-pick-file', 'ed:link-pick-icon', 'ed:display-move', 'ed:open-data', 'ed:binds-folder', 'ed:web-newpin', 'ed:web-qr-url']);
+const WEB_DENY = new Set(['ed:bgs-webhook-paste', 'ed:bgs-webhook-clear', 'ed:binds-import', 'ed:link-pick-file', 'ed:link-pick-icon', 'ed:display-move', 'ed:open-data', 'ed:binds-folder', 'ed:web-newpin', 'ed:web-qr-url', 'ed:carrier-twitch-file']);
 // PIN: siempre de 8 cifras; si en los ajustes hay uno de 6 (versiones anteriores) se cambia por uno de 8 (las tablets ya emparejadas siguen entrando con su token)
 function webPin() {
   if (!/^\d{8}$/.test(String(settings.webPin || ''))) { settings.webPin = webAuth.newPin(); persistSettings(); }
@@ -1206,6 +1209,7 @@ app.whenReady().then(() => {
     const fj = JSON.stringify(snap.state.fleet || {});
     if (fj !== fleetSaved) { fleetSaved = fj; try { writeAtomic(FLEET_FILE, fj); } catch (e) { warnSave(FLEET_FILE, e); } }
     snap.view.mine = mineView(snap);
+    if (ctx.carrierTwitch) ctx.carrierTwitch.write();
     decorateLive(snap);
     broadcast('ed:update', snap);
     lookFuelStops(snap);
@@ -1364,6 +1368,9 @@ app.whenReady().then(() => {
     for (const a of list) logLine(`[raros] ${a.ruleName}: ${a.body || a.system} · ${a.cls || ''} ${a.atmo || ''} (${a.src})`);
     broadcast('ed:rare', list.map((a) => ({ id: a.id, sound: a.sound, app: a.app })));
   });
+  ctx.carrierTwitch = require('./carrier-twitch').create({ prefs, documentsDir: () => app.getPath('documents'), getState: () => engine.state, logLine });
+  ctx.carrierTwitch.write();
+  setInterval(() => ctx.carrierTwitch.write(), 30000); // el salto programado pasa a «hecho» con la hora, sin evento nuevo
   if (settings.ppTracked) engine.setTrackedSystem(settings.ppTracked);
   require('./ipc/ajustes').register(ctx); // ajustes, pantallas y controles del juego
   require('./ipc/datos').register(ctx); // datos de naves, builds y recetas
