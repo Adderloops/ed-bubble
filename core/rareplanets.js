@@ -14,6 +14,7 @@
  */
 
 const CATALOG = require('./data/rare-catalog.json');
+const exploration = require('./exploration');
 
 /** Clave para comparar nombres: minúsculas y solo letras y cifras, sin la palabra «atmosphere» ni «volcanism». */
 const key = (s) => String(s == null ? '' : s).toLowerCase().replace(/atmosphere|volcanism/g, '').replace(/[^a-z0-9]/g, '');
@@ -200,7 +201,8 @@ const PRESETS = [
   { name: 'Gigante de helio', rule: { cls: ['Helium gas giant'], color: '#39d5ff' }, text: 'Solo 18 conocidos' },
   { name: 'ELW terraformable con anillos', rule: { cls: ['Earth-like world'], terra: true, rings: true, color: '#4be08a' }, text: 'Mundos tipo Tierra con anillos' },
   { name: 'Géiseres mayores de CO₂', rule: { volc: ['Major Carbon Dioxide Geysers'], color: '#f2c200' }, text: 'Vulcanismo muy raro' },
-  { name: 'Valiosas para cartografiar', rule: { cls: ['Earth-like world', 'Water world', 'Ammonia world'], color: '#4be08a' }, text: 'ELW, mundos de agua y de amoníaco' },
+  { name: 'Valiosas para cartografiar', rule: { cls: ['Earth-like world', 'Water world', 'Ammonia world'], color: '#4be08a' }, text: 'Tipo Tierra, acuático y amoníaco: los que compensa mapear' },
+  { name: 'Metálico terraformable', rule: { cls: ['High metal content world'], terra: true, color: '#4be08a' }, text: 'Alto contenido metálico: solo vale mapearlos si son terraformables' },
 ];
 
 /* ---------- estado y avisos ---------- */
@@ -221,6 +223,18 @@ function setLog(state, saved) {
   for (const a of R.log) R.fired.add(a.fkey || a.id);
 }
 
+/**
+ * Valor aproximado de cartografiar el cuerpo (CR), con la fórmula de la comunidad de core/exploration.js y las sondas justas. Nadie sabe el valor exacto
+ * (cambia con el tamaño, la atmósfera, el tipo, el primer descubrimiento y la eficiencia): solo sale para los que compensa mapear
+ * (tipo Tierra, acuático, amoníaco y metálico terraformable); null en el resto.
+ */
+function mapValue(f) {
+  if (!f || !f.mass || !/^(earthlikeworld|waterworld|ammoniaworld)$/.test(f.clsKey) && !(f.clsKey === 'highmetalcontentworld' && f.terra)) return null;
+  const first = f.first === true;
+  const v = exploration.planetValue({ cls: f.cls, terra: !!f.terra, mass: f.mass, first, mapped: true, firstMapped: first, efficient: true });
+  return Number.isFinite(v) && v > 0 ? Math.round(v) : null;
+}
+
 /** Evalúa un cuerpo con todas las reglas activas; devuelve los avisos nuevos (ya guardados en el estado). */
 function evaluate(state, f, rules, now = new Date()) {
   const out = [];
@@ -237,7 +251,7 @@ function evaluate(state, f, rules, now = new Date()) {
     const a = {
       id: `${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`, fkey: fk, ruleId: rule.id, ruleName: rule.name, color: rule.color,
       system: f.system, address: f.address, body: f.name, bodyId: f.bodyId, cls: f.cls, atmo: f.atmo, volc: f.volc && !COMMON.has(key(f.volc)) ? f.volc : null,
-      terra: !!f.terra, landable: !!f.landable, rings: !!f.rings, gravity: f.gravity, temp: f.temp, dist: f.dist, known: r.known, rare: r.what,
+      terra: !!f.terra, landable: !!f.landable, rings: !!f.rings, gravity: f.gravity, temp: f.temp, dist: f.dist, known: r.known, rare: r.what, value: mapValue(f), first: f.first === true,
       why: m.why, src: f.src, at: now.toISOString(), seen: false, blink: rule.blink, sound: rule.sound, app: rule.app, overlay: rule.overlay,
     };
     R.active.unshift(a); R.log.unshift({ ...a });
@@ -303,4 +317,4 @@ function summary(a) {
   return bits.join(' · ');
 }
 
-module.exports = { key, catalog, known, factsFromScan, factsFromSpansh, cleanRule, cleanRules, hasCriteria, matches, rarity, PRESETS, COLORS, ensure, setLog, evaluate, onJournal, onSpansh, markSeen, live, view, summary, COMMON };
+module.exports = { mapValue, key, catalog, known, factsFromScan, factsFromSpansh, cleanRule, cleanRules, hasCriteria, matches, rarity, PRESETS, COLORS, ensure, setLog, evaluate, onJournal, onSpansh, markSeen, live, view, summary, COMMON };
