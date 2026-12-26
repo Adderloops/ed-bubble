@@ -77,6 +77,7 @@ const setupPending = (rows) => rows.filter((r) => r.st.ok === false);
 function setupDue() {
   if (window.edbubble && window.edbubble.isWeb) return null;
   if (!ui.prefsLoaded || !ui.info || !ui.snap || ui.setupDismissed) return null;
+  if (typeof novedadesBusy === 'function' && novedadesBusy()) return null; // primero las Novedades, luego esta ventana
   if (!ui.setupT0 || Date.now() - ui.setupT0 < 2500) return null; // los datos del arranque (controles, plugin, tablets) tardan un poco en llegar
   const seen = (ui.prefs && ui.prefs.setupSeenVersion) || '';
   const rows = setupRows().filter((r) => r.st.ok !== null && (!seen || setupNewer(r.c.since, seen)));

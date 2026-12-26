@@ -192,7 +192,7 @@ function tutChipUpdate(ready) {
 /* ---------- reloj: decide cuándo sale cada cosa y mantiene el foco sobre su control ---------- */
 function tutTick() {
   try {
-    const setupBusy = (typeof SETUP !== 'undefined' && SETUP.open) || (typeof setupDue === 'function' && setupDue());
+    const setupBusy = (typeof novedadesBusy === 'function' && novedadesBusy()) || (typeof SETUP !== 'undefined' && SETUP.open) || (typeof setupDue === 'function' && setupDue());
     const ready = !!(ui.prefsLoaded && ui.snap && !setupBusy);
     if (ui.section !== TUT.lastSec) { if (TUT.active) tutClose(false); TUT.lastSec = ui.section; TUT.secSince = Date.now(); }
     if (!ready) { TUT.readySince = 0; if (TUT.active) tutClose(false); tutChipUpdate(false); return; }

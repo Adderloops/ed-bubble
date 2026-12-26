@@ -255,6 +255,7 @@ function screenAjustes(s, v) {
   const nClients = W && W.clients ? W.clients.length : 0;
   const nSetup = isWeb ? 0 : setupPendingCount();
   const CATS = [
+    ...(isWeb ? [] : [{ id: 'novedades', label: 'Novedades', html: novCardHtml(), kw: 'novedades cambios versión actualización qué hay de nuevo' }]),
     ...(isWeb ? [] : [{ id: 'puesta', label: 'Puesta a punto', html: setupCardHtml(), tag: nSetup ? `${nSetup} por revisar` : '', kw: 'bienvenida asistente primer arranque novedades comprobaciones configurar' }]),
     { id: 'salto', label: 'Salto automático', html: jump, kw: 'saltar seccion cambiar solo automatico' },
     { id: 'aspecto', label: 'Aspecto', html: aspect, kw: 'skin tema color fuente tipografia letra botones forma scify estilo' },

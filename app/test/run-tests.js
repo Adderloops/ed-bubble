@@ -1032,6 +1032,21 @@ test('Motivos de botones apagados: todos los errores de teclas tienen texto y mo
   assert.ok(rendererScripts().includes('shared/motivos.js'));
 });
 
+test('Novedades: la versión instalada tiene entrada en novedades-datos.js, el ajuste se valida y la ventana carga antes de la Puesta a punto', () => {
+  const fs2 = require('fs'); const path2 = require('path');
+  const R = path2.join(__dirname, '..', 'renderer');
+  const NOVEDADES = new Function(`${fs2.readFileSync(path2.join(R, 'novedades-datos.js'), 'utf8')}; return NOVEDADES;`)();
+  const pkg2 = require('../package.json');
+  assert.ok(NOVEDADES.some((e) => e.v === pkg2.version), `falta la entrada de ${pkg2.version} en app/renderer/novedades-datos.js (la ventana de Novedades no saldría)`);
+  assert.strictEqual(new Set(NOVEDADES.map((e) => e.v)).size, NOVEDADES.length, 'versiones repetidas');
+  for (const e of NOVEDADES) for (const [t, d] of [...e.nuevo, ...e.arreglado]) assert.ok(t && d, `entrada vacía en ${e.v}`);
+  const main = readMainAll();
+  assert.ok(/key === 'novedadesSeen'/.test(main) && /novedadesSeen: ''/.test(main));
+  const html = fs2.readFileSync(path2.join(R, 'index.html'), 'utf8');
+  assert.ok(html.indexOf('shared/novedades.js') > 0 && html.indexOf('shared/novedades.js') < html.indexOf('shared/puesta-a-punto.js'));
+  assert.ok(!/#novedades[^{]*\{[^}]*style/.test(fs2.readFileSync(path2.join(R, 'shared', 'novedades.js'), 'utf8')) && !/style\.cssText[^\n]*display:/.test(fs2.readFileSync(path2.join(R, 'shared', 'novedades.js'), 'utf8')), 'no poner display en línea en #novedades');
+});
+
 test('Puesta a punto: el ajuste setupSeenVersion se valida, nace vacío y la ventana carga antes de arranque.js', () => {
   const main = readMainAll();
   // cleanPref de main.js, sacada del código y ejecutada con sus dependencias mínimas
