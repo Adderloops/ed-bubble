@@ -44,7 +44,7 @@ function screenPowerplay(s, v) {
       <section class="pn card" style="flex:1;min-height:0;overflow:hidden">
         <span class="ti" style="font-size:16px">Sistemas con datos</span>
         <div style="display:flex;flex-direction:column;gap:4px">
-          ${ppKnownSystems(s, p).slice(0, 4).map((r) => `<button type="button" class="pick ${r.name === p.tracked ? 'on' : ''}" data-pptrack="${esc(r.name)}" title="Seguir este sistema"><span class="nowrap">${esc(r.name)}</span><span class="num soft nowrap" style="font-size:13px">${esc(r.label)}</span></button>`).join('') || '<span class="soft" style="font-size:14px">Entra en un sistema con Powerplay para ver sus datos.</span>'}
+          ${ppKnownSystems(s, p).slice(0, 4).map((r) => `<button type="button" class="pick ${r.name === p.tracked ? 'on' : ''}" data-pptrack="${esc(r.name)}" title="Seguir este sistema"><span class="nowrap">${esc(r.name)}</span><span class="num soft nowrap" style="font-size:12px;letter-spacing:0">${esc(r.label)}</span></button>`).join('') || '<span class="soft" style="font-size:14px">Entra en un sistema con Powerplay para ver sus datos.</span>'}
         </div>
         <span class="note" style="margin-top:auto">Topes medidos en tus diarios: Explotado 350.000 · Fortificado 650.000 · Stronghold 1.000.000 PC (la guía de Inara da cifras aproximadas: ~333.333 por tramo). Adquisición: 120.000 PC. El diario solo da estos datos al entrar en el sistema.</span>
       </section>
