@@ -102,9 +102,9 @@ module.exports = function audit(opts) {
         // texto que se sale de su caja aunque no se recorte (botón con texto largo en una sola línea, etc.)
         const rg = document.createRange(); rg.selectNodeContents(e);
         const tr = rg.getBoundingClientRect();
-        if (tr.width > 0 && isCtl) {
+        if (tr.width > 0 && !clipsX) { // cualquier texto (si recorta, ya se trató arriba: «…» con título es a propósito) (no solo botones): si es más ancho que su caja, se sale o lo recorta un panel
           const ob = over(tr, r);
-          if (ob.rr > tol + 1 || ob.l > tol + 1) add('texto cortado', e, `el texto se sale del botón: ${fmt({ ...ob, t: 0, b: 0 })}`, r);
+          if (ob.rr > tol + 1 || ob.l > tol + 1) add('texto cortado', e, `el texto se sale de su caja${isCtl ? ' (botón)' : ''}: ${fmt({ ...ob, t: 0, b: 0 })}`, r);
         }
       }
     }

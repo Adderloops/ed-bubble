@@ -72,6 +72,16 @@ function scenarios() {
   list.push(mk('Minería · a bordo sin web', atraque, { section: 'mineria', tab: 'surface', mine: 'full', web: false, overlay: true }));
   list.push(mk('Minería · a bordo sin datos', atraque, { section: 'mineria', tab: 'surface', mine: 'sin-datos' }));
   list.push(mk('Minería · nave con prospecciones', atraque, { section: 'mineria', tab: 'ship', mine: 'full', web: true, overlay: true, mining: true }));
+  // Powerplay: sistema sin potencia en adquisición (tarjeta «Faltan N PC», estado y línea «Reclamar 120.000 PC · datos …»); con la tuya, con otra y disputado
+  const acq = (name, mine, rivals) => ({ name, setup: { section: 'powerplay' }, mk: () => {
+    const prog = rivals.map(([p, c]) => ({ Power: p, ConflictProgress: c })).concat(mine ? [{ Power: 'Li Yong-Rui', ConflictProgress: mine }] : []);
+    return fx.snapshot(fx.play([...fx.BASE, ...fx.PLACE, { event: 'Powerplay', Power: 'Li Yong-Rui', Rank: 318, Merits: 4765 },
+      { event: 'FSDJump', StarSystem: 'Pegasi Sector IH-V c2-28', SystemAddress: 9, StarPos: [0, 0, 0], Population: 1000, PowerplayState: 'Unoccupied', PowerplayConflictProgress: prog },
+      { event: 'PowerplayMerits', Power: 'Li Yong-Rui', MeritsGained: 400, TotalMerits: 5165 }]));
+  } });
+  list.push(acq('Powerplay · adquisición con tu potencia', 0.9103, []));
+  list.push(acq('Powerplay · adquisición disputada', 0.5, [['Archon Delaine', 0.3], ['Felicia Winters', 0.4]]));
+  list.push(acq('Powerplay · adquisición de otra potencia', 0, [['Archon Delaine', 0.3]]));
   // Todo a la vez: colonización con depósito y proyectos de Raven, exobiología con muestras, combate y crimen
   const rich = () => {
     const res = ['Steel', 'Titanium', 'Aluminium', 'CMM Composite', 'Copper', 'Ceramic Composites', 'Polymers', 'Semiconductors', 'Liquid oxygen', 'Fruit and Vegetables', 'Non-Lethal Weapons', 'Power Generators'];
@@ -149,7 +159,7 @@ async function main() {
       for (const st of states) {
         // las variantes de Minería solo tienen sentido en esa sección
         const mineOnly = !!(st.setup && st.setup.section);
-        if (mineOnly && ONLY_SECS && !ONLY_SECS.includes('mineria')) continue;
+        if (mineOnly && ONLY_SECS && !ONLY_SECS.includes(st.setup.section)) continue;
         const ctx = await browser.newContext({ viewport: { width: vp.w, height: vp.h }, deviceScaleFactor: 1 });
         const page = await ctx.newPage();
         const snap = st.mk();
