@@ -75,7 +75,7 @@ contextBridge.exposeInMainWorld('edbubble', {
   eddnStatus: () => ipcRenderer.invoke('ed:eddn-status'),
   eddnFollow: (callsign, on) => ipcRenderer.invoke('ed:eddn-follow', callsign, on),
   clipboardRead: () => ipcRenderer.invoke('ed:clipboard-read'),
-  targetSet: (text) => ipcRenderer.invoke('ed:target-set', text),
+  targetSet: (text, body) => ipcRenderer.invoke('ed:target-set', text, body),
   targetClear: () => ipcRenderer.invoke('ed:target-clear'),
   copy: (text) => ipcRenderer.invoke('ed:copy', text),
   settings: () => ipcRenderer.invoke('ed:settings'),
