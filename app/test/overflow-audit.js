@@ -113,7 +113,43 @@ module.exports = function audit(opts) {
   for (const e of root.querySelectorAll('.card')) {
     if (!visible(e) || e.matches('[data-scroll-ok]') || e.closest('[data-scroll-ok]')) continue;
     const cs = getComputedStyle(e);
+    if (/(auto|scroll)/.test(cs.overflowX) && e.scrollWidth > e.clientWidth + 2) add('panel con scroll horizontal (contenido cortado a los lados)', e, `contenido ${e.scrollWidth}px y caben ${e.clientWidth}px`, e.getBoundingClientRect());
     if (/(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 12) add('panel con scroll (contenido fuera de vista)', e, `contenido ${e.scrollHeight}px y caben ${e.clientHeight}px`, e.getBoundingClientRect());
+  }
+  // 3c. adornos que pisan el texto: en los botones hexagonales grandes el texto debe quedar en la zona libre del marco (sin las puntas ni la barra inferior)
+  if (document.body.dataset.sbtn === 'hexagono') {
+    for (const b of root.querySelectorAll('.act.bt-big')) {
+      if (!visible(b) || b.closest('.act-grid.sm,.act-grid.xs')) continue;
+      const r = b.getBoundingClientRect();
+      for (const t of b.querySelectorAll('.bt-lb,.lb')) {
+        const rg = document.createRange(); rg.selectNodeContents(t);
+        const tr = rg.getBoundingClientRect();
+        if (tr.width < 1) continue;
+        const zone = { left: r.left + r.width * 0.16, right: r.right - r.width * 0.16, top: r.top + r.height * 0.1, bottom: r.bottom - r.height * 0.12 };
+        if (tr.left < zone.left - tol || tr.right > zone.right + tol || tr.top < zone.top - tol || tr.bottom > zone.bottom + tol) add('texto pisado por el marco', b, 'el texto invade las puntas o la barra del hexágono', r);
+      }
+    }
+  }
+  // 3d. controles con adornos propios (cápsula) o texto junto al borde redondeado: el texto no puede tocar el borde derecho/izquierdo del botón
+  if (document.body.dataset.sgen && document.body.dataset.sgen !== 'actual') {
+    for (const b of root.querySelectorAll('.bt,.tab,.nav-btn')) {
+      if (!visible(b) || getComputedStyle(b).clipPath === 'none' && document.body.dataset.sgen !== 'capsula') continue;
+      const r = b.getBoundingClientRect();
+      const rg = document.createRange(); rg.selectNodeContents(b);
+      const tr = rg.getBoundingClientRect();
+      if (tr.width < 1) continue;
+      const m = 3 * k;
+      if (tr.left < r.left + m - 0.5 || tr.right > r.right - m + 0.5) add('texto pegado al borde del botón', b, `a ${Math.round(Math.min(tr.left - r.left, r.right - tr.right) / k)}px del borde`, r);
+    }
+  }
+  // 3e. botones generales sin fondo ni marco (la variable de color queda invalidada, p. ej. por un ciclo en :hover): se verían como texto suelto
+  if (document.body.dataset.sgen && document.body.dataset.sgen !== 'actual') {
+    for (const b of root.querySelectorAll('.bt,.tab,.pg,.nav-btn')) {
+      if (!visible(b)) continue;
+      const cs = getComputedStyle(b);
+      const a = (cs.backgroundColor.match(/[\d.]+/g) || []).map(Number);
+      if (cs.getPropertyValue('--fr-c').trim() === '' || (a.length === 4 && a[3] === 0)) add('botón sin fondo ni marco', b, 'el estilo de botón no se aplica (variable de color vacía)', b.getBoundingClientRect());
+    }
   }
   // 4. la propia página: nada puede hacer scroll fuera de los contenedores previstos
   const de = document.documentElement;

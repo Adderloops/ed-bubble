@@ -135,7 +135,7 @@ function screenSrv(s, v) {
       </section>
       <section class="pn card" data-scroll-ok style="flex:1;min-height:0;overflow:auto">
         <span class="ti" style="font-size:16px">Acciones</span>
-        <div class="act-grid sm" style="display:grid;gap:8px">${actions}</div>
+        <div class="act-grid xs" style="display:grid;gap:8px">${actions}</div>
         <span class="note" style="margin-top:auto">Los botones pulsan tus teclas del juego (las del SRV${tab === 'nomad' ? ', también en la Nomad' : ''}).</span</span>
       </section>
     </aside>`;
