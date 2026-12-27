@@ -279,7 +279,7 @@ function mineZones(st, body) {
   const zt = skull.zones && skull.zones.zone_target;
   if (zt && zt.body === body && zt.index != null) selected = Number(zt.index);
   const d = st.destination || {};
-  const m = /MiningLocation[^#]*#index=(\d+)/i.exec(String(d.raw || '')) || (/MiningLocation/i.test(String(d.raw || '')) ? /(\d+)\s*$/.exec(String(d.name || '')) : null);
+  const m = /MiningLocation[^#]*#index=(\d+)/i.exec(String(d.raw || '')) || (/MiningLocation/i.test(String(d.raw || '')) ? /(\d+)\)?\s*$/.exec(String(d.name || '')) : null) || /Mining\s*Location[^()]*\((\d+)\)/i.exec(String(d.name || ''));
   if (m) selected = Number(m[1]);
   return { body, count, selected };
 }
@@ -396,7 +396,31 @@ function mineView(snap) {
       return fleet || own.length ? mining.sitesView([...(fleet || []), ...own], pos, pos ? pos.radius : null) : null;
     })(),
     explore: exploreView(snap.state, pos),
+    zoneGoal: null, // lo rellena mineGoal
   };
+}
+
+/** Punto de la zona de minería que tienes fijada en el juego: el ancla del plugin o, si no, el centro de los sitios de la flota en esa zona. */
+/** La brújula va sola a la zona fijada en el juego, una vez por zona: si luego eliges un sitio, manda tu elección. */
+let mineGoalKey = '';
+function mineAutoGoal(snap) {
+  const g = snap.view.mine.zoneGoal;
+  const key = g ? `${g.body}|${g.zone}` : '';
+  if (key === mineGoalKey) return;
+  mineGoalKey = key;
+  if (!g) return;
+  engine.setSurfaceTarget({ lat: g.lat, lon: g.lon, body: g.body, name: `Zona ${g.zone}`, at: new Date().toISOString(), auto: 'mineria' });
+  logLine(`[minería] brújula hacia la zona ${g.zone} de ${g.body} (${g.src})`);
+}
+
+function mineGoal(mv, body) {
+  const sel = mv && mv.target && mv.target.selected;
+  if (sel == null || !body) return null;
+  const a = skull.zones && skull.zones.zone_anchors && skull.zones.zone_anchors[`${body}|${sel}`];
+  if (Array.isArray(a) && a[0] != null) return { zone: sel, body, lat: a[0], lon: a[1], src: 'ancla' };
+  const z = (mv.sites || []).filter((x) => x.zone === sel && x.lat != null);
+  if (!z.length) return null;
+  return { zone: sel, body, lat: z.reduce((s, x) => s + x.lat, 0) / z.length, lon: z.reduce((s, x) => s + x.lon, 0) / z.length, src: 'sitios' };
 }
 
 /**
@@ -1210,6 +1234,8 @@ app.whenReady().then(() => {
     const fj = JSON.stringify(snap.state.fleet || {});
     if (fj !== fleetSaved) { fleetSaved = fj; try { writeAtomic(FLEET_FILE, fj); } catch (e) { warnSave(FLEET_FILE, e); } }
     snap.view.mine = mineView(snap);
+    snap.view.mine.zoneGoal = mineGoal(snap.view.mine, snap.view.mine.target && snap.view.mine.target.body);
+    mineAutoGoal(snap);
     if (ctx.carrierTwitch) ctx.carrierTwitch.write();
     decorateLive(snap);
     broadcast('ed:update', snap);

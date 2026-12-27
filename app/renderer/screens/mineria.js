@@ -259,7 +259,9 @@ function mineSurface(s, v) {
   } else if (!mv.sites) {
     sitesBody = web.configured ? '<div class="empty">Buscando los sitios de la flota…</div>' : MINE_NO_SITES;
   } else {
-    const list = ui.mineZone != null ? mv.sites.filter((x) => x.zone === ui.mineZone) : mv.sites;
+    const gz = T && T.selected != null ? T.selected : null; // la zona que tienes fijada en el juego va primero
+    const list0 = ui.mineZone != null ? mv.sites.filter((x) => x.zone === ui.mineZone) : mv.sites;
+    const list = gz == null ? list0 : [...list0.filter((x) => x.zone === gz), ...list0.filter((x) => x.zone !== gz)];
     const key = (x) => `${x.lat},${x.lon}`;
     const sel = list.find((x) => key(x) === ui.mineSite) || null;
     const bigRadar = true;
@@ -269,7 +271,7 @@ function mineSurface(s, v) {
     ui.sitesPage = Math.min(ui.sitesPage, pages - 1);
     sitesBody = list.length ? list.slice(ui.sitesPage * _pg_sites, (ui.sitesPage + 1) * _pg_sites).map((x) => `
       <div class="chamf" style="${sel && key(x) === key(sel) ? `background:${ACCENT};filter:drop-shadow(0 0 6px rgba(255,77,109,.55))` : ''}${x.usable ? '' : ';opacity:.55'}"><div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto${x.own ? ' auto' : ''};gap:10px;align-items:center;padding:6px 14px">
-        <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:16px">${sel && key(x) === key(sel) ? '★ ' : ''}${esc(mnName(x.mineral || x.type || '?'))}${x.rigs ? ` ×${x.rigs}` : ''}</span><span class="eb dim nowrap" style="font-size:10px">${x.depleted ? 'Agotado' : x.notWorth ? 'No rentable' : x.zone != null ? `Zona ${x.zone}` : ''}${x.own ? ' · PROPIO' : ''}${x.dist != null ? ` · ${turnText(x.rel)}` : ''}</span></span>
+        <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:16px">${sel && key(x) === key(sel) ? '★ ' : ''}${esc(mnName(x.mineral || x.type || '?'))}${x.rigs ? ` ×${x.rigs}` : ''}</span><span class="eb dim nowrap" style="font-size:10px">${[x.zone != null ? `Zona ${x.zone}` : '', x.depleted ? 'Agotado' : x.notWorth ? 'No rentable' : ''].filter(Boolean).join(' · ')}${gz != null && x.zone === gz ? ' · ★ FIJADA EN EL JUEGO' : ''}${x.own ? ' · PROPIO' : ''}${x.dist != null ? ` · ${turnText(x.rel)}` : ''}</span></span>
         <span class="num" style="font-size:16px">${x.dist != null ? `${fmtDist(x.dist)} ${turnArrow(x.rel)}` : '—'}</span>
         <button type="button" class="tab small ${sel && key(x) === key(sel) ? 'on' : ''}" data-minesite="${x.lat},${x.lon}" title="Elegir este sitio: el radar lo marca y la brújula de la nave apunta a él">${sel && key(x) === key(sel) ? 'Objetivo' : 'Elegir'}</button>${x.own ? `<button type="button" class="tab small" data-sitedel="${esc(x.id)}" title="Borrar este sitio (es tuyo)" aria-label="Borrar este sitio">✕</button>` : ''}
       </div></div>`).join('') + `<span style="display:flex;justify-content:flex-end">${pager2('sites', ui.sitesPage, pages)}</span>` : (web.configured ? '<div class="empty">La flota no tiene sitios en este cuerpo todavía.</div>' : MINE_NO_SITES);
@@ -333,7 +335,7 @@ function mineSurface(s, v) {
   }
   const nav = v.surfaceNav;
   const compassCard = `<section class="pn card" style="min-height:0;overflow:hidden"><div style="display:flex;align-items:center;min-height:34px"><span class="ti" style="font-size:16px;flex:1">Brújula${nav && nav.sameBody && web.configured ? ' · al sitio elegido' : ''}</span><span class="mine-ctl">${nav ? '<button type="button" class="tab small" data-coord="clear" title="Quita el destino: la brújula y su overlay se apagan">Quitar destino</button>' : ''}${ovChip('brujulaOverlay', 'brújula')}</span></div>
-      ${nav ? compassBlock(s, nav, 500, true) : '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin destino</span><span style="font-size:14px">' + (web.configured ? 'Elige un sitio de la flota y la brújula te lleva hasta él al entrar en órbita.' : 'Fija un destino en el juego y la brújula te lleva hasta él al entrar en órbita.') + '</span></div>'}</section>`;
+      ${nav ? compassBlock(s, nav, 500, true) : '<div class="in empty" style="flex:1;flex-direction:column;gap:6px"><span class="va" style="font-size:18px;color:var(--soft)">Sin destino</span><span style="font-size:14px">' + (v.navTarget && v.navTarget.name ? `Destino: ${esc(v.navTarget.name)}. La brújula arranca al entrar en órbita del planeta.` : web.configured ? 'Elige un sitio de la flota y la brújula te lleva hasta él al entrar en órbita.' : 'Fija un destino en el juego y la brújula te lleva hasta él al entrar en órbita.') + '</span></div>'}</section>`;
   return `<div class="mine-grid" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;flex:1;min-height:0">${compassCard}${sitesCard}</div>`;
 }
 
