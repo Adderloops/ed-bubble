@@ -152,7 +152,7 @@ async function main() {
     if (ONLY_SKINS) skins = skins.filter((s) => ONLY_SKINS.some((o) => s.id.includes(o)));
     const secs = ONLY_SECS || skinsAll.sections;
     const fontList = FULL ? skinsAll.fonts : [];
-    const btnList = FULL ? ['actual', 'pildora', 'escalon'] : [];
+    const btnList = FULL ? ['actual', 'pildora', 'escalon', 'placa', 'pestana', 'hexagono', 'capsula'] : (process.env.OVERFLOW_BTN ? process.env.OVERFLOW_BTN.split(',') : []);
     const states = scenarios().filter((st) => !process.env.OVERFLOW_STATES || process.env.OVERFLOW_STATES.split(',').some((o) => st.name.includes(o)));
     const viewports = VIEWPORTS.filter((v) => (process.env.OVERFLOW_VIEWPORTS ? process.env.OVERFLOW_VIEWPORTS.split(',').some((o) => v.id.includes(o)) : (FULL || /ventana|vertical|tablet-1280/.test(v.id))));
 

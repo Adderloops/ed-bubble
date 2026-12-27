@@ -118,6 +118,10 @@ const SKIN_BTNS = [
   { id: 'actual', label: 'Actual' },
   { id: 'pildora', label: 'Píldora' },
   { id: 'escalon', label: 'Escalón' },
+  { id: 'placa', label: 'Placa holográfica (grande)' },
+  { id: 'pestana', label: 'Pestaña angular (grande)' },
+  { id: 'hexagono', label: 'Hexágono (grande)' },
+  { id: 'capsula', label: 'Cápsula orbital (grande)' },
 ];
 /** Marco de los paneles (el ajuste `skinFrame`; reglas en frames.css). */
 const SKIN_FRAMES = [
