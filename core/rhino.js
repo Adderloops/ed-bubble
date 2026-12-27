@@ -113,10 +113,10 @@ function mineralId(site, minerals = []) {
  * El registro «mark» de un sitio regenerado: con las coordenadas, el mineral, la zona y los taladros del sitio que ya
  * existía (no con tu posición), y la cantidad que ves. null si no estás junto a ese sitio agotado.
  */
-function regenForm(sites, key, amount, minerals) {
+function regenForm(sites, key, amount, minerals, density) {
   const s = (sites || []).find((x) => `${x.lat},${x.lon}` === key);
   if (!s || !s.depleted || s.dist == null || s.dist > SITE_M || amount === 'Agotado') return null;
-  return { site: s, form: { mineral: mineralId(s, minerals), zone: s.zone ?? '', rigs: s.rigs || 1, one_rig: !!s.one_rig, amount, density: ['Alta', 'Media', 'Baja'].includes(s.density) ? s.density : '' } };
+  return { site: s, form: { mineral: mineralId(s, minerals), zone: s.zone ?? '', rigs: s.rigs || 1, one_rig: !!s.one_rig, amount, density: [density, s.density].find((d) => ['Alta', 'Media', 'Baja'].includes(d)) || '' } };
 }
 
 /** Ficha de un sitio: lo que dé la flota y, si no, lo tuyo. Lo que no se sabe queda en null. */

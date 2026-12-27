@@ -309,12 +309,15 @@ function mineSurface(s, v) {
   // --- Estás en un sitio agotado: si ves que se ha regenerado, se vuelve a marcar (a la flota, si la hay)
   const dep = (mv.sites || []).filter((x) => x.depleted && x.dist != null && x.dist <= 150 && !(ui.regenNo || []).includes(`${x.lat},${x.lon}`)).sort((a, b) => a.dist - b.dist)[0] || null;
   const amt = ui.regenAmount || 'Alta';
+  const den = ui.regenDensity || (dep && DENSITIES.includes(dep.density) ? dep.density : 'Alta');
+  const regenChips = (label, op, cur) => `<span class="eb">${label}</span>${DENSITIES.map((v2) => `<button type="button" class="tab small${cur === v2 ? ' on' : ''}" data-regen="${op}:${v2}">${v2}</button>`).join('')}`;
   const regenMsg = ui.regenMsg ? `<span class="${ui.regenMsg.ok ? 'cyan' : 'red'}" style="font-size:13px">${esc(ui.regenMsg.text)}</span>` : '';
   const regenCard = dep ? `<div class="in mine-regen" style="padding:8px 12px;display:flex;flex-direction:column;gap:6px;border-color:var(--cyan);flex:none">
       <span class="eb cyan">Estás en un sitio agotado · a ${fmtDist(dep.dist)}</span>
       <span class="va" style="font-size:17px">${esc(mnName(dep.mineral || dep.type || '?'))}${dep.rigs ? ` ×${dep.rigs}` : ''}${dep.zone != null ? ` · Zona ${dep.zone}` : ''}</span>
       <span class="soft" style="font-size:12px">Si ves que se ha regenerado, márcalo con la cantidad que hay${web.configured ? ' (se avisa a la flota)' : ''}. Si sigue agotado, no se envía nada.</span>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="eb">Cantidad</span>${['Alta', 'Media', 'Baja'].map((v2) => `<button type="button" class="tab small${amt === v2 ? ' on' : ''}" data-regen="amount:${v2}">${v2}</button>`).join('')}<button type="button" class="tab small" style="margin-left:auto" data-regen="send:${dep.lat},${dep.lon}">Está regenerado: ${web.configured ? 'marcar y enviar' : 'marcar'}</button><button type="button" class="tab small" data-regen="no:${dep.lat},${dep.lon}">Sigue agotado</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${regenChips('Cantidad', 'amount', amt)}<span style="width:8px"></span>${regenChips('Densidad', 'density', den)}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="tab small" data-regen="send:${dep.lat},${dep.lon}">Está regenerado: ${web.configured ? 'marcar y enviar' : 'marcar'}</button><button type="button" class="tab small" data-regen="no:${dep.lat},${dep.lon}">Sigue agotado</button></div>
       ${regenMsg}</div>` : regenMsg;
   const zoneChips = ui.mineZone != null ? '<button type="button" class="tab small" data-minezone="0">Todas las zonas</button>' : '';
   const sitesCard = `<section class="pn card mine-col" style="min-height:0;overflow:hidden">
@@ -416,10 +419,12 @@ async function markAction(a) {
 async function regenAction(a) {
   const i = a.indexOf(':'); const op = a.slice(0, i); const v = a.slice(i + 1);
   if (op === 'amount') { ui.regenAmount = v; ui.regenMsg = null; }
+  else if (op === 'density') { ui.regenDensity = v; ui.regenMsg = null; }
   else if (op === 'no') { ui.regenNo = [...(ui.regenNo || []), v]; ui.regenMsg = null; }
   else {
     ui.regenMsg = { ok: true, text: 'Enviando…' }; render();
-    const r = await window.edbubble.skullMark({ regen: v, amount: ui.regenAmount || 'Alta' });
+    const r = await window.edbubble.skullMark({ regen: v, amount: ui.regenAmount || 'Alta', density: ui.regenDensity || null });
+    if (r && r.ok) { ui.regenAmount = null; ui.regenDensity = null; }
     ui.regenMsg = r && r.ok ? { ok: true, text: r.local ? 'Sitio marcado como regenerado' : 'Marcado como regenerado y enviado a la flota' } : { ok: false, text: (r && r.error) || 'No se pudo marcar' };
     setTimeout(() => { ui.regenMsg = null; render(); }, 8000);
   }
