@@ -21,11 +21,11 @@ function register(ctx) {
     if (e && e.web) return geo.coordsOnly(text) || '';
     return text.slice(0, 200);
   });
-  handle('ed:target-set', (_e, text) => {
+  handle('ed:target-set', (_e, text, body) => {
     const c = geo.parseCoords(String(text || '').slice(0, 200));
     if (!c) return { ok: false, error: 'No entiendo esas coordenadas. Ejemplo: 12.345, -67.89' };
     const st = (ctx.last || ctx.engine.snapshot()).state;
-    const t = { ...c, body: st.status.bodyName || null, at: new Date().toISOString() };
+    const t = { ...c, body: (typeof body === 'string' && body.trim() ? body.trim().slice(0, 120) : null) || st.status.bodyName || null, at: new Date().toISOString() };
     ctx.engine.setSurfaceTarget(t);
     try { writeAtomic(TARGET_FILE, JSON.stringify(t)); } catch (e) { ctx.warnSave(TARGET_FILE, e); }
     return { ok: true, target: t };
