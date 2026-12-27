@@ -7,6 +7,7 @@
  */
 
 const fs = require('fs');
+const crypto = require('crypto');
 const os = require('os');
 const path = require('path');
 
@@ -39,6 +40,24 @@ function compareVersions(a, b) {
   return 0;
 }
 
+/** SHA-256 (hex) de un archivo, leído en flujo. */
+function sha256File(file) {
+  return new Promise((resolve, reject) => {
+    const h = crypto.createHash('sha256');
+    fs.createReadStream(file).on('data', (d) => h.update(d)).on('error', reject).on('end', () => resolve(h.digest('hex')));
+  });
+}
+
+/** Comprueba que el archivo es un ejecutable de Windows (empieza por «MZ») y que su SHA-256 coincide con el que publica GitHub. Lanza si no. */
+async function verifyInstaller(file, sha256) {
+  if (!/^[0-9a-f]{64}$/i.test(String(sha256 || ''))) throw new Error('GitHub no da la huella (SHA-256) de este instalador: no se instala solo');
+  const fd = fs.openSync(file, 'r');
+  const head = Buffer.alloc(2);
+  try { fs.readSync(fd, head, 0, 2, 0); } finally { fs.closeSync(fd); }
+  if (head.toString('latin1') !== 'MZ') throw new Error('El archivo descargado no es un instalador de Windows');
+  if ((await sha256File(file)) !== String(sha256).toLowerCase()) throw new Error('La huella del instalador no coincide: descarga corrupta o alterada');
+}
+
 /** Entre las releases de la API elige la más nueva (no borrador) que lleve el instalador adjunto. */
 function pickRelease(releases) {
   let best = null;
@@ -47,7 +66,8 @@ function pickRelease(releases) {
     const asset = (r.assets || []).find((a) => a && ASSET_RE.test(a.name || '') && a.browser_download_url);
     if (!asset) continue;
     if (!best || compareVersions(r.tag_name, best.version) > 0) {
-      best = { version: String(r.tag_name).replace(/^v/, ''), tag: r.tag_name, name: asset.name, url: asset.browser_download_url, size: Number(asset.size) || 0, page: r.html_url || null };
+      const m = /^sha256:([0-9a-f]{64})$/i.exec(String(asset.digest || ''));
+      best = { sha256: m ? m[1].toLowerCase() : null, version: String(r.tag_name).replace(/^v/, ''), tag: r.tag_name, name: asset.name, url: asset.browser_download_url, size: Number(asset.size) || 0, page: r.html_url || null };
     }
   }
   return best;
@@ -119,6 +139,8 @@ class Updater {
         await new Promise((r, j) => { out.once('error', j); out.end(r); });
       } catch (e) { out.destroy(); throw e; }
       if (rel.size && got !== rel.size) throw new Error('Descarga incompleta');
+      this.set({ progress: 99 });
+      await verifyInstaller(part, rel.sha256); // si falla, el catch borra el .part y no se instala nada
       fs.renameSync(part, file);
       this.file = file;
       this.set({ status: 'ready', progress: 100 });
@@ -133,11 +155,17 @@ class Updater {
   cancel() { if (this.abort) this.abort.abort(); return this.state; }
 
   /** Lanza el instalador descargado (cierra la app). */
-  installNow() {
+  async installNow() {
     if (this.state.status !== 'ready' || !this.file || !fs.existsSync(this.file)) return false;
+    try { await verifyInstaller(this.file, this.release && this.release.sha256); } // otra vez justo antes: la carpeta temporal podría haberse tocado
+    catch (e) {
+      try { fs.rmSync(this.file, { force: true }); } catch (x) { /* nada */ }
+      this.set({ status: 'error', error: e.message });
+      return false;
+    }
     this.installFn(this.file);
     return true;
   }
 }
 
-module.exports = { Updater, parseVersion, compareVersions, pickRelease, REPO };
+module.exports = { Updater, parseVersion, compareVersions, pickRelease, verifyInstaller, REPO };
