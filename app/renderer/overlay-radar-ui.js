@@ -49,6 +49,7 @@ function drawOverlay() {
   const bits = [];
   if (ex) bits.push(ex.pct != null ? `▶ ${ex.pct} % explorado` : `▶ ${nf(ex.km2, 1)} km² recorridos`);
   if (ex && !ex.center) bits.push('▶ sin centro marcado');
+  if (inSrv && mv.zoneUnknown) bits.push('▲ zona desconocida · fíjala como destino');
   if (near) bits.push(`▶ ${esc(mnName(near.mineral || near.type || '?'))} ${fmtDist(near.dist)} ${turnArrow(near.rel)}`);
   el.innerHTML = `<div class="o-h ti" style="display:flex;justify-content:space-between;align-items:baseline"><span>${inSrv ? 'Radar · Rhino' : 'Radar · sitios'}</span>${rangeTag}</div>${siteRadar(sites, null, pos, true, 560, exr, heading)}${legend}${bits.length ? `<div class="o-f">${bits.map((b) => `<span>${b}</span>`).join('')}</div>` : ''}`;
   el.hidden = false;

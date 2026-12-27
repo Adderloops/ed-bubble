@@ -152,6 +152,8 @@ const DEFAULT_PREFS = {
   skinFont: 'rajdhani', // fuente de títulos de las skins Scify (ver SKIN_FONTS en app.js)
   autoUpdate: true, // buscar una versión nueva en GitHub al iniciar
   rigMin: 75, // guía de taladros: distancia mínima entre taladros (m)
+  rigButton: 'middle', // botón del ratón que marca taladros en el Rhino ('off' = ninguno)
+  mineGuide: 'auto', // a dónde guía en el Rhino: 'auto' (el rentable más cercano) o 'manual' (el que elijas)
   carrierTwitch: { enabled: false, file: '', template: '' }, // archivo de texto con la ubicación del carrier para el bot del chat de Twitch (app/carrier-twitch.js); file vacío = Documentos\\ED BUBBLE\\carrier.txt
   web: { enabled: false }, // cliente web para tablet (servidor en la red local, con PIN)
   bgsAuto: false, // BGS: enviar a Discord el informe de cada tick al terminar (necesita el webhook)
@@ -208,6 +210,8 @@ function cleanPref(key, value) {
   if (key === 'novedadesSeen') return typeof value === 'string' && /^[0-9A-Za-z.+-]{0,40}$/.test(value) ? value : undefined;
   if (key === 'setupSeenVersion') return typeof value === 'string' && /^[0-9A-Za-z.+-]{0,40}$/.test(value) ? value : undefined;
   if (key === 'ravenActive' || key === 'ravenPaused' || key === 'ravenHidden') return Array.isArray(value) ? [...new Set(value.filter((x) => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)))].slice(0, 200) : undefined;
+  if (key === 'rigButton') return ['middle', 'back', 'forward', 'off'].includes(value) ? value : undefined;
+  if (key === 'mineGuide') return ['auto', 'manual'].includes(value) ? value : undefined;
   if (key === 'rigMin') return Number.isFinite(value) && value >= 30 && value <= 200 ? Math.round(value) : undefined;
   const [group, sub] = String(key).split('.');
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // 'in' aceptaba claves heredadas como 'toString'
@@ -252,7 +256,8 @@ function skullRead() {
 function skullInfo() {
   return {
     found: !!skull.dir, dir: skull.dir,
-    live: mining.liveView(skull.live),
+    live: mining.liveView(rhinoLive()),
+    liveSrc: rhinoLive() === skull.live ? 'plugin' : 'app',
     zoneTarget: skull.zones && skull.zones.zone_target ? skull.zones.zone_target : null,
     anchors: skull.zones && skull.zones.zone_anchors ? skull.zones.zone_anchors : {},
     web: { configured: !!(settings.skull && settings.skull.url && settings.skull.token), status: skull.sitesStatus, host: (() => { try { return new URL(settings.skull.url).host; } catch (e) { return ''; } })() },
@@ -260,6 +265,37 @@ function skullInfo() {
   };
 }
 function sendSkull() { broadcast('ed:skull', skullInfo()); }
+
+/* Sesión con el Rhino sin plugin (core/rhino.js): se guarda para no perderla al cerrar y, sin flota, sus depósitos pasan a «Mis sitios» */
+const rhino = require('../core/rhino');
+const RHINO_FILE = () => path.join(app.getPath('userData'), 'rhino-session.json');
+let rhinoSaved = null; let rhinoKept = '';
+const rhinoState = () => (engine && engine.state) || null;
+/** El archivo del plugin si lo hay; si no, la sesión que graba la app. */
+function rhinoLive() {
+  const st = rhinoState(); const own = st ? rhino.liveLike(st.rhinoSession) : null;
+  if (!own) return skull.live;
+  return skull.live && (skull.live.saved_at || 0) + 60 >= own.saved_at ? skull.live : own; // con EDMC cerrado el archivo del plugin se queda viejo
+}
+function rhinoKeep(snap) {
+  const st = snap.state;
+  if (rhinoSaved === null) { // primera actualización: recuperar lo de antes de cerrar
+    const d = readJson(RHINO_FILE()) || {};
+    if (d.session && !st.rhinoSession) st.rhinoSession = d.session;
+    st.minePrices = { ...(d.prices || {}), ...(st.minePrices || {}) };
+    rhinoSaved = '';
+  }
+  const s = st.rhinoSession;
+  const sig = `${s ? `${s.start}|${s.refined.length}` : ''}|${JSON.stringify(st.minePrices || {})}`;
+  if (sig !== rhinoSaved) { rhinoSaved = sig; sendSkull(); try { writeAtomic(RHINO_FILE(), JSON.stringify({ session: s || null, prices: st.minePrices || {} })); } catch (e) { warnSave(RHINO_FILE(), e); } }
+  const fleet = !!(settings.skull && settings.skull.url && settings.skull.token);
+  if (!fleet && s && s.refined.length && `${s.start}|${s.refined.length}` !== rhinoKept) {
+    rhinoKept = `${s.start}|${s.refined.length}`;
+    const zone = snap.view.mine && snap.view.mine.zone != null ? snap.view.mine.zone : null;
+    const next = mysites.addMined(getMySites(), s.system, s.body, rhino.minedSites(s).map((x) => ({ ...x, zone })), s.radius, Date.now());
+    if (next !== getMySites()) setMySites(next);
+  }
+}
 
 /** Sitios de la flota del cuerpo actual, de la web Skullmining (la misma consulta que hace el plugin). */
 /**
@@ -316,6 +352,8 @@ const clean = (x) => (x ? String(x).trim() : null);
 const rigsCore = require('../core/rigs');
 const RIGHIST_FILE = () => path.join(app.getPath('userData'), 'rig-history.json');
 let rigs = rigsCore.fresh(null);
+// botón del ratón en el juego: mantener = «taladro aquí», doble clic = deshacer (ctx.rigOp lo pone ipc/mineria)
+const mouseWatch = require('./mousewatch').createMouseWatch({ logLine: (m) => logLine(m), onGesture: (g) => { if (ctx.rigOp) ctx.rigOp(g === 'hold' ? 'add' : 'undo'); } });
 let rigHist = null;
 // Sitios de minería marcados por el propio comandante (core/mysites.js)
 const mysites = require('../core/mysites');
@@ -337,7 +375,7 @@ function knownRigs(pos) {
 }
 /** Taladros que el plugin ha visto recoger: no se dibujan, pero se guardan para «cargar sitios anteriores». */
 function seenRigs(pos) {
-  const live = mining.liveView(skull.live);
+  const live = mining.liveView(rhinoLive());
   return live && pos && live.body === pos.body ? live.rigList : [];
 }
 function saveSeen(pos) {
@@ -378,7 +416,7 @@ function exploreView(st, pos) {
 function mineView(snap) {
   const pos = minePos(snap.state);
   if (pos && rigs.body !== pos.body) { rigs = rigsCore.fresh(pos.body); saveSeen(pos); rigs = rigsCore.apply(rigs, 'load', pos, getRigHist(), Date.now()).st; } // al volver a un cuerpo, ya salen los sitios de la última vez
-  const live = mining.liveView(skull.live);
+  const live = mining.liveView(rhinoLive());
   saveSeen(pos);
   const known = rigsCore.visibleKnown(rigs, knownRigs(pos), pos && pos.radius);
   const target = pos ? pos.body : mineBody(snap.state);
@@ -389,13 +427,18 @@ function mineView(snap) {
     marked: rigs.list.length, known: known.length, knownList: known.length,
     guide: pos ? mining.rigGuide([...rigs.list, ...known], pos, pos.radius, settings.rigMin || 75) : null,
     ghosts: pos ? mining.ghostView(rigs.ghosts, pos, pos.radius) : [],
-    analysis: mining.analysis(skull.live, settings.rigMin || 75),
+    analysis: mining.analysis(rhinoLive(), settings.rigMin || 75),
+    suggest: rhino.suggest(rhinoLive(), pos, pos && pos.radius),
     saved: pos ? rigsCore.savedInfo(getRigHist(), pos.body, Date.now()) : null,
     zone: pos && live ? mining.zoneAt(skull.zones && skull.zones.zone_anchors, pos.body, pos.lat, pos.lon, pos.radius) : null,
+    zoneUnknown: !!(pos && live && live.body === pos.body && rhino.isRhino(snap.state) && live.siteSignal == null && !(mineZones(snap.state, target) || {}).selected
+      && mining.zoneAt(skull.zones && skull.zones.zone_anchors, pos.body, pos.lat, pos.lon, pos.radius) == null),
     sites: (() => { // los de la flota (si hay) y los propios; los propios que la flota ya tiene no se repiten
       const fleet = sameBody && skull.sites ? skull.sites : null;
       const own = target ? mysites.view(getMySites(), snap.state.location.system, target, mining.MINERALS, fleet, pos ? pos.radius : null) : [];
-      return fleet || own.length ? mining.sitesView([...(fleet || []), ...own], pos, pos ? pos.radius : null) : null;
+      if (!fleet && !own.length) return null;
+      const info = { prices: snap.state.minePrices || {}, perCollection: live && live.perCollection, terrain: live && live.body === target ? live.terrain : null, minerals: mining.MINERALS };
+      return mining.sitesView([...(fleet || []), ...own], pos, pos ? pos.radius : null).map((x) => ({ ...x, card: rhino.card(x, info) }));
     })(),
     explore: exploreView(snap.state, pos),
     zoneGoal: null, // lo rellena mineGoal
@@ -405,7 +448,20 @@ function mineView(snap) {
 /** Punto de la zona de minería que tienes fijada en el juego: el ancla del plugin o, si no, el centro de los sitios de la flota en esa zona. */
 /** La brújula va sola a la zona fijada en el juego, una vez por zona: si luego eliges un sitio, manda tu elección. */
 let mineGoalKey = '';
+/** «Guiar a: rentable más cercano»: en el Rhino, el destino sigue al sitio rentable que tengas más cerca (nunca pisa uno que fijaste tú). */
+function mineAutoNearest(snap) {
+  if (settings.mineGuide === 'manual' || !rhino.isRhino(snap.state)) return false;
+  const mv = snap.view.mine;
+  const s = mv.pos ? rhino.nearestUsable(mv.sites) : null;
+  const cur = snap.state.surfaceTarget;
+  if (!s) { if (cur && cur.auto === 'cercano' && mv.sites) engine.setSurfaceTarget(null); return false; } // todos agotados: sin destino
+  if (cur && !cur.auto) return true;
+  if (cur && cur.body === mv.pos.body && cur.lat === s.lat && cur.lon === s.lon) return true;
+  engine.setSurfaceTarget({ lat: s.lat, lon: s.lon, body: mv.pos.body, name: s.mineral || s.type || 'Sitio', at: new Date().toISOString(), auto: 'cercano' });
+  return true;
+}
 function mineAutoGoal(snap) {
+  if (mineAutoNearest(snap)) return;
   const g = snap.view.mine.zoneGoal;
   const key = g ? `${g.body}|${g.zone}` : '';
   if (key === mineGoalKey) return;
@@ -1238,6 +1294,8 @@ app.whenReady().then(() => {
     snap.view.mine = mineView(snap);
     snap.view.mine.zoneGoal = mineGoal(snap.view.mine, snap.view.mine.target && snap.view.mine.target.body);
     mineAutoGoal(snap);
+    rhinoKeep(snap);
+    mouseWatch.set(rhino.isRhino(snap.state) ? settings.rigButton || 'middle' : 'off');
     if (ctx.carrierTwitch) ctx.carrierTwitch.write();
     decorateLive(snap);
     broadcast('ed:update', snap);
@@ -1404,6 +1462,7 @@ app.whenReady().then(() => {
   require('./ipc/ajustes').register(ctx); // ajustes, pantallas y controles del juego
   require('./ipc/datos').register(ctx); // datos de naves, builds y recetas
   require('./ipc/mineria').register(ctx); // minería (Skull Mining)
+  app.on('will-quit', () => mouseWatch.stop());
   require('./ipc/utilidades').register(ctx); // destino en planeta, portapapeles e información
   require('./ipc/rareplanets').register(ctx); // alarma de planetas raros
   require('./ipc/crimen').register(ctx); // Crimen: Record Cleaner cerca

@@ -511,7 +511,7 @@ const HANDLERS = {
   Bounty(state, e) { state.session.bounties += Number(e.TotalReward || e.Reward) || 0; },
   MiningRefined(state, e) {
     state.session.mined += 1;
-    if (state.status.flags && state.status.flags.isInSRV) return; // en el Rhino lo cuenta Skull Mining
+    if (state.status.flags && state.status.flags.isInSRV) { require('./rhino').refined(state, e); return; } // en el Rhino: Skull Mining o, sin él, la sesión propia
     const m = miningTouch(state, e);
     const k = String(e.Type || '').toLowerCase().replace(/^\$/, '').replace(/_name;?$/, '');
     const r = m.refined[k] || (m.refined[k] = { name: e.Type_Localised || k, tonnes: 0 });

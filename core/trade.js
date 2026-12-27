@@ -58,6 +58,7 @@ function apply(state, e) {
     case 'MarketSell': {
       const k = commodityKey(e.Type); if (!k) return false;
       const n = e.Count || 0;
+      if (e.SellPrice > 0) (state.minePrices || (state.minePrices = {}))[k] = e.SellPrice; // para la ficha de los sitios de minería
       const c = X.costs[k];
       if (c && c.count > 0) { const avg = c.total / c.count; c.count = Math.max(0, c.count - n); c.total = avg * c.count; if (!c.count) delete X.costs[k]; }
       const m = X.mined[k]; if (m) { m.count = Math.max(0, m.count - n); if (!m.count) delete X.mined[k]; }
