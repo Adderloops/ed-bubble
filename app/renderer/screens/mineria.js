@@ -176,6 +176,7 @@ function mineSurface(s, v) {
   const mv = v.mine || {};
   const pos = mv.pos;
   const live = k.live;
+  const web = k.web || {};
   // --- Sesión del plugin
   let sess;
   if (!k.found) {
@@ -233,22 +234,33 @@ function mineSurface(s, v) {
     const info = near ? `<span class="eb cyan">Siguiente: sitio de la vez anterior</span><span class="soft" style="font-size:14px">a ${fmtDist(near.dist)}, ${turnText(near.rel)} ${turnArrow(near.rel)}${g && g.nearest ? (g.ok ? ' · aquí se puede colocar ✔' : ` · aquí aún no: aléjate ${fmtDist(g.missing)} del taladro ${g.nearest.index}`) : ''}</span>`
       : g && g.nearest ? `<span class="eb ${g.ok ? 'cyan' : 'amber'}">${g.ok ? 'Puedes colocar aquí ✔' : 'Demasiado cerca ✖'}</span><span class="soft" style="font-size:14px">${g.ok ? `taladro ${g.nearest.index} a ${fmtDist(g.nearest.dist)} (mínimo ${g.minM} m)` : `aléjate ${fmtDist(g.missing)} del taladro ${g.nearest.index} (está a ${fmtDist(g.nearest.dist)})`}</span>`
       : '<span class="eb cyan">Sin taladros marcados</span><span class="soft" style="font-size:14px">Coloca el primero y pulsa «Taladro colocado aquí».</span>';
-    guide = `<div style="display:flex;flex-direction:column;gap:8px;min-height:0">${rigMap(g || { rigs: [], minM: ui.prefs.rigMin || 75, northUp: false }, gh, mv.analysis && mv.analysis.tips.length ? 380 : 420, rigCtl)}
+    guide = `<div style="display:flex;flex-direction:column;gap:8px;min-height:0">${rigMap(g || { rigs: [], minM: ui.prefs.rigMin || 75, northUp: false }, gh, inRhinoNow(s) ? (mv.analysis && mv.analysis.tips.length ? 250 : 290) : 420, rigCtl)}
       ${chamfBox(`<div style="display:flex;flex-direction:column">${info}</div>`, !!(!near && g && g.nearest && !g.ok))}</div>`;
   }
   const savedBox = pos && sv ? chamfBox(`<div style="display:flex;flex-direction:column;gap:6px"><span class="eb">Última vez en este cuerpo</span>
       <span class="soft" style="font-size:13px">${sv.count} taladro${sv.count === 1 ? '' : 's'} guardados hace ${sv.days} día${sv.days === 1 ? '' : 's'} · el yacimiento se recupera entre 21 y 28 días ${sv.ready ? '<b style="color:var(--cyan)">(ya puede estar listo)</b>' : `<b style="color:var(--amber)">(aún faltan ~${21 - sv.days} días)</b>`}</span>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="tab ${gh.length ? '' : 'on'}" data-rig="load">Cargar sitios anteriores</button><button type="button" class="tab" data-rig="forget">Olvidar</button></div></div>`) : '';
+  // --- Destino elegido: el que sigue la brújula; si no hay, el que tocaste en la lista
+  const tg = s.surfaceTarget;
+  const chosen = (list) => (tg ? list.find((x) => x.lat === tg.lat && x.lon === tg.lon) : null) || list.find((x) => `${x.lat},${x.lon}` === ui.mineSite) || null;
+  const mouseBtn = ui.prefs.rigButton || 'middle';
+  const mouseRow = `<div class="in mine-mouse" style="padding:8px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="eb">Marcar taladro con el ratón</span>${[['middle', 'Central'], ['back', 'Lateral atrás'], ['forward', 'Lateral adelante'], ['off', 'No']].map(([id, n]) => `<button type="button" class="tab small${mouseBtn === id ? ' on' : ''}" data-set="rigButton" data-val="${id}">${n}</button>`).join('')}<span class="soft" style="font-size:12px">mantener 1 s = marcar · doble clic = deshacer (en el juego)</span></div>`;
+  const cardOf = chosen(mv.sites || []);
+  const cd = cardOf && cardOf.card;
+  const cell = (l, v2) => `<div class="stat" style="padding:6px 10px"><span class="eb">${l}</span><span class="num" style="font-size:18px">${v2}</span></div>`;
+  const siteCard = cd ? `<div class="in mine-card" style="padding:10px 14px;display:flex;flex-direction:column;gap:8px"><span class="eb cyan">Ficha del sitio elegido</span><span class="va" style="font-size:17px">${esc(mnName(cd.mineral))}${cd.zone != null ? ` · Zona ${cd.zone}` : ''}</span>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${cell('Precio', cd.price ? `${nf(cd.price)} Cr/t` : '—')}${cell('Máx. taladros', cd.maxRigs ? nf(cd.maxRigs) : '—')}${cell('Valor por vuelta', cd.lapValue ? (cd.lapValue >= 1e6 ? `${nf(cd.lapValue / 1e6, 1)} M Cr` : `${nf(cd.lapValue)} Cr`) : '—')}${cell('Terreno', cd.terrain ? esc(cd.terrain) : '—')}</div>
+      <span class="soft" style="font-size:12px">${web.configured ? 'Con lo que da la flota para este sitio; lo que la web no da, con lo que tú has minado.' : 'Calculada con lo que tú has minado y vendido.'}${cd.price ? (cd.priceSrc === 'venta' ? ' Precio: tu última venta.' : '') : ' El precio aparece cuando vendas este mineral.'}</span></div>` : '';
   const guideCard = `<section class="pn card mine-col" style="min-height:0;overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable">
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Guía de taladros</span><span class="eb dim">${mv.marked || 0} colocados${gh.length ? ` · ${gh.length} por colocar` : ''}${mv.known ? ` · ${mv.known} recogidos` : ''}</span></div>
       ${guide}
       <button type="button" class="plot-btn skin" data-rig="add" style="width:100%" ${pos ? '' : 'disabled'}>Taladro colocado aquí</button>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="tab" data-rig="undo" ${mv.marked || mv.known ? '' : 'disabled'}>Quitar último</button><button type="button" class="tab" data-rig="clear" ${mv.marked || mv.known || gh.length ? '' : 'disabled'}>Borrar todos los círculos</button></div>
       ${savedBox}
+      ${inRhinoNow(s) ? `${mouseRow}${siteCard}` : ''}
     </section>`;
 
   // --- Sitios de la flota: radar + lista para elegir
-  const web = k.web || {};
   let sitesBody;
   let radar = '';
   let pickedInfo = '';
@@ -278,6 +290,8 @@ function mineSurface(s, v) {
   }
   // --- Marcar el sitio donde estás y mandarlo a la web de la flota
   const mk = ui.mark = ui.mark || { rigs: 3, amount: 'Alta', density: 'Alta', one: false, mineral: '' };
+  const sg = mv.suggest; // lo minado aquí rellena mineral y taladros, hasta que los cambies tú
+  if (sg) { if (!mk.ownMineral && MINERALS.some(([id]) => id === sg.mineral)) mk.mineral = sg.mineral; if (!mk.ownRigs && sg.rigs) mk.rigs = sg.rigs; }
   const chips = (key, vals) => `<span style="display:flex;gap:6px;flex-wrap:wrap">${vals.map((x) => `<button type="button" class="tab small${String(mk[key]) === String(x) ? ' on' : ''}" data-mark="${key}:${x}">${x}</button>`).join('')}</span>`;
   const zoneNow = mv.zone ?? (live && live.siteSignal) ?? '';
   const markForm = `<div style="display:flex;flex-direction:column;gap:8px;min-height:0">
@@ -305,7 +319,7 @@ function mineSurface(s, v) {
   if (inRhinoNow(s)) {
     const flist = mv.sites ? (ui.mineZone != null ? mv.sites.filter((x) => x.zone === ui.mineZone) : mv.sites) : [];
     const fkey = (x) => `${x.lat},${x.lon}`;
-    const fsel = flist.find((x) => fkey(x) === ui.mineSite) || null;
+    const fsel = chosen(flist);
     const exr = ex ? { ...ex, range: radarRangeM() || ex.autoRange || null } : null;
     const ctr = (l, v2, c) => `<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="soft" style="font-size:12px">${l}</span><span class="num ${c || ''}" style="font-size:15px">${v2}</span></div>`;
     const exBox = chamfBox(`<span class="eb">Exploración</span>${ex ? `<div style="margin-top:4px">${ctr('Recorrido', `${nf(ex.km2, 1)} km²`, 'cyan')}${ex.pct != null ? ctr('Del sitio', `${ex.pct} %`, ex.pct >= 90 ? 'cyan' : '') : ''}${ex.borderM ? ctr('Radio', fmtDist(ex.borderM)) : ''}${ex.center ? ctr('Centro', ex.center.src === 'plugin' ? 'del plugin' : 'marcado') : ctr('Centro', 'sin marcar', 'amber')}</div>` : '<br><span class="soft" style="font-size:12px">Conduce y se irá pintando.</span>'}`);
@@ -314,7 +328,8 @@ function mineSurface(s, v) {
     const fleetBtns = web.configured ? '<button type="button" class="tab small" data-skull="web">Web Skullmining</button>' : '';
     const acts = `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"><button type="button" class="tab" data-explore="center" ${pos ? '' : 'disabled'}>Marcar centro aquí</button><button type="button" class="tab" data-explore="border" ${pos && ex && ex.center ? '' : 'disabled'} title="${ex && ex.center ? 'Ponte en el borde exterior del sitio' : 'Marca primero el centro'}">Marcar borde aquí</button><button type="button" class="tab" data-explore="clear" ${ex && ex.pts && ex.pts.length ? '' : 'disabled'}>${ui.exClear ? '¿Seguro? Pulsa otra vez' : 'Borrar exploración'}</button><button type="button" class="tab${ui.markOpen ? ' on' : ''}" data-mark="${ui.markOpen ? 'close' : 'open'}" title="Guarda el sitio donde estás: sale en la lista, el radar y el overlay">Marcar este sitio</button></div>`;
     const flistHtml = mv.sites ? flist.map((x) => `<div class="chamf" style="${fsel && fkey(x) === fkey(fsel) ? `background:${ACCENT}` : ''}"><div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto${x.own ? ' auto' : ''};gap:10px;align-items:center;padding:6px 14px"><span class="va nowrap" style="font-size:16px">${esc(mnName(x.mineral || x.type || '?'))}${x.rigs ? ` ×${x.rigs}` : ''} <span class="eb dim" style="font-size:10px">${x.zone != null ? `Zona ${x.zone}` : ''}</span></span><span class="num" style="font-size:16px">${x.dist != null ? `${fmtDist(x.dist)} ${turnArrow(x.rel)}` : '—'}</span><button type="button" class="tab small" data-minesite="${x.lat},${x.lon}">${fsel && fkey(x) === fkey(fsel) ? 'Objetivo' : 'Elegir'}</button>${x.own ? `<button type="button" class="tab small" data-sitedel="${esc(x.id)}" title="Borrar este sitio (es tuyo)" aria-label="Borrar este sitio">✕</button>` : ''}</div></div>`).join('') : '';
-    radarCardRhino = `<section class="pn card mine-col" style="min-height:0;overflow:hidden"><div class="mine-head"><span class="ti" style="font-size:16px">Radar</span><span class="mine-ctl">${ovChip('radarOverlay', 'radar')}${rangeChips}</span></div>
+    radarCardRhino = `<section class="pn card mine-col" style="min-height:0;overflow:hidden"><div class="mine-head"><span class="ti" style="font-size:16px">${web.configured ? 'Radar' : 'Radar · mis sitios'}</span><span class="mine-ctl">${ovChip('radarOverlay', 'radar')}${rangeChips}</span></div>
+      ${ui.markOpen ? '' : `<div class="mine-guide" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="eb">Guiar a</span><button type="button" class="tab small${ui.prefs.mineGuide === 'manual' ? '' : ' on'}" data-mineguide="auto">Rentable más cercano</button><button type="button" class="tab small${ui.prefs.mineGuide === 'manual' ? ' on' : ''}" data-mineguide="manual">El que yo elija</button><span class="soft" style="font-size:13px">la brújula y los overlays siguen este destino</span></div>`}
       ${ui.markOpen ? markForm : `<div class="rd-fit" style="display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;align-items:start;min-width:0">${siteRadar(flist, fsel, pos, true, 560, exr, s.status.heading)}${side}</div>${acts}<div data-fitlist="rhino" style="display:flex;flex-direction:column;gap:4px;flex:0 1 auto;min-height:88px;max-height:200px;overflow-y:auto;scrollbar-gutter:stable;padding-right:2px">${flistHtml}</div>${fleetBtns ? `<div style="display:flex;gap:8px;justify-content:flex-end">${fleetBtns}</div>` : ''}`}</section>`;
   }
 
@@ -324,10 +339,11 @@ function mineSurface(s, v) {
     const zone = live ? (mv.zone ?? live.siteSignal ?? (k.zoneTarget && k.zoneTarget.body === live.body ? k.zoneTarget.index : null)) : null;
     const an = mv.analysis;
     const st = (l, v2, c) => `<div class="stat" style="padding:6px 12px"><span class="eb">${l}</span><span class="num ${c || ''}" style="font-size:22px">${v2}</span></div>`;
-    const strip = !k.found || !live
-      ? `<section class="pn card" style="min-height:0;padding:10px 14px;display:flex;flex-direction:row;align-items:center;gap:14px"><span class="ti" style="font-size:16px">Sesión con el Rhino</span><span class="soft" style="font-size:14px">${!k.found ? 'No encuentro Skull Mining: instala el plugin en EDMC y ábrelo.' : 'Sin sesión en curso: empieza a minar y aparece aquí (Skull Mining la guarda cada 20 s).'}</span></section>`
+    const src = k.liveSrc === 'app' ? 'Grabada por ED BUBBLE · sin plugin' : 'Grabada por el plugin de EDMC';
+    const strip = !live
+      ? `<section class="pn card" style="min-height:0;padding:10px 14px;display:flex;flex-direction:row;align-items:center;gap:14px"><span class="ti" style="font-size:16px">Sesión con el Rhino</span><span class="soft" style="font-size:14px">Sin sesión en curso: empieza a minar y aparece aquí.</span></section>`
       : `<section class="pn card" style="min-height:0;padding:10px 14px;gap:8px">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span style="min-width:0"><span class="ti" style="font-size:16px">Sesión con el Rhino</span> <span class="va nowrap" style="font-size:16px;margin-left:12px">${esc(live.body || '—')}</span></span><span class="eb ${zone == null ? 'amber' : 'dim'}">${zone == null ? 'Zona desconocida · fíjala como destino en el juego' : `Zona ${zone}`}${live.terrain ? ` · terreno ${esc(live.terrain)}` : ''}${live.perCollection ? ` · ${nf(live.perCollection, 1)} t por recogida` : ''}</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span style="min-width:0"><span class="ti" style="font-size:16px">Sesión con el Rhino</span> <span class="va nowrap" style="font-size:16px;margin-left:12px">${esc(live.body || '—')}</span> <span class="eb cyan" style="margin-left:12px">${src}</span></span><span class="eb ${zone == null ? 'amber' : 'dim'}">${zone == null ? 'Zona desconocida · fíjala como destino en el juego' : `Zona ${zone}`}${live.terrain ? ` · terreno ${esc(live.terrain)}` : ''}${live.perCollection ? ` · ${nf(live.perCollection, 1)} t por recogida` : ''}</span></div>
         <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.5fr);gap:8px">${st('Taladros', nf(live.rigs ?? 0))}${st('Recogidas', nf(live.collections ?? 0))}${st('Toneladas', nf(live.tonnes), 'cyan')}${st('t / hora', live.perHour != null ? nf(live.perHour, 0) : '—')}${st('Últimos 10 min', an ? `+${nf(an.last10)} t` : '—', 'cyan')}${st('Ciclo', an && an.cycleS ? `${nf(an.cycleS / 60, 1)} min` : '—')}${st('Traspasos', an ? nf(an.transfers) : '—')}<div class="stat" style="padding:6px 12px"><span class="eb">Mineral</span><span class="va nowrap" style="font-size:17px">${live.byType.slice(0, 3).map((x) => `${esc(x.name)} ${nf(x.tonnes)} t`).join(' · ') || 'Aún nada refinado'}</span></div></div>
         ${an && an.tips.length ? `<div style="display:grid;grid-template-columns:repeat(${an.tips.length},minmax(0,1fr));gap:8px">${an.tips.map((t) => `<div class="chamf" style="display:flex${t.warn ? `;background:${ACCENT}` : ''}"><div style="flex:1;padding:6px 12px;display:flex;gap:10px;align-items:center"><span style="color:${t.warn ? ACCENT : 'var(--cyan)'};font-size:16px">${t.kind === 'route' ? '◆' : t.kind === 'pause' ? '●' : '▲'}</span><span style="font-size:14px">${esc(t.text)}</span></div></div>`).join('')}</div>` : ''}
       </section>`;
@@ -376,15 +392,15 @@ function mineShip(s) {
 
 async function markAction(a) {
   const mk = ui.mark;
-  const m = document.getElementById('mark-mineral'); if (m) mk.mineral = m.value;
+  const m = document.getElementById('mark-mineral'); if (m && m.value !== mk.mineral) { mk.mineral = m.value; mk.ownMineral = true; }
   const z = document.getElementById('mark-zone'); if (z) ui.markZone = z.value;
   if (a === 'open') { ui.markOpen = true; ui.markMsg = null; }
-  else if (a === 'close') ui.markOpen = false;
+  else if (a === 'close') { ui.markOpen = false; mk.ownMineral = false; mk.ownRigs = false; }
   else if (a === 'send') {
     ui.markMsg = { ok: true, text: 'Enviando…' }; render();
     const r = await window.edbubble.skullMark({ mineral: mk.mineral, zone: ui.markZone, rigs: mk.rigs, amount: mk.amount, density: mk.density, one_rig: mk.one });
     ui.markMsg = r.ok ? { ok: true, text: r.local ? 'Sitio guardado' : 'Sitio guardado y enviado a la flota' } : { ok: false, text: r.error };
-  } else { const [k, v] = a.split(':'); mk[k] = k === 'one' ? v === 'true' : k === 'rigs' ? Number(v) : v; }
+  } else { const [k, v] = a.split(':'); mk[k] = k === 'one' ? v === 'true' : k === 'rigs' ? Number(v) : v; if (k === 'rigs') mk.ownRigs = true; }
   render();
 }
 async function skullAction(a) {

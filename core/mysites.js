@@ -20,6 +20,18 @@ function add(store, rec, radius) {
   return { ...store, [key]: list.slice(-MAX_PER_BODY) };
 }
 
+/** Guarda como sitios propios los depósitos minados (sin Skull Mining). Si ya hay uno del mismo mineral a menos de maxM, solo sube sus taladros. */
+function addMined(store, system, body, mined, radius, now, maxM = 150) {
+  const key = keyOf(system, body);
+  let list = store[key] || []; let changed = false;
+  for (const m of mined) {
+    const same = list.find((s) => s.type === m.type && radius && geo.distance(s.lat, s.lon, m.lat, m.lon, radius) <= maxM);
+    if (!same) { list = [...list, { id: `mined|${m.lat.toFixed(6)},${m.lon.toFixed(6)}`, lat: m.lat, lon: m.lon, type: m.type, rigs: m.rigs, zone: m.zone ?? null, time: new Date(now).toISOString() }]; changed = true; }
+    else if ((m.rigs || 0) > (same.rigs || 0)) { list = list.map((s) => (s === same ? { ...s, rigs: m.rigs } : s)); changed = true; }
+  }
+  return changed ? { ...store, [key]: list.slice(-MAX_PER_BODY) } : store;
+}
+
 /** Quita un sitio propio por su id. */
 function remove(store, id) {
   const out = {}; let changed = false;
@@ -39,4 +51,4 @@ function view(store, system, body, names, fleet, radius) {
     .map((s) => ({ ...s, mineral: nm.get(s.type) || s.type, own: true, depleted: false, notWorth: false }));
 }
 
-module.exports = { add, remove, view, keyOf };
+module.exports = { add, addMined, remove, view, keyOf };

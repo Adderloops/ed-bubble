@@ -3095,7 +3095,7 @@ test('#121 instalador: todo lo que core/ y app/ cargan de src/ y definitions/ es
       const t = resolveReq(f, m[1]); if (!t) continue;
       const rel = path.relative(repo, t).split(path.sep).join('/');
       if (!/^(src|definitions)\//.test(rel) && !/^app\/(?!node_modules)/.test(rel) && !rel.startsWith('core/')) continue;
-      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver|updater|overlay|carrier-twitch|foreground)\.js$|^app\/ipc\/[a-z]+\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
+      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver|updater|overlay|carrier-twitch|foreground|mousewatch)\.js$|^app\/ipc\/[a-z]+\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
       if (!inStage(rel)) missing.push(`${path.relative(repo, f).split(path.sep).join('/')} -> ${rel}`);
       queue.push(t);
     }
@@ -3463,6 +3463,42 @@ test('Sitios propios de minería: se guardan sin flota, no se repiten, se borran
   const sv = mining.sitesView(v, { lat: 10, lon: 20.001, heading: 0 }, pos.radius);
   assert.ok(sv[0].dist > 0 && sv[0].own && sv[0].usable);
   assert.strictEqual(my.view(my.remove(st, v[0].id), 'Sol', 'Sol 1 a', mining.MINERALS).length, 0);
+});
+
+test('Rhino sin plugin: sesión propia, formulario, sitios minados guardados solos, destino más cercano y ficha', () => {
+  const rhino = require('../../core/rhino'); const mining = require('../../core/mining'); const my = require('../../core/mysites');
+  const R = 1000000; const deg = (m) => m / (R * Math.PI / 180);
+  const now = Date.parse('2026-12-27T12:00:00Z');
+  const st = { status: { flags: { isInSRV: true }, latitude: 0, longitude: 0, planetRadius: R, bodyName: 'Sol 1 a' }, srv: { type: 'mev_rhino' }, location: { system: 'Sol' } };
+  const ton = (north, s, type = '$platinum_name;') => { st.status.latitude = deg(north); return rhino.refined(st, { timestamp: new Date(now + s * 1000).toISOString(), Type: type, Type_Localised: 'Platino' }, now + s * 1000); };
+  for (let i = 0; i < 5; i++) assert.ok(ton(0, i));
+  for (let i = 0; i < 5; i++) ton(80, 100 + i);
+  assert.strictEqual(rhino.refined(st, { timestamp: '2026-12-01T00:00:00Z', Type: '$platinum_name;' }, now), false, 'el historial no se apunta');
+  const live = rhino.liveLike(st.rhinoSession, now + 200000);
+  const v = mining.liveView(live, (now + 200000) / 1000);
+  assert.strictEqual(v.tonnes, 10); assert.strictEqual(v.rigs, 2); assert.strictEqual(v.collections, 2); assert.strictEqual(v.perCollection, 5);
+  assert.deepStrictEqual(rhino.suggest(live, { lat: 0, lon: 0, body: 'Sol 1 a' }, R), { mineral: 'platinum', rigs: 2 });
+  assert.strictEqual(rhino.suggest(live, { lat: deg(900), lon: 0, body: 'Sol 1 a' }, R), null, 'lejos no se rellena nada');
+  const mined = rhino.minedSites(st.rhinoSession);
+  assert.strictEqual(mined.length, 1); assert.strictEqual(mined[0].rigs, 2); assert.strictEqual(mined[0].tonnes, 10);
+  const store = my.addMined({}, 'Sol', 'Sol 1 a', mined, R, now);
+  assert.strictEqual(my.addMined(store, 'Sol', 'Sol 1 a', mined, R, now), store, 'no se duplica');
+  assert.strictEqual(my.view(store, 'Sol', 'Sol 1 a', mining.MINERALS)[0].mineral, 'Platino');
+  assert.strictEqual(rhino.nearestUsable([{ usable: false, dist: 5 }, { usable: true, dist: 90, id: 'b' }, { usable: true, dist: 40, id: 'c' }]).id, 'c');
+  const card = rhino.card({ type: 'platinum', mineral: 'Platino', rigs: 4, zone: 3 }, { prices: { platinum: 200000 }, perCollection: 10, minerals: mining.MINERALS });
+  assert.strictEqual(card.lapValue, 8000000); assert.strictEqual(card.priceSrc, 'venta');
+  assert.strictEqual(rhino.card({ mineral: 'Osmio' }, { minerals: mining.MINERALS }).price, null, 'sin venta no se inventa');
+});
+
+test('Botón del ratón: mantener marca, doble clic deshace, un clic solo no hace nada', () => {
+  const { detector } = require('../mousewatch');
+  let t = 0; const timers = []; const out = [];
+  const feed = detector((g) => out.push(g), { now: () => t, later: (fn, ms) => { const x = { fn, at: t + ms }; timers.push(x); return x; }, cancel: (x) => { if (x) x.fn = null; } });
+  const go = (ms) => { t += ms; for (const x of timers) if (x.fn && x.at <= t) { const f = x.fn; x.fn = null; f(); } };
+  feed(true); go(1100); feed(false);
+  go(2000); feed(true); go(100); feed(false);
+  go(2000); feed(true); go(100); feed(false); go(150); feed(true); go(100); feed(false);
+  assert.deepStrictEqual(out, ['hold', 'double']);
 });
 
 (async () => {

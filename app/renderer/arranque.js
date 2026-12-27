@@ -335,11 +335,16 @@ document.addEventListener('pointerdown', (ev) => {
     if (op === 'border' && ui.prefs.radarOverlay && Number(ui.prefs.radarOverlay.range)) setPref('radarOverlay.range', 0); // al marcar el borde, el radar vuelve a Auto y se ajusta a la zona
     return; }
   const siteBtn = ev.target.closest('button[data-minesite]');
-  if (siteBtn) { ev.preventDefault(); ui.mineSite = siteBtn.dataset.minesite; ui.coordText = siteBtn.dataset.minesite.replace(',', ', ');
+  if (siteBtn) { ev.preventDefault(); if (inRhinoNow(ui.snap.state) && ui.prefs.mineGuide !== 'manual') setPref('mineGuide', 'manual'); // elegir uno a mano manda sobre «el más cercano»
+    ui.mineSite = siteBtn.dataset.minesite; ui.coordText = siteBtn.dataset.minesite.replace(',', ', ');
     // el cuerpo del sitio es el de minería (aunque aún vueles lejos): así la brújula no se queda sin planeta ni lo toma de otro
     const mb = ui.snap && ui.snap.view && ui.snap.view.mine && ui.snap.view.mine.target ? ui.snap.view.mine.target.body : null;
     window.edbubble.targetSet(ui.coordText, mb).then((r) => { ui.coordMsg = { ok: !!(r && r.ok), text: r && r.ok ? 'Destino fijado' : (r && r.error) || 'No se pudo fijar', at: Date.now() }; render(); });
     render(); return; }
+  const guideBtn = ev.target.closest('button[data-mineguide]');
+  if (guideBtn) { ev.preventDefault(); const mode = guideBtn.dataset.mineguide; setPref('mineGuide', mode);
+    if (mode === 'auto') { ui.mineSite = null; window.edbubble.targetClear(); } // suelta el que tenías para que pueda seguir al más cercano
+    return; }
   const rigMinBtn = ev.target.closest('button[data-rigmin]');
   if (rigMinBtn) { ev.preventDefault(); setPref('rigMin', Math.max(30, Math.min(200, (ui.prefs.rigMin || 75) + Number(rigMinBtn.dataset.rigmin)))); return; }
   const mz = ev.target.closest('[data-minezone]');

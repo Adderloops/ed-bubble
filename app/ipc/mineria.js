@@ -49,7 +49,7 @@ function register(ctx) {
     if (ctx.last) { ctx.last.view.mine = mineView(ctx.last); broadcast('ed:update', ctx.last); }
     return true;
   });
-  handle('ed:rig', (_e, op) => {
+  const rigOp = (op) => {
     const pos = minePos((ctx.last || ctx.engine.snapshot()).state);
     if (pos && ctx.rigs.body !== pos.body) ctx.rigs = ctx.rigsCore.fresh(pos.body);
     const r = ctx.rigsCore.apply(ctx.rigs, String(op), pos, ctx.getRigHist(), Date.now(), ctx.knownRigs(pos));
@@ -58,7 +58,9 @@ function register(ctx) {
     else if (pos) ctx.saveSeen(pos);
     if (ctx.last) { ctx.last.view.mine = mineView(ctx.last); broadcast('ed:update', ctx.last); }
     return ctx.rigs.list.length;
-  });
+  };
+  ctx.rigOp = rigOp;
+  handle('ed:rig', (_e, op) => rigOp(op));
   // Exploración con el Rhino: marcar el centro / el borde del sitio o borrar lo recorrido
   handle('ed:explore', (_e, op) => {
     const ok = ctx.exploreOp(String(op));
