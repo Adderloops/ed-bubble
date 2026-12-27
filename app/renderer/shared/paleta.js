@@ -67,6 +67,7 @@ function gotoItems() {
   out.push({ type: 'acción', label: ui.pinned === ui.section ? 'Soltar la página fijada' : 'Fijar página actual', detail: 'No salta sola a otra sección', kw: 'pin pinned fijar anclar bloquear', run: () => { ui.pinned = ui.pinned === ui.section ? null : ui.section; render(); } });
   out.push({ type: 'acción', label: ui.autoJump ? 'Desactivar salto automático' : 'Activar salto automático', detail: '', kw: 'saltar automatico seccion', run: () => { if (ui.pinned) { ui.pinned = null; render(); } else setPref('autoJump', !ui.autoJump); } });
   if (!(window.edbubble && window.edbubble.isWeb)) {
+    out.push({ type: 'acción', label: 'Ver las novedades', detail: 'Qué ha cambiado en esta versión', kw: 'novedades cambios versión actualización nuevo', run: () => novShow() });
     out.push({ type: 'ajuste', label: 'Puesta a punto', detail: 'Ajustes', kw: 'bienvenida asistente primer arranque novedades comprobaciones', run: () => gotoGo('ajustes', () => { ui.setCat = 'puesta'; ui.setQ = ''; }) });
     out.push({ type: 'acción', label: 'Abrir puesta a punto', detail: '', kw: 'bienvenida asistente configurar', run: () => gotoGo('ajustes', () => { ui.setCat = 'puesta'; ui.setQ = ''; }) });
   }

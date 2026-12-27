@@ -1,0 +1,22 @@
+/* Ventana de Novedades (shared/novedades.js): modal sobre el escenario, como #setup */
+#novedades { position: absolute; inset: 0; z-index: 85; display: flex; justify-content: center; align-items: center; background: rgba(2, 6, 12, .72); }
+#novedades[hidden] { display: none; }
+.nov-card { width: 980px; max-width: calc(100% - 60px); max-height: calc(100% - 60px); overflow: hidden; gap: 12px; box-shadow: 0 18px 50px rgba(0, 0, 0, .7); }
+.nov-top { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.nov-sp { flex: 1; }
+.nov-from { font-size: 14px; }
+.nov-cur { font-size: 20px; color: var(--cyan); }
+.nov-title { font-size: 26px; }
+.nov-body { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; flex: 0 1 auto; }
+.nov-card > * { flex: none; }
+.nov-card > .nov-body { flex: 0 1 auto; }
+.nov-ver { color: var(--amber, #f0a443); }
+.nov-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.nov-cols:has(.nov-sec:only-child) { grid-template-columns: 1fr; }
+.nov-sec { padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.nov-h { color: var(--cyan); }
+.nov-it { font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.nov-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nov-foot .tab { min-height: 40px; }
+.nov-hint { font-size: 14px; border-left: 3px solid var(--amber, #f0a443); padding-left: 10px; flex: 1; min-width: 220px; }
+html.portrait .nov-cols { grid-template-columns: 1fr; }
