@@ -4,6 +4,7 @@
 
 const { shell, net } = require('electron');
 const mining = require('../../core/mining');
+const rhino = require('../../core/rhino');
 
 function register(ctx) {
   const { broadcast, handle, minePos, mineView, readEdmcSkull, saveSettings, sendSkull, skull, skullInfo, skullRead, skullSites } = ctx;
@@ -29,7 +30,12 @@ function register(ctx) {
   handle('ed:skull-mark', async (_e, f) => {
     const conf = ctx.settings.skull || {};
     const st = (ctx.last || ctx.engine.snapshot()).state;
-    const pos = minePos(st);
+    let pos = minePos(st);
+    if (f && f.regen) { // «está regenerado»: el mismo sitio de antes, con la cantidad que ves
+      const g = pos && rhino.regenForm(mineView(ctx.last || ctx.engine.snapshot()).sites, String(f.regen), f.amount, mining.MINERALS);
+      if (!g) return { ok: false, error: 'Para marcarlo como regenerado tienes que estar en el sitio' };
+      pos = { ...pos, lat: g.site.lat, lon: g.site.lon }; f = g.form;
+    }
     const r = mining.markRecord(f, pos, { cmdr: st.cmdr.name, system: st.location.system }, Date.now());
     if (r.error) return { ok: false, error: r.error };
     // siempre se guarda en la app (así lo ven también quienes no tienen Skull Mining); si hay flota, además se envía

@@ -48,7 +48,7 @@ function view(store, system, body, names, fleet, radius) {
   const f = (fleet || []).filter((s) => s.lat != null && s.lon != null);
   return (store[keyOf(system, body)] || [])
     .filter((s) => !(radius && f.some((q) => (q.type === s.type || q.mineral === s.type) && geo.distance(q.lat, q.lon, s.lat, s.lon, radius) < DUP_M)))
-    .map((s) => ({ ...s, mineral: nm.get(s.type) || s.type, own: true, depleted: false, notWorth: false }));
+    .map((s) => ({ ...s, mineral: nm.get(s.type) || s.type, own: true, depleted: s.amount === 'Agotado', notWorth: false }));
 }
 
 module.exports = { add, addMined, remove, view, keyOf };

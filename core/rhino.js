@@ -96,11 +96,33 @@ function nearestUsable(sites) {
   return (sites || []).filter((s) => s.usable && s.dist != null).sort((a, b) => a.dist - b.dist)[0] || null;
 }
 
+/** El sitio agotado en el que estás (a menos de SITE_M), para avisar de que se ha regenerado. */
+function depletedHere(sites) {
+  return (sites || []).filter((s) => s.depleted && s.dist != null && s.dist <= SITE_M).sort((a, b) => a.dist - b.dist)[0] || null;
+}
+
+/** Id del mineral de un sitio (la flota lo manda como id o como nombre). minerals: [[id, nombre]]. */
+function mineralId(site, minerals = []) {
+  const ids = new Map(minerals.map(([id]) => [id, id]));
+  for (const [id, n] of minerals) ids.set(n.toLowerCase(), id);
+  for (const v of [site.type, site.mineral]) { const k = typeOf(v); const hit = ids.get(k) || ids.get(k.replace(/[^a-z0-9]/g, '')); if (hit) return hit; }
+  return null;
+}
+
+/**
+ * El registro «mark» de un sitio regenerado: con las coordenadas, el mineral, la zona y los taladros del sitio que ya
+ * existía (no con tu posición), y la cantidad que ves. null si no estás junto a ese sitio agotado.
+ */
+function regenForm(sites, key, amount, minerals) {
+  const s = (sites || []).find((x) => `${x.lat},${x.lon}` === key);
+  if (!s || !s.depleted || s.dist == null || s.dist > SITE_M || amount === 'Agotado') return null;
+  return { site: s, form: { mineral: mineralId(s, minerals), zone: s.zone ?? '', rigs: s.rigs || 1, one_rig: !!s.one_rig, amount, density: ['Alta', 'Media', 'Baja'].includes(s.density) ? s.density : '' } };
+}
+
 /** Ficha de un sitio: lo que dé la flota y, si no, lo tuyo. Lo que no se sabe queda en null. */
 function card(site, { prices = {}, perCollection = null, terrain = null, minerals = [] } = {}) {
   if (!site) return null;
-  const byName = new Map(minerals.map(([id, n]) => [n.toLowerCase(), id]));
-  const type = typeOf(site.type && !byName.has(String(site.type).toLowerCase()) ? site.type : byName.get(String(site.mineral || site.type || '').toLowerCase()) || site.type || site.mineral);
+  const type = mineralId(site, minerals) || typeOf(site.type || site.mineral);
   const num = (...v) => { for (const x of v) if (Number.isFinite(Number(x)) && Number(x) > 0) return Number(x); return null; };
   const fleetPrice = num(site.price, site.sellPrice, site.sell_price);
   const price = fleetPrice || num(prices[type]);
@@ -115,4 +137,4 @@ function card(site, { prices = {}, perCollection = null, terrain = null, mineral
   };
 }
 
-module.exports = { refined, liveLike, minedSites, suggest, nearestUsable, card, typeOf, isRhino, SITE_M };
+module.exports = { depletedHere, mineralId, regenForm, refined, liveLike, minedSites, suggest, nearestUsable, card, typeOf, isRhino, SITE_M };

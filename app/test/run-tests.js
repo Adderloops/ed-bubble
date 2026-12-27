@@ -3490,6 +3490,19 @@ test('Rhino sin plugin: sesión propia, formulario, sitios minados guardados sol
   assert.strictEqual(rhino.card({ mineral: 'Osmio' }, { minerals: mining.MINERALS }).price, null, 'sin venta no se inventa');
 });
 
+test('Sitio agotado: solo junto a él se puede marcar regenerado, con las coordenadas del sitio', () => {
+  const rhino = require('../../core/rhino'); const mining = require('../../core/mining'); const my = require('../../core/mysites');
+  const site = { lat: 1, lon: 2, mineral: 'Platinum', type: 'platinum', zone: 10, rigs: 4, depleted: true, dist: 40 };
+  const g = rhino.regenForm([site], '1,2', 'Media', mining.MINERALS);
+  assert.deepStrictEqual(g.form, { mineral: 'platinum', zone: 10, rigs: 4, one_rig: false, amount: 'Media', density: '' });
+  assert.ok(!mining.markRecord(g.form, { lat: g.site.lat, lon: g.site.lon, body: 'x', radius: 1 }, {}, 0).error);
+  assert.strictEqual(rhino.regenForm([{ ...site, dist: 900 }], '1,2', 'Alta', mining.MINERALS), null);
+  assert.strictEqual(rhino.regenForm([site], '1,2', 'Agotado', mining.MINERALS), null);
+  assert.strictEqual(rhino.depletedHere([site, { ...site, depleted: false, dist: 1 }]).dist, 40);
+  const st = my.add({}, { system: 'S', body: 'B', lat: 1, lon: 2, type: 'platinum', amount: 'Agotado', time: 't' }, 1000000);
+  assert.strictEqual(my.view(st, 'S', 'B', mining.MINERALS)[0].depleted, true);
+});
+
 test('Botón del ratón: mantener marca, doble clic deshace, un clic solo no hace nada', () => {
   const { detector } = require('../mousewatch');
   let t = 0; const timers = []; const out = [];

@@ -306,11 +306,21 @@ function mineSurface(s, v) {
       ${ui.markMsg ? `<span class="${ui.markMsg.ok ? 'cyan' : 'red'}" style="font-size:13px">${esc(ui.markMsg.text)}</span>` : ''}
       <div style="display:flex;gap:8px"><button type="button" class="tab" data-mark="send"${pos ? '' : ' disabled'}>${web.configured ? 'Guardar y enviar a la flota' : 'Guardar sitio'}</button><button type="button" class="tab" data-mark="close">Cancelar</button></div>
     </div>`;
+  // --- Estás en un sitio agotado: si ves que se ha regenerado, se vuelve a marcar (a la flota, si la hay)
+  const dep = (mv.sites || []).filter((x) => x.depleted && x.dist != null && x.dist <= 150 && !(ui.regenNo || []).includes(`${x.lat},${x.lon}`)).sort((a, b) => a.dist - b.dist)[0] || null;
+  const amt = ui.regenAmount || 'Alta';
+  const regenMsg = ui.regenMsg ? `<span class="${ui.regenMsg.ok ? 'cyan' : 'red'}" style="font-size:13px">${esc(ui.regenMsg.text)}</span>` : '';
+  const regenCard = dep ? `<div class="in mine-regen" style="padding:8px 12px;display:flex;flex-direction:column;gap:6px;border-color:var(--cyan);flex:none">
+      <span class="eb cyan">Estás en un sitio agotado · a ${fmtDist(dep.dist)}</span>
+      <span class="va" style="font-size:17px">${esc(mnName(dep.mineral || dep.type || '?'))}${dep.rigs ? ` ×${dep.rigs}` : ''}${dep.zone != null ? ` · Zona ${dep.zone}` : ''}</span>
+      <span class="soft" style="font-size:12px">Si ves que se ha regenerado, márcalo con la cantidad que hay${web.configured ? ' (se avisa a la flota)' : ''}. Si sigue agotado, no se envía nada.</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="eb">Cantidad</span>${['Alta', 'Media', 'Baja'].map((v2) => `<button type="button" class="tab small${amt === v2 ? ' on' : ''}" data-regen="amount:${v2}">${v2}</button>`).join('')}<button type="button" class="tab small" style="margin-left:auto" data-regen="send:${dep.lat},${dep.lon}">Está regenerado: ${web.configured ? 'marcar y enviar' : 'marcar'}</button><button type="button" class="tab small" data-regen="no:${dep.lat},${dep.lon}">Sigue agotado</button></div>
+      ${regenMsg}</div>` : regenMsg;
   const zoneChips = ui.mineZone != null ? '<button type="button" class="tab small" data-minezone="0">Todas las zonas</button>' : '';
   const sitesCard = `<section class="pn card mine-col" style="min-height:0;overflow:hidden">
       <div class="mine-head"><span class="ti" style="font-size:16px">${web.configured ? 'Sitios de la flota' : 'Mis sitios'}${ui.mineZone != null ? ` · zona ${ui.mineZone}` : ''}</span>${zoneChips}<span class="mine-ctl">${rangeChipsHtml()}${ovChip('radarOverlay', 'radar')}${web.configured ? '<span style="display:flex;gap:6px;flex:none"><button type="button" class="tab small" data-skull="web">Web Skullmining</button></span>' : ''}</span></div>
       ${`${radar}${bigRadarOn(radar) ? '' : pickedInfo}
-      <div data-fitlist="sites" style="display:flex;flex-direction:column;gap:4px;min-height:0">${sitesBody}</div>`}
+      ${dep ? regenCard : `${regenCard}<div data-fitlist="sites" style="display:flex;flex-direction:column;gap:4px;min-height:0">${sitesBody}</div>`}`}
     </section>`;
 
   // --- Rhino: radar con la exploración (siempre); la flota solo añade sitios, lista y botones
@@ -330,7 +340,7 @@ function mineSurface(s, v) {
     const flistHtml = mv.sites ? flist.map((x) => `<div class="chamf" style="${fsel && fkey(x) === fkey(fsel) ? `background:${ACCENT}` : ''}"><div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto${x.own ? ' auto' : ''};gap:10px;align-items:center;padding:6px 14px"><span class="va nowrap" style="font-size:16px">${esc(mnName(x.mineral || x.type || '?'))}${x.rigs ? ` ×${x.rigs}` : ''} <span class="eb dim" style="font-size:10px">${x.zone != null ? `Zona ${x.zone}` : ''}</span></span><span class="num" style="font-size:16px">${x.dist != null ? `${fmtDist(x.dist)} ${turnArrow(x.rel)}` : '—'}</span><button type="button" class="tab small" data-minesite="${x.lat},${x.lon}">${fsel && fkey(x) === fkey(fsel) ? 'Objetivo' : 'Elegir'}</button>${x.own ? `<button type="button" class="tab small" data-sitedel="${esc(x.id)}" title="Borrar este sitio (es tuyo)" aria-label="Borrar este sitio">✕</button>` : ''}</div></div>`).join('') : '';
     radarCardRhino = `<section class="pn card mine-col" style="min-height:0;overflow:hidden"><div class="mine-head"><span class="ti" style="font-size:16px">${web.configured ? 'Radar' : 'Radar · mis sitios'}</span><span class="mine-ctl">${ovChip('radarOverlay', 'radar')}${rangeChips}</span></div>
       ${ui.markOpen ? '' : `<div class="mine-guide" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="eb">Guiar a</span><button type="button" class="tab small${ui.prefs.mineGuide === 'manual' ? '' : ' on'}" data-mineguide="auto">Rentable más cercano</button><button type="button" class="tab small${ui.prefs.mineGuide === 'manual' ? ' on' : ''}" data-mineguide="manual">El que yo elija</button><span class="soft" style="font-size:13px">la brújula y los overlays siguen este destino</span></div>`}
-      ${ui.markOpen ? markForm : `<div class="rd-fit" style="display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;align-items:start;min-width:0">${siteRadar(flist, fsel, pos, true, 560, exr, s.status.heading)}${side}</div>${acts}<div data-fitlist="rhino" style="display:flex;flex-direction:column;gap:4px;flex:0 1 auto;min-height:88px;max-height:200px;overflow-y:auto;scrollbar-gutter:stable;padding-right:2px">${flistHtml}</div>${fleetBtns ? `<div style="display:flex;gap:8px;justify-content:flex-end">${fleetBtns}</div>` : ''}`}</section>`;
+      ${ui.markOpen ? markForm : `<div class="rd-fit" style="display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;align-items:start;min-width:0">${siteRadar(flist, fsel, pos, true, 560, exr, s.status.heading)}${side}</div>${acts}${dep ? regenCard : `${regenCard}<div data-fitlist="rhino" style="display:flex;flex-direction:column;gap:4px;flex:0 1 auto;min-height:88px;max-height:200px;overflow-y:auto;scrollbar-gutter:stable;padding-right:2px">${flistHtml}</div>`}${fleetBtns ? `<div style="display:flex;gap:8px;justify-content:flex-end">${fleetBtns}</div>` : ''}`}</section>`;
   }
 
   // --- Modo Rhino: franja de sesión + guía de taladros + sitios. Modo nave: brújula + sitios.
@@ -401,6 +411,18 @@ async function markAction(a) {
     const r = await window.edbubble.skullMark({ mineral: mk.mineral, zone: ui.markZone, rigs: mk.rigs, amount: mk.amount, density: mk.density, one_rig: mk.one });
     ui.markMsg = r.ok ? { ok: true, text: r.local ? 'Sitio guardado' : 'Sitio guardado y enviado a la flota' } : { ok: false, text: r.error };
   } else { const [k, v] = a.split(':'); mk[k] = k === 'one' ? v === 'true' : k === 'rigs' ? Number(v) : v; if (k === 'rigs') mk.ownRigs = true; }
+  render();
+}
+async function regenAction(a) {
+  const i = a.indexOf(':'); const op = a.slice(0, i); const v = a.slice(i + 1);
+  if (op === 'amount') { ui.regenAmount = v; ui.regenMsg = null; }
+  else if (op === 'no') { ui.regenNo = [...(ui.regenNo || []), v]; ui.regenMsg = null; }
+  else {
+    ui.regenMsg = { ok: true, text: 'Enviando…' }; render();
+    const r = await window.edbubble.skullMark({ regen: v, amount: ui.regenAmount || 'Alta' });
+    ui.regenMsg = r && r.ok ? { ok: true, text: r.local ? 'Sitio marcado como regenerado' : 'Marcado como regenerado y enviado a la flota' } : { ok: false, text: (r && r.error) || 'No se pudo marcar' };
+    setTimeout(() => { ui.regenMsg = null; render(); }, 8000);
+  }
   render();
 }
 async function skullAction(a) {
