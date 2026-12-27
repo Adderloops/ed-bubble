@@ -119,6 +119,13 @@ const SKIN_BTNS = [
   { id: 'pildora', label: 'Píldora' },
   { id: 'escalon', label: 'Escalón' },
 ];
+/** Marco de los paneles (el ajuste `skinFrame`; reglas en frames.css). */
+const SKIN_FRAMES = [
+  { id: 'actual', label: 'Marco actual' },
+  { id: 'angular', label: 'Marco angular' },
+  { id: 'orbital', label: 'Marco orbital' },
+  { id: 'modular', label: 'Marco modular' },
+];
 /** Pone la skin elegida en el <body> (Start Blue, id 'aura', no lleva atributo: es el estilo base).
  *  Las variantes de color de Scify ('nave-amber', 'nave-green'…) usan las reglas de Scify Blue ('nave') más data-tint. */
 function applySkin() {
@@ -139,6 +146,8 @@ function applySkin() {
   if (b.sfont !== sf) b.sfont = sf; // fuente de títulos (solo la usan las skins Scify)
   const sb = (ui.prefs && ui.prefs.skinBtn) || 'actual';
   if (b.sbtn !== sb) b.sbtn = sb; // forma de los botones (solo la usan las skins Scify)
+  const sfr = (ui.prefs && ui.prefs.skinFrame) || 'actual';
+  if (b.sfrm !== sfr) b.sfrm = sfr; // marco de los paneles (frames.css)
 }
 /** Skin Forge: efecto de arranque de panel / parpadeo, solo ~0,9 s al cambiar de sección. */
 let forgeBootT = null;

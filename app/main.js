@@ -147,6 +147,7 @@ const DEFAULT_PREFS = {
   layoutMode: 'auto', // orientación de la ventana: auto (según la forma de la ventana) | horizontal | vertical
   forge: { id: 'cyberpunk', v: 'dark' }, // Skin Forge: skin de fábrica + variante + ajustes propios
   forgeFav: [], forgeLast: null, forgeMine: [], // Forge: favoritas, última usada, skins guardadas por el usuario
+  skinFrame: 'actual', // marco de los paneles: actual | angular | orbital | modular
   skinBtn: 'actual', // forma de los botones de las skins Scify: actual | pildora | escalon
   skinFont: 'rajdhani', // fuente de títulos de las skins Scify (ver SKIN_FONTS en app.js)
   autoUpdate: true, // buscar una versión nueva en GitHub al iniciar
@@ -200,6 +201,7 @@ function cleanPref(key, value) {
   if (key === 'forgeFav') return forgeCore.cleanFav(value);
   if (key === 'forgeMine') return forgeCore.cleanMine(value);
   if (key === 'layoutMode') return ['auto', 'horizontal', 'vertical'].includes(value) ? value : undefined;
+  if (key === 'skinFrame') return ['actual', 'angular', 'orbital', 'modular'].includes(value) ? value : undefined;
   if (key === 'skinBtn') return ['actual', 'pildora', 'escalon'].includes(value) ? value : undefined;
   if (key === 'skinFont') return ['rajdhani', 'orbitron', 'saira-condensed', 'michroma', 'audiowide', 'oxanium', 'chakra-petch', 'quantico', 'electrolize', 'aldrich', 'goldman', 'tomorrow', 'turret-road', 'jura', 'bai-jamjuree', 'russo-one', 'syncopate'].includes(value) ? value : undefined;
   if (key === 'tutorial') return cleanTutorial(value); // consejos de cada página (renderer/tutorial.js): { on, seen: { sección: versión } }; null = volver a la introducción
