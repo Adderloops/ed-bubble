@@ -304,7 +304,7 @@ async function skullSites(snap, force) {
     let d = null; try { d = JSON.parse(txt); } catch (e) { /* HTML */ }
     if (!d) skull.sitesStatus = `La URL de la flota no devuelve datos (respuesta ${r.status})`;
     else if (!d.ok) skull.sitesStatus = { auth: 'Clave incorrecta', member: 'Tu CMDR no está en la lista de la flota', token: 'La URL de la flota es antigua' }[d.error] || `La web respondió ${d.error}`;
-    else { skull.sites = d.sites || []; skull.sitesStatus = ''; }
+    else { skull.sites = d.sites || []; skull.sitesStatus = ''; logLine(`[skull] sitios de ${body}: ${skull.sites.length}`); }
   } catch (e) { skull.sitesStatus = `Sin conexión con la web (${e.message})`; logLine(`[skull] sitios: ${e.message}`); failed = true; }
   skull.sitesAt = failed ? Date.now() - (2 * 60 * 1000 - 20000) : Date.now(); // si falla, reintenta a los 20 s
   skull.sitesBusy = false;

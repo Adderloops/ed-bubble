@@ -202,6 +202,7 @@ function mineSurface(s, v) {
   if (T && (!live || live.body !== T.body)) {
     const n = T.count || 0;
     if (ui.mineZone != null && ui.mineZone > n) ui.mineZone = null;
+    if (ui.mineZoneBody !== T.body) { ui.mineZoneBody = T.body; ui.mineZone = null; } // el filtro de zona era de otro cuerpo: no esconde los sitios de este
     const tiles = Array.from({ length: n }, (_, i) => i + 1).map((z) => {
       const list = zoneSites[z] || [];
       const minerals = [...new Set(list.filter((x) => x.usable).map((x) => mnName(x.mineral || x.type)).filter(Boolean))];

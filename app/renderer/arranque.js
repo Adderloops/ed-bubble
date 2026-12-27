@@ -568,6 +568,7 @@ document.addEventListener('pointerdown', (ev) => {
   if (pg && !pg.disabled) { ev.preventDefault(); ui.ctlPage = Math.max(0, (ui.ctlPage || 0) + Number(pg.dataset.ctlpage)); render(); }
 });
 window.addEventListener('resize', () => { fit(); ui.fit = {}; render(); });
+setInterval(() => { if (window.edbubble.pageSet) window.edbubble.pageSet(ui.section); }, 1000); // los overlays de plantas miran en qué página estás
 setInterval(() => { $('hdr-clock').textContent = `${new Date().toISOString().slice(11, 16)} UTC`; }, 1000);
 
 fit();

@@ -100,6 +100,8 @@ contextBridge.exposeInMainWorld('edbubble', {
   exoSystem: (name) => ipcRenderer.invoke('ed:exo-system', name),
   exoPlan: (p) => ipcRenderer.invoke('ed:exo-plan', p),
   bioVariants: () => ipcRenderer.invoke('ed:bio-variants'),
+  pageSet: (id) => ipcRenderer.invoke('ed:page-set', id),
+  page: () => ipcRenderer.invoke('ed:page'),
   routeImport: () => ipcRenderer.invoke('ed:route-import'),
   neutronClear: () => ipcRenderer.invoke('ed:neutron-clear'),
   tradeSell: (q) => ipcRenderer.invoke('ed:trade-sell', q),
