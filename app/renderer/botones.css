@@ -133,3 +133,18 @@ body[data-skin="nave"] .act.bt-big { min-height: 64px; }
 body[data-skin="nave"] .act.bt-big:not(.act-grid *) .bt-lb { font-size: 14px; line-height: 1.15; }
 body[data-skin="nave"][data-sbtn="hexagono"] .act.bt-big:not(.act-grid *) { padding: 0 44px; }
 body[data-skin="nave"] .act.bt-big .nic, body[data-skin="nave"] .act.bt-big .lb { position: relative; z-index: 2; }
+
+/* interruptores hexagonales (Vuelo › Interruptores, SRV › Controles…): mismo hexágono que los botones de acción */
+.hxw .hx-art { display: none; }
+body[data-skin="nave"][data-sbtn="hexagono"] .ctl .hxb, body[data-skin="nave"][data-sbtn="hexagono"] .ctl .hxo { background: transparent; }
+body[data-skin="nave"][data-sbtn="hexagono"] .ctl .hxi { background: transparent; clip-path: none; }
+body[data-skin="nave"][data-sbtn="hexagono"] .ctl .hxb { display: none; }
+body[data-skin="nave"][data-sbtn="hexagono"] .ctl .hxo { clip-path: none; position: relative; z-index: 2; }
+body[data-skin="nave"][data-sbtn="hexagono"] .ctl .hx-art { display: block; position: absolute; left: -5px; top: -3px; width: 76px; height: 66px; z-index: 0; pointer-events: none; }
+body[data-skin="nave"][data-sbtn="hexagono"] .ctl:hover:not(:disabled) .hxo, body[data-skin="nave"][data-sbtn="hexagono"] .ctl.on .hxo { background: transparent; transform: none; }
+body[data-skin="nave"][data-sbtn="hexagono"] .ctl:hover:not(:disabled) .bt-main { filter: drop-shadow(0 0 8px var(--fr-c)) brightness(1.35); }
+body[data-skin="nave"][data-sbtn="hexagono"] .ctl:hover:not(:disabled) .bt-fill { filter: brightness(1.3); }
+body[data-skin="nave"][data-sbtn="hexagono"] .ctl.on { --fr-c: var(--fr-a); }
+body[data-skin="nave"][data-sbtn="hexagono"] .ctl.on .bt-main { animation: bt-armed 1.7s ease-in-out infinite; }
+body[data-skin="nave"][data-sbtn="hexagono"] .ctl.on .hxw { filter: none; }
+body[data-skin="nave"][data-sbtn="hexagono"] .ctl .hxi { color: #e8f6ff; }

@@ -38,6 +38,7 @@ const GOTO_SETTINGS = [
   { key: 'alerts.prohibited', cat: 'avisos', label: 'Aviso de carga prohibida', kw: 'alertas contrabando' },
   { sel: 'skin-select', cat: 'aspecto', label: 'Aspecto (skin)', kw: 'tema color skin' },
   { sel: 'font-select', cat: 'aspecto', label: 'Fuente de los títulos', kw: 'tipografia letra' },
+  { sel: 'bgen-select', cat: 'aspecto', label: 'Botones generales', kw: 'pestañas placa capsula' },
   { sel: 'btn-select', cat: 'aspecto', label: 'Forma de los botones', kw: 'pildora escalon' },
   { sel: 'layout-select', cat: 'pantalla', label: 'Orientación de la ventana', kw: 'vertical horizontal' },
 ];

@@ -147,6 +147,7 @@ const DEFAULT_PREFS = {
   layoutMode: 'auto', // orientación de la ventana: auto (según la forma de la ventana) | horizontal | vertical
   forge: { id: 'cyberpunk', v: 'dark' }, // Skin Forge: skin de fábrica + variante + ajustes propios
   forgeFav: [], forgeLast: null, forgeMine: [], // Forge: favoritas, última usada, skins guardadas por el usuario
+  skinBtnGen: 'actual', // botones generales (pestañas, cabecera, paginadores): actual | placa | pestana | capsula
   skinFrame: 'actual', // marco de los paneles: actual | angular | orbital | modular
   skinBtn: 'actual', // forma de los botones de las skins Scify: actual | pildora | escalon | placa | pestana | hexagono | capsula
   skinFont: 'rajdhani', // fuente de títulos de las skins Scify (ver SKIN_FONTS en app.js)
@@ -203,6 +204,7 @@ function cleanPref(key, value) {
   if (key === 'forgeFav') return forgeCore.cleanFav(value);
   if (key === 'forgeMine') return forgeCore.cleanMine(value);
   if (key === 'layoutMode') return ['auto', 'horizontal', 'vertical'].includes(value) ? value : undefined;
+  if (key === 'skinBtnGen') return ['actual', 'placa', 'pestana', 'capsula'].includes(value) ? value : undefined;
   if (key === 'skinFrame') return ['actual', 'angular', 'orbital', 'modular'].includes(value) ? value : undefined;
   if (key === 'skinBtn') return ['actual', 'pildora', 'escalon', 'placa', 'pestana', 'hexagono', 'capsula'].includes(value) ? value : undefined;
   if (key === 'skinFont') return ['rajdhani', 'orbitron', 'saira-condensed', 'michroma', 'audiowide', 'oxanium', 'chakra-petch', 'quantico', 'electrolize', 'aldrich', 'goldman', 'tomorrow', 'turret-road', 'jura', 'bai-jamjuree', 'russo-one', 'syncopate'].includes(value) ? value : undefined;

@@ -37,7 +37,7 @@ function toggleHex(id) {
   const d = TOGGLE_ICONS[id];
   const svg = m ? `<svg class="tgi" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${m}</svg>`
     : d ? `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>` : '';
-  return `<span class="hxw"><span class="hxb"></span><span class="hxo"><span class="hxi">${svg}</span></span></span>`;
+  return `<span class="hxw"><span class="hxb"></span><span class="hxo"><span class="hxi">${svg}</span></span><span class="bt-art hx-art" aria-hidden="true"><span class="bt-fill"></span>${BT_HEX}</span></span>`;
 }
 const ACTIONS = [['Disipador de calor', 'heatsink'], ['Modo silencioso', 'silent'], ['Expulsar carga', 'eject'], ['Siguiente sistema', 'nextsys'], ['Solicitar atraque', 'dock']];
 
