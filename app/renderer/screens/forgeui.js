@@ -50,7 +50,7 @@ function forgeControls(p) {
     <span class="eb">Vista previa en vivo · ${esc(forgeLabel(cfg.id, cfg.v))}</span>
     <div style="display:flex;gap:10px;align-items:center;padding:10px;background:${c.bg};border:1px solid ${c.a}"><span style="color:${c.hi};font-weight:700;letter-spacing:.1em">TÍTULO</span><span style="color:${c.text}">Texto</span><span style="color:${c.soft}">etiqueta</span><span style="color:${c.dim}">apagado</span><span style="margin-left:auto;padding:4px 12px;border:1px solid ${c.a};color:${c.a}">BOTÓN</span><span style="padding:4px 12px;background:${c.a2};color:${c.bg}">ACTIVO</span></div>
     <div style="display:flex;gap:14px;flex-wrap:wrap">${colors}</div>
-    ${forgeSeg('Borde', 'fb', [['tactical', 'Tactical'], ['circuit', 'Circuit'], ['holo', 'Holo'], ['armor', 'Armor'], ['quantum', 'Quantum'], ['organic', 'Organic']], cfg.fb)}
+    ${forgeSeg('Borde', 'fb', [['tactical', 'Tactical'], ['circuit', 'Circuit'], ['holo', 'Holo'], ['armor', 'Armor'], ['quantum', 'Quantum'], ['organic', 'Organic'], ['angular', 'Angular'], ['orbital', 'Orbital'], ['modular', 'Modular']], cfg.fb)}
     ${forgeRange('Grosor del borde', 'th', 1, 6, 0.5, cfg.th != null ? cfg.th : 1.5)}
     ${forgeSeg('Botones', 'fbtn', Object.entries(FORGE_BUTTONS), cfg.fbtn)}
     ${forgeRange('Brillo (glow)', 'glow', 0, 1, 0.05, f.glow != null ? f.glow : 0.7)}

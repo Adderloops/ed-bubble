@@ -144,7 +144,7 @@ async function main() {
       return p.evaluate(() => ({ skins: SKINS.map((s) => s.id), forge: Object.keys(FORGE_SKINS), variants: Object.keys(FORGE_VARIANTS), fonts: SKIN_FONTS.map((f) => f.id), sections: SECTIONS.filter((s) => s.id).map((s) => s.id) }));
     })());
     let skins = skinsAll.skins.map((id) => ({ id, label: id, pref: { skin: id } }));
-    for (const f of skinsAll.forge) for (const v of skinsAll.variants) skins.push({ id: `forge:${f}:${v}`, label: `forge ${f} ${v}`, pref: { skin: 'forge', forge: { id: f, v } } });
+    for (const f of skinsAll.forge) for (const v of skinsAll.variants) skins.push({ id: `forge:${f}:${v}`, label: `forge ${f} ${v}`, pref: { skin: 'forge', forge: process.env.OVERFLOW_FB ? { id: f, v, fb: process.env.OVERFLOW_FB } : { id: f, v } } });
     if (!FULL) { // reducida (CI): la skin por defecto, la de Adder, una de cada familia y los 8 Forge (variante oscura)
       const keep = ['aura', 'holo', 'phosphor', 'nave-green', 'nave-amber'];
       skins = skins.filter((s) => keep.includes(s.id) || /^forge:[a-z-]+:dark$/.test(s.id));
