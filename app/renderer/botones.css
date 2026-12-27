@@ -1,0 +1,121 @@
+/* BOTONES DE ACCIÓN GRANDES (Vuelo › Acciones, rejilla .act-grid), ajuste `skinBtn` → body[data-sbtn]: placa | pestana | hexagono | capsula.
+   El marco es SVG (shared/botones-art.js) y el relleno un <span class="bt-fill">; todo con --fr-c (marco) y --fr-a (acento) de cada skin (frames.css).
+   Estados: normal, hover (más luz) y activo (.armed / :active → el marco pasa al color de acento). Animaciones solo transform/opacity/stroke-dashoffset;
+   se paran con prefers-reduced-motion y en la tablet (html.web). */
+@keyframes bt-pulse { 0%, 100% { opacity: .62; } 50% { opacity: 1; } }
+@keyframes bt-tick { 0%, 100% { opacity: .2; } 34% { opacity: 1; } }
+@keyframes bt-dashmove { to { stroke-dashoffset: -28; } }
+@keyframes bt-sweep { 0%, 62% { transform: translateX(-130%); } 100% { transform: translateX(260%); } }
+@keyframes bt-armed { 0%, 100% { filter: drop-shadow(0 0 5px var(--fr-a)); } 50% { filter: drop-shadow(0 0 13px var(--fr-a)); } }
+@keyframes bt-bar { 0%, 100% { opacity: .78; } 50% { opacity: 1; } }
+
+/* por defecto (otras skins / «actual», «píldora», «escalón») no se ve nada del arte */
+.act .bt-art, .act .bt-ic { display: none; }
+.act .bt-lb { display: inline; }
+
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: auto; border: 0; border-radius: 0; background: none !important; clip-path: none; box-shadow: none; padding: 12px 22px; color: #eaf2f8; font-size: 17px; line-height: 1.12; letter-spacing: .07em; text-align: center; text-shadow: 0 0 10px color-mix(in srgb, var(--fr-c) 55%, transparent); transition: filter .18s, transform .08s; }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act::before { display: none; }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act::after { display: none; }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act .bt-art { display: block; position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act .bt-ic { display: block; position: relative; z-index: 2; flex: none; width: 52px; height: 52px; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--fr-c) 80%, transparent)); }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act .bt-lb { position: relative; z-index: 2; }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act:active:not(:disabled) { transform: translateY(2px); }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act:disabled { opacity: .45; }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act .k { position: absolute; z-index: 3; right: 16px; bottom: 10px; }
+
+/* solo se ve el SVG de la forma elegida */
+.bt-s { display: none; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; }
+body[data-sbtn="placa"] .bt-s-placa, body[data-sbtn="pestana"] .bt-s-pestana, body[data-sbtn="hexagono"] .bt-s-hexagono, body[data-sbtn="capsula"] .bt-s-capsula { display: block; }
+.bt-l1 { stroke: var(--fr-c); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.bt-main { stroke-width: 2.6; filter: drop-shadow(0 0 4px var(--fr-c)); }
+.bt-thin { stroke-width: 1; opacity: .55; }
+.bt-out { opacity: .7; stroke-width: 1.2; }
+.bt-bright { stroke: #fff; stroke-width: 3.4; opacity: .9; filter: drop-shadow(0 0 5px var(--fr-c)); }
+.bt-dash { stroke-dasharray: 2 5; stroke-width: 1.5; opacity: .85; animation: bt-dashmove 3.5s linear infinite; }
+.bt-tk { stroke: var(--fr-c); stroke-width: 3; fill: none; vector-effect: non-scaling-stroke; animation: bt-tick 2.4s steps(5, end) infinite; }
+.bt-dot { fill: var(--fr-c); opacity: .7; }
+.bt-acc { stroke: var(--fr-a); stroke-width: 2.6; vector-effect: non-scaling-stroke; stroke-linecap: butt; filter: drop-shadow(0 0 5px var(--fr-a)); }
+.bt-fillacc { fill: var(--fr-a); stroke-width: 1; }
+.bt-aline { stroke-width: 2.4; }
+.bt-mk { stroke-width: 4; animation: bt-tick 1.9s steps(3, end) infinite; }
+.bt-bar { animation: bt-bar 3s ease-in-out infinite; transform-origin: 50% 50%; transform-box: fill-box; transition: transform .25s; }
+.bt-orbit { fill: var(--fr-a); filter: drop-shadow(0 0 5px var(--fr-a)); }
+
+/* ---- relleno (cristal / metal / hexágono / cápsula): se recorta con la misma silueta que el marco ---- */
+.bt-fill { position: absolute; inset: 0; overflow: hidden; }
+.bt-fill::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 38%; transform: translateX(-130%); pointer-events: none;
+  background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--fr-c) 38%, transparent), transparent); animation: bt-sweep 5.5s ease-in-out infinite; }
+body[data-sbtn="placa"] .bt-fill { clip-path: polygon(6% 2%, 94% 2%, 98.5% 8%, 98.5% 92%, 94% 98%, 6% 98%, 1.5% 92%, 1.5% 8%);
+  background: url(botones/tex-placa.png) center/100% 100% no-repeat, radial-gradient(ellipse 80% 55% at 92% 118%, color-mix(in srgb, var(--fr-c) 46%, transparent) 0 46%, color-mix(in srgb, var(--fr-c) 80%, transparent) 47%, transparent 51%), radial-gradient(ellipse 60% 40% at 80% 100%, color-mix(in srgb, var(--fr-c) 24%, transparent), transparent 70%), linear-gradient(160deg, color-mix(in srgb, var(--fr-c) 18%, #070c10), color-mix(in srgb, var(--fr-c) 5%, #04070a)); }
+body[data-sbtn="pestana"] .bt-fill { clip-path: polygon(6% 5%, 92% 5%, 98% 12%, 98% 88%, 92% 96%, 6% 96%, 2% 88%, 2% 12%);
+  background: url(botones/tex-pestana.png) center/100% 100% no-repeat, radial-gradient(ellipse 22% 16% at 96% 96%, color-mix(in srgb, var(--fr-a) 50%, transparent), transparent 70%), radial-gradient(ellipse 22% 16% at 4% 96%, color-mix(in srgb, var(--fr-a) 30%, transparent), transparent 70%), linear-gradient(180deg, #2f4252 0%, #1d2b37 45%, #0e151b 100%); }
+body[data-sbtn="hexagono"] .bt-fill { clip-path: polygon(23% 2.3%, 77% 2.3%, 99% 50%, 77% 97.7%, 23% 97.7%, 1% 50%);
+  background: url(botones/tex-hex.png) center/100% 100% no-repeat, radial-gradient(ellipse 60% 55% at 50% 44%, color-mix(in srgb, var(--fr-c) 20%, transparent), transparent 70%), radial-gradient(ellipse 90% 80% at 50% 50%, transparent 45%, color-mix(in srgb, var(--fr-c) 24%, transparent) 100%), linear-gradient(180deg, color-mix(in srgb, var(--fr-c) 11%, #070d13), color-mix(in srgb, var(--fr-c) 4%, #04070a)); }
+body[data-sbtn="capsula"] .bt-fill { border-radius: 999px; inset: 3px 3px; clip-path: none;
+  background: url(botones/tex-capsula.png) center/100% 100% no-repeat, radial-gradient(ellipse 70% 60% at 92% 130%, color-mix(in srgb, var(--fr-c) 46%, transparent) 0 46%, color-mix(in srgb, var(--fr-c) 80%, transparent) 47%, transparent 52%), linear-gradient(180deg, color-mix(in srgb, var(--fr-c) 16%, #0b1116), #06080b); }
+
+/* formas y tamaños (la proporción de cada SVG) */
+body[data-skin="nave"][data-sbtn="placa"] .act-grid .act, body[data-skin="nave"][data-sbtn="pestana"] .act-grid .act { aspect-ratio: 200 / 150; }
+body[data-skin="nave"][data-sbtn="hexagono"] .act-grid .act { aspect-ratio: 200 / 172; padding: 14px 34px; }
+body[data-skin="nave"][data-sbtn="capsula"] .act-grid .act { aspect-ratio: 200 / 80; flex-direction: row; gap: 10px; padding: 8px 30px 8px 28px; font-size: 15px; }
+body[data-skin="nave"][data-sbtn="capsula"] .act-grid .act .bt-ic { width: 38px; height: 38px; }
+body[data-skin="nave"][data-sbtn="pestana"] .act-grid .act { color: #dfe7ee; }
+
+/* ---- hover: más luz ---- */
+body[data-skin="nave"] .act-grid .act:hover:not(:disabled) .bt-main { filter: drop-shadow(0 0 9px var(--fr-c)) brightness(1.35); }
+body[data-skin="nave"] .act-grid .act:hover:not(:disabled) .bt-thin { opacity: .9; }
+body[data-skin="nave"] .act-grid .act:hover:not(:disabled) .bt-fill { filter: brightness(1.3); }
+body[data-skin="nave"] .act-grid .act:hover:not(:disabled) .bt-fill::after { animation-duration: 1.6s; }
+body[data-skin="nave"] .act-grid .act:hover:not(:disabled) .bt-dash { animation-duration: 1s; }
+body[data-sbtn="pestana"] .act-grid .act:hover:not(:disabled) .bt-bar { transform: scaleX(1.3); }
+/* ---- activo (confirmado): el marco pasa al color de acento y respira ---- */
+body[data-skin="nave"] .act-grid .act.armed:not(:disabled), body[data-skin="nave"] .act-grid .act:active:not(:disabled) { --fr-c: var(--fr-a); color: #fff3e3; }
+body[data-skin="nave"] .act-grid .act.armed:not(:disabled) .bt-main { animation: bt-armed 1.7s ease-in-out infinite; }
+body[data-sbtn="pestana"] .act-grid .act.armed:not(:disabled) .bt-bar { transform: scaleX(1.55); }
+
+@media (prefers-reduced-motion: reduce) { .bt-dash, .bt-tk, .bt-mk, .bt-bar, .bt-fill::after, .act .bt-main { animation: none !important; } .bt-orbit { display: none; } }
+html.web .bt-dash, html.web .bt-tk, html.web .bt-mk, html.web .bt-bar, html.web .bt-fill::after, html.web .act .bt-main { animation: none !important; }
+html.web .bt-orbit { display: none; }
+body[data-skin="nave"][data-sbtn="hexagono"] .act-grid .act .bt-lb { max-width: 6.4em; font-size: 16px; }
+body[data-skin="nave"][data-sbtn="placa"] .act-grid .act .bt-lb, body[data-skin="nave"][data-sbtn="pestana"] .act-grid .act .bt-lb { max-width: 9em; }
+body[data-skin="nave"][data-sbtn="capsula"] .act-grid .act .bt-lb { max-width: 7.6em; text-align: left; }
+body[data-skin="nave"] .act-grid .act { animation: none; }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act { box-shadow: none !important; }
+
+/* pestañas angulares: material metálico (borde de chapa apagado, sin neón); solo la barra inferior y las marcas dan luz */
+.bt-s-pestana .bt-main { stroke: #6f7f8d; stroke-width: 1.8; filter: none; }
+.bt-s-pestana .bt-thin { stroke: #9fb0bd; opacity: .38; }
+.bt-s-pestana .bt-step { stroke: #aebdc9; opacity: .5; stroke-width: 1.1; }
+.bt-s-pestana .bt-dot { fill: #3a444d; opacity: 1; }
+body[data-skin="nave"] .act-grid .act:hover:not(:disabled) .bt-s-pestana .bt-main { stroke: #b5c4d0; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--fr-c) 60%, transparent)); }
+body[data-skin="nave"] .act-grid .act.armed:not(:disabled) .bt-s-pestana .bt-main { stroke: var(--fr-a); }
+
+/* relieve: bisel doble y luz en los vértices */
+.bt-bev { fill: none; stroke: #0b0f13; stroke-width: 2.4; vector-effect: non-scaling-stroke; opacity: .9; }
+.bt-glint { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .85; filter: drop-shadow(0 0 3px var(--fr-c)); }
+.bt-s-pestana .bt-main { stroke-width: 2.6; }
+.bt-s-pestana .bt-bev + .bt-glint { opacity: .9; }
+.bt-s-hexagono .bt-main { stroke-width: 1.8; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--fr-c) 70%, transparent)); }
+.bt-s-hexagono .bt-thin { opacity: .55; }
+.bt-s-placa .bt-main, .bt-s-capsula .bt-main { stroke-width: 2.2; }
+
+/* ronda 3: luz interior desde los bordes, línea fina con halo, chapa escalonada, puntos finos */
+.bt-fill { box-shadow: inset 0 0 26px color-mix(in srgb, var(--fr-c) 40%, transparent), inset -22px -16px 34px -10px color-mix(in srgb, var(--fr-c) 42%, transparent); }
+.bt-s-placa .bt-main, .bt-s-capsula .bt-main, .bt-s-hexagono .bt-main { stroke-width: 1.3; filter: drop-shadow(0 0 3px var(--fr-c)) drop-shadow(0 0 8px color-mix(in srgb, var(--fr-c) 55%, transparent)); }
+.bt-plate { fill: rgba(0,0,0,.28); stroke: rgba(0,0,0,.55); stroke-width: 1.6; vector-effect: non-scaling-stroke; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+.bt-s-pestana .bt-bev { stroke-width: 1.6; }
+.bt-endpt { fill: var(--fr-a); filter: drop-shadow(0 0 4px var(--fr-a)); }
+.bt-s-hexagono .bt-dash { stroke-width: .8; stroke-dasharray: 1 8; opacity: .55; animation: none; }
+.bt-s-pestana .bt-bar, .bt-s-pestana .bt-acc { filter: drop-shadow(0 0 6px var(--fr-a)); }
+
+/* ronda 4: sin puntos; el relieve lo da la textura (panel hundido, sombras, degradados) */
+.bt-s-hexagono .bt-dash, .bt-dash { display: none; }
+.bt-fill { box-shadow: inset 0 0 30px color-mix(in srgb, var(--fr-c) 46%, transparent), inset -26px -18px 40px -8px color-mix(in srgb, var(--fr-c) 55%, transparent), inset 14px 10px 26px -6px rgba(0,0,0,.55); }
+
+/* ronda 5 */
+.bt-solid { fill: var(--fr-a); stroke: #ffd9a8; stroke-width: 1.1; vector-effect: non-scaling-stroke; animation: none !important; filter: drop-shadow(0 0 6px var(--fr-a)) drop-shadow(0 0 2px #000); }
+.bt-barin { fill: #fff1d6; opacity: .9; }
+body[data-sbtn="placa"] .bt-fill { clip-path: polygon(12% 2%, 88% 2%, 98.5% 16%, 98.5% 84%, 88% 98%, 12% 98%, 1.5% 84%, 1.5% 16%); }
+body[data-sbtn="pestana"] .bt-fill { clip-path: polygon(6% 5.3%, 64% 5.3%, 67.5% 1.3%, 90% 1.3%, 93.5% 5.3%, 95% 5.3%, 99% 11.3%, 99% 88.7%, 94% 97.3%, 6% 97.3%, 2% 88.7%, 2% 11.3%); box-shadow: none; }
+body[data-sbtn="pestana"] .bt-fill { background: url(botones/tex-pestana.png) center/100% 100% no-repeat, radial-gradient(ellipse 22% 16% at 96% 96%, color-mix(in srgb, var(--fr-a) 55%, transparent), transparent 70%), radial-gradient(ellipse 22% 16% at 4% 96%, color-mix(in srgb, var(--fr-a) 30%, transparent), transparent 70%), linear-gradient(180deg, #3b4f60 0%, #263643 45%, #131c23 100%); }
+.bt-s-pestana .bt-main { stroke: #7e90a0; stroke-width: 2.4; }

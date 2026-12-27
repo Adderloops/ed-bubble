@@ -53,6 +53,7 @@ function forgeControls(p) {
     ${forgeSeg('Borde', 'fb', [['tactical', 'Tactical'], ['circuit', 'Circuit'], ['holo', 'Holo'], ['armor', 'Armor'], ['quantum', 'Quantum'], ['organic', 'Organic'], ['angular', 'Angular'], ['orbital', 'Orbital'], ['modular', 'Modular']], cfg.fb)}
     ${forgeRange('Grosor del borde', 'th', 1, 6, 0.5, cfg.th != null ? cfg.th : 1.5)}
     ${forgeSeg('Botones', 'fbtn', Object.entries(FORGE_BUTTONS), cfg.fbtn)}
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="soft" style="font-size:14px">Botones de acción (Vuelo)</span><select id="btn-select-forge" class="skin-select" aria-label="Forma de los botones de acción">${SKIN_BTNS.map((f) => `<option value="${f.id}"${f.id === (p.skinBtn || 'actual') ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select></div>
     ${forgeRange('Brillo (glow)', 'glow', 0, 1, 0.05, f.glow != null ? f.glow : 0.7)}
     ${forgeRange('Transparencia de paneles', 'op', 0.4, 1, 0.05, f.op != null ? f.op : 1)}
     ${forgeRange('Sombra interior', 'shadow', 0, 1, 0.05, f.shadow != null ? f.shadow : 0)}
