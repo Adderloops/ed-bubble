@@ -146,7 +146,7 @@ async function tick(w) { await new Promise((r) => w.setTimeout(r, 0)); }
           run("ui.setQ = 'skin'; ui.screenHtml = null; render();");
           if (!doc.getElementById('skin-select')) problems.push(`${tag} buscar «skin» no muestra el selector de aspecto`);
           run("ui.setQ = ''; ui.setCat = 'aspecto'; ui.screenHtml = null; render();");
-          for (const id of ['skin-select', 'font-select', 'btn-select']) if (!doc.getElementById(id)) problems.push(`${tag} falta #${id} en Aspecto`);
+          for (const id of ['skin-select', 'font-select', 'btn-select', 'frame-select']) if (!doc.getElementById(id)) problems.push(`${tag} falta #${id} en Aspecto`);
           if (!web) { run("ui.setCat = 'pantalla'; ui.screenHtml = null; render();"); if (!doc.getElementById('layout-select') || !doc.querySelector('[data-set="fullscreen"]')) problems.push(`${tag} Pantalla sin layout-select o pantalla completa`); }
           // desde la paleta: «ajuste» → categoría correcta
           run("ui.section = 'puente'; ui.setCat = 'salto'; ui.setQ = 'algo'; render();");

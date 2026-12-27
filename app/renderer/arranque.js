@@ -65,6 +65,7 @@ document.addEventListener('change', (ev) => {
   if (ev.target && ev.target.id === 'skin-select') { const v = ev.target.value; ev.target.blur(); setPref('skin', v); }
   if (ev.target && ev.target.id === 'font-select') { const v = ev.target.value; ev.target.blur(); setPref('skinFont', v); }
   if (ev.target && ev.target.id === 'btn-select') { const v = ev.target.value; ev.target.blur(); setPref('skinBtn', v); }
+  if (ev.target && ev.target.id === 'frame-select') { const v = ev.target.value; ev.target.blur(); setPref('skinFrame', v); }
   if (ev.target && ev.target.id === 'ctw-template') setPref('carrierTwitch.template', ev.target.value);
   if (ev.target && ev.target.id === 'layout-select') { const v = ev.target.value; ev.target.blur(); setPref('layoutMode', v); }
 });

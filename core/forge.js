@@ -2,7 +2,7 @@
 /** Validación de los ajustes de Skin Forge (la elección guardada, favoritas y skins propias). */
 const IDS = ['imperial-gold', 'cyberpunk', 'alien', 'federation', 'oled', 'terminal', 'quantum-white', 'solar-flare'];
 const VARIANTS = ['dark', 'dark5', 'pastel', 'pastel5'];
-const BORDERS = ['tactical', 'circuit', 'holo', 'armor', 'quantum', 'organic'];
+const BORDERS = ['tactical', 'circuit', 'holo', 'armor', 'quantum', 'organic', 'angular', 'orbital', 'modular'];
 const BUTTONS = ['minimal', 'military', 'neon', 'glass', 'holo'];
 const PRESETS = ['performance', 'balanced', 'cinematic'];
 const COLOR_KEYS = ['a', 'a2', 'hi', 'soft', 'dim'];

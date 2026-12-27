@@ -144,7 +144,7 @@ async function main() {
       return p.evaluate(() => ({ skins: SKINS.map((s) => s.id), forge: Object.keys(FORGE_SKINS), variants: Object.keys(FORGE_VARIANTS), fonts: SKIN_FONTS.map((f) => f.id), sections: SECTIONS.filter((s) => s.id).map((s) => s.id) }));
     })());
     let skins = skinsAll.skins.map((id) => ({ id, label: id, pref: { skin: id } }));
-    for (const f of skinsAll.forge) for (const v of skinsAll.variants) skins.push({ id: `forge:${f}:${v}`, label: `forge ${f} ${v}`, pref: { skin: 'forge', forge: { id: f, v } } });
+    for (const f of skinsAll.forge) for (const v of skinsAll.variants) skins.push({ id: `forge:${f}:${v}`, label: `forge ${f} ${v}`, pref: { skin: 'forge', forge: process.env.OVERFLOW_FB ? { id: f, v, fb: process.env.OVERFLOW_FB } : { id: f, v } } });
     if (!FULL) { // reducida (CI): la skin por defecto, la de Adder, una de cada familia y los 8 Forge (variante oscura)
       const keep = ['aura', 'holo', 'phosphor', 'nave-green', 'nave-amber'];
       skins = skins.filter((s) => keep.includes(s.id) || /^forge:[a-z-]+:dark$/.test(s.id));
@@ -166,6 +166,7 @@ async function main() {
         const snap = st.mk();
         const sc = st.setup && st.setup.mine ? mineScenario(st.setup.mine) : null;
         await page.addInitScript(initScript(snap, !!vp.web, /vacío/.test(st.name)));
+        if (process.env.OVERFLOW_FRAME) await page.addInitScript(`window.__frame = '${process.env.OVERFLOW_FRAME}'`);
         await page.goto(pathToFileURL(path.join(RENDERER, 'index.html')).href);
         await page.waitForFunction(() => typeof ui !== 'undefined' && ui.snap && ui.prefsLoaded, null, { timeout: 15000 });
         await page.evaluate(() => { ui.setupDismissed = true; ui.prefs.setupSeenVersion = '0.7.0'; ui.ctw = { enabled: true, file: 'C:\\Users\\NombreDeUsuarioMuyLargo\\Documents\\ED BUBBLE\\carrier.txt', customFile: false, template: 'Mi carrier {nombre} ({indicativo}) está en {sistema}. {salto}', preview: 'Mi carrier ESPERANZA (K7X-42Z) está en Merope. Salto a Sol programado a las 21:45.', at: '2026-12-26T16:08:00Z', error: null }; });
@@ -189,7 +190,7 @@ async function main() {
         const secList = st.setup && st.setup.section ? [st.setup.section] : secs;
         const runMatrix = async (skin, font, btn) => {
           await page.evaluate(([skin, font, btn]) => {
-            ui.prefs = { ...ui.prefs, skin: 'aura', forge: undefined, ...skin, skinFont: font || ui.prefs.skinFont, skinBtn: btn || ui.prefs.skinBtn };
+            ui.prefs = { ...ui.prefs, skin: 'aura', forge: undefined, ...skin, skinFont: font || ui.prefs.skinFont, skinBtn: btn || ui.prefs.skinBtn, skinFrame: window.__frame || 'actual' };
           }, [skin.pref, font, btn]);
           for (const sec of secList) {
             const tag = (extra) => `${vp.id} · ${st.name} · ${skin.label}${font ? ` · fuente ${font}` : ''}${btn ? ` · botones ${btn}` : ''} · ${sec}${extra ? ` › ${extra}` : ''}`;
