@@ -125,7 +125,6 @@ function screenVuelo(s, v) {
   const nextLeg = r.legs.length ? (r.legs[0].here ? r.legs[1] : r.legs[0]) : null;
   const tgtName = nextLeg ? nextLeg.system : s.fsdTarget.name;
   const tgtClass = nextLeg ? nextLeg.starClass : s.fsdTarget.starClass;
-  const tgtScoop = tgtClass ? (nextLeg ? nextLeg.scoopable : null) : null;
   const scoopTxt = (c) => { const sc = c == null ? null : /^[KGBFOAM](_|$)/.test(c); return sc == null ? ['Desconocida', 'dim'] : sc ? ['Recogible', 'cyan'] : ['No recogible', 'amber']; };
   const [stxt, scls] = scoopTxt(tgtClass);
   const nextCard = `

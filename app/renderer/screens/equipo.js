@@ -1,7 +1,6 @@
 'use strict';
 
 /* ---------- Equipo: tu nave, builds y lista de deseos ---------- */
-const PAD = { 1: 'S', 2: 'M', 3: 'L' };
 const CORE_SLOTS = [['PowerPlant', 'Planta de energía'], ['MainEngines', 'Propulsores'], ['FrameShiftDrive', 'Motor FSD'], ['LifeSupport', 'Soporte vital'], ['PowerDistributor', 'Distribuidor'], ['Radar', 'Sensores'], ['FuelTank', 'Tanque de combustible'], ['Armour', 'Blindaje']];
 const HP_SIZE = { Huge: 'enorme', Large: 'grande', Medium: 'mediano', Small: 'pequeño' };
 function loadShipData() {

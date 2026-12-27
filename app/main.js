@@ -7,7 +7,7 @@
  * para la segunda pantalla; recuerda su posición y tamaño.
  */
 
-const { app, BrowserWindow, ipcMain, screen, clipboard, shell, net, dialog, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, shell, net, globalShortcut } = require('electron');
 if (process.platform === 'win32') app.setAppUserModelId('com.adder.edbubble'); // la barra de tareas agrupa y muestra el icono propio, también en desarrollo
 const path = require('path');
 const fs = require('fs');
@@ -25,7 +25,6 @@ const { createBackoff } = require('../core/backoff');
 const { boundsVisible } = require('../core/windowbounds');
 const spansh = require('../core/spansh');
 const biopredict = require('../core/biopredict');
-const { plotRoute } = require('../core/plot');
 const geo = require('../core/geo');
 const commodities = require('../core/commodities');
 const mining = require('../core/mining');
@@ -571,7 +570,6 @@ function liveAlerts(L) {
     const t = `${b.system}: ${b.text}`;
     out.push({ level: 'warn', kind: 'bgs', goto: 'powerplay', tab: 'watch', text: t.length > 70 ? `${t.slice(0, 68)}…` : t, title: b.more ? `Y ${b.more} cambio${b.more === 1 ? '' : 's'} más en tus sistemas vigilados` : t });
   }
-  const now = Date.now();
   const nf0 = (x) => Math.round(x).toLocaleString('es-ES');
   // ruta de comercio: una parada pendiente que ha empeorado desde que se calculó
   const R = L.tradeInfo;

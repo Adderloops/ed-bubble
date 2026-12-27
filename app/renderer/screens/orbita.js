@@ -1,7 +1,6 @@
 'use strict';
 
 /* ---------- Órbita planetaria ---------- */
-const SIGNAL_LABEL = { biological: 'Biológicas', geological: 'Geológicas', human: 'Humanas', thargoid: 'Thargoid', guardian: 'Guardianes', other: 'Otras', planetanomaly: 'Anomalías', 'planetary mining location': 'Zonas de minería' };
 const sigKey = (x) => (x.key || String(x.name || '').toLowerCase());
 const fmtCr = (n) => (n == null ? '—' : n >= 1e6 ? `${nf(n / 1e6, 1)} M CR` : `${nf(n)} CR`);
 
