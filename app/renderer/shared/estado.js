@@ -138,6 +138,7 @@ function applySkin() {
     const cfg = forgeResolve(ui.prefs.forge); const key = JSON.stringify(cfg);
     if (document.body.dataset.fkey !== key) { forgeApply(cfg); document.body.dataset.fkey = key; }
     const sf0 = (ui.prefs && ui.prefs.skinFont) || 'rajdhani'; if (document.body.dataset.sfont !== sf0) document.body.dataset.sfont = sf0;
+    const sb0 = (ui.prefs && ui.prefs.skinBtn) || 'actual'; if (document.body.dataset.sbtn !== sb0) document.body.dataset.sbtn = sb0; // botones grandes de Vuelo también en Forge
     return;
   }
   if (document.body.dataset.fkey && typeof forgeClear === 'function') { forgeClear(); delete document.body.dataset.skin; delete document.body.dataset.tint; }
