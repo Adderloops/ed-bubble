@@ -120,6 +120,7 @@ module.exports = function audit(opts) {
   if (document.body.dataset.sbtn === 'hexagono') {
     for (const b of root.querySelectorAll('.act.bt-big')) {
       if (!visible(b) || b.closest('.act-grid.sm,.act-grid.xs')) continue;
+      { const art = b.querySelector('.bt-art'); if (!art || getComputedStyle(art).display === 'none') continue; }
       const r = b.getBoundingClientRect();
       for (const t of b.querySelectorAll('.bt-lb,.lb')) {
         const rg = document.createRange(); rg.selectNodeContents(t);

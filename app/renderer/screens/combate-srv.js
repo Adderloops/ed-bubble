@@ -131,9 +131,9 @@ function screenSrv(s, v) {
         <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="ti" style="font-size:16px">Controles ${ctlName}</span>${tab !== 'nomad' && live && fg != null ? `<span class="eb">Grupo de fuego <b class="num cyan" style="font-size:16px">${nf(fg)}</b></span>` : ''}</div>
         <div style="display:grid;grid-template-columns:${tab === 'nomad' ? '1fr' : '1fr 1fr'};gap:6px">${toggles}</div>
         ${feedbackLine()}
-        ${motivoHtml([...tg.map((x) => x[2]), ...ac.map((x) => x[1])])}
+        ${motivoHtml([...tg.map((x) => x[2]), ...ac.map((x) => x[1])], true)}
       </section>
-      <section class="pn card" data-scroll-ok style="flex:1;min-height:0;overflow:auto">
+      <section class="pn card" style="flex:1;min-height:0;overflow:auto;overflow-x:hidden">
         <span class="ti" style="font-size:16px">Acciones</span>
         <div class="act-grid xs" style="display:grid;gap:8px">${actions}</div>
         <span class="note" style="margin-top:auto">Los botones pulsan tus teclas del juego (las del SRV${tab === 'nomad' ? ', también en la Nomad' : ''}).</span</span>

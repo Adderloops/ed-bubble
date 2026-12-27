@@ -195,3 +195,11 @@ body[data-skin="nave"][data-sbtn="hexagono"] .act-grid:is(.sm, .xs) .act.bt-big 
 body[data-skin="nave"][data-sbtn="hexagono"] .act-grid.xs .act.bt-big :is(.bt-lb, .lb) { font-size: 12px; }
 body[data-skin="nave"][data-sbtn="hexagono"] .act-grid:is(.sm, .xs) { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important; }
 body[data-skin="nave"][data-sbtn="hexagono"] .act-grid.xs { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+
+/* texto de las placas de las rejillas pequeñas: centrado en la parte útil, sin pegarse abajo */
+body[data-skin="nave"][data-sbtn="hexagono"] .act-grid:is(.sm, .xs) .act.bt-big { padding: 6px 16px 14px; }
+
+/* rejillas pequeñas en cualquier skin: botones más bajos, sin ensanchar la tarjeta y con el texto partido */
+.act-grid.xs .act.bt-big, .act-grid.sm .act.bt-big { min-width: 0; }
+body[data-skin="nave"] .act-grid.xs .act.bt-big, body[data-skin="nave"][data-sbtn="hexagono"] .act-grid.xs .act.bt-big { min-height: 44px; padding-top: 3px; padding-bottom: 8px; }
+.act-grid:is(.sm, .xs) .act .lb, .act-grid:is(.sm, .xs) .act .bt-lb { white-space: normal; overflow-wrap: anywhere; max-width: 100%; text-align: center; }

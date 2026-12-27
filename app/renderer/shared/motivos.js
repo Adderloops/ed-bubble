@@ -33,13 +33,13 @@ function motivoControles(ids) {
 }
 
 /** El mismo motivo como bloque visible. Nada si todo funciona. */
-function motivoHtml(ids) {
+function motivoHtml(ids, compacto) {
   const m = motivoControles(ids);
   if (!m) return '';
   const color = m.estado === 'error' ? 'var(--red, #ff6b6b)' : m.estado === 'falta' ? 'var(--amber)' : 'var(--cyan)';
   const icono = m.estado === 'error' ? '⚠ ' : '';
-  return `<div class="in motivo" data-motivo="${m.estado}" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;border-left:3px solid ${color};padding:8px 12px">
-    <span style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1"><span class="va" style="font-size:15px;color:${color}">${icono}${esc(m.motivo)}</span>${m.detalle ? `<span class="soft" style="font-size:13px">${esc(m.detalle)}</span>` : ''}</span>
+  return `<div class="in motivo" data-motivo="${m.estado}" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;border-left:3px solid ${color};padding:${compacto ? '5px 10px' : '8px 12px'}">
+    <span style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1"><span class="va" style="font-size:15px;color:${color}">${icono}${esc(m.motivo)}</span>${m.detalle && !compacto ? `<span class="soft" style="font-size:13px">${esc(m.detalle)}</span>` : ''}</span>
     ${m.accion ? `<button type="button" class="tab small" data-motivogo="${m.accion.cat}">${esc(m.accion.label)}</button>` : ''}</div>`;
 }
 
