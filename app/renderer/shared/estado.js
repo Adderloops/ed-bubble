@@ -123,6 +123,13 @@ const SKIN_BTNS = [
   { id: 'hexagono', label: 'Hexágono (grande)' },
   { id: 'capsula', label: 'Cápsula orbital (grande)' },
 ];
+/** Botones generales (pestañas, cabecera, paginadores) en todas las páginas y skins (el ajuste `skinBtnGen`; reglas en botones-gen.css). */
+const SKIN_BTNS_GEN = [
+  { id: 'actual', label: 'Botones actuales' },
+  { id: 'placa', label: 'Botones placa' },
+  { id: 'pestana', label: 'Botones pestaña' },
+  { id: 'capsula', label: 'Botones cápsula' },
+];
 /** Marco de los paneles (el ajuste `skinFrame`; reglas en frames.css). */
 const SKIN_FRAMES = [
   { id: 'actual', label: 'Marco actual' },
@@ -138,6 +145,7 @@ function applySkin() {
     const cfg = forgeResolve(ui.prefs.forge); const key = JSON.stringify(cfg);
     if (document.body.dataset.fkey !== key) { forgeApply(cfg); document.body.dataset.fkey = key; }
     const sf0 = (ui.prefs && ui.prefs.skinFont) || 'rajdhani'; if (document.body.dataset.sfont !== sf0) document.body.dataset.sfont = sf0;
+    const sg0 = (ui.prefs && ui.prefs.skinBtnGen) || 'actual'; if (document.body.dataset.sgen !== sg0) document.body.dataset.sgen = sg0;
     const sb0 = (ui.prefs && ui.prefs.skinBtn) || 'actual'; if (document.body.dataset.sbtn !== sb0) document.body.dataset.sbtn = sb0; // botones grandes de Vuelo también en Forge
     return;
   }
@@ -151,6 +159,8 @@ function applySkin() {
   if (b.sfont !== sf) b.sfont = sf; // fuente de títulos (solo la usan las skins Scify)
   const sb = (ui.prefs && ui.prefs.skinBtn) || 'actual';
   if (b.sbtn !== sb) b.sbtn = sb; // forma de los botones (solo la usan las skins Scify)
+  const sg = (ui.prefs && ui.prefs.skinBtnGen) || 'actual';
+  if (b.sgen !== sg) b.sgen = sg; // botones generales (botones-gen.css)
   const sfr = (ui.prefs && ui.prefs.skinFrame) || 'actual';
   if (b.sfrm !== sfr) b.sfrm = sfr; // marco de los paneles (frames.css)
 }

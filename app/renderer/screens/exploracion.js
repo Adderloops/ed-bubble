@@ -356,7 +356,7 @@ function screenCombate(s, v) {
       <span class="note" style="margin-top:auto">Los números grandes son los días ganados de cada bando. El diario los da al entrar en el sistema.</span>`;
   }
   const fighter = `<section class="pn card" style="gap:8px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Caza</span><span class="eb ${c.fighter ? 'cyan' : 'dim'}">${c.fighter ? `Fuera · ${c.fighter.crew ? 'tripulante' : 'tú'}` : 'En el hangar'}</span></div>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${FIGHTER.map(([id, l]) => cbAct(id, l, 'sm', FIGHTER_IC[id])).join('')}</div>
+      <div class="act-grid xs" style="display:grid;gap:8px">${FIGHTER.map(([id, l]) => cbAct(id, l, 'sm', FIGHTER_IC[id])).join('')}</div>
       <span class="note">Para lanzar el caza usa el panel de funciones (derecha) del juego.</span></section>`;
   const right = `<aside style="display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0">${fighter}<section class="pn card" style="flex:1;min-height:0;overflow:hidden">${tabs}${body}</section></aside>`;
   return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) 440px;gap:12px;min-height:0;height:100%">${left}${mid}${right}</div>`;

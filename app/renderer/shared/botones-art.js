@@ -8,7 +8,7 @@ const BT_ICONS = {
   nextsys: '<circle cx="12" cy="12" r="4.6"/><path d="M2.4 14.5c1.5 3 10.5 1 17-4.5 1.7-1.5 2.4-3 1.6-3.8-1-1-4.2-.2-6.4.7M5 15.5c-2.5-1-3.2-2.7-2-3.6"/>',
   dock: '<circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/>',
 };
-const BT_ART = [
+const BT_LIST = [
   /* 1 · placa: marco biselado doble, esquinas exteriores finas, marcas inferiores y bracket ámbar */
   '<svg class="bt-s bt-s-placa" viewBox="0 0 200 150" preserveAspectRatio="none" aria-hidden="true">' +
     '<path class="bt-l1 bt-main" d="M24 3H176L197 24V126L176 147H24L3 126V24Z"/><path class="bt-l1 bt-thin" d="M32 10H120M150 10H170L190 30V60M190 90V120L170 140H70M40 140H30L10 120V30"/>' +
@@ -20,7 +20,7 @@ const BT_ART = [
     '<path class="bt-l1 bt-thin" d="M0 50H4M0 100H4M196 50H200M196 100H200M60 146V150M140 146V150"/><circle class="bt-dot" cx="16" cy="22" r="2.2"/><circle class="bt-dot" cx="184" cy="132" r="2.2"/><circle class="bt-dot" cx="16" cy="132" r="2.2"/>' +
     '<path class="bt-acc bt-mk" d="M148 6l5-4M158 6l5-4M168 6l5-4"/><path class="bt-acc bt-fillacc bt-bar" d="M64 134H136L142 139H58Z"/></svg>',
   /* 3 · hexágono: doble aro, aro HUD de puntos que gira, pestaña inferior ámbar y marca oblicua ámbar */
-  '<svg class="bt-s bt-s-hexagono" viewBox="0 0 200 172" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+  '<svg class="bt-s bt-s-hexagono" viewBox="0 0 200 172" preserveAspectRatio="none" aria-hidden="true">' +
     '<path class="bt-l1 bt-main" d="M46 4H154L198 86L154 168H46L2 86Z"/><path class="bt-l1 bt-thin" d="M54 14H146L188 86L146 158H54L12 86Z"/>' +
     '<path class="bt-l1 bt-dash" d="M50 9H150L193 86L150 163H50L7 86Z"/><path class="bt-l1 bt-thin bt-out" d="M30 0H170M30 172H170"/>' +
     '<path class="bt-acc bt-fillacc bt-bar bt-solid" d="M60 158H140L131 169H69Z"/><path class="bt-barin" d="M72 162H128L125 166H75Z"/><path class="bt-l1 bt-bright" d="M82 4H118"/><path class="bt-acc bt-solid bt-fillacc" d="M10 54L24 26L36 33L22 62Z"/><path class="bt-barin" d="M17 52L25 36L29 38L21 54Z"/><path class="bt-l1 bt-thin bt-out" d="M2 70L2 102M198 70L198 102M60 1L40 1L10 56M160 1L180 1L196 30M60 171L40 171L10 116M160 171L180 171L190 150"/><path class="bt-glint" d="M46 4L56 4M154 4L144 4M46 168L56 168M154 168L144 168"/></svg>',
@@ -29,7 +29,9 @@ const BT_ART = [
     '<path class="bt-l1 bt-main" d="M40 3H160A37 37 0 0 1 160 77H40A37 37 0 0 1 40 3Z"/><path class="bt-l1 bt-thin" d="M60 9H150A31 31 0 0 1 185 52M15 28A31 31 0 0 1 42 9M20 60A31 31 0 0 0 42 71H120"/><circle class="bt-endpt" cx="185" cy="52" r="2.3"/><circle class="bt-endpt" cx="120" cy="71" r="2.3"/>' +
     '<path class="bt-acc bt-aline" d="M118 3H160A37 37 0 0 1 197 40"/><path class="bt-acc bt-aline" d="M3 40A37 37 0 0 0 40 77H78"/>' +
     '<path class="bt-glint" d="M52 3H70M130 77H148"/><circle class="bt-orbit" r="3.6"><animateMotion dur="5.5s" repeatCount="indefinite" path="M40 3H160A37 37 0 0 1 160 77H40A37 37 0 0 1 40 3Z"/></circle></svg>',
-].join('');
+];
+const BT_ART = BT_LIST.join('');
+const BT_HEX = BT_LIST[2]; // solo el hexágono: lo usan también los interruptores hexagonales (Vuelo, SRV…)
 function btArt(id) {
   return `<span class="bt-art" aria-hidden="true"><span class="bt-fill"></span>${BT_ART}</span><svg class="bt-ic" viewBox="0 0 24 24" aria-hidden="true">${BT_ICONS[id] || ''}</svg>`;
 }

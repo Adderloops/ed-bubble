@@ -3,7 +3,7 @@
 /* ---------- Cámara: botones de la cámara de la nave y la cámara libre, y ayuda ---------- */
 function camBtn(id, label, big) {
   const a = actAttrs(id);
-  return `<button type="button" class="act${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}" style="${big ? 'min-height:64px;font-size:16px' : ''}">${label}${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`;
+  return `<button type="button" class="act bt-big${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}" style="${big ? 'min-height:64px;font-size:16px' : ''}">${btArt(id)}<span class="bt-lb">${label}</span>${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`;
 }
 function screenCamara(s, v) {
   const fl = s.status.flags || {};
@@ -11,16 +11,16 @@ function screenCamara(s, v) {
   const main = `<main style="display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0">
       <section class="pn card">
         <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="ti" style="font-size:16px">Abrir la cámara</span><span class="eb">${fl.isOnFoot ? 'Vas a pie' : fl.isInSRV ? 'Vas en el SRV' : 'Vas en la nave'}</span></div>
-        <div style="display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:8px">${camBtn(where[0], where[1], true)}${camBtn('cam_prev', '‹ Anterior', true)}${camBtn('cam_next', 'Siguiente ›', true)}${camBtn('cam_quit', 'Salir', true)}</div>
+        <div class="act-grid sm" style="display:grid;gap:8px">${camBtn(where[0], where[1], true)}${camBtn('cam_prev', '‹ Anterior', true)}${camBtn('cam_next', 'Siguiente ›', true)}${camBtn('cam_quit', 'Salir', true)}</div>
       </section>
       <section class="pn card">
         <span class="ti" style="font-size:16px">Cámaras fijas</span>
-        <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => camBtn(`cam_${n}`, `Cámara ${n}`)).join('')}</div>
+        <div class="act-grid sm" style="display:grid;gap:8px">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => camBtn(`cam_${n}`, `Cámara ${n}`)).join('')}</div>
         <span class="note">Las diez posiciones de la cámara de la nave (dentro y alrededor). Desde cualquiera de ellas puedes pasar a la cámara libre.</span>
       </section>
       <section class="pn card" style="flex:1;min-height:0">
         <span class="ti" style="font-size:16px">Cámara libre</span>
-        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${camBtn('cam_free', 'Cámara libre', true)}${camBtn('cam_hud', 'Ocultar interfaz', true)}${camBtn('cam_rel', 'Fijar a la nave', true)}${camBtn('cam_world', 'Fijar al mundo', true)}${camBtn('cam_fast', 'Más velocidad')}${camBtn('cam_slow', 'Menos velocidad')}${camBtn('cam_zin', 'Acercar')}${camBtn('cam_zout', 'Alejar')}${camBtn('cam_fup', 'Más desenfoque')}${camBtn('cam_fdown', 'Menos desenfoque')}</div>
+        <div class="act-grid sm" style="display:grid;gap:8px">${camBtn('cam_free', 'Cámara libre', true)}${camBtn('cam_hud', 'Ocultar interfaz', true)}${camBtn('cam_rel', 'Fijar a la nave', true)}${camBtn('cam_world', 'Fijar al mundo', true)}${camBtn('cam_fast', 'Más velocidad')}${camBtn('cam_slow', 'Menos velocidad')}${camBtn('cam_zin', 'Acercar')}${camBtn('cam_zout', 'Alejar')}${camBtn('cam_fup', 'Más desenfoque')}${camBtn('cam_fdown', 'Menos desenfoque')}</div>
         ${motivoHtml(Object.keys((ui.controls && ui.controls.actions) || {}).filter((k) => k.startsWith('cam_')))}
         <span style="margin-top:auto">${feedbackLine()}</span>
       </section>

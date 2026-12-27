@@ -166,6 +166,8 @@ async function main() {
         const snap = st.mk();
         const sc = st.setup && st.setup.mine ? mineScenario(st.setup.mine) : null;
         await page.addInitScript(initScript(snap, !!vp.web, /vacío/.test(st.name)));
+        if (process.env.OVERFLOW_BTNMAIN) await page.addInitScript(`window.__btn = '${process.env.OVERFLOW_BTNMAIN}'`);
+        if (process.env.OVERFLOW_BGEN) await page.addInitScript(`window.__bgen = '${process.env.OVERFLOW_BGEN}'`);
         if (process.env.OVERFLOW_FRAME) await page.addInitScript(`window.__frame = '${process.env.OVERFLOW_FRAME}'`);
         await page.goto(pathToFileURL(path.join(RENDERER, 'index.html')).href);
         await page.waitForFunction(() => typeof ui !== 'undefined' && ui.snap && ui.prefsLoaded, null, { timeout: 15000 });
@@ -190,7 +192,7 @@ async function main() {
         const secList = st.setup && st.setup.section ? [st.setup.section] : secs;
         const runMatrix = async (skin, font, btn) => {
           await page.evaluate(([skin, font, btn]) => {
-            ui.prefs = { ...ui.prefs, skin: 'aura', forge: undefined, ...skin, skinFont: font || ui.prefs.skinFont, skinBtn: btn || ui.prefs.skinBtn, skinFrame: window.__frame || 'actual' };
+            ui.prefs = { ...ui.prefs, skin: 'aura', forge: undefined, ...skin, skinFont: font || ui.prefs.skinFont, skinBtn: btn || window.__btn || ui.prefs.skinBtn, skinBtnGen: window.__bgen || 'actual', skinFrame: window.__frame || 'actual' };
           }, [skin.pref, font, btn]);
           for (const sec of secList) {
             const tag = (extra) => `${vp.id} · ${st.name} · ${skin.label}${font ? ` · fuente ${font}` : ''}${btn ? ` · botones ${btn}` : ''} · ${sec}${extra ? ` › ${extra}` : ''}`;
