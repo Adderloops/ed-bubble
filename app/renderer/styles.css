@@ -1346,3 +1346,4 @@ body[data-tint="forge"] { --alt: var(--f-a2); }
 .rr-new b { color: var(--rc); }
 /* Si en una ventana pequeña algo de la tarjeta de Minería no cabe, se puede bajar con la rueda en vez de quedar cortado */
 .pn.card.mine-col { overflow-y: auto !important; scrollbar-width: thin; }
+html:not(.portrait) .nv-sub { display: inline; margin-left: 8px; font-size: 11px; } /* en una línea: en dos quedaba apretado en el menú lateral */
