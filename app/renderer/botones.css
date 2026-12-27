@@ -148,3 +148,15 @@ body[data-skin="nave"][data-sbtn="hexagono"] .ctl.on { --fr-c: var(--fr-a); }
 body[data-skin="nave"][data-sbtn="hexagono"] .ctl.on .bt-main { animation: bt-armed 1.7s ease-in-out infinite; }
 body[data-skin="nave"][data-sbtn="hexagono"] .ctl.on .hxw { filter: none; }
 body[data-skin="nave"][data-sbtn="hexagono"] .ctl .hxi { color: #e8f6ff; }
+
+/* rejillas de acciones fuera de Vuelo (.act-grid.sm): el hexágono mantiene su proporción y no se estira */
+body[data-skin="nave"] .act-grid.sm { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important; justify-content: center; }
+body[data-skin="nave"] .act-grid.sm .act.bt-big { aspect-ratio: auto; min-height: 64px; max-width: none; justify-self: stretch; }
+body[data-skin="nave"][data-sbtn="hexagono"] .act-grid.sm .act.bt-big { aspect-ratio: 200 / 172; min-height: 0; max-width: 170px; justify-self: center; width: 100%; padding: 14px 30px; }
+body[data-skin="nave"][data-sbtn="hexagono"] .act-grid.sm .act.bt-big .bt-lb { font-size: 14px; max-width: 7.2em; }
+/* interruptores hexagonales: el color del tinte no debe pintar un cuadro encima */
+body[data-skin="nave"][data-sbtn="hexagono"] .ctl .hxo, body[data-skin="nave"][data-sbtn="hexagono"] .ctl .hxi, body[data-skin="nave"][data-sbtn="hexagono"] .ctl:hover:not(:disabled) .hxo, body[data-skin="nave"][data-sbtn="hexagono"] .ctl.on .hxo, body[data-skin="nave"][data-sbtn="hexagono"] .ctl.on .hxi { background: transparent !important; }
+body[data-skin="nave"][data-sbtn="hexagono"] .ctl .hxi, body[data-skin="nave"][data-sbtn="hexagono"] .ctl.on .hxi { color: #e8f6ff !important; }
+body[data-skin="nave"][data-sbtn="hexagono"] .ctl.on .hxi { color: #fff3e3 !important; }
+/* rejilla de acciones fuera de Vuelo en cualquier skin (en las que no usan el arte son botones normales) */
+.act-grid.sm { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }

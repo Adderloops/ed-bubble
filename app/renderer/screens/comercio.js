@@ -117,7 +117,7 @@ function tradeRouteCard(s, v) {
       ${trSideTabs()}
       <span style="font-size:14px;line-height:1.35">El planificador de comercio de Spansh busca, desde esta estación, una cadena de compras y ventas con la mayor ganancia.</span>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${stat('Bodega', s.ship.cargoCapacity ? `${nf(s.ship.cargoCapacity)} t` : '—')}${stat('Alcance', s.ship.maxJumpRange ? `${nf(s.ship.maxJumpRange, 1)} al` : '—')}${stat('Dinero', s.cmdr.credits != null ? fmtCr(s.cmdr.credits) : '—')}${statName('Desde', clean(s.location.station) || '—', 16)}</div>
-      <button type="button" class="act bt-big" data-trroute="1" ${busy || !v.trade.docked ? 'disabled' : ''} style="height:56px">${btArt('')}<span class="bt-lb">${busy ? 'Calculando…' : v.trade.docked ? 'Calcular ruta (4 tramos)' : 'Atraca para calcular'}</span></button>
+      <button type="button" class="act" data-trroute="1" ${busy || !v.trade.docked ? 'disabled' : ''} style="height:56px">${busy ? 'Calculando…' : v.trade.docked ? 'Calcular ruta (4 tramos)' : 'Atraca para calcular'}</button>
       ${msg}
       <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">Usa tu nave actual (bodega, alcance y tamaño de plataforma), todo tu dinero y precios de menos de 3 días. Sin portanaves; incluye puertos planetarios.</span>
     </section>`;

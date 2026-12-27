@@ -3,29 +3,29 @@
    Colores por variables (--fr-c marco, --fr-a acento), así siguen cualquier skin y Skin Forge.
    Técnica: el propio botón pinta el color del borde recortado con la silueta; ::after (más pequeño 1px) pinta el relleno con la misma silueta. */
 body[data-sgen="placa"], body[data-sgen="pestana"], body[data-sgen="capsula"] { --bg-fill-a: 24%; --bg-fill-b: 7%; }
-body[data-sgen="placa"] :is(.bt, .tab, .pg, .nav-btn), body[data-sgen="pestana"] :is(.bt, .tab, .pg, .nav-btn), body[data-sgen="capsula"] :is(.bt, .tab, .pg, .nav-btn) {
+body[data-sgen="placa"] :is(.bt, .tab, .pg, .nav-btn, .act:not(.bt-big):not(.pp)), body[data-sgen="pestana"] :is(.bt, .tab, .pg, .nav-btn, .act:not(.bt-big):not(.pp)), body[data-sgen="capsula"] :is(.bt, .tab, .pg, .nav-btn, .act:not(.bt-big):not(.pp)) {
   position: relative; isolation: isolate; border: 0 !important; border-radius: 0; box-shadow: none !important; padding-left: max(14px, var(--pl, 0px)); padding-right: max(14px, var(--pr, 0px));
   background: color-mix(in srgb, var(--fr-c) 80%, #000) !important; --ch: 8px; transition: filter .15s, transform .1s;
 }
-body[data-sgen] :is(.bt, .tab, .pg, .nav-btn)::after { content: ''; position: absolute; inset: 1px; z-index: -1; pointer-events: none; }
+body[data-sgen] :is(.bt, .tab, .pg, .nav-btn, .act:not(.bt-big):not(.pp))::after { content: ''; position: absolute; inset: 1px; z-index: -1; pointer-events: none; }
 body[data-sgen] .pg { --ch: 5px; padding-left: 0 !important; padding-right: 0 !important; }
-body[data-sgen] :is(.bt, .tab, .pg, .nav-btn):disabled { opacity: .45; }
-body[data-sgen]:is([data-sgen="placa"], [data-sgen="pestana"], [data-sgen="capsula"]) :is(.bt, .tab, .pg, .nav-btn):hover:not(:disabled) { --fr-c: color-mix(in srgb, var(--fr-c) 55%, #fff); filter: brightness(1.12); }
-body[data-sgen]:is([data-sgen="placa"], [data-sgen="pestana"], [data-sgen="capsula"]) :is(.bt, .tab, .pg, .nav-btn):active:not(:disabled) { transform: translateY(1px); }
-body[data-sgen]:is([data-sgen="placa"], [data-sgen="pestana"], [data-sgen="capsula"]) :is(.tab.on, .bt.on, .nav-btn.on) { --fr-c: var(--fr-a); }
-body[data-sgen]:is([data-sgen="placa"], [data-sgen="pestana"], [data-sgen="capsula"]) :is(.tab.on, .bt.on, .nav-btn.on)::after { filter: saturate(1.3) brightness(1.25); }
+body[data-sgen] :is(.bt, .tab, .pg, .nav-btn, .act:not(.bt-big):not(.pp)):disabled { opacity: .45; }
+body[data-sgen]:is([data-sgen="placa"], [data-sgen="pestana"], [data-sgen="capsula"]) :is(.bt, .tab, .pg, .nav-btn, .act:not(.bt-big):not(.pp)):hover:not(:disabled) { --fr-c: color-mix(in srgb, var(--fr-c) 55%, #fff); filter: brightness(1.12); }
+body[data-sgen]:is([data-sgen="placa"], [data-sgen="pestana"], [data-sgen="capsula"]) :is(.bt, .tab, .pg, .nav-btn, .act:not(.bt-big):not(.pp)):active:not(:disabled) { transform: translateY(1px); }
+body[data-sgen]:is([data-sgen="placa"], [data-sgen="pestana"], [data-sgen="capsula"]) :is(.tab.on, .bt.on, .nav-btn.on, .act.armed:not(.bt-big):not(.pp)) { --fr-c: var(--fr-a); }
+body[data-sgen]:is([data-sgen="placa"], [data-sgen="pestana"], [data-sgen="capsula"]) :is(.tab.on, .bt.on, .nav-btn.on, .act.armed:not(.bt-big):not(.pp))::after { filter: saturate(1.3) brightness(1.25); }
 
 /* PLACA: esquinas cortadas */
-body[data-sgen="placa"] :is(.bt, .tab, .pg, .nav-btn) { clip-path: polygon(var(--ch) 0, 100% 0, 100% calc(100% - var(--ch)), calc(100% - var(--ch)) 100%, 0 100%, 0 var(--ch)); }
-body[data-sgen="placa"] :is(.bt, .tab, .pg, .nav-btn)::after {
+body[data-sgen="placa"] :is(.bt, .tab, .pg, .nav-btn, .act:not(.bt-big):not(.pp)) { clip-path: polygon(var(--ch) 0, 100% 0, 100% calc(100% - var(--ch)), calc(100% - var(--ch)) 100%, 0 100%, 0 var(--ch)); }
+body[data-sgen="placa"] :is(.bt, .tab, .pg, .nav-btn, .act:not(.bt-big):not(.pp))::after {
   clip-path: polygon(calc(var(--ch) - 1px) 0, 100% 0, 100% calc(100% - var(--ch) + 1px), calc(100% - var(--ch) + 1px) 100%, 0 100%, 0 calc(var(--ch) - 1px));
   background: linear-gradient(var(--fr-a), var(--fr-a)) 0 0 / var(--ch) 2px no-repeat,
     linear-gradient(180deg, color-mix(in srgb, var(--fr-c) var(--bg-fill-a), #0b141c), color-mix(in srgb, var(--fr-c) var(--bg-fill-b), #05090d)); }
 
 /* PESTAÑA: lengüeta arriba a la derecha, barra de luz abajo */
-body[data-sgen="pestana"] :is(.bt, .tab, .pg, .nav-btn) { --ch: 7px; clip-path: polygon(0 5px, 56% 5px, calc(56% + 4px) 0, calc(100% - 14px) 0, calc(100% - 10px) 5px, 100% 5px, 100% calc(100% - var(--ch)), calc(100% - var(--ch)) 100%, var(--ch) 100%, 0 calc(100% - var(--ch))); }
+body[data-sgen="pestana"] :is(.bt, .tab, .pg, .nav-btn, .act:not(.bt-big):not(.pp)) { --ch: 7px; clip-path: polygon(0 5px, 56% 5px, calc(56% + 4px) 0, calc(100% - 14px) 0, calc(100% - 10px) 5px, 100% 5px, 100% calc(100% - var(--ch)), calc(100% - var(--ch)) 100%, var(--ch) 100%, 0 calc(100% - var(--ch))); }
 body[data-sgen="pestana"] .pg { --ch: 4px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px)); }
-body[data-sgen="pestana"] :is(.bt, .tab, .pg, .nav-btn)::after {
+body[data-sgen="pestana"] :is(.bt, .tab, .pg, .nav-btn, .act:not(.bt-big):not(.pp))::after {
   clip-path: polygon(0 4px, 56% 4px, calc(56% + 3px) 0, calc(100% - 13px) 0, calc(100% - 9px) 4px, 100% 4px, 100% calc(100% - var(--ch) + 1px), calc(100% - var(--ch) + 1px) 100%, calc(var(--ch) - 1px) 100%, 0 calc(100% - var(--ch) + 1px));
   background: linear-gradient(var(--fr-a), var(--fr-a)) 50% 100% / 38% 2px no-repeat,
     linear-gradient(var(--fr-a), var(--fr-a)) 88% 1px / 16% 2px no-repeat,
@@ -33,10 +33,10 @@ body[data-sgen="pestana"] :is(.bt, .tab, .pg, .nav-btn)::after {
 body[data-sgen="pestana"] .pg::after { background: linear-gradient(180deg, color-mix(in srgb, var(--fr-c) var(--bg-fill-a), #0b141c), color-mix(in srgb, var(--fr-c) var(--bg-fill-b), #05090d)); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px)); }
 
 /* CÁPSULA: extremos redondos y punto de acento */
-body[data-sgen="capsula"] :is(.bt, .tab, .pg, .nav-btn) { border-radius: 999px; clip-path: none; }
-body[data-sgen="capsula"] :is(.bt, .tab, .pg, .nav-btn)::after { border-radius: 999px;
+body[data-sgen="capsula"] :is(.bt, .tab, .pg, .nav-btn, .act:not(.bt-big):not(.pp)) { border-radius: 999px; clip-path: none; }
+body[data-sgen="capsula"] :is(.bt, .tab, .pg, .nav-btn, .act:not(.bt-big):not(.pp))::after { border-radius: 999px;
   background: radial-gradient(circle at calc(100% - 9px) 50%, var(--fr-a) 0 2px, transparent 3px),
     linear-gradient(180deg, color-mix(in srgb, var(--fr-c) var(--bg-fill-a), #0b141c), color-mix(in srgb, var(--fr-c) var(--bg-fill-b), #05090d)); }
 body[data-sgen="capsula"] .pg::after { background: linear-gradient(180deg, color-mix(in srgb, var(--fr-c) var(--bg-fill-a), #0b141c), color-mix(in srgb, var(--fr-c) var(--bg-fill-b), #05090d)); }
 body[data-sgen="capsula"] :is(.bt, .tab):not(.pg) { padding-right: max(22px, var(--pr, 0px)); }
-@media (prefers-reduced-motion: reduce) { body[data-sgen] :is(.bt, .tab, .pg, .nav-btn) { transition: none; } }
+@media (prefers-reduced-motion: reduce) { body[data-sgen] :is(.bt, .tab, .pg, .nav-btn, .act:not(.bt-big):not(.pp)) { transition: none; } }

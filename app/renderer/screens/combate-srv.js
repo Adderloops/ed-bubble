@@ -19,7 +19,7 @@ const agoText = (iso) => { if (!iso) return ''; const sec = Math.max(0, (Date.no
 function cbAct(id, label, extra = '', icon = '') {
   const a = actAttrs(id);
   const ic = icon ? `<i class="nic nic-${icon}"></i><span class="lb">${label}</span>` : label;
-  return `<button type="button" class="act bt-big${a.cls || ''} ${extra}${icon ? ' act-ic' : ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${btArt(id)}${ic}${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`;
+  return `<button type="button" class="act${icon ? ' bt-big' : ''}${a.cls || ''} ${extra}${icon ? ' act-ic' : ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${icon ? btArt(id) : ''}${ic}${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`;
 }
 /** Iconos de los comandos del caza (EDAssets). */
 const FIGHTER_IC = { f_focus: 'attack_target', f_attack: 'engage_at_will', f_defend: 'defend', f_hold: 'hold_position', f_pos: 'maintain_formation', f_follow: 'follow_me', f_dock: 'recall_fighter', f_orders: 'switch' };
@@ -135,7 +135,7 @@ function screenSrv(s, v) {
       </section>
       <section class="pn card" data-scroll-ok style="flex:1;min-height:0;overflow:auto">
         <span class="ti" style="font-size:16px">Acciones</span>
-        <div style="display:grid;grid-template-columns:1fr;gap:6px">${actions}</div>
+        <div class="act-grid sm" style="display:grid;gap:8px">${actions}</div>
         <span class="note" style="margin-top:auto">Los botones pulsan tus teclas del juego (las del SRV${tab === 'nomad' ? ', también en la Nomad' : ''}).</span</span>
       </section>
     </aside>`;
