@@ -209,7 +209,6 @@ function spanshInput(id, value) {
   else if (/^sp-via-\d+$/.test(id)) P.vias[Number(id.slice(7))] = value;
 }
 
-function neutronCard(s, v) { return `<section class="pn card" style="min-height:0;overflow:hidden">${neutronBody(s, v)}</section>`; }
 /** Contenido de la tarjeta de rutas de Spansh (Navegación › Rutas de Spansh). */
 function neutronBody(s, v) {
   const N = v.neutron;
