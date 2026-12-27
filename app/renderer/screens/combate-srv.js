@@ -19,7 +19,7 @@ const agoText = (iso) => { if (!iso) return ''; const sec = Math.max(0, (Date.no
 function cbAct(id, label, extra = '', icon = '') {
   const a = actAttrs(id);
   const ic = icon ? `<i class="nic nic-${icon}"></i><span class="lb">${label}</span>` : label;
-  return `<button type="button" class="act${a.cls || ''} ${extra}${icon ? ' act-ic' : ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${ic}${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`;
+  return `<button type="button" class="act bt-big${a.cls || ''} ${extra}${icon ? ' act-ic' : ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${btArt(id)}${ic}${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`;
 }
 /** Iconos de los comandos del caza (EDAssets). */
 const FIGHTER_IC = { f_focus: 'attack_target', f_attack: 'engage_at_will', f_defend: 'defend', f_hold: 'hold_position', f_pos: 'maintain_formation', f_follow: 'follow_me', f_dock: 'recall_fighter', f_orders: 'switch' };
@@ -123,7 +123,7 @@ function screenSrv(s, v) {
   const tg = tab === 'nomad' ? SRV_TOGGLES.filter((x) => SRV_TOGGLES_NOMAD.includes(x[2])) : SRV_TOGGLES;
   const ac = tab === 'nomad' ? SRV_ACTIONS_NOMAD : SRV_ACTIONS;
   const toggles = tg.map(([l, k, id]) => { const a = actAttrs(id); return `<button type="button" class="ctl ${fl[k] ? 'on' : ''}${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${toggleHex(id)}<span class="ctl-lb" style="display:flex;align-items:center;gap:8px"><span class="dot ${fl[k] ? 'on' : ''}"></span>${l}</span>${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
-  const actions = ac.map(([l, id]) => { const a = actAttrs(id); return `<button type="button" class="act${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${l}${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
+  const actions = ac.map(([l, id]) => { const a = actAttrs(id); return `<button type="button" class="act bt-big${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${btArt(id)}<span class="bt-lb">${l}</span>${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
   const ctlName = { srv: 'del SRV', rhino: 'del Rhino', nomad: 'de la Nomad' }[tab];
   const right = `<aside style="display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0">
       ${arms}

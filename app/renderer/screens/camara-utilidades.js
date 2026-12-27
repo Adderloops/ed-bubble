@@ -3,7 +3,7 @@
 /* ---------- Cámara: botones de la cámara de la nave y la cámara libre, y ayuda ---------- */
 function camBtn(id, label, big) {
   const a = actAttrs(id);
-  return `<button type="button" class="act${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}" style="${big ? 'min-height:64px;font-size:16px' : ''}">${label}${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`;
+  return `<button type="button" class="act bt-big${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}" style="${big ? 'min-height:64px;font-size:16px' : ''}">${btArt(id)}<span class="bt-lb">${label}</span>${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`;
 }
 function screenCamara(s, v) {
   const fl = s.status.flags || {};

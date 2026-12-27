@@ -20,7 +20,7 @@ const BT_ART = [
     '<path class="bt-l1 bt-thin" d="M0 50H4M0 100H4M196 50H200M196 100H200M60 146V150M140 146V150"/><circle class="bt-dot" cx="16" cy="22" r="2.2"/><circle class="bt-dot" cx="184" cy="132" r="2.2"/><circle class="bt-dot" cx="16" cy="132" r="2.2"/>' +
     '<path class="bt-acc bt-mk" d="M148 6l5-4M158 6l5-4M168 6l5-4"/><path class="bt-acc bt-fillacc bt-bar" d="M64 134H136L142 139H58Z"/></svg>',
   /* 3 · hexágono: doble aro, aro HUD de puntos que gira, pestaña inferior ámbar y marca oblicua ámbar */
-  '<svg class="bt-s bt-s-hexagono" viewBox="0 0 200 172" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+  '<svg class="bt-s bt-s-hexagono" viewBox="0 0 200 172" preserveAspectRatio="none" aria-hidden="true">' +
     '<path class="bt-l1 bt-main" d="M46 4H154L198 86L154 168H46L2 86Z"/><path class="bt-l1 bt-thin" d="M54 14H146L188 86L146 158H54L12 86Z"/>' +
     '<path class="bt-l1 bt-dash" d="M50 9H150L193 86L150 163H50L7 86Z"/><path class="bt-l1 bt-thin bt-out" d="M30 0H170M30 172H170"/>' +
     '<path class="bt-acc bt-fillacc bt-bar bt-solid" d="M60 158H140L131 169H69Z"/><path class="bt-barin" d="M72 162H128L125 166H75Z"/><path class="bt-l1 bt-bright" d="M82 4H118"/><path class="bt-acc bt-solid bt-fillacc" d="M10 54L24 26L36 33L22 62Z"/><path class="bt-barin" d="M17 52L25 36L29 38L21 54Z"/><path class="bt-l1 bt-thin bt-out" d="M2 70L2 102M198 70L198 102M60 1L40 1L10 56M160 1L180 1L196 30M60 171L40 171L10 116M160 171L180 171L190 150"/><path class="bt-glint" d="M46 4L56 4M154 4L144 4M46 168L56 168M154 168L144 168"/></svg>',

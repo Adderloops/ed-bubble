@@ -162,7 +162,7 @@ function spanshForm(s, hasRoute, fixedDest) {
     <div style="display:grid;grid-template-columns:repeat(${galaxy || fixedDest ? 1 : 2},minmax(0,1fr));gap:8px">${galaxy ? '' : '<button type="button" class="tab" data-sp="viaadd">＋ Añadir vía</button>'}${fixedDest ? '' : '<button type="button" class="tab" data-sp="swap">⇄ Invertir ruta</button>'}</div>
     ${vias}
     ${opts}
-    <button type="button" class="act" data-sp="${fixedDest ? 'gohere' : 'go'}" ${busy || !dest ? 'disabled' : ''} style="height:56px">${busy ? 'Calculando…' : fixedDest ? `Calcular ruta a ${esc(fixedDest)}` : 'Calcular ruta'}</button>
+    <button type="button" class="act bt-big" data-sp="${fixedDest ? 'gohere' : 'go'}" ${busy || !dest ? 'disabled' : ''} style="height:56px">${btArt('')}<span class="bt-lb">${busy ? 'Calculando…' : fixedDest ? `Calcular ruta a ${esc(fixedDest)}` : 'Calcular ruta'}</span></button>
     ${msg}
     ${fixedDest ? '<span class="soft" style="font-size:12px">El resultado se carga como ruta trazada y se sigue solo al saltar (pestaña «Rutas de Spansh»).</span>' : ''}
     ${fixedDest ? '' : `<div style="display:flex;gap:8px;margin-top:auto;align-items:center"><button type="button" class="tab" data-routeimport="1" style="height:46px" title="Archivo CSV o JSON exportado de Spansh (Neutron Plotter, Exact Plotter…) u otros programas">Importar ruta de Spansh…</button><span class="soft" style="font-size:12px;line-height:1.35">La ruta se guarda hasta que la borres.</span></div>`}`;
@@ -232,7 +232,7 @@ function neutronBody(s, v) {
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="ti nowrap" style="font-size:16px">Ruta a ${esc(N.to)}${N.kind === 'galaxy' ? ' · Galaxy Plotter' : N.kind === 'neutron' ? ' · Neutron Plotter' : ''}</span><span class="eb dim">${N.range ? `${nf(N.range, 2)} al` : ''}${N.overcharge ? ' · Overcharge' : ''}</span></div>
     ${meter('Recorrido', `${nf(N.done * 100)} %`, N.done, 'on')}
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Saltos que quedan', nf(N.jumpsLeft))}${stat('Quedan', N.left != null ? `${nf(N.left)} al` : '—')}${stat('Punto', `${nf(N.at + 1)} / ${nf(N.jumps.length)}`)}</div>
-    <button type="button" class="act" data-impplot="${esc(N.to)}" ${pdis || N.arrived ? 'disabled' : ''} style="height:44px" title="${esc(ptip)}">${N.arrived ? 'Has llegado' : `Trazar ruta hasta el destino final · ${esc(N.to)}`}</button>
+    <button type="button" class="act bt-big" data-impplot="${esc(N.to)}" ${pdis || N.arrived ? 'disabled' : ''} style="height:44px" title="${esc(ptip)}">${btArt('')}<span class="bt-lb">${N.arrived ? 'Has llegado' : `Trazar ruta hasta el destino final · ${esc(N.to)}`}</span></button>
     ${next}
     ${up ? `<div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">Después</span>${pager2('xnr', ui.xNrPage, pages)}</div><div style="display:flex;flex-direction:column;gap:4px">${up}</div>` : ''}
     ${ui.nr && (ui.nr.error || ui.nr.busy) ? msg : ''}${plotLine()}
