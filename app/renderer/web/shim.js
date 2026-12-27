@@ -377,6 +377,8 @@
     neutronClear: c('ed:neutron-clear'),
     exoSystem: c('ed:exo-system'),
     exoPlan: c('ed:exo-plan'),
+    pageSet: () => Promise.resolve(true),
+    page: () => Promise.resolve(''),
     bioVariants: c('ed:bio-variants'),
     rare: c('ed:rare'),
     onRare: () => {},
