@@ -167,7 +167,7 @@ function screenVuelo(s, v) {
       <div style="display:flex;flex-direction:column;gap:10px">
         <span class="ti" style="font-size:16px">Acciones</span>
         <div class="act-grid" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px">${actions}</div>
-        ${motivoHtml([...ACTIONS.map((x) => x[1]), ...TOGGLES.map((x) => x[2])], true)}
+        ${motivoHtml([...ACTIONS.map((x) => x[1]), ...TOGGLES.map((x) => x[2])], 'fino')}
       </div>
     </section>
     <section class="pn card fuel-pn">
