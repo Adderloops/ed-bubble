@@ -1,8 +1,30 @@
-🔧 **ED BUBBLE 0.7.0-beta.12: arreglo urgente de la beta.11**
+🚀 **ED BUBBLE 0.7.0-beta.12 ya disponible**
 
-En la beta.11 el **overlay de Muestras de exobiología no salía** (faltaba un archivo). Arreglado. Además, ahora el overlay sale **al estar en la superficie de un cuerpo con plantas**, sin esperar a la primera muestra, y la vista previa de Ajustes de los overlays de Brújula y Muestras ya enseña el suyo.
+Muchas novedades desde la beta.11 (su overlay de muestras de exobiología estaba roto: arreglado). La app os avisará y se actualizará sola.
 
-Si tenéis la beta.11, la app os avisará y se actualizará sola.
+**🧭 Navegación**
+• **Rutas de Spansh dentro de la app**: Neutron y Galaxy Plotter con su formulario; el FSD sale de tu nave.
+• **★ Planetas raros**: creáis reglas y la app avisa (con overlay, Ctrl+Alt+P) al entrar en un sistema con un cuerpo que las cumpla, con su valor al cartografiar.
+
+**🌿 Exobiología**
+• Pestaña **Variantes** por región y plantas conocidas de **Canonn** junto a las de Spansh.
+• El overlay de muestras sale al pisar un cuerpo con plantas y el radar gira con el morro.
+
+**🚙 SRV / RHINO / NOMAD**
+Página con tres pestañas según el vehículo y un overlay por vehículo.
+
+**⛏️ Minería**
+• Radar con alcance Auto/2/5/10 km (Re Pág / Av Pág), sitios propios sin Skull Mining y «Guiar a» el sitio rentable más cercano.
+• Funciones de Skull Mining dentro de la app: sesión del Rhino, taladros con el botón del ratón, ficha del sitio y aviso de sitios regenerados.
+
+**🎨 Aspecto**
+• **Botones grandes**: placa, pestaña, hexágono y cápsula, con animaciones, más botones generales elegibles.
+• **Marcos de panel**: angular, orbital y modular.
+• Botones y textos cortados arreglados en todas las pantallas.
+
+**🔧 Más**: ventana de **Novedades** al actualizar, **Carrier para Twitch** (`!carrier` con Streamer.bot), otros materiales por estación en Colonización, más consejos del tutorial y un actualizador que comprueba el instalador antes de instalarlo.
+
+⚠️ Lo de Minería, botones y marcos aún no está probado en el juego real: si algo falla, avisad. El instalador no está firmado: Windows SmartScreen puede avisar.
 
 **📥 Descarga (.exe y APK de la tablet)**
 <https://github.com/Adderloops/ed-bubble/releases/tag/v0.7.0-beta.12>
