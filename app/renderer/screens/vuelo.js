@@ -106,7 +106,7 @@ function screenVuelo(s, v) {
   const showDiagram = docking && (DIAGRAM_TYPES.has(s.docking.stationType) || /dodec/i.test(s.docking.stationType || '') || (v.dockPad && v.dockPad.source === 'comprobada'));
   const inds = indGrid(INDICATORS.map(([l, k, w]) => ({ l, on: !!fl[k], warn: !!w })), 6);
   const toggles = TOGGLES.map(([l, k, id]) => { const a = actAttrs(id); return `<button type="button" class="ctl ${fl[k] ? 'on' : ''}${a.cls || ''}" data-act="${id}" ${a.dis} title="${esc(a.title)}">${toggleHex(id)}<span class="ctl-lb" style="display:flex;align-items:center;gap:8px"><span class="dot ${fl[k] ? 'on' : ''}"></span>${l}</span>${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
-  const actions = ACTIONS.map(([l, id]) => { const a = actAttrs(id); const hot = id === 'dock' && v.mode.key === 'dockrange' && v.mode.distance != null && !a.dis ? ' armed in-range' : ''; /* a distancia de atraque CONOCIDA (puerto de superficie a <= 7,5 km): amarillo y se mueve (tilt); en estaciones orbitales no se sabe la distancia y no se anima; el retraso negativo sigue el compás aunque se repinte */ return `<button type="button" class="act${a.cls || ''}${hot}"${hot ? ` style="animation-delay:-${(Date.now() % 1800) / 1000}s"` : ''} data-act="${id}" ${a.dis} title="${esc(a.title)}">${l}${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
+  const actions = ACTIONS.map(([l, id]) => { const a = actAttrs(id); const hot = id === 'dock' && v.mode.key === 'dockrange' && v.mode.distance != null && !a.dis ? ' armed in-range' : ''; /* a distancia de atraque CONOCIDA (puerto de superficie a <= 7,5 km): amarillo y se mueve (tilt); en estaciones orbitales no se sabe la distancia y no se anima; el retraso negativo sigue el compás aunque se repinte */ return `<button type="button" class="act${a.cls || ''}${hot}"${hot ? ` style="animation-delay:-${(Date.now() % 1800) / 1000}s"` : ''} data-act="${id}" ${a.dis} title="${esc(a.title)}">${btArt(id)}<span class="bt-lb">${l}</span>${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}</button>`; }).join('');
   const dock = s.docking;
   const dockCard = docking ? `
     <section class="pn card" style="flex:1;min-height:0;align-items:center">
@@ -166,7 +166,7 @@ function screenVuelo(s, v) {
       </div>
       <div style="display:flex;flex-direction:column;gap:10px">
         <span class="ti" style="font-size:16px">Acciones</span>
-        <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px">${actions}</div>
+        <div class="act-grid" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px">${actions}</div>
         ${motivoHtml([...ACTIONS.map((x) => x[1]), ...TOGGLES.map((x) => x[2])])}
       </div>
     </section>

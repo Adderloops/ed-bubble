@@ -1,0 +1,86 @@
+/* BOTONES DE ACCIÓN GRANDES (Vuelo › Acciones, rejilla .act-grid), ajuste `skinBtn` → body[data-sbtn]: placa | pestana | hexagono | capsula.
+   El marco es SVG (shared/botones-art.js) y el relleno un <span class="bt-fill">; todo con --fr-c (marco) y --fr-a (acento) de cada skin (frames.css).
+   Estados: normal, hover (más luz) y activo (.armed / :active → el marco pasa al color de acento). Animaciones solo transform/opacity/stroke-dashoffset;
+   se paran con prefers-reduced-motion y en la tablet (html.web). */
+@keyframes bt-pulse { 0%, 100% { opacity: .62; } 50% { opacity: 1; } }
+@keyframes bt-tick { 0%, 100% { opacity: .2; } 34% { opacity: 1; } }
+@keyframes bt-dashmove { to { stroke-dashoffset: -28; } }
+@keyframes bt-sweep { 0%, 62% { transform: translateX(-130%); } 100% { transform: translateX(260%); } }
+@keyframes bt-armed { 0%, 100% { filter: drop-shadow(0 0 5px var(--fr-a)); } 50% { filter: drop-shadow(0 0 13px var(--fr-a)); } }
+@keyframes bt-bar { 0%, 100% { opacity: .78; } 50% { opacity: 1; } }
+
+/* por defecto (otras skins / «actual», «píldora», «escalón») no se ve nada del arte */
+.act .bt-art, .act .bt-ic { display: none; }
+.act .bt-lb { display: inline; }
+
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: auto; border: 0; border-radius: 0; background: none !important; clip-path: none; box-shadow: none; padding: 12px 22px; color: #eaf2f8; font-size: 17px; line-height: 1.12; letter-spacing: .07em; text-align: center; text-shadow: 0 0 10px color-mix(in srgb, var(--fr-c) 55%, transparent); transition: filter .18s, transform .08s; }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act::before { display: none; }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act::after { display: none; }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act .bt-art { display: block; position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act .bt-ic { display: block; position: relative; z-index: 2; flex: none; width: 52px; height: 52px; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--fr-c) 80%, transparent)); }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act .bt-lb { position: relative; z-index: 2; }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act:active:not(:disabled) { transform: translateY(2px); }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act:disabled { opacity: .45; }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act .k { position: absolute; z-index: 3; right: 16px; bottom: 10px; }
+
+/* solo se ve el SVG de la forma elegida */
+.bt-s { display: none; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; }
+body[data-sbtn="placa"] .bt-s-placa, body[data-sbtn="pestana"] .bt-s-pestana, body[data-sbtn="hexagono"] .bt-s-hexagono, body[data-sbtn="capsula"] .bt-s-capsula { display: block; }
+.bt-l1 { stroke: var(--fr-c); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.bt-main { stroke-width: 2.6; filter: drop-shadow(0 0 4px var(--fr-c)); }
+.bt-thin { stroke-width: 1; opacity: .55; }
+.bt-out { opacity: .7; stroke-width: 1.2; }
+.bt-bright { stroke: #fff; stroke-width: 3.4; opacity: .9; filter: drop-shadow(0 0 5px var(--fr-c)); }
+.bt-dash { stroke-dasharray: 2 5; stroke-width: 1.5; opacity: .85; animation: bt-dashmove 3.5s linear infinite; }
+.bt-tk { stroke: var(--fr-c); stroke-width: 3; fill: none; vector-effect: non-scaling-stroke; animation: bt-tick 2.4s steps(5, end) infinite; }
+.bt-dot { fill: var(--fr-c); opacity: .7; }
+.bt-acc { stroke: var(--fr-a); stroke-width: 2.6; vector-effect: non-scaling-stroke; stroke-linecap: butt; filter: drop-shadow(0 0 5px var(--fr-a)); }
+.bt-fillacc { fill: var(--fr-a); stroke-width: 1; }
+.bt-aline { stroke-width: 2.4; }
+.bt-mk { stroke-width: 4; animation: bt-tick 1.9s steps(3, end) infinite; }
+.bt-bar { animation: bt-bar 3s ease-in-out infinite; transform-origin: 50% 50%; transform-box: fill-box; transition: transform .25s; }
+.bt-orbit { fill: var(--fr-a); filter: drop-shadow(0 0 5px var(--fr-a)); }
+
+/* ---- relleno (cristal / metal / hexágono / cápsula): se recorta con la misma silueta que el marco ---- */
+.bt-fill { position: absolute; inset: 0; overflow: hidden; }
+.bt-fill::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 38%; transform: translateX(-130%); pointer-events: none;
+  background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--fr-c) 38%, transparent), transparent); animation: bt-sweep 5.5s ease-in-out infinite; }
+body[data-sbtn="placa"] .bt-fill { clip-path: polygon(6% 2%, 94% 2%, 98.5% 8%, 98.5% 92%, 94% 98%, 6% 98%, 1.5% 92%, 1.5% 8%);
+  background: radial-gradient(ellipse 80% 55% at 92% 118%, color-mix(in srgb, var(--fr-c) 60%, transparent) 0 46%, color-mix(in srgb, var(--fr-c) 85%, transparent) 47%, transparent 51%), radial-gradient(ellipse 60% 40% at 80% 100%, color-mix(in srgb, var(--fr-c) 30%, transparent), transparent 70%),
+    radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 62% 18%, #cfe3ff, transparent), radial-gradient(1px 1px at 44% 55%, #fff, transparent),
+    linear-gradient(color-mix(in srgb, var(--fr-c) 8%, transparent) 1px, transparent 1px) 0 0/100% 6px, linear-gradient(160deg, color-mix(in srgb, var(--fr-c) 30%, #080d11), color-mix(in srgb, var(--fr-c) 8%, #05080b)); }
+body[data-sbtn="pestana"] .bt-fill { clip-path: polygon(6% 5%, 92% 5%, 98% 12%, 98% 88%, 92% 96%, 6% 96%, 2% 88%, 2% 12%);
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,.04) 0 1px, transparent 1px 4px), linear-gradient(180deg, #3b444d 0%, #262d34 40%, #14181c 100%); }
+body[data-sbtn="hexagono"] .bt-fill { clip-path: polygon(23% 2.3%, 77% 2.3%, 99% 50%, 77% 97.7%, 23% 97.7%, 1% 50%);
+  background: radial-gradient(ellipse at 50% 46%, color-mix(in srgb, var(--fr-c) 34%, transparent), transparent 68%), radial-gradient(1px 1px at 30% 25%, #cfe3ff, transparent), radial-gradient(1px 1px at 70% 70%, #fff, transparent),
+    repeating-radial-gradient(circle at 50% 46%, transparent 0 14px, color-mix(in srgb, var(--fr-c) 12%, transparent) 14px 15px), linear-gradient(180deg, #1d2a33, #0b1116); }
+body[data-sbtn="capsula"] .bt-fill { border-radius: 999px; inset: 3px 3px; clip-path: none;
+  background: radial-gradient(ellipse 70% 60% at 92% 130%, color-mix(in srgb, var(--fr-c) 60%, transparent) 0 46%, color-mix(in srgb, var(--fr-c) 90%, transparent) 47%, transparent 52%), linear-gradient(180deg, color-mix(in srgb, var(--fr-c) 22%, #0e141a), #07090c); }
+
+/* formas y tamaños (la proporción de cada SVG) */
+body[data-skin="nave"][data-sbtn="placa"] .act-grid .act, body[data-skin="nave"][data-sbtn="pestana"] .act-grid .act { aspect-ratio: 200 / 150; }
+body[data-skin="nave"][data-sbtn="hexagono"] .act-grid .act { aspect-ratio: 200 / 172; padding: 14px 34px; }
+body[data-skin="nave"][data-sbtn="capsula"] .act-grid .act { aspect-ratio: 200 / 80; flex-direction: row; gap: 10px; padding: 8px 30px 8px 28px; font-size: 15px; }
+body[data-skin="nave"][data-sbtn="capsula"] .act-grid .act .bt-ic { width: 38px; height: 38px; }
+body[data-skin="nave"][data-sbtn="pestana"] .act-grid .act { color: #dfe7ee; }
+
+/* ---- hover: más luz ---- */
+body[data-skin="nave"] .act-grid .act:hover:not(:disabled) .bt-main { filter: drop-shadow(0 0 9px var(--fr-c)) brightness(1.35); }
+body[data-skin="nave"] .act-grid .act:hover:not(:disabled) .bt-thin { opacity: .9; }
+body[data-skin="nave"] .act-grid .act:hover:not(:disabled) .bt-fill { filter: brightness(1.3); }
+body[data-skin="nave"] .act-grid .act:hover:not(:disabled) .bt-fill::after { animation-duration: 1.6s; }
+body[data-skin="nave"] .act-grid .act:hover:not(:disabled) .bt-dash { animation-duration: 1s; }
+body[data-sbtn="pestana"] .act-grid .act:hover:not(:disabled) .bt-bar { transform: scaleX(1.3); }
+/* ---- activo (confirmado): el marco pasa al color de acento y respira ---- */
+body[data-skin="nave"] .act-grid .act.armed:not(:disabled), body[data-skin="nave"] .act-grid .act:active:not(:disabled) { --fr-c: var(--fr-a); color: #fff3e3; }
+body[data-skin="nave"] .act-grid .act.armed:not(:disabled) .bt-main { animation: bt-armed 1.7s ease-in-out infinite; }
+body[data-sbtn="pestana"] .act-grid .act.armed:not(:disabled) .bt-bar { transform: scaleX(1.55); }
+
+@media (prefers-reduced-motion: reduce) { .bt-dash, .bt-tk, .bt-mk, .bt-bar, .bt-fill::after, .act .bt-main { animation: none !important; } .bt-orbit { display: none; } }
+html.web .bt-dash, html.web .bt-tk, html.web .bt-mk, html.web .bt-bar, html.web .bt-fill::after, html.web .act .bt-main { animation: none !important; }
+html.web .bt-orbit { display: none; }
+body[data-skin="nave"][data-sbtn="hexagono"] .act-grid .act .bt-lb { max-width: 6.4em; font-size: 16px; }
+body[data-skin="nave"][data-sbtn="placa"] .act-grid .act .bt-lb, body[data-skin="nave"][data-sbtn="pestana"] .act-grid .act .bt-lb { max-width: 9em; }
+body[data-skin="nave"][data-sbtn="capsula"] .act-grid .act .bt-lb { max-width: 7.6em; text-align: left; }
+body[data-skin="nave"] .act-grid .act { animation: none; }
+body[data-skin="nave"]:is([data-sbtn="placa"], [data-sbtn="pestana"], [data-sbtn="hexagono"], [data-sbtn="capsula"]) .act-grid .act { box-shadow: none !important; }
