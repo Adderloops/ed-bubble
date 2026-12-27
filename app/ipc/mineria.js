@@ -32,7 +32,7 @@ function register(ctx) {
     const st = (ctx.last || ctx.engine.snapshot()).state;
     let pos = minePos(st);
     if (f && f.regen) { // «está regenerado»: el mismo sitio de antes, con la cantidad que ves
-      const g = pos && rhino.regenForm(mineView(ctx.last || ctx.engine.snapshot()).sites, String(f.regen), f.amount, mining.MINERALS);
+      const g = pos && rhino.regenForm(mineView(ctx.last || ctx.engine.snapshot()).sites, String(f.regen), f.amount, mining.MINERALS, f.density);
       if (!g) return { ok: false, error: 'Para marcarlo como regenerado tienes que estar en el sitio' };
       pos = { ...pos, lat: g.site.lat, lon: g.site.lon }; f = g.form;
     }
