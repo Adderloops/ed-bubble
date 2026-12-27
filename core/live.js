@@ -18,7 +18,6 @@
  * No sabe nada de Electron.
  */
 
-const { computeControl } = require('./services/powerplay-control');
 const { NAMES } = require('./commodities');
 const { LiveExtra } = require('./live-extra');
 
