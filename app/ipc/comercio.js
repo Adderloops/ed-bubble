@@ -93,6 +93,9 @@ function register(ctx) {
   });
   // Variantes de plantas por región (lo descubierto y lo que falta); se pide al abrir la pestaña, no viaja en cada snapshot
   handle('ed:bio-variants', () => { try { return require('../../core/biovariants').view((ctx.last || ctx.engine.snapshot()).state); } catch (e) { logLine(`[variantes] ${e.message}`); return null; } });
+  // Página abierta en la ventana principal: los overlays de plantas solo salen con la página Exobiología
+  handle('ed:page-set', (_e, id) => { ctx.uiPage = String(id || '').slice(0, 40); return true; });
+  handle('ed:page', () => ctx.uiPage || '');
   handle('ed:exo-plan', (_e, p) => {
     if (!p) { ctx.engine.setExoPlan(null); return { ok: true }; }
     const lat = Number(p.lat); const lon = Number(p.lon);
