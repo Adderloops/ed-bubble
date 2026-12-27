@@ -3,7 +3,6 @@
 /* ED BUBBLE · canales IPC: BGS (Discord, ticks, informe). Código movido tal cual desde main.js (C2: trocear main.js); lo compartido llega por ctx. */
 
 const path = require('path');
-const fs = require('fs');
 const { writeAtomic } = require('../../core/atomic');
 const { app, clipboard, net } = require('electron');
 const { createBackoff } = require('../../core/backoff');
