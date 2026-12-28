@@ -223,6 +223,25 @@ function clearDocking(state) {
 
 /* ---------- eventos del Journal ---------- */
 
+/** '$int_powerplant_size6_class5_name;' (así lo escriben los eventos de Outfitting) → id como en Loadout. */
+const itemId = (item) => String(item || '').toLowerCase().replace(/^\$/, '').replace(/_name;?$/, '');
+
+/** Cambia ranuras de la nave actual (null = vacía) y de su entrada en la flota. */
+function setModules(state, e, changes) {
+  const S = state.ship;
+  const id = S.loadout && S.loadout.ShipID;
+  if (!S.modules || (e.ShipID != null && id != null && e.ShipID !== id)) return;
+  const mods = S.modules.filter((m) => !(m.slot in changes));
+  for (const [slot, c] of Object.entries(changes)) {
+    if (!c || COSMETIC.test(slot)) continue;
+    const eng = c.eng || (c.bp ? { bp: c.bp, level: c.level ?? null, quality: c.quality ?? null, engineer: null, exp: null, expName: null } : null);
+    mods.push({ on: true, priority: null, health: 1, value: null, ...c, slot, item: itemId(c.item), eng, bp: undefined, level: undefined, quality: undefined });
+  }
+  S.modules = mods;
+  const fk = id != null ? `${String(S.type || '').toLowerCase()}|${id}` : String(S.type || '').toLowerCase();
+  if (state.fleet && state.fleet[fk]) state.fleet[fk] = { ...state.fleet[fk], modules: mods, at: e.timestamp || state.fleet[fk].at };
+}
+
 const HANDLERS = {
   Fileheader(state, e) {
     state.session.startedAt = e.timestamp || state.session.startedAt;
@@ -269,6 +288,17 @@ const HANDLERS = {
       const ft = String(e.Ship || '').toLowerCase(); const fk = e.ShipID != null ? `${ft}|${e.ShipID}` : ft; const prev = state.fleet[fk];
       if (!prev || !prev.at || !e.timestamp || e.timestamp >= prev.at) state.fleet[fk] = { name: e.ShipName || null, ident: e.ShipIdent || null, at: e.timestamp || null, modules: S.modules };
     }
+  },
+  // Outfitting: el juego no escribe otro Loadout hasta que sales, así que la nave se actualiza con cada cambio
+  ModuleBuy(state, e) { setModules(state, e, { [e.Slot]: { item: e.BuyItem } }); },
+  ModuleSell(state, e) { setModules(state, e, { [e.Slot]: null }); },
+  ModuleStore(state, e) { setModules(state, e, { [e.Slot]: e.ReplacementItem ? { item: e.ReplacementItem } : null }); },
+  ModuleRetrieve(state, e) { setModules(state, e, { [e.Slot]: { item: e.RetrievedItem, bp: e.EngineerModifications, level: e.Level, quality: e.Quality } }); },
+  MassModuleStore(state, e) { setModules(state, e, Object.fromEntries((e.Items || []).map((x) => [x.Slot, null]))); },
+  ModuleSwap(state, e) {
+    const old = (slot) => (state.ship.modules || []).find((m) => m.slot === slot) || null;
+    const has = (item) => item && item !== 'Null';
+    setModules(state, e, { [e.ToSlot]: has(e.FromItem) ? old(e.FromSlot) || { item: e.FromItem } : null, [e.FromSlot]: has(e.ToItem) ? old(e.ToSlot) || { item: e.ToItem } : null });
   },
   Location(state, e) {
     state.stationRange = null; // posición nueva (también al reconectar): sin estación a la vista
@@ -447,6 +477,8 @@ const HANDLERS = {
   MissionCompleted(state, e) { for (const x of e.MaterialsReward || []) addMat(state, x.Name, x.Count); },
   EngineerCraft(state, e) {
     for (const x of e.Ingredients || []) addMat(state, x.Name, -(x.Count || 0));
+    const fitted = (state.ship.modules || []).find((m) => m.slot === e.Slot && (!e.Module || m.item === String(e.Module).toLowerCase()));
+    if (fitted && e.BlueprintName) setModules(state, e, { [e.Slot]: { ...fitted, eng: { bp: e.BlueprintName, level: e.Level ?? null, quality: e.Quality ?? null, engineer: e.Engineer || null, exp: e.ExperimentalEffect || e.ApplyExperimentalEffect || (fitted.eng && fitted.eng.exp) || null, expName: e.ExperimentalEffect_Localised || null } } });
     state.engineering.last = { engineer: e.Engineer, blueprint: e.BlueprintName, level: e.Level ?? null, module: e.Slot || e.Module || null, at: e.timestamp || null };
     pushLog(state, e, 'Ingeniería', `${e.Engineer} · ${e.BlueprintName} G${e.Level}`);
   },

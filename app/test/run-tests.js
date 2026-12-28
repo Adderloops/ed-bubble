@@ -3586,6 +3586,35 @@ test('ruta de ingenieros: cubre todos los módulos, prefiere los desbloqueados y
   assert.strictEqual(n.stops[0].status, 'locked');
 });
 
+test('Equipo: lo comprado en Outfitting se marca sin esperar al Loadout, y pasa a pendiente de ingeniería', () => {
+  const M = require('../../core/model');
+  const H = require('../renderer/shared/build-hecho');
+  const st = M.createState();
+  const mod = (Slot, Item) => ({ Slot, Item });
+  M.applyEvent(st, { event: 'Loadout', timestamp: '2026-01-01T10:00:00Z', Ship: 'explorer_nx', ShipID: 36, Modules: [mod('Radar', 'int_sensors_size8_class1'), mod('Slot06_Size5', 'int_cargorack_size5_class1'), mod('Slot12_Size1', 'int_dockingcomputer_advanced'), mod('PlanetaryApproachSuite', 'int_planetapproachsuite_advanced')] });
+  const eng = { bp: 'Sensor_LightWeight', level: 5 };
+  const build = {
+    ship: 'explorer_nx',
+    modules: [{ slot: 'Radar', item: 'int_sensors_size8_class2', eng }, { slot: 'Slot06_Size5', item: 'int_fighterbay_size5_class1' }, { slot: 'Slot12_Size1', item: 'int_detailedsurfacescanner_tiny' }, { slot: 'Slot14_Size1', item: 'int_dockingcomputer_advanced' }],
+    wish: [{ slot: 'Radar', kind: 'buy', item: 'int_sensors_size8_class2', eng }, { slot: 'Slot06_Size5', kind: 'buy', item: 'int_fighterbay_size5_class1' }, { slot: 'Slot12_Size1', kind: 'buy', item: 'int_detailedsurfacescanner_tiny' }, { slot: 'Slot14_Size1', kind: 'add', item: 'int_dockingcomputer_advanced' }, { slot: 'PlanetaryApproachSuite', kind: 'remove', item: null }],
+  };
+  const pend = () => H.alDia(build, H.naveActual(st, 'explorer_nx')).filter((x) => !x.done).map((x) => `${x.kind} ${x.slot}`);
+  assert.deepStrictEqual(pend(), ['buy Radar', 'buy Slot06_Size5', 'buy Slot12_Size1'], 'el ordenador ya lo llevas en otra ranura; la suite de aproximación no cuenta');
+  const buy = (Slot, item) => M.applyEvent(st, { event: 'ModuleBuy', timestamp: '2026-01-01T11:00:00Z', ShipID: 36, Slot, BuyItem: `$${item}_name;` });
+  buy('Radar', 'int_sensors_size8_class2');
+  buy('Slot06_Size5', 'int_fighterbay_size5_class1_free');
+  M.applyEvent(st, { event: 'ModuleSwap', ShipID: 36, FromSlot: 'Slot12_Size1', ToSlot: 'Slot14_Size1', FromItem: '$int_dockingcomputer_advanced_name;', ToItem: 'Null' });
+  buy('Slot12_Size1', 'int_detailedsurfacescanner_tiny');
+  assert.deepStrictEqual(pend(), ['eng Radar']);
+  assert.strictEqual(st.fleet['explorer_nx|36'].modules, st.ship.modules);
+  M.applyEvent(st, { event: 'EngineerCraft', Slot: 'Radar', Module: 'int_sensors_size8_class2', BlueprintName: 'Sensor_LightWeight', Level: 5 });
+  assert.deepStrictEqual(pend(), []);
+  M.applyEvent(st, { event: 'ModuleSell', ShipID: 99, Slot: 'Radar' });
+  assert.deepStrictEqual(pend(), [], 'otra nave: no toca la tuya');
+  M.applyEvent(st, { event: 'ModuleStore', ShipID: 36, Slot: 'Radar' });
+  assert.deepStrictEqual(pend(), ['buy Radar']);
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }
