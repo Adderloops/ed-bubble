@@ -14,7 +14,7 @@ function screenPuente(s, v) {
       + (r.legs.length > 7 ? `<span class="note">+${r.legs.length - 7} saltos más hasta ${esc(r.destination)}</span>` : '')
     : '<div class="empty">Sin ruta trazada. Traza una en el mapa galáctico y aparecerá aquí.</div>';
 
-  const log = s.log.slice(0, 9).map((l) => `<span class="num dim">${hhmm(l.at)}</span><span class="nowrap"><span class="va ${l.level === 'warn' ? 'yellow' : l.level === 'danger' ? 'red' : ''}">${esc(l.title)}</span> <span class="soft">${esc(clean(l.detail) ? '· ' + clean(l.detail) : '')}</span></span>`).join('');
+  const log = s.log.slice(0, 9).map((l) => `<div style="display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:baseline;line-height:1.45"><span class="num dim">${hhmm(l.at)}</span><span class="nowrap" style="padding-bottom:3px"><span class="va ${l.level === 'warn' ? 'yellow' : l.level === 'danger' ? 'red' : ''}">${esc(l.title)}</span> <span class="soft">${esc(clean(l.detail) ? '· ' + clean(l.detail) : '')}</span></span></div>`).join('');
 
   const ppCtl = pp.control;
   const ppCard = ppCtl
@@ -77,13 +77,37 @@ function screenPuente(s, v) {
      <div class="in" style="padding:16px;display:flex;flex-direction:column;gap:10px"><span class="eb">Colonización</span>${colCard}</div>
      <div class="in" style="flex:1;padding:16px;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden">
        <span class="ti" style="font-size:15px">Registro</span>
-       <div style="display:grid;grid-template-columns:52px minmax(0,1fr);gap:9px 12px;font-size:14px;align-items:baseline">${log || '<span class="dim">—</span>'}</div>
+       <div data-logfit="1" style="display:flex;flex-direction:column;gap:9px;font-size:14px;min-height:0;overflow:hidden;flex:1">${log || '<span class="dim">—</span>'}</div>
      </div>
-     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
-       ${stat('Saltos sesión', nf(s.session.jumps))}${stat('Distancia', `${nf(s.session.distance, 0)} al`)}${stat('Entregas', `${nf(s.session.deliveredToConstruction)} t`)}
-     </div>
+     ${sessionPanel(s)}
    </aside>
   </div>`;
+}
+
+/** «Sesión de hoy»: cifras de la partida en curso (core/model.js: session). Solo salen las que tienen actividad; los créditos y los saltos, siempre. */
+function sessionPanel(s) {
+  const S = s.session || {};
+  const t0 = S.startedAt ? Date.parse(S.startedAt) : NaN;
+  const head = (right) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="ti" style="font-size:15px">Sesión de hoy</span><span class="eb nowrap" style="font-size:10px">${right}</span></div>`;
+  if (!Number.isFinite(t0)) return `<div class="in" style="padding:12px 14px;display:flex;flex-direction:column;gap:6px;flex:none">${head('')}<span class="soft" style="font-size:14px">Empieza al cargar tu partida en el juego.</span></div>`;
+  const mins = Math.max(0, Math.floor((Date.now() - t0) / 60000));
+  const old = mins > 18 * 60; // el último diario es de otro día: se enseña como «última sesión»
+  const when = old ? `Última sesión · ${new Date(t0).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : `Desde las ${new Date(t0).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+  const dur = mins >= 60 ? `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')} min` : `${mins} min`;
+  const gained = S.creditsStart != null && s.cmdr.credits != null ? s.cmdr.credits - S.creditsStart : null;
+  const cr = (n) => `${nf(n)} CR`;
+  const cells = [];
+  if (gained != null) cells.push(['Créditos', `${gained > 0 ? '+' : ''}${cr(gained)}`, gained > 0 ? 'cyan' : gained < 0 ? 'red' : '']);
+  cells.push(['Saltos · distancia', `${nf(S.jumps || 0)} · ${nf(S.distance || 0, 0)} al`, '']);
+  if (S.explorationSold > 0) cells.push(['Exploración vendida', cr(S.explorationSold), '']);
+  if (S.organicSold > 0) cells.push(['Exobiología vendida', cr(S.organicSold), '']);
+  if (S.bounties > 0) cells.push(['Recompensas', cr(S.bounties), '']);
+  if (S.mined > 0) cells.push(['Minerales refinados', `${nf(S.mined)} t`, '']);
+  if (S.merits > 0) cells.push(['Méritos', `+${nf(S.merits)}`, '']);
+  if (S.deliveredToConstruction > 0) cells.push(['Entregas a construcción', `${nf(S.deliveredToConstruction)} t`, '']);
+  return `<div class="in" style="padding:12px 14px;display:flex;flex-direction:column;gap:10px;flex:none">${head(old ? when : `${when} · ${dur}`)}
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${cells.map(([l, v, c]) => statName(l, v, 16, '').replace('class="num"', `class="num ${c}"`)).join('')}</div>
+    <span class="note">Solo salen las cifras con actividad · se pone a cero al cargar partida</span></div>`;
 }
 
 /** Lo que otros comandantes han escaneado hace poco en un sistema de la ruta (EDDN). */

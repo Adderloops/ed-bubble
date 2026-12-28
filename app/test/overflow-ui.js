@@ -87,6 +87,7 @@ function scenarios() {
   const rich = () => {
     const res = ['Steel', 'Titanium', 'Aluminium', 'CMM Composite', 'Copper', 'Ceramic Composites', 'Polymers', 'Semiconductors', 'Liquid oxygen', 'Fruit and Vegetables', 'Non-Lethal Weapons', 'Power Generators'];
     const events = [...fx.BASE, ...fx.PLACE, ...fx.FLIGHT, ...fx.COMBAT,
+      { event: 'MultiSellExplorationData', TotalEarnings: 3120400, BaseValue: 2900000 }, { event: 'SellOrganicData', BioData: [{ Species: 'x', Value: 5000000, Bonus: 648000 }] }, { event: 'MiningRefined', Type: 'Painite' },
       { event: 'ColonisationConstructionDepot', MarketID: 3700000001, StationName: 'Orbital Construction Site: Prueba', ConstructionProgress: 0.42, ConstructionComplete: false, ConstructionFailed: false, ResourcesRequired: res.map((n, i) => ({ Name: `$${n.toLowerCase().replace(/ /g, '')};`, Name_Localised: n, RequiredAmount: 800 + i * 90, ProvidedAmount: 200 + i * 40, Payment: 1000 + i })) },
       { event: 'ColonisationContribution', MarketID: 3700000001, Contributions: [{ Name: '$steel;', Name_Localised: 'Steel', Amount: 120 }] },
       { event: 'SAASignalsFound', BodyName: 'Alpha Centauri A 1', BodyID: 3, SystemAddress: 1, Signals: [{ Type: '$SAA_SignalType_Biological;', Type_Localised: 'Biológico', Count: 3 }], Genuses: [{ Genus: '$Codex_Ent_Bacterial_Genus_Name;', Genus_Localised: 'Bacterium' }, { Genus: '$Codex_Ent_Fungoids_Genus_Name;', Genus_Localised: 'Fungoida' }, { Genus: '$Codex_Ent_Shrubs_Genus_Name;', Genus_Localised: 'Frutexa' }] },

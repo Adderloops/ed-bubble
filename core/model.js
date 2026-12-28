@@ -16,6 +16,11 @@ const crime = require('./crime');
 
 const MAX_LOG = 40;
 
+/** Contadores de «Sesión de hoy» (Puente): se ponen a cero al cargar partida. creditsStart = créditos al entrar; el resto se suma con los eventos del diario. */
+function freshSession(startedAt = null, creditsStart = null) {
+  return { startedAt, creditsStart, jumps: 0, distance: 0, merits: 0, bounties: 0, mined: 0, deliveredToConstruction: 0, explorationSold: 0, organicSold: 0 };
+}
+
 function createState() {
   return {
     updatedAt: null,
@@ -76,7 +81,7 @@ function createState() {
     missions: missions.create(), // misiones activas (core/missions.js)
     crime: crime.create(), // deuda por jurisdicción, sucesos y Record Cleaner (core/crime.js)
     combat: combat.create(), // objetivo, zona de combate, bajas, bonos por cobrar, masacres (core/combat.js)
-    session: { startedAt: null, jumps: 0, distance: 0, merits: 0, bounties: 0, mined: 0, deliveredToConstruction: 0 },
+    session: freshSession(),
     log: [],
   };
 }
@@ -232,7 +237,7 @@ const HANDLERS = {
     state.ship.type = e.Ship || state.ship.type;
     state.ship.name = e.ShipName || state.ship.name;
     state.ship.ident = e.ShipIdent || state.ship.ident;
-    state.session.startedAt = e.timestamp || state.session.startedAt;
+    state.session = freshSession(e.timestamp || state.session.startedAt, e.Credits !== undefined ? e.Credits : null); // otra partida: la sesión empieza de cero
   },
   Loadout(state, e) {
     const S = state.ship;
@@ -508,6 +513,9 @@ const HANDLERS = {
   PowerplayJoin(state, e) { Object.assign(state.powerplay, { power: e.Power || null, rank: 0, merits: 0 }); },
   PowerplayLeave(state) { Object.assign(state.powerplay, { power: null, rank: null, merits: null }); },
   PowerplayDefect(state, e) { Object.assign(state.powerplay, { power: e.ToPower || null, rank: 0, merits: 0 }); },
+  SellExplorationData(state, e) { state.session.explorationSold += Number(e.TotalEarnings) || 0; },
+  MultiSellExplorationData(state, e) { state.session.explorationSold += Number(e.TotalEarnings) || 0; },
+  SellOrganicData(state, e) { for (const d of e.BioData || []) state.session.organicSold += (Number(d.Value) || 0) + (Number(d.Bonus) || 0); },
   Bounty(state, e) { state.session.bounties += Number(e.TotalReward || e.Reward) || 0; },
   MiningRefined(state, e) {
     state.session.mined += 1;

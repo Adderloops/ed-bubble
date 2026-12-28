@@ -23,7 +23,17 @@ function fitScreen(s, v) {
     }
     eqFontFit();
     titleCut();
+    logFit();
   } catch (e) { /* medir nunca debe romper la pantalla */ } finally { ui.fitBusy = false; }
+}
+/** Registro del Puente: las líneas que no caben enteras en su cuadro se ocultan (nunca una línea cortada por la mitad). */
+function logFit() {
+  for (const box of document.querySelectorAll('#screen [data-logfit]')) {
+    const kids = [...box.children];
+    for (const c of kids) c.style.display = '';
+    const lim = box.getBoundingClientRect().bottom + 0.5;
+    for (const c of kids) if (c.getBoundingClientRect().bottom > lim) c.style.display = 'none';
+  }
 }
 /** Un nombre largo que no cabe y acaba en «…» enseña el texto completo al pasar el ratón (y la prueba de desbordes sabe que es a propósito). */
 function titleCut() {
