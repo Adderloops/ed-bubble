@@ -213,7 +213,7 @@ function spanshInput(id, value) {
 function neutronBody(s, v) {
   const N = v.neutron;
   const busy = ui.nr && ui.nr.busy;
-  const msg = ui.nr && ui.nr.error ? `<span class="eb red">${esc(ui.nr.error)}</span>` : busy ? '<span class="eb cyan">Calculando la ruta en Spansh…</span>' : !(ui.nrDest || '').trim() ? '<span class="eb dim">Escribe el sistema de destino para calcular la ruta.</span>' : '';
+  const msg = ui.nr && ui.nr.error ? `<span class="eb red">${esc(ui.nr.error)}</span>` : busy ? busyInline('Calculando la ruta en Spansh…', 'La ruta está tardando; sigue calculando…') : !(ui.nrDest || '').trim() ? '<span class="eb dim">Escribe el sistema de destino para calcular la ruta.</span>' : '';
   if (!N || spState().editing) return spanshForm(s, !!N);
   const rest = N.jumps.slice(N.at + 1);
   const pdis = !!(ui.plot && ui.plot.running) || !plotReady();

@@ -103,7 +103,7 @@ function tradeWhereCard(s, v) {
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="ti nowrap" style="font-size:16px">Dónde vender · ${esc(W.name)}</span><button type="button" class="tab small" data-trwhereclose="1">Volver</button></div>
     <div style="display:flex;gap:6px"><button type="button" class="tab small ${W.merits ? '' : 'on'}" data-trmerits="0">Mejor precio</button><button type="button" class="tab small ${W.merits ? 'on' : ''}" data-trmerits="1" ${v.trade.pp.power ? '' : 'disabled'}>Para méritos${v.trade.pp.power ? ` (${esc(v.trade.pp.power)})` : ''}</button></div>
     <span class="soft" style="font-size:12px">${W.merits ? `Sistemas de refuerzo de tu potencia que pagan al menos ${fmtCr(W.min)} (40 % sobre lo que pagaste)` : `Estaciones que pagan al menos ${fmtCr(W.min)}`}, de la más cara a la más barata.</span>
-    ${W.busy ? '<div class="empty">Buscando en Spansh…</div>' : W.error ? `<div class="empty red">${esc(W.error)}</div>` : rows ? `<div style="display:flex;flex-direction:column;gap:4px">${trHead('Demanda')}${rows}</div><span style="display:flex;justify-content:flex-end">${pager2('trwhere', ui.trWherePage, pages)}</span>` : '<div class="empty">Nadie compra esto cerca a ese precio.</div>'}
+    ${W.busy ? busyBox() : W.error ? `<div class="empty red">${esc(W.error)}</div>` : rows ? `<div style="display:flex;flex-direction:column;gap:4px">${trHead('Demanda')}${rows}</div><span style="display:flex;justify-content:flex-end">${pager2('trwhere', ui.trWherePage, pages)}</span>` : '<div class="empty">Nadie compra esto cerca a ese precio.</div>'}
     <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">Precios de Spansh (los sube quien juega con EDMC u otras herramientas): fíjate en la antigüedad. Sin portanaves; plataforma según tu nave.</span>
   </section>`;
 }
@@ -111,7 +111,7 @@ function tradeWhereCard(s, v) {
 function tradeRouteCard(s, v) {
   const R = s.tradeRoute;
   const busy = ui.trRoute && ui.trRoute.busy;
-  const msg = ui.trRoute && ui.trRoute.error ? `<span class="eb red">${esc(ui.trRoute.error)}</span>` : busy ? '<span class="eb cyan">Calculando la ruta en Spansh…</span>' : '';
+  const msg = ui.trRoute && ui.trRoute.error ? `<span class="eb red">${esc(ui.trRoute.error)}</span>` : busy ? busyInline('Calculando la ruta en Spansh…', 'La ruta está tardando; sigue calculando…') : '';
   if (!R) {
     return `<section class="pn card" style="min-height:0;overflow:hidden">
       ${trSideTabs()}
@@ -225,7 +225,7 @@ function tradeBuyCard(s, v) {
     const smartChip = `<button type="button" class="tab small ${B.smart ? 'on' : ''}" data-trbuyf="smart" title="Filtro optimizado&#10;Muestra solo estaciones orbitales (sin superficie ni carriers) con stock para llenar tu bodega, en sistemas a los que llegas Y de los que vuelves de un solo salto con la bodega llena${smartR ? ` (tu alcance cargado: ${smartR.toFixed(1)} al)` : ''}.&#10;Las ordena por distancia a la estrella de llegada (Ls) y, si empatan, por precio. La primera es la que menos tardas en alcanzar en supercrucero.">⚡ Optimizado</button>`;
     const chips = `<div style="display:flex;gap:6px;flex-wrap:wrap">${chip('large', q.largePad, 'Plataforma L')}${chip('surface', B.surface, 'Superficie')}${chip('carriers', B.carriers, 'Carriers')}${s.ship.cargoCapacity ? chip('cargo', B.cargo, S.length > 1 ? `Stock ≥ ${nf(Math.ceil(s.ship.cargoCapacity / S.length))} t de cada una` : `Stock ≥ ${nf(s.ship.cargoCapacity)} t`) : ''}${smartChip}</div>`;
     let list = '';
-    if (!B.res || B.res.busy || B.res.key !== q.key) list = '<div class="empty">Buscando en Spansh…</div>';
+    if (!B.res || B.res.busy || B.res.key !== q.key) list = busyBox();
     else if (B.res.error) list = `<div class="empty red">${esc(B.res.error)}</div>`;
     else {
       let all = B.res.list.filter((m) => (B.surface || !m.planetary) && (B.carriers || !m.carrier));
