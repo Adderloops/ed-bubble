@@ -1366,3 +1366,7 @@ html:not(.portrait) .nv-sub { display: inline; margin-left: 8px; font-size: 11px
 @keyframes bsqhide { to { visibility: hidden; } }
 @keyframes bsqshow { to { visibility: visible; } }
 @keyframes bsqwarn { to { color: var(--amber, #f0a443); } }
+
+/* Equipo · Builds, Lista de deseos y Ruta: ningún rótulo se corta; si no cabe, pasa a otra línea */
+.eqb .eb, .eqb .va, .eqb .num { white-space: normal; overflow-wrap: anywhere; }
+.eqb .tab .eb, .eqb button.tab { white-space: nowrap; }
