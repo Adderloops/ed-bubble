@@ -119,7 +119,7 @@ function searchPanel(s) {
   let list;
   if (q.error) list = `<div class="empty"><span class="red">${esc(q.error)}</span></div>`;
   else if (q.q.trim().length < 3) list = '<div class="empty" style="font-size:14px">Escribe al menos 3 letras del nombre del sistema.</div>';
-  else if (q.loading && !q.results.length) list = '<div class="empty">Buscando en Spansh…</div>';
+  else if (q.loading && !q.results.length) list = busyBox();
   else if (!q.results.length) list = '<div class="empty">Sin resultados.</div>';
   else {
     list = q.results.map((r, i) => {
@@ -217,7 +217,7 @@ function plotReady() {
 
 function systemDetail(s) {
   const sel = ui.sel;
-  if (sel.loading) return '<div class="empty" style="font-size:18px">Consultando Spansh…</div>';
+  if (sel.loading) return busyBox('Consultando Spansh…');
   if (sel.error) return `<div class="empty" style="flex-direction:column;gap:6px"><span class="red">${esc(sel.error)}</span><span style="font-size:14px">Reintenta en unos segundos.</span></div>`;
   const y = sel.system;
   const isHere = s.location.system && sel.name.toLowerCase() === s.location.system.toLowerCase();

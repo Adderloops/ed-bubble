@@ -333,7 +333,7 @@ function buyPanel(s, d, c) {
       <span class="eb">${res2 ? `Stock mínimo ${nf(q.minSupply)} t de cada uno · solo estaciones que venden los dos` : res.remaining ? `Faltan ${nf(res.remaining)} t · stock mínimo ${nf(q.minSupply)} t` : '<span class="cyan">Completado en esta construcción</span>'}</span>
     </div>
     <div style="display:flex;gap:6px">${chip('large', large, 'Plataforma L')}${chip('surface', f.surface, 'Superficie')}${chip('carriers', f.carriers, 'Carriers')}<button type="button" class="tab small ${f.smart ? 'on' : ''}" data-mkf="smart" title="Filtro optimizado&#10;Muestra solo estaciones orbitales (sin superficie ni carriers), en sistemas a los que llegas Y de los que vuelves de un solo salto con la bodega llena${smartR ? ` (tu alcance cargado: ${smartR.toFixed(1)} al)` : ''}.&#10;Las ordena por distancia a la estrella de llegada (Ls) y, si empatan, por precio. La primera es la que menos tardas en alcanzar en supercrucero.">⚡ Optimizado</button></div>`;
-  if (ui.mk.loading || ui.mk.key !== q.key) return `${head}<div class="empty">Buscando en Spansh…</div>`;
+  if (ui.mk.loading || ui.mk.key !== q.key) return `${head}${busyBox()}`;
   if (ui.mk.error) return `${head}<div class="empty"><span class="red">${esc(ui.mk.error)}</span></div>`;
   // Filtro optimizado: solo orbitales a un salto con la bodega llena (ida y vuelta), por Ls y luego por precio
   let list = ui.mk.list.filter((m) => (f.surface || !m.planetary) && (f.carriers || !m.carrier));

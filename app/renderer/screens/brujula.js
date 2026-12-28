@@ -405,7 +405,7 @@ function hereCard(s) {
   const pages = Math.max(1, Math.ceil(list.length / HERE_PAGE));
   ui.herePage = Math.min(ui.herePage, pages - 1);
   if (!sys) body = '<div class="empty">Sin sistema actual.</div>';
-  else if (!fresh) body = `<div class="empty">${h && h.error ? `Spansh no responde: ${esc(h.error)}` : 'Buscando estaciones en Spansh…'}</div>`;
+  else if (!fresh) body = `<div class="empty">${h && h.error ? `Spansh no responde: ${esc(h.error)}` : busyBox('Buscando estaciones en Spansh…')}</div>`;
   else if (!list.length) body = `<div class="empty">${filtering ? 'Ninguna con este filtro.' : 'Spansh no tiene estaciones en este sistema.'}</div>`;
   else {
     body = list.slice(ui.herePage * HERE_PAGE, (ui.herePage + 1) * HERE_PAGE).map((st) => `

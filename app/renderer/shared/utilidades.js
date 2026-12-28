@@ -10,6 +10,13 @@ const siteName = (s) => clean(s) && clean(s).replace(SITE_PREFIX, '');
 const nf = (n, d = 0) => (n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }));
 const hhmm = (iso) => (iso ? String(iso).slice(11, 16) : '--:--');
 const pct = (r, d = 1) => (r == null ? '—' : `${nf(r * 100, d)} %`);
+/**
+ * Aviso de espera de una búsqueda externa (Spansh): círculo que gira, barra que se desliza y, pasados ~6 s, «tarda más de lo normal».
+ * El cambio a «lento» es solo CSS (retardo de animación): el HTML no cambia, así que no hace falta repintar ni un reloj.
+ */
+const busyBox = (text = 'Buscando en Spansh…') => `<div class="bsq"><div class="rw"><span class="sp"></span><span class="tx"><span class="t1">${esc(text)}</span><span class="t2">Spansh tarda más de lo normal…</span></span></div><div class="bar"><i></i></div><div class="tm tx"><span class="t1">Esto suele tardar 1-2 s</span><span class="t2">Sigue intentándolo; puedes seguir usando la app.</span></div></div>`;
+/** Versión en línea (junto a un botón o título): solo el círculo y el texto. */
+const busyInline = (text, slow = 'Spansh tarda más de lo normal…') => `<span class="bsqi"><span class="sp"></span><span class="tx"><span class="t1">${esc(text)}</span><span class="t2">${esc(slow)}</span></span></span>`;
 const or = (v, alt = '—') => (v == null || v === '' ? alt : v);
 
 const SHIP_NAMES = { mediumsmuggler01: 'Copperhead', panthermkii: 'Panther Mk II', smallcombat01_nx: 'Kestrel Mk II', type9: 'Type-9 Heavy', type10: 'Type-10 Defender', anaconda: 'Anaconda', python: 'Python', python_nx: 'Python Mk II', cutter: 'Imperial Cutter', federation_corvette: 'Federal Corvette', krait_mkii: 'Krait Mk II', mandalay: 'Mandalay', corsair: 'Corsair', asp: 'Asp Explorer', dolphin: 'Dolphin', type8: 'Type-8 Transporter', explorer_nx: 'Caspian Explorer' };

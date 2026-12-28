@@ -1347,3 +1347,22 @@ body[data-tint="forge"] { --alt: var(--f-a2); }
 /* Si en una ventana pequeña algo de la tarjeta de Minería no cabe, se puede bajar con la rueda en vez de quedar cortado */
 .pn.card.mine-col { overflow-y: auto !important; scrollbar-width: thin; }
 html:not(.portrait) .nv-sub { display: inline; margin-left: 8px; font-size: 11px; } /* en una línea: en dos quedaba apretado en el menú lateral */
+
+/* Aviso de espera de búsquedas externas (busyBox / busyInline en shared/utilidades.js). Los dos textos comparten celda; pasados 6 s el normal se oculta y sale el de «tarda más» (solo CSS). */
+.bsq { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; flex: 1; color: var(--dim); text-align: center; padding: 10px; min-width: 0; }
+.bsq .rw { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 18px; color: var(--cyan); max-width: 100%; animation: bsqwarn 0s 6s forwards; }
+.bsq .bar { width: 70%; max-width: 360px; height: 4px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--cyan) 18%, transparent); }
+.bsq .bar i { display: block; width: 35%; height: 100%; background: currentColor; color: var(--cyan); animation: bsqbar 1.3s ease-in-out infinite; }
+.bsq .tm { font-size: 13px; opacity: .8; }
+.bsq .sp, .bsqi .sp { flex: none; width: 22px; height: 22px; border: 3px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; border-radius: 50%; animation: bsqspin .9s linear infinite; }
+.bsqi { display: inline-flex; align-items: center; gap: 8px; color: var(--cyan); animation: bsqwarn 0s 6s forwards; }
+.bsqi .sp { width: 14px; height: 14px; border-width: 2px; }
+.bsq .tx, .bsqi .tx { display: inline-grid; }
+.bsq .t1, .bsq .t2, .bsqi .t1, .bsqi .t2 { grid-area: 1 / 1; }
+.bsq .t1, .bsqi .t1 { animation: bsqhide 0s 6s forwards; }
+.bsq .t2, .bsqi .t2 { visibility: hidden; animation: bsqshow 0s 6s forwards; }
+@keyframes bsqspin { to { transform: rotate(360deg); } }
+@keyframes bsqbar { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
+@keyframes bsqhide { to { visibility: hidden; } }
+@keyframes bsqshow { to { visibility: visible; } }
+@keyframes bsqwarn { to { color: var(--amber, #f0a443); } }

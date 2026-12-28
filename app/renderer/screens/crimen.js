@@ -56,7 +56,7 @@ function screenCrimen(s, v) {
   const Q = ui.cleaner || {};
   const cf = ui.cleanerCat || 'todas';
   let list;
-  if (Q.loading) list = '<div class="empty">Buscando en Spansh…</div>';
+  if (Q.loading) list = busyBox();
   else if (Q.ok === false) list = `<div class="empty" style="color:var(--amber)">${esc(Q.error || 'No se pudo buscar.')}</div>`;
   else if (!Q.results) list = '<div class="empty" style="font-size:14px;text-align:center">Pulsa el botón para ver las estaciones más cercanas con Record Cleaner.</div>';
   else {
