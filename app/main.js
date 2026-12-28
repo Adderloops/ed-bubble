@@ -1417,7 +1417,7 @@ app.whenReady().then(() => {
   });
   liveSaveTimer = setInterval(liveSave, 5 * 60000); // cada 5 min (y al cerrar)
   for (const n of eddnWatchList()) if (!live.bgs[n.toLowerCase()] || !live.bgs[n.toLowerCase()].snap) seedWatched(n);
-  engine.start();
+  { const t0 = Date.now(); engine.start(); const ms = Date.now() - t0; if (ms > 400) logLine(`[arranque] el historial de diarios tardó ${ms} ms`); }
   // variantes de plantas descubiertas (checklist por región): se leen todos los diarios una vez y luego solo los nuevos
   (async () => {
     const file = path.join(app.getPath('userData'), 'bio-variants.json');
