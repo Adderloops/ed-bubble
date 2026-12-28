@@ -200,6 +200,42 @@ function wishDone(s, b, it) {
   if (it.kind === 'eng') return !!(h.eng && h.eng.bp === it.eng.bp && (h.eng.level || 0) >= (it.eng.level || 0) && (!it.eng.exp || h.eng.exp === it.eng.exp));
   return true;
 }
+/* ---------- Orden del juego: Anclajes, Apoyo, Internos principales, Internos opcionales y Hangares de vehículos ---------- */
+const EQ_GROUPS = [['hp', 'Anclajes'], ['ut', 'Apoyo'], ['core', 'Internos principales'], ['opt', 'Internos opcionales'], ['veh', 'Hangares de vehículos']];
+const HP_RANK = { Huge: 4, Large: 3, Medium: 2, Small: 1, Tiny: 0 };
+/** Posición de cada ranura interna en la nave, en el orden en que el juego las enseña (mismas reglas de nombre que core/builds.js). */
+function internalOrder(D, ship) {
+  const sh = D.ships[String(ship || '').toLowerCase()];
+  const out = {};
+  if (!sh || !sh.slots) return out;
+  const NAMED = { Military: 'Military', Limpets: 'LimpetController', Fighter: 'FighterBay', Cargo: 'Cargo' };
+  let n = 1; const named = {};
+  (sh.slots.internal || []).forEach((x, i) => {
+    const cl = typeof x === 'number' ? x : x.cl; const name = typeof x === 'object' ? x.name : null;
+    if (name === 'PlanetaryApproachSuite') out.PlanetaryApproachSuite = i;
+    else if (name && NAMED[name]) { named[name] = (named[name] || 0) + 1; out[`${NAMED[name]}${String(named[name]).padStart(2, '0')}`] = i; }
+    else { out[`Slot${String(n).padStart(2, '0')}_Size${cl}`] = i; n += 1; }
+  });
+  return out;
+}
+/** [grupo, posición dentro del grupo] de una ranura. `item` (o el módulo que lleva ahora) decide si es un hangar de vehículos. */
+function slotRank(D, ship, slot, item, tpl) {
+  let m = /^(Huge|Large|Medium|Small|Tiny)(Mining)?Hardpoint(\d+)$/.exec(slot);
+  if (m) return [m[1] === 'Tiny' ? 1 : 0, (9 - HP_RANK[m[1]]) * 100 + Number(m[3])];
+  const ci = CORE_SLOTS.findIndex(([k]) => k === slot);
+  if (ci >= 0) return [2, slot === 'Armour' ? -1 : ci];
+  const pos = tpl && tpl[slot] != null ? tpl[slot] : 500;
+  return [/^int_(buggybay|fighterbay)/i.test(String(item || '')) || /^FighterBay/.test(slot) ? 4 : 3, pos];
+}
+/** Ordena [{slot, item?}] como el juego. */
+function gameSort(D, ship, list, itemOf) {
+  const tpl = internalOrder(D, ship);
+  const key = (x) => slotRank(D, ship, x.slot, itemOf(x), tpl);
+  return list.map((x, i) => ({ x, k: key(x), i })).sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.i - b.i).map((o) => o.x);
+}
+const groupTitle = (D, ship, slot, item) => EQ_GROUPS[slotRank(D, ship, slot, item, internalOrder(D, ship))[0]][1];
+/** Rótulo del grupo cada vez que cambia la lista (también al empezar una página). */
+function groupHead(title, cnt) { return `<span class="eb cyan eq-gh" style="grid-column:1/-1;display:flex;justify-content:space-between;padding:6px 2px 0;border-bottom:1px solid var(--cyandim,currentColor)"><span>${esc(title)}</span>${cnt != null ? `<span class="num soft">${cnt}</span>` : ''}</span>`; }
 function buildSel() { const list = ui.builds || []; return list.find((b) => b.id === ui.buildSel) || list[0] || null; }
 function eqBuilds(s, D) {
   const list = ui.builds || [];
@@ -215,16 +251,16 @@ function eqBuilds(s, D) {
   let detail = '';
   if (sel) {
     const L = sel.modules || [];
-    const grp = { core: [], hard: [], opt: [] };
-    for (const m of L) grp[/Hardpoint/.test(m.slot) ? 'hard' : (m.slot === 'Armour' || CORE_SLOTS.some(([k]) => k === m.slot)) ? 'core' : 'opt'].push(m);
-    const { items: mods, pager: mp } = bdPage('bmods', [...grp.core, ...grp.hard, ...grp.opt], 24);
+    const { items: mods, pager: mp } = bdPage('bmods', gameSort(D, sel.ship, L, (m) => m.item), 20);
+    let lastG = null;
+    const modsHtml = mods.map((m) => { const g = groupTitle(D, sel.ship, m.slot, m.item); const h = g !== lastG ? groupHead(g) : ''; lastG = g; return h + modRow(D, m.slot, m, null); }).join('');
     const confirm = ui.buildDel === sel.id;
     detail = `<section class="pn card" style="min-height:0;overflow:hidden">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="eb">${esc(sel.shipName)} · ${esc(or(sel.app, 'Importada'))}</span><span class="ti nowrap" style="font-size:24px">${esc(or(sel.name, sel.shipName))}</span>
         <span class="soft" style="font-size:13px">${sel.against ? `Comparada con tu ${esc(sel.shipName)}${sel.against.name ? ` «${esc(sel.against.name)}»` : ''}` : `No tienes una ${esc(sel.shipName)}: la lista de deseos es la build entera`}</span></span>
         <span style="display:flex;gap:6px">${confirm ? `<button type="button" class="tab small" data-bdel="${esc(sel.id)}" style="border-color:var(--red,#ff4b4b);color:var(--red,#ff4b4b)">Sí, borrar</button><button type="button" class="tab small" data-bdelno="1">No</button>` : `<button type="button" class="tab small" data-eqtab="wish">Lista de deseos</button><button type="button" class="tab small" data-bdelask="${esc(sel.id)}">Borrar</button>`}</span></div>
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">Módulos de la build · ${nf(L.length)}</span>${mp}</div>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">${mods.map((m) => modRow(D, m.slot, m, null)).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">${modsHtml}</div>
     </section>`;
   }
   return `<div style="flex:1;display:grid;grid-template-columns:minmax(0,0.8fr) minmax(0,1.2fr);gap:12px;min-height:0">
@@ -241,17 +277,19 @@ function eqWish(s, D) {
   const nav = `<div style="display:flex;align-items:center;gap:8px"><button type="button" class="pg" data-buildstep="-1" ${idx <= 0 ? 'disabled' : ''}>‹</button><span style="display:flex;flex-direction:column;min-width:0;flex:1"><span class="va nowrap" style="font-size:16px">${esc(or(sel.name, sel.shipName))}</span><span class="eb dim nowrap" style="font-size:10px">${esc(sel.shipName)} · build ${idx + 1} de ${list.length}</span></span><button type="button" class="pg" data-buildstep="1" ${idx >= list.length - 1 ? 'disabled' : ''}>›</button></div>`;
   const wish = (sel.wish || []).map((it, i) => ({ ...it, i, done: wishDone(s, sel, it) }));
   const pend = wish.filter((x) => !x.done);
-  const order = [...pend, ...wish.filter((x) => x.done)];
+  const order = gameSort(D, sel.ship, wish, (x) => x.item || x.from); // en el orden del juego; lo ya hecho queda en su sitio, atenuado
   const { items, pager } = bdPage('wish', order, 11);
-  const cur = order.find((x) => x.i === ui.wishSel) || pend[0] || null;
+  const cur = order.find((x) => x.i === ui.wishSel) || order.find((x) => !x.done) || null;
   const total = pend.filter((x) => x.kind === 'buy' || x.kind === 'add').reduce((a, x) => a + ((D.modules[x.item] && D.modules[x.item].s && D.modules[x.item].s.cost) || 0), 0);
+  let lastG = null;
   const rows = items.map((x) => {
+    const g = groupTitle(D, sel.ship, x.slot, x.item || x.from); const gh = g !== lastG ? `<span class="eb cyan" style="padding:6px 2px 0;border-bottom:1px solid var(--cyandim,currentColor)">${esc(g)}</span>` : ''; lastG = g;
     const [kt, kc] = WISH_KIND[x.kind] || ['', ''];
     const to = x.item ? modLabel(D, x.item).text : 'Dejar vacía';
     const from = x.from ? modLabel(D, x.from).text : 'Vacía';
-    return `<button type="button" class="in plan-row ${cur && x.i === cur.i ? 'sel' : ''}" data-wishsel="${x.i}" style="grid-template-columns:minmax(0,1fr) 92px;${x.done ? 'opacity:.5' : ''}">
-      <span style="display:flex;flex-direction:column;min-width:0;text-align:left"><span class="va nowrap" style="font-size:15px">${x.done ? '✓ ' : ''}${esc(x.kind === 'eng' ? to : to)}</span><span class="eb dim nowrap" style="font-size:10px">${esc(slotName(x.slot))} · ${x.kind === 'eng' ? esc(engText(x.eng)) : `ahora: ${esc(from)}`}</span></span>
-      <span class="eb ${x.done ? 'cyan' : kc}" style="text-align:right">${x.done ? 'Hecho' : kt}</span></button>`;
+    return `<div style="display:flex;flex-direction:column;gap:4px">${gh}<button type="button" class="in plan-row ${cur && x.i === cur.i ? 'sel' : ''}" data-wishsel="${x.i}" style="grid-template-columns:minmax(0,1fr) 92px;${x.done ? 'opacity:.5' : ''}">
+      <span style="display:flex;flex-direction:column;min-width:0;text-align:left"><span class="va nowrap" style="font-size:15px">${x.done ? '✓ ' : ''}${esc(x.kind === 'eng' ? to : to)}</span><span class="eb dim nowrap" style="font-size:10px;line-height:1.4">${esc(slotName(x.slot))} · ${x.kind === 'eng' ? `ahora: ${esc(x.fromEng ? engText(x.fromEng) : 'sin ingeniería')}` : `ahora: ${esc(from)}`}</span>${x.eng && x.eng.bp ? `<span class="eb cyan nowrap" style="font-size:11px;line-height:1.4">${EI_NUT.replace('class="ei ei-nut"', 'class="ei ei-nut" style="margin-right:4px"')}${esc(engText(x.eng))}</span>` : ''}</span>
+      <span class="eb ${x.done ? 'cyan' : kc}" style="text-align:right">${x.done ? 'Hecho' : kt}</span></button></div>`;
   }).join('') || '<span class="soft" style="font-size:14px">Tu nave ya es igual que esta build.</span>';
   const left = `<section class="pn card" style="min-height:0;overflow:hidden">${nav}
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Pendientes', nf(pend.length), pend.length ? 'amber' : 'cyan')}${stat('Hechos', nf(wish.length - pend.length))}${stat('Precio normal', total ? fmtCr(total) : '—')}</div>
