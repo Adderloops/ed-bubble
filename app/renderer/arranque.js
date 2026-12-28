@@ -499,7 +499,8 @@ document.addEventListener('pointerdown', (ev) => {
   if (tpl && !tpl.disabled) {
     ev.preventDefault();
     const d = tpl.dataset; const num = (x) => (x != null && x !== '' ? Number(x) : null);
-    setFinalDest({ station: d.st || null, system: d.sys, ls: num(d.ls), pad: d.pad || null, commodity: d.comm || null, action: d.action || (d.comm ? 'Comprar' : null), price: num(d.price), supply: num(d.supply), label: d.label || 'Comercio' });
+    // solo a un sistema (Ruta de ingenieros): no hay estación a la que ir, así que no queda «destino final»
+    setFinalDest(!d.st ? null : { station: d.st, system: d.sys, ls: num(d.ls), pad: d.pad || null, commodity: d.comm || null, action: d.action || (d.comm ? 'Comprar' : null), price: num(d.price), supply: num(d.supply), label: d.label || 'Comercio' });
     window.edbubble.plot(d.sys, num(d.dist) || 0);
     return;
   }
