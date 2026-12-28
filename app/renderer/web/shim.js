@@ -18,7 +18,7 @@
   const LOCAL_DEFAULTS = { fullscreen: true, keepAwake: true, haptics: true };
   // Si no hay conexión, estas llamadas no se guardan para luego: una tecla pulsada tarde es peor que ninguna
   // Canales cuya respuesta es { ok, ... }: sin conexión devuelven { ok:false } (si no, la pantalla lanza TypeError y se queda «cargando»)
-  const OK_CH = new Set(['ed:run', 'ed:plot', 'ed:neutron-plot', 'ed:spansh-plot', 'ed:spansh-ship', 'ed:target-set', 'ed:markets', 'ed:suggest', 'ed:system', 'ed:trade-sell', 'ed:trade-route', 'ed:buy-search', 'ed:cleaner-search', 'ed:link-open', 'ed:link-save', 'ed:skull-connect', 'ed:skull-mark']);
+  const OK_CH = new Set(['ed:run', 'ed:plot', 'ed:neutron-plot', 'ed:spansh-plot', 'ed:spansh-ship', 'ed:target-set', 'ed:markets', 'ed:suggest', 'ed:system', 'ed:trade-sell', 'ed:trade-route', 'ed:buy-search', 'ed:build-route', 'ed:cleaner-search', 'ed:link-open', 'ed:link-save', 'ed:skull-connect', 'ed:skull-mark']);
   const lost = (ch) => (OK_CH.has(ch) ? { ok: false, error: 'Sin conexión con el PC' } : null);
   const NO_QUEUE = new Set(['ed:run', 'ed:plot', 'ed:neutron-plot', 'ed:spansh-plot', 'ed:rig', 'ed:explore', 'ed:target-set']);
   // Las llamadas en cola caducan: al reconectar, una búsqueda de hace minutos ya no interesa (los ajustes sí se conservan)
@@ -370,6 +370,7 @@
     buildDelete: c('ed:build-delete'),
     shipExport: c('ed:ship-export'),
     buySearch: c('ed:buy-search'),
+    buildRoute: c('ed:build-route'),
     cleanerSearch: c('ed:cleaner-search'),
     neutronPlot: c('ed:neutron-plot'),
     spanshShip: c('ed:spansh-ship'),

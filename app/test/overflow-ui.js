@@ -21,6 +21,25 @@ const fx = require('./ui-fixtures');
 const model = require('../../core/model');
 const derive = require('../../core/derive');
 const mining = require('../../core/mining');
+const builds = require('../../core/builds');
+const engroute = require('../../core/engroute');
+const shipdata = require('../../core/data/shipdata.json');
+
+// Una build importada grande (con ingeniería y nombres largos) para que Builds, Lista de deseos y Ruta de ingenieros se midan llenas
+const BUILD = (() => {
+  const m = (slot, item, bp, exp) => ({ slot, item, eng: bp ? { bp, level: 5, exp: exp || null } : null });
+  const modules = [m('Armour', 'explorer_nx_armour_grade2', 'Armour_Advanced', 'special_armour_chunky'), m('PowerPlant', 'int_powerplant_size8_class5', 'PowerPlant_Stealth', 'special_powerplant_lightweight'),
+    m('MainEngines', 'int_engine_size7_class5_gravityoptimised_mkii', 'Engine_Dirty', 'special_engine_lightweight'), m('FrameShiftDrive', 'int_hyperdrive_overcharge_size8_class5_overchargebooster_mkii', 'FSD_LongRange', 'special_fsd_heavy'),
+    m('LifeSupport', 'int_lifesupport_size5_class2', 'LifeSupport_LightWeight'), m('PowerDistributor', 'int_powerdistributor_size7_class2', 'PowerDistributor_PriorityEngines', 'special_powerdistributor_lightweight'),
+    m('Radar', 'int_sensors_size8_class2', 'Sensor_LightWeight'), m('FuelTank', 'int_fueltank_size7_class3'), m('LargeHardpoint1', 'hpt_multicannon_fixed_large', 'Weapon_Overcharged', 'special_incendiary_rounds'),
+    m('MediumHardpoint1', 'hpt_pulselaser_fixed_medium'), m('TinyHardpoint1', 'hpt_shieldbooster_size0_class5', 'ShieldBooster_HeavyDuty', 'special_shieldbooster_chunky'), m('TinyHardpoint2', 'hpt_plasmapointdefence_turret_tiny', 'Misc_LightWeight'),
+    m('Slot01_Size7', 'int_fuelscoop_size7_class5'), m('Slot02_Size6', 'int_shieldgenerator_size6_class5', 'ShieldGenerator_Optimised', 'special_shield_lightweight'), m('Slot03_Size6', 'int_repairer_size6_class5'),
+    m('Slot04_Size5', 'int_guardianfsdbooster_size5'), m('Slot05_Size5', 'int_fighterbay_size5_class1'), m('Slot06_Size5', 'int_buggybay_size4_class2'), m('Slot14_Size1', 'int_detailedsurfacescanner_tiny', 'Sensor_Expanded')];
+  const b = { id: 'b1', at: '2026-12-28T16:00:00Z', ship: 'explorer_nx', shipName: 'Caspian Explorer', name: 'Exploración de largo alcance muy lejos', app: 'EDMH', modules, against: null };
+  b.wish = builds.diff(b, []);
+  return b;
+})();
+const ROUTE = engroute.plan(BUILD, shipdata, { 'Felicity Farseer': { progress: 'Unlocked', rank: 5 }, 'Lei Cheung': { progress: 'Unlocked', rank: 3 } }, [0, 0, 0]);
 
 let chromium;
 try { ({ chromium } = require('playwright')); } catch (e) {
@@ -106,13 +125,13 @@ const PREFS = {
   carrierTwitch: { enabled: true, file: '', template: '' },
 };
 function initScript(snap, isWeb, unbound) {
-  const data = JSON.stringify({ snap, prefs: PREFS, real: { ...fx.REAL, controls: unbound ? fx.REAL.controls : fx.REAL.controlsBound }, isWeb });
+  const data = JSON.stringify({ build: BUILD, route: ROUTE, snap, prefs: PREFS, real: { ...fx.REAL, controls: unbound ? fx.REAL.controls : fx.REAL.controlsBound }, isWeb });
   return `(() => { const D = ${data};
     const ok = (v) => () => Promise.resolve(v);
     const known = { snapshot: ok(D.snap), settings: ok(D.prefs), setSetting: ok(D.prefs), controls: ok(D.real.controls), displays: ok([]), info: ok({ version: '0.7.0', journalFolder: '', log: '' }),
       carrierTwitch: ok({ enabled: true, file: 'C:\\\\Users\\\\NombreDeUsuarioMuyLargo\\\\Documents\\\\ED BUBBLE\\\\carrier.txt', customFile: false, template: 'Mi carrier {nombre} ({indicativo}) está en {sistema}. {salto}', preview: 'Mi carrier ESPERANZA (K7X-42Z) está en Merope. Salto a Sol programado a las 21:45.', at: '2026-12-26T16:08:00Z', error: null }),
       eddnStatus: ok(null), webInfo: ok(null), bodies: ok({}), skull: ok(null), here: ok(null), links: ok([]), commodityList: ok(D.real.commodityList), shipData: ok(D.real.shipData),
-      builds: ok([]), recipes: ok(D.real.recipes), colCosts: ok(D.real.colCosts), clipboardRead: ok(''), copy: ok(true), open: ok(true), log: () => {} };
+      builds: ok([D.build]), buildRoute: ok({ ok: true, route: D.route }), recipes: ok(D.real.recipes), colCosts: ok(D.real.colCosts), clipboardRead: ok(''), copy: ok(true), open: ok(true), log: () => {} };
     window.edbubble = new Proxy(known, { get(t, k) {
       if (k === 'isWeb') return D.isWeb || undefined;
       if (typeof k !== 'string' || k === 'then') return undefined;

@@ -93,6 +93,7 @@ contextBridge.exposeInMainWorld('edbubble', {
   buildDelete: (id) => ipcRenderer.invoke('ed:build-delete', id),
   shipExport: (kind) => ipcRenderer.invoke('ed:ship-export', kind),
   buySearch: (item) => ipcRenderer.invoke('ed:buy-search', item),
+  buildRoute: (id) => ipcRenderer.invoke('ed:build-route', id),
   cleanerSearch: () => ipcRenderer.invoke('ed:cleaner-search'),
   spanshShip: () => ipcRenderer.invoke('ed:spansh-ship'),
   spanshPlot: (o) => ipcRenderer.invoke('ed:spansh-plot', o),

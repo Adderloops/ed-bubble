@@ -106,21 +106,21 @@ function slotName(slot) {
   if (m) return `Bodega fija ${Number(m[1])}`;
   return slot;
 }
-const IMPORT_TIP = 'Copia la build y pulsa aquí: se lee del portapapeles.&#10;EDSY: Export › SLEF › copiar el texto.&#10;Coriolis: Export › SLEF › copiar el texto.&#10;Inara: en la ficha de tu nave, exportar en SLEF.&#10;También sirven los enlaces de importación de EDSY («edsy.org/#/I=…») y de Coriolis («coriolis.io/import?data=…»), y un evento Loadout del diario.&#10;Los enlaces cortos de Coriolis («coriolis.io/outfit/…?code=…») no se pueden leer.';
+const IMPORT_TIP = 'Copia la build y pulsa aquí: se lee del portapapeles.&#10;EDSY: Export › SLEF › copiar el texto.&#10;Coriolis: Export › SLEF › copiar el texto.&#10;Inara: en la ficha de tu nave, exportar en SLEF.&#10;También sirven los enlaces de importación de EDSY («edsy.org/#/I=…») y de Coriolis («coriolis.io/import?data=…»), y un evento Loadout del diario.&#10;EDMH: «copy ship to clipboard» (enlace link.edomh.nl).&#10;Los enlaces cortos de Coriolis («coriolis.io/outfit/…?code=…») no se pueden leer.';
 function screenEquipo(s, v) {
   loadShipData(); loadBuilds();
   const D = ui.shipData && ui.shipData !== 'loading' ? ui.shipData : null;
-  const tab = ['mine', 'builds', 'wish'].includes(ui.eqTab) ? ui.eqTab : 'mine';
+  const tab = ['mine', 'builds', 'wish', 'route'].includes(ui.eqTab) ? ui.eqTab : 'mine';
   const nB = (ui.builds || []).length;
   const right = tab === 'mine'
     ? `<span style="margin-left:auto;display:flex;gap:8px;align-items:center"><span class="eb dim">Exportar</span>
         <button type="button" class="tab small" data-shipexp="coriolis" title="Abre tu nave actual, con su ingeniería, en coriolis.io (en tu navegador)">Abrir en Coriolis</button><button type="button" class="tab small" data-shipexp="edsy" title="Abre tu nave actual, con su ingeniería, en edsy.org (en tu navegador)">Abrir en EDSY</button><button type="button" class="tab small" data-shipexp="slef" title="Copia tu nave en formato SLEF al portapapeles, para pegarla en Inara, EDSY o Coriolis">Copiar SLEF</button></span>`
     : `<span style="margin-left:auto;display:flex;gap:8px;align-items:center"><button type="button" class="tab small on" data-bimport="1" title="${IMPORT_TIP}">Importar build</button></span>`;
   const msg = ui.eqMsg ? `<span class="eb ${ui.eqMsg.ok ? 'cyan' : 'red'}" style="font-size:11px">${esc(ui.eqMsg.text)}</span>` : '';
-  const tabs = `<section class="pn card" style="gap:8px"><div style="display:flex;gap:8px;align-items:center">${[['mine', 'Tu nave'], ['builds', `Builds${nB ? ` · ${nB}` : ''}`], ['wish', `Lista de deseos${v.live && v.live.wishUnseen ? ` · ${v.live.wishUnseen} en vivo` : ''}`]].map(([k, t]) => `<button type="button" class="tab ${tab === k ? 'on' : ''}" data-eqtab="${k}">${t}</button>`).join('')}${right}</div>${msg}</section>`;
+  const tabs = `<section class="pn card" style="gap:8px"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${[['mine', 'Tu nave'], ['builds', `Builds${nB ? ` · ${nB}` : ''}`], ['wish', `Lista de deseos${v.live && v.live.wishUnseen ? ` · ${v.live.wishUnseen} en vivo` : ''}`], ['route', 'Ruta de ingenieros']].map(([k, t]) => `<button type="button" class="tab ${tab === k ? 'on' : ''}" data-eqtab="${k}">${t}</button>`).join('')}${right}</div>${msg}</section>`;
   if (!D) return `<div style="display:flex;flex-direction:column;gap:12px;height:100%">${tabs}<section class="pn card"><div class="empty">${loadFail.shipData && loadFail.shipData.n >= 3 ? 'No se pudieron cargar los datos de naves.' : 'Cargando datos de naves…'}</div></section></div>`;
-  const body = tab === 'builds' ? eqBuilds(s, D) : tab === 'wish' ? eqWish(s, D) : eqMine(s, v, D);
-  return `<div style="display:flex;flex-direction:column;gap:12px;min-height:0;height:100%">${tabs}${body}</div>${tab === 'mine' ? eqOverlays(s, D) : ''}`;
+  const body = tab === 'builds' ? eqBuilds(s, D) : tab === 'wish' ? eqWish(s, D) : tab === 'route' ? eqRoute(s, D) : eqMine(s, v, D);
+  return `<div class="${tab === 'mine' ? '' : 'eqb'}" style="display:flex;flex-direction:column;gap:12px;min-height:0;height:100%">${tabs}${body}</div>${tab === 'mine' ? eqOverlays(s, D) : ''}`;
 }
 const IC_ENG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
 const IC_BUY = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h3l2.4 11h10l2-8H7"/><circle cx="10" cy="19.5" r="1.6"/><circle cx="17" cy="19.5" r="1.6"/></svg>';
@@ -242,11 +242,14 @@ function eqBuilds(s, D) {
   if (!list.length) return `<section class="pn card" style="flex:1"><div class="empty" style="flex-direction:column;gap:10px"><span class="va" style="font-size:20px;color:var(--soft)">Aún no has importado ninguna build</span><span style="font-size:14px;max-width:720px;text-align:center">En EDSY (Export › SLEF) o Coriolis (Export › SLEF) copia el texto, o copia un enlace de importación, y pulsa «Importar build». ED BUBBLE la compara con tu nave del mismo tipo y crea su lista de deseos. Se guarda hasta que la borres.</span><button type="button" class="tab on" data-bimport="1" title="${IMPORT_TIP}">Importar build</button></div></section>`;
   const sel = buildSel();
   const { items, pager } = bdPage('builds', list, 8);
+  const buyN = (b) => (b.wish || []).filter((it) => (it.kind === 'buy' || it.kind === 'add') && !wishDone(s, b, it)).length;
+  const engN = (b) => (b.wish || []).filter((it) => it.eng && it.eng.bp && it.kind !== 'remove' && !wishDone(s, b, it)).length;
   const rows = items.map((b) => {
     const pend = (b.wish || []).filter((it) => !wishDone(s, b, it)).length;
-    return `<button type="button" class="in plan-row ${sel && b.id === sel.id ? 'sel' : ''}" data-buildsel="${esc(b.id)}" style="grid-template-columns:minmax(0,1fr) 120px">
-      <span style="display:flex;flex-direction:column;min-width:0;text-align:left"><span class="va nowrap" style="font-size:16px">${esc(or(b.name, b.shipName))}</span><span class="eb dim nowrap" style="font-size:10px">${esc(b.shipName)} · ${esc(or(b.app, 'Importada'))} · ${fmtDate(b.at)}</span></span>
-      <span class="num ${pend ? 'amber' : 'cyan'}" style="text-align:right">${pend ? `${nf(pend)} cambios` : 'Hecha'}</span></button>`;
+    const on = sel && b.id === sel.id;
+    return `<button type="button" class="in plan-row ${on ? 'sel' : ''}" data-buildsel="${esc(b.id)}" style="display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px 14px">
+      <span style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><span style="display:flex;flex-direction:column;min-width:0;text-align:left"><span class="va" style="font-size:20px">${esc(or(b.name, b.shipName))}</span><span class="eb dim" style="font-size:10px">${esc(b.shipName)} · ${esc(or(b.app, 'Importada'))} · ${fmtDate(b.at)}</span></span><span class="eb ${pend ? 'amber' : 'cyan'}">${pend ? `${nf(pend)} cambios` : 'Hecha'}</span></span>
+      <span style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Por comprar', nf(buyN(b)), buyN(b) ? 'amber' : 'cyan')}${stat('Ingeniería', nf(engN(b)), engN(b) ? 'amber' : 'cyan')}${stat('Ingenieros', (() => { const r = routeFor(b); return r === 'loading' || r.error ? '…' : nf(r.stops.length); })())}</span></button>`;
   }).join('');
   let detail = '';
   if (sel) {
@@ -256,7 +259,7 @@ function eqBuilds(s, D) {
     const modsHtml = mods.map((m) => { const g = groupTitle(D, sel.ship, m.slot, m.item); const h = g !== lastG ? groupHead(g) : ''; lastG = g; return h + modRow(D, m.slot, m, null); }).join('');
     const confirm = ui.buildDel === sel.id;
     detail = `<section class="pn card" style="min-height:0;overflow:hidden">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="eb">${esc(sel.shipName)} · ${esc(or(sel.app, 'Importada'))}</span><span class="ti nowrap" style="font-size:24px">${esc(or(sel.name, sel.shipName))}</span>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="eb">${esc(sel.shipName)} · ${esc(or(sel.app, 'Importada'))}</span><span class="ti" style="font-size:24px">${esc(or(sel.name, sel.shipName))}</span>
         <span class="soft" style="font-size:13px">${sel.against ? `Comparada con tu ${esc(sel.shipName)}${sel.against.name ? ` «${esc(sel.against.name)}»` : ''}` : `No tienes una ${esc(sel.shipName)}: la lista de deseos es la build entera`}</span></span>
         <span style="display:flex;gap:6px">${confirm ? `<button type="button" class="tab small" data-bdel="${esc(sel.id)}" style="border-color:var(--red,#ff4b4b);color:var(--red,#ff4b4b)">Sí, borrar</button><button type="button" class="tab small" data-bdelno="1">No</button>` : `<button type="button" class="tab small" data-eqtab="wish">Lista de deseos</button><button type="button" class="tab small" data-bdelask="${esc(sel.id)}">Borrar</button>`}</span></div>
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">Módulos de la build · ${nf(L.length)}</span>${mp}</div>
@@ -264,9 +267,65 @@ function eqBuilds(s, D) {
     </section>`;
   }
   return `<div style="flex:1;display:grid;grid-template-columns:minmax(0,0.8fr) minmax(0,1.2fr);gap:12px;min-height:0">
-    <section class="pn card" style="min-height:0;overflow:hidden"><div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Builds guardadas</span>${pager}</div><div style="display:flex;flex-direction:column;gap:4px">${rows}</div>
+    <section class="pn card" style="min-height:0;overflow:hidden"><div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Builds guardadas</span>${pager}</div><div style="display:flex;flex-direction:column;gap:8px">${rows}</div>
+      ${sel ? (() => {
+        const pend = (sel.wish || []).filter((it) => !wishDone(s, sel, it));
+        const cnt = EQ_GROUPS.map(([, t]) => [t, pend.filter((it) => groupTitle(D, sel.ship, it.slot, it.item || it.from) === t).length]);
+        const total = pend.filter((it) => it.kind === 'buy' || it.kind === 'add').reduce((a, it) => a + ((D.modules[it.item] && D.modules[it.item].s && D.modules[it.item].s.cost) || 0), 0);
+        return `<div class="in" style="display:flex;flex-direction:column;gap:6px;padding:12px 14px"><span class="eb">Lo que falta, en el orden del juego</span>${cnt.map(([t, n]) => `<span style="display:flex;justify-content:space-between;font-size:15px;${n ? '' : 'opacity:.45'}"><span>${esc(t)}</span><span class="num ${n ? 'amber' : 'cyan'}">${n ? nf(n) : '✓'}</span></span>`).join('')}<span style="display:flex;justify-content:space-between;border-top:1px solid var(--cyandim,currentColor);padding-top:6px"><span class="eb">Precio normal de lo que falta</span><span class="num">${total ? fmtCr(total) : '—'}</span></span></div>`;
+      })() : ''}
+      ${sel ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><button type="button" class="plot-btn" style="width:100%" data-eqtab="wish">Qué comprar</button><button type="button" class="nav-btn" style="width:100%" data-eqtab="route">Ruta de ingenieros</button></div>` : ''}
       <span class="note" style="margin-top:auto">Se guardan en tu equipo hasta que las borres. La comparación es con la última vez que el diario vio tu nave de ese tipo.</span></section>
     ${detail}</div>`;
+}
+/** Ruta de ingenieros de la build (se calcula en el proceso principal con tu nave, tus rangos y dónde estás; se vuelve a pedir si cambia algo). */
+function routeFor(b) {
+  const loc = ui.snap && ui.snap.state && ui.snap.state.location;
+  const pend = (b.wish || []).filter((it) => !wishDone(ui.snap && ui.snap.state ? { fleet: ui.snap.state.fleet } : {}, b, it)).length;
+  const key = `${b.id}|${(loc && loc.system) || ''}|${pend}|${JSON.stringify((ui.snap && ui.snap.state && ui.snap.state.engineering && ui.snap.state.engineering.ranks) || {})}`;
+  const c = ui.routes && ui.routes[b.id];
+  if (c && c.key === key && c.data) return c.data;
+  if (!(c && c.key === key && c.loading) && window.edbubble && window.edbubble.buildRoute) {
+    (ui.routes = ui.routes || {})[b.id] = { key, loading: true, data: null };
+    window.edbubble.buildRoute(b.id).then((r) => { ui.routes[b.id] = { key, data: r && r.ok ? r.route : { error: (r && r.error) || 'No se pudo calcular la ruta.' } }; render(); }).catch(() => { ui.routes[b.id] = { key, data: { error: 'No se pudo calcular la ruta.' } }; render(); });
+  }
+  return 'loading';
+}
+/** Ruta de ingenieros: a qué ingenieros ir, en qué orden (el recorrido más corto) y qué módulo ingenierizar en cada uno. */
+function eqRoute(s, D) {
+  const list = ui.builds || [];
+  if (!list.length) return eqBuilds(s, D);
+  const sel = buildSel();
+  const idx = list.indexOf(sel);
+  const nav = `<div style="display:flex;align-items:center;gap:8px"><button type="button" class="pg" data-buildstep="-1" ${idx <= 0 ? 'disabled' : ''}>‹</button><span style="display:flex;flex-direction:column;min-width:0;flex:1"><span class="va" style="font-size:16px">${esc(or(sel.name, sel.shipName))}</span><span class="eb dim " style="font-size:10px">${esc(sel.shipName)} · build ${idx + 1} de ${list.length}</span></span><button type="button" class="pg" data-buildstep="1" ${idx >= list.length - 1 ? 'disabled' : ''}>›</button></div>`;
+  const R = routeFor(sel);
+  if (R === 'loading') return `<div style="flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-height:0"><section class="pn card">${nav}${busyBox('Calculando la ruta…')}</section></div>`;
+  if (R && R.error) return `<div style="flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-height:0"><section class="pn card">${nav}<div class="empty" style="color:var(--amber)">${esc(R.error)}</div></section></div>`;
+  if (!R || !R.stops || !R.stops.length) return `<div style="flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-height:0"><section class="pn card">${nav}<div class="empty">Esta build no necesita ingeniería que no tengas ya.</div></section></div>`;
+  const stops = R.stops;
+  const cur = stops[ui.routeSel || 0] || stops[0];
+  const nMods = stops.reduce((a, x) => a + x.mods.length, 0);
+  const total = R.total;
+  const { items, pager } = bdPage('route', stops.map((x, i) => ({ ...x, i })), 7);
+  const rows = items.map((x) => `<button type="button" class="in plan-row ${x.i === (ui.routeSel || 0) ? 'sel' : ''}" data-routesel="${x.i}" style="grid-template-columns:34px minmax(0,1fr) 132px">
+      <span class="num cyan" style="font-size:20px">${x.i + 1}</span>
+      <span style="display:flex;flex-direction:column;min-width:0;text-align:left"><span class="va" style="font-size:15px">${esc(x.name)}</span><span class="eb dim " style="font-size:10px">${esc(x.system)} · ${x.dist ? `${nf(x.dist, 1)} al desde ${x.i ? 'el anterior' : 'aquí'}` : x.i ? 'mismo sistema' : 'estás aquí'}</span><span class="eb cyan " style="font-size:11px;line-height:1.4">${x.mods.length} módulo${x.mods.length === 1 ? '' : 's'}</span></span>
+      <span class="eb ${x.status === 'unlocked' ? 'cyan' : 'amber'}" style="text-align:right">${x.status === 'unlocked' ? 'Listo' : x.status === 'rank' ? 'Subir rango' : 'Desbloquear'}</span></button>`).join('');
+  const left = `<section class="pn card" style="min-height:0;overflow:hidden">${nav}
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Paradas', nf(stops.length), 'cyan')}${stat('Recorrido', `${nf(total, 1)} al`)}${stat('Módulos', nf(nMods))}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">Orden de visita · acaba en ${esc(stops[stops.length - 1].name)}</span>${pager}</div>
+    <div style="display:flex;flex-direction:column;gap:4px">${rows}</div>
+    ${R.unsolved && R.unsolved.length ? `<span class="eb amber">Sin ingeniero para: ${esc(R.unsolved.map((u) => slotName(u.slot)).join(', '))}</span>` : ''}
+    <span class="note" style="margin-top:auto">Se eligen los ingenieros que cubren toda la build con el recorrido más corto, empezando donde estás. Distancias en línea recta entre sistemas.</span></section>`;
+  const mods = cur.mods.map((m) => `<div class="in eq-mod"><span class="eb dim" style="font-size:10px">${esc(slotName(m.slot))}</span><span class="va" style="font-size:15px">${esc(modLabel(D, m.item).text)}</span><span class="eb cyan" style="font-size:11px;line-height:1.4">${EI_NUT}${esc(engText(m.eng))}</span></div>`).join('');
+  const right = `<section class="pn card" style="min-height:0;overflow:hidden">
+    <span class="eb">Parada ${stops.indexOf(cur) + 1} de ${stops.length}</span><span class="ti " style="font-size:22px">${esc(cur.name)}</span>
+    <span class="soft" style="font-size:14px">${esc(cur.site)} · ${esc(cur.system)}${cur.permit ? ' · necesita permiso' : ''}</span>
+    ${cur.status === 'unlocked' ? '' : cur.status === 'rank' ? `<div class="in" style="padding:8px 12px;border-color:var(--amber);display:flex;flex-direction:column;gap:2px"><span class="eb amber">Tu rango con él es ${esc(cur.rank ?? '?')}</span><span style="font-size:13px">Para el grado que pide la build tienes que subirle la reputación antes (mejoras de módulos, entregas o datos).</span></div>` : `<div class="in" style="padding:8px 12px;border-color:var(--amber);display:flex;flex-direction:column;gap:2px"><span class="eb amber">Antes hay que desbloquearlo</span><span style="font-size:13px">${esc(cur.unlock || '')}</span></div>`}
+    <span class="eb">Ingenierizar aquí · ${cur.mods.length}</span>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">${mods}</div>
+    <div style="display:flex;gap:8px;margin-top:auto"><button type="button" class="plot-btn" style="width:170px" data-trplot="1" data-sys="${esc(cur.system)}">Trazar ruta</button><button type="button" class="nav-btn" style="width:170px" data-copy="1" data-name="${esc(cur.system)}">Copiar sistema</button></div></section>`;
+  return `<div style="flex:1;display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);gap:12px;min-height:0">${left}${right}</div>`;
 }
 const WISH_KIND = { buy: ['Cambiar', 'amber'], add: ['Montar', 'amber'], remove: ['Quitar', 'soft'], eng: ['Ingeniería', 'cyan'] };
 function eqWish(s, D) {
@@ -288,7 +347,7 @@ function eqWish(s, D) {
     const to = x.item ? modLabel(D, x.item).text : 'Dejar vacía';
     const from = x.from ? modLabel(D, x.from).text : 'Vacía';
     return `<div style="display:flex;flex-direction:column;gap:4px">${gh}<button type="button" class="in plan-row ${cur && x.i === cur.i ? 'sel' : ''}" data-wishsel="${x.i}" style="grid-template-columns:minmax(0,1fr) 92px;${x.done ? 'opacity:.5' : ''}">
-      <span style="display:flex;flex-direction:column;min-width:0;text-align:left"><span class="va nowrap" style="font-size:15px">${x.done ? '✓ ' : ''}${esc(x.kind === 'eng' ? to : to)}</span><span class="eb dim nowrap" style="font-size:10px;line-height:1.4">${esc(slotName(x.slot))} · ${x.kind === 'eng' ? `ahora: ${esc(x.fromEng ? engText(x.fromEng) : 'sin ingeniería')}` : `ahora: ${esc(from)}`}</span>${x.eng && x.eng.bp ? `<span class="eb cyan nowrap" style="font-size:11px;line-height:1.4">${EI_NUT.replace('class="ei ei-nut"', 'class="ei ei-nut" style="margin-right:4px"')}${esc(engText(x.eng))}</span>` : ''}</span>
+      <span style="display:flex;flex-direction:column;min-width:0;text-align:left"><span class="va" style="font-size:15px">${x.done ? '✓ ' : ''}${esc(x.kind === 'eng' ? to : to)}</span><span class="eb dim" style="font-size:10px;line-height:1.4">${esc(slotName(x.slot))} · ${x.kind === 'eng' ? `ahora: ${esc(x.fromEng ? engText(x.fromEng) : 'sin ingeniería')}` : `ahora: ${esc(from)}`}</span>${x.eng && x.eng.bp ? `<span class="eb cyan" style="font-size:11px;line-height:1.4">${EI_NUT.replace('class="ei ei-nut"', 'class="ei ei-nut" style="margin-right:4px"')}${esc(engText(x.eng))}</span>` : ''}</span>
       <span class="eb ${x.done ? 'cyan' : kc}" style="text-align:right">${x.done ? 'Hecho' : kt}</span></button></div>`;
   }).join('') || '<span class="soft" style="font-size:14px">Tu nave ya es igual que esta build.</span>';
   const left = `<section class="pn card" style="min-height:0;overflow:hidden">${nav}
@@ -311,7 +370,7 @@ function wishBuy(s, D, b, it) {
   const box = (inner) => `<section class="pn card" style="min-height:0;overflow:hidden">${inner}</section>`;
   if (!it) return box('<div class="empty">Elige un cambio de la lista.</div>');
   const to = it.item ? modLabel(D, it.item) : null;
-  const head = `<span class="eb">${esc(slotName(it.slot))}</span><span class="ti nowrap" style="font-size:22px">${esc(to ? to.text : 'Dejar la ranura vacía')}</span>${to && to.sub ? `<span class="eb dim">${esc(to.sub)}</span>` : ''}`;
+  const head = `<span class="eb">${esc(slotName(it.slot))}</span><span class="ti" style="font-size:22px">${esc(to ? to.text : 'Dejar la ranura vacía')}</span>${to && to.sub ? `<span class="eb dim">${esc(to.sub)}</span>` : ''}`;
   if (it.kind === 'remove') return box(`${head}<span class="soft" style="font-size:15px">La build no lleva nada en esta ranura: puedes venderlo o guardarlo en el almacén de módulos.</span>`);
   const eng = it.eng && it.eng.bp ? `<div class="in" style="display:flex;flex-direction:column;gap:2px;padding:8px 12px"><span class="eb">Ingeniería de la build</span><span class="cyan">${esc(engText(it.eng))}</span>${it.kind === 'eng' && it.fromEng ? `<span class="eb dim" style="font-size:10px">Ahora: ${esc(engText(it.fromEng))}</span>` : ''}</div>` : '';
   if (it.kind === 'eng') return box(`${head}${eng}<span class="note">Ya tienes el módulo: solo falta la ingeniería. En Ingenieros puedes ver quién la hace y qué materiales pide.</span><button type="button" class="tab small" data-goto="ingenieros" style="align-self:flex-start">Ir a Ingenieros</button>`);

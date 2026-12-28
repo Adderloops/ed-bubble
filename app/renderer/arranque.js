@@ -398,13 +398,14 @@ document.addEventListener('pointerdown', (ev) => {
     if (md.dataset.mkdrop === '1') ui.colSel = ui.colSel2;
     ui.colSel2 = null; ui.mk.page = 0; ui.mk.pick = null; render(); return;
   }
-  const bdB = ev.target.closest('button[data-bdpg], button[data-buildsel], button[data-buildstep], button[data-wishsel], button[data-bdelask], button[data-bdelno], button[data-bdel], button[data-buydist], button[data-buysort], button[data-buylarge], button[data-bimport], button[data-shipexp]');
+  const bdB = ev.target.closest('button[data-bdpg], button[data-buildsel], button[data-buildstep], button[data-wishsel], button[data-routesel], button[data-bdelask], button[data-bdelno], button[data-bdel], button[data-buydist], button[data-buysort], button[data-buylarge], button[data-bimport], button[data-shipexp]');
   if (bdB && !bdB.disabled) {
     ev.preventDefault(); const d = bdB.dataset;
     if (d.bdpg) { const k = `bd_${d.bdpg}`; ui[k] = Math.max(0, (ui[k] || 0) + Number(d.d)); }
-    else if (d.buildsel) { ui.buildSel = d.buildsel; ui.buildDel = null; ui.wishSel = null; ui.bd_bmods = 0; ui.bd_wish = 0; }
-    else if (d.buildstep) { const L = ui.builds || []; const i = Math.max(0, Math.min(L.length - 1, L.indexOf(buildSel()) + Number(d.buildstep))); ui.buildSel = L[i] ? L[i].id : null; ui.wishSel = null; ui.bd_wish = 0; }
+    else if (d.buildsel) { ui.buildSel = d.buildsel; ui.buildDel = null; ui.wishSel = null; ui.routeSel = 0; ui.bd_route = 0; ui.bd_bmods = 0; ui.bd_wish = 0; }
+    else if (d.buildstep) { const L = ui.builds || []; const i = Math.max(0, Math.min(L.length - 1, L.indexOf(buildSel()) + Number(d.buildstep))); ui.buildSel = L[i] ? L[i].id : null; ui.wishSel = null; ui.bd_wish = 0; ui.routeSel = 0; ui.bd_route = 0; }
     else if (d.wishsel) { ui.wishSel = Number(d.wishsel); ui.bd_buy = 0; }
+    else if (d.routesel) ui.routeSel = Number(d.routesel);
     else if (d.bdelask) ui.buildDel = d.bdelask;
     else if (d.bdelno) ui.buildDel = null;
     else if (d.bdel) { const id = d.bdel; ui.builds = (ui.builds || []).filter((b) => b.id !== id); ui.buildDel = null; ui.buildSel = null; if (window.edbubble.buildDelete) window.edbubble.buildDelete(id); }

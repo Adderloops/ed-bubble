@@ -7,6 +7,8 @@ const fs = require('fs');
 const { writeAtomic } = require('../../core/atomic');
 const spansh = require('../../core/spansh');
 const builds = require('../../core/builds');
+const edmh = require('../../core/edmh');
+const engroute = require('../../core/engroute');
 const { app, clipboard, shell } = require('electron');
 const shipdata = require('../../core/data/shipdata.json');
 const materialsData = require('../../core/data/materials.json');
@@ -35,9 +37,10 @@ function register(ctx) {
   handle('ed:build-import', async (e) => {
     const text = String((await clipboard.readText()) || '').slice(0, 2000000);
     // Desde la tablet solo se importa si lo copiado en el PC parece una build válida; si no, un error neutro (sin contenido)
-    if (e && e.web && !builds.looksLikeBuild(text)) return { ok: false, error: 'En el portapapeles del PC no hay una build válida. Copia en el PC el texto SLEF (EDSY o Coriolis: Export › SLEF) o el enlace de la build y vuelve a pulsar.' };
+    if (e && e.web && !builds.looksLikeBuild(text) && !edmh.isLink(text)) return { ok: false, error: 'En el portapapeles del PC no hay una build válida. Copia en el PC el texto SLEF (EDSY o Coriolis: Export › SLEF) o el enlace de la build y vuelve a pulsar.' };
     try {
-      const b = builds.parse(text);
+      const b = edmh.isLink(text) ? await edmh.parse(text, shipdata, fetch) : builds.parse(text);
+      if (b.skipped && b.skipped.length) logLine(`[builds] EDMH: módulos sin reconocer: ${b.skipped.join(', ')}`);
       const st = ctx.engine.snapshot().state;
       const mine = model.fleetOfType(st.fleet, b.ship);
       const wish = builds.diff(b, mine ? mine.modules : []);
@@ -45,6 +48,16 @@ function register(ctx) {
       const list = readBuilds(); list.unshift(item); writeBuilds(list.slice(0, 50));
       return { ok: true, build: item };
     } catch (e) { return { ok: false, error: e.message }; }
+  });
+  // Ruta de ingenieros de una build: qué ingenieros visitar y en qué orden (core/engroute.js); se calcula con tu nave, tus rangos y dónde estás ahora
+  handle('ed:build-route', (_e, id) => {
+    const b = readBuilds().find((x) => x.id === id);
+    if (!b) return { ok: false, error: 'No encuentro esa build.' };
+    const st = ctx.engine.snapshot().state;
+    const mine = model.fleetOfType(st.fleet, b.ship);
+    const cur = mine ? mine.modules : [];
+    const r = engroute.plan(b, shipdata, (st.engineering && st.engineering.ranks) || {}, (st.location && st.location.starPos) || null, (it) => builds.itemDone(it, cur));
+    return { ok: true, route: r, fromHere: !!(st.location && st.location.starPos) };
   });
   handle('ed:build-delete', (_e, id) => { writeBuilds(readBuilds().filter((b) => b.id !== id)); return true; });
   handle('ed:ship-export', async (_e, kind) => {

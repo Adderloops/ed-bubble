@@ -3535,6 +3535,57 @@ test('Botón del ratón: mantener marca, doble clic deshace, un clic solo no hac
   assert.deepStrictEqual(out, ['hold', 'double']);
 });
 
+testAsync('EDMH: enlace corto y edomh:// se convierten en build con su ingeniería', async () => {
+  const zlib = require('zlib');
+  const edmh = require('../../core/edmh');
+  const D = require('../../core/data/shipdata.json');
+  const slot = (index, id, type, fx) => ({ index, id, modification: type ? [{ type, grade: 'GRADE_5' }] : null, experimentalEffect: fx ? [{ type: fx }] : null });
+  const data = { event: 'ship', version: 3, shipConfiguration: { name: 'Prueba (SLEF)', shipType: 'EXPLORER_NX',
+    coreSlots: [slot(0, 'EXPLORER_NX_ARMOUR_GRADE_2', 'LIGHTWEIGHT', 'DEEP_PLATING'), slot(3, 'FRAME_SHIFT_DRIVE_OVERCHARGE_8_A_MK_II', 'INCREASED_FSD_RANGE', 'MASS_MANAGER')],
+    hardpointSlots: [slot(3, 'PULSE_LASER_1_F_F')], utilitySlots: [slot(0, 'SHIELD_BOOSTER_0_E', 'HEAVY_DUTY', 'SUPER_CAPACITOR')],
+    optionalSlots: [slot(5, 'FIGHTER_HANGAR_5_D'), slot(6, 'PLANETARY_VEHICLE_HANGAR_4_G'), slot(12, 'SUPERCRUISE_ASSIST'), slot(3, 'FRAME_SHIFT_DRIVE_BOOSTER_5_H'), slot(4, 'MODULO_QUE_NO_EXISTE_3_A')] } };
+  const deep = `edomh://ship/?${zlib.deflateSync(JSON.stringify(data)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')}`;
+  const asked = [];
+  const fakeFetch = async (url, o) => { asked.push([url, o.redirect]); return { headers: { get: (h) => (h === 'location' ? deep : null) } }; };
+  assert.ok(edmh.isLink('https://link.edomh.nl/abc123'));
+  assert.ok(!edmh.isLink('https://edsy.org/#/I=abc'));
+  const b = await edmh.parse('https://link.edomh.nl/abc123', D, fakeFetch);
+  assert.deepStrictEqual(asked, [['https://link.edomh.nl/abc123', 'manual']]);
+  assert.strictEqual(b.ship, 'explorer_nx');
+  assert.strictEqual(b.name, 'Prueba');
+  assert.deepStrictEqual(b.skipped, ['MODULO_QUE_NO_EXISTE_3_A']);
+  const by = Object.fromEntries(b.modules.map((m) => [m.slot, m]));
+  assert.strictEqual(by.FrameShiftDrive.item, 'int_hyperdrive_overcharge_size8_class5_overchargebooster_mkii');
+  assert.deepStrictEqual(by.FrameShiftDrive.eng, { bp: 'FSD_LongRange', level: 5, exp: 'special_fsd_heavy' });
+  assert.deepStrictEqual(by.Armour.eng, { bp: 'Armour_Advanced', level: 5, exp: 'special_armour_chunky' });
+  assert.deepStrictEqual(by.TinyHardpoint1.eng, { bp: 'ShieldBooster_HeavyDuty', level: 5, exp: 'special_shieldbooster_chunky' });
+  assert.strictEqual(by.MediumHardpoint3.item, 'hpt_pulselaser_fixed_small');
+  assert.strictEqual(Object.values(by).filter((m) => /fighterbay|buggybay|supercruiseassist|guardianfsdbooster/.test(m.item)).length, 4);
+  assert.strictEqual((await edmh.parse(deep, D)).modules.length, b.modules.length);
+});
+
+test('ruta de ingenieros: cubre todos los módulos, prefiere los desbloqueados y empieza por el más cercano', () => {
+  const R = require('../../core/engroute');
+  const D = require('../../core/data/shipdata.json');
+  const se = require('../../core/shipengineers');
+  for (const e of se.ENGINEERS) assert.ok(R.COORDS[e.system], `sin coordenadas: ${e.system}`);
+  const wish = [
+    { slot: 'FrameShiftDrive', kind: 'buy', item: 'int_hyperdrive_size5_class5', eng: { bp: 'FSD_LongRange', level: 5 } },
+    { slot: 'MainEngines', kind: 'buy', item: 'int_engine_size5_class5', eng: { bp: 'Engine_Dirty', level: 3 } },
+    { slot: 'Slot01_Size6', kind: 'buy', item: 'int_cargorack_size6_class1', eng: null },
+  ];
+  const ranks = { 'Felicity Farseer': { progress: 'Unlocked', rank: 5 } };
+  const r = R.plan({ wish }, D, ranks, R.COORDS.Deciat);
+  assert.deepStrictEqual(r.stops.map((s) => [s.name, s.status, s.mods.map((m) => m.slot)]), [['Felicity Farseer', 'unlocked', ['FrameShiftDrive', 'MainEngines']]]);
+  assert.strictEqual(r.total, 0);
+  assert.strictEqual(R.plan({ wish }, D, ranks, R.COORDS.Deciat, () => true).stops.length, 0);
+  // sin nada desbloqueado sigue saliendo una ruta que lo cubre todo, y el total es la suma de los tramos
+  const n = R.plan({ wish }, D, {}, [0, 0, 0]);
+  assert.strictEqual(n.stops.reduce((a, s) => a + s.mods.length, 0), 2);
+  assert.ok(Math.abs(n.total - n.stops.reduce((a, s) => a + s.dist, 0)) < 1e-6);
+  assert.strictEqual(n.stops[0].status, 'locked');
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }
