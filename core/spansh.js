@@ -13,15 +13,32 @@ const TIMEOUT = 15000;
 const TTL = 10 * 60 * 1000;
 const MAX_CACHE = 300;
 const cache = new Map();
+const knownId = new Map(); // nombre de sistema (minúsculas) → id64 visto en las sugerencias: permite pedir el volcado a la vez que la ficha
+const KNOWN_MAX = 500;
 let fetchImpl = (...a) => fetch(...a);
 /** En Electron se usa net.fetch (red de Chromium, respeta el proxy del sistema). */
 function setFetch(fn) { fetchImpl = fn; }
 
+/**
+ * opts.timeout: ms de espera (por defecto 15 s). opts.retry: reintentos si la red falla, se agota el tiempo o Spansh responde 5xx
+ * (solo para consultas que se pueden repetir sin efecto: una conexión colgada se corta pronto y se prueba otra vez en vez de esperar 15 s).
+ */
 async function getJson(url, opts = {}) {
-  const res = await fetchImpl(url, { ...opts, headers: { 'User-Agent': UA, Accept: 'application/json', ...(opts.headers || {}) }, signal: AbortSignal.timeout(TIMEOUT) });
-  if (!res.ok) throw new Error(`Spansh respondió ${res.status}`);
-  return res.json();
+  const { timeout = TIMEOUT, retry = 0, ...rest } = opts;
+  for (let left = retry; ; left--) {
+    try {
+      const res = await fetchImpl(url, { ...rest, headers: { 'User-Agent': UA, Accept: 'application/json', ...(rest.headers || {}) }, signal: AbortSignal.timeout(timeout) });
+      if (!res.ok) { const e = new Error(`Spansh respondió ${res.status}`); e.status = res.status; throw e; }
+      return await res.json();
+    } catch (e) {
+      if (left <= 0 || (e.status && e.status < 500)) throw e;
+    }
+  }
 }
+
+/** Espera entre consultas del resultado de un trabajo: rápido al principio (las rutas cortas salen en menos de 1 s) y más espaciado después. */
+const POLL_MS = [400, 600, 900, 1200, 1500];
+const pollWait = (i) => new Promise((r) => setTimeout(r, POLL_MS[Math.min(i, POLL_MS.length - 1)]));
 
 function cached(key, fn) {
   const c = cache.get(key);
@@ -43,9 +60,11 @@ function suggest(q) {
   const query = String(q || '').trim();
   if (query.length < 3) return Promise.resolve([]);
   return cached(`s:${query.toLowerCase()}`, async () => {
-    const d = await getJson(`https://spansh.co.uk/api/systems/field_values/system_names?q=${encodeURIComponent(query)}`);
+    const d = await getJson(`https://spansh.co.uk/api/systems/field_values/system_names?q=${encodeURIComponent(query)}`, { timeout: 8000, retry: 1 });
     const list = d.min_max || (d.values || []).map((name) => ({ name }));
-    return list.slice(0, 8).map((x) => ({ name: x.name, id64: x.id64 ?? null, pos: x.x != null ? [x.x, x.y, x.z] : null }));
+    const out = list.slice(0, 8).map((x) => ({ name: x.name, id64: x.id64 ?? null, pos: x.x != null ? [x.x, x.y, x.z] : null }));
+    for (const x of out) if (x.id64 != null) { if (knownId.size >= KNOWN_MAX) knownId.delete(knownId.keys().next().value); knownId.set(x.name.toLowerCase(), x.id64); }
+    return out;
   });
 }
 
@@ -231,7 +250,10 @@ function system(name, reference) {
   return cached(`y:${n.toLowerCase()}|${reference || ''}`, async () => {
     const body = { filters: { name: { value: n } }, size: 1, page: 0 };
     if (reference) body.reference_system = reference;
-    const d = await getJson('https://spansh.co.uk/api/systems/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    // si ya se conoce su id64 (salió en las sugerencias), el volcado se pide a la vez que la ficha en vez de después: es la espera más larga de un sistema con obras
+    const early = knownId.get(n.toLowerCase());
+    const earlyDump = early != null ? dump(early).catch(() => null) : null;
+    const d = await getJson('https://spansh.co.uk/api/systems/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), timeout: 10000, retry: 1 });
     const hit = (d.results || [])[0];
     if (!hit || String(hit.name).toLowerCase() !== n.toLowerCase()) return null;
     // con obras o fichas sin tipo: el volcado trae la fecha de cada estación y en qué cuerpo está (la búsqueda no)
@@ -239,7 +261,7 @@ function system(name, reference) {
     const obras = (hit.stations || []).some((st) => !st.type || /construction depot/i.test(String(st.type || '')) || inProgress(st.name) || hasCS(st.services));
     if (obras && hit.id64 != null) {
       try {
-        const d = await Promise.race([dump(hit.id64), new Promise((r) => setTimeout(() => r(null), 8000))]);
+        const d = await Promise.race([hit.id64 === early && earlyDump ? earlyDump : dump(hit.id64), new Promise((r) => setTimeout(() => r(null), 8000))]);
         if (d) {
           times = {};
           const put = (st, b) => {
@@ -417,9 +439,9 @@ async function tradeRoute({ system, station, capital, cargo, range, hops = 4, la
   const start = await getJson('https://spansh.co.uk/api/trade/route', { method: 'POST', body: form.toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
   if (start.error) throw new Error(start.error);
   if (!start.job) throw new Error('Spansh no devolvió el trabajo');
-  const t0 = Date.now();
+  const t0 = Date.now(); let polls = 0;
   for (;;) {
-    await new Promise((r) => setTimeout(r, 1500));
+    await pollWait(polls++);
     const d = await getJson(`https://spansh.co.uk/api/results/${encodeURIComponent(start.job)}`);
     if (d.error) throw new Error(d.error);
     if (d.status === 'ok' && d.result) {
@@ -448,9 +470,9 @@ function speciesValue(name) {
 const sysName = (x, fallback) => (x && typeof x === 'object' ? x.name : x) || fallback;
 /** Espera el resultado de un trabajo de Spansh (se lanza y se consulta /api/results/ID). */
 async function waitJob(job, maxWaitMs) {
-  const t0 = Date.now();
+  const t0 = Date.now(); let polls = 0;
   for (;;) {
-    await new Promise((r) => setTimeout(r, 1500));
+    await pollWait(polls++);
     const d = await getJson(`https://spansh.co.uk/api/results/${encodeURIComponent(job)}`);
     if (d.error) throw new Error(d.error);
     if (d.status === 'ok' && d.result) return d;

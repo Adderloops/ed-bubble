@@ -84,7 +84,7 @@ document.addEventListener('input', (ev) => {
     ui.nrDest = ev.target.value; clearTimeout(searchTimer);
     const q = ui.nrDest.trim();
     if (q.length < 3) { ui.nrSug = []; render(); return; }
-    searchTimer = setTimeout(async () => { const r = await window.edbubble.suggest(q); if (ui.nrDest.trim() !== q) return; ui.nrSug = r.ok ? r.results : []; render(); }, 300);
+    searchTimer = setTimeout(async () => { const r = await window.edbubble.suggest(q); if (ui.nrDest.trim() !== q) return; ui.nrSug = r.ok ? r.results : []; render(); }, 200);
     return;
   }
   if (ev.target.id !== 'nav-search') return;
@@ -102,7 +102,7 @@ document.addEventListener('input', (ev) => {
     ui.search.error = r.ok ? null : `Spansh no responde (${r.error})`;
     ui.search.results = r.ok ? r.results : [];
     render();
-  }, 300);
+  }, 200);
 });
 document.addEventListener('keydown', (ev) => {
   if (ev.target.id === 'coord-input' && ev.key === 'Enter') { coordAction('set'); return; }
