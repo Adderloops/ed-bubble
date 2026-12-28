@@ -12,6 +12,9 @@
  * combinaciones al azar (con semilla fija, así el resultado no cambia entre ejecuciones), se mejora cada orden con 2-opt
  * y se queda la más corta. Un ingeniero que aún no tienes desbloqueado, o al que le falta rango para el grado pedido,
  * cuesta más (sumas en PENALTY) para que solo se use si no hay otra forma de cubrir ese módulo.
+ *
+ * Burbuja y Colonia están a 22.000 años luz: la ruta solo usa ingenieros de la zona donde estás. Si el grado que
+ * pide la build solo lo da uno de la otra zona, se hace aquí el grado más alto posible y se avisa (far).
  */
 
 const se = require('./shipengineers');
@@ -40,7 +43,7 @@ function jobs(build, D, done) {
     if (done && done(it)) continue;
     const module = engineerModule(D, it.item);
     if (!module) continue;
-    out.push({ slot: it.slot, item: it.item, module, level: Number(it.eng.level) || 5, eng: it.eng });
+    out.push({ slot: it.slot, item: it.item, module, level: Number(it.eng.level) || 5, eng: it.eng, now: it.fromEng || null });
   }
   return out;
 }
@@ -49,11 +52,13 @@ function mulberry(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5
 
 /**
  * build: { wish }, D: shipdata, ranks: state.engineering.ranks, start: [x,y,z] | null, done(it): ya hecho.
- * Devuelve { total, stops: [{ name, site, system, permit, colonia, dist, status, rank, unlock, mods: [{ slot, item, eng }] }], unsolved: [jobs] }.
+ * Devuelve { total, stops: [{ name, site, system, permit, colonia, dist, status, rank, unlock, mods: [{ slot, item, eng, far }] }], unsolved: [jobs],
+ *   rest: [{ slot, item, eng, far }] }. far = { max, level, who, colonia }: aquí solo hasta max; el grado level lo hacen who.
+ * rest son los que ya tienen aquí todo lo posible.
  */
 function plan(build, D, ranks, start, done) {
-  const J = jobs(build, D, done);
-  if (!J.length) return { total: 0, stops: [], unsolved: [] };
+  let J = jobs(build, D, done);
+  if (!J.length) return { total: 0, stops: [], unsolved: [], rest: [] };
   const list = se.shipList(ranks || {}, null);
   const pos = (e) => COORDS[e.system];
   // coste extra de usar a un ingeniero para un trabajo
@@ -61,11 +66,28 @@ function plan(build, D, ranks, start, done) {
     if (e.status === 'unlocked') return e.rank != null && e.rank < j.level ? PENALTY.rank : 0;
     return PENALTY.locked;
   };
-  const can = (e, j) => e.mods.some((m) => m.key === j.module && m.grade >= j.level) && pos(e);
+  // zona: en Colonia o (lo normal) en la burbuja
+  const inColonia = !!start && dist(start, COORDS.Luchtaine) < 2000;
+  const gradeOf = (e, module) => { const m = e.mods.find((x) => x.key === module); return m && pos(e) ? m.grade : 0; };
+  const rest = [];
+  J = J.filter((j) => {
+    const local = list.filter((e) => !!e.colonia === inColonia && gradeOf(e, j.module));
+    if (!local.length) return true; // nadie de tu zona lo mejora: no queda otra que ir a la otra
+    j.local = true;
+    const max = Math.max(...local.map((e) => gradeOf(e, j.module)));
+    if (max >= j.level) return true;
+    const who = list.filter((e) => !!e.colonia !== inColonia && gradeOf(e, j.module) >= j.level).map((e) => e.name);
+    j.far = { max, level: j.level, who, colonia: !inColonia };
+    j.level = max;
+    const n = j.now;
+    if (n && n.bp === j.eng.bp && (n.level || 0) >= max && (!j.eng.exp || n.exp === j.eng.exp)) { rest.push({ slot: j.slot, item: j.item, eng: j.eng, far: j.far }); return false; }
+    return true;
+  });
+  const can = (e, j) => gradeOf(e, j.module) >= j.level && (!j.local || !!e.colonia === inColonia);
   const cands = J.map((j) => list.filter((e) => can(e, j)));
   const unsolved = J.filter((_, i) => !cands[i].length);
   const idx = J.map((_, i) => i).filter((i) => cands[i].length);
-  if (!idx.length) return { total: 0, stops: [], unsolved };
+  if (!idx.length) return { total: 0, stops: [], unsolved, rest };
   const s0 = start || null;
   const length = (order) => {
     let t = 0; let p = s0;
@@ -140,10 +162,10 @@ function plan(build, D, ranks, start, done) {
     return {
       name: e.name, site: e.site, system: e.system, permit: !!e.permit, colonia: !!e.colonia, dist: d,
       status: e.status !== 'unlocked' ? 'locked' : best.assign.get(e.name).some((i) => e.rank != null && e.rank < J[i].level) ? 'rank' : 'unlocked', rank: e.rank, unlock: e.unlock || null,
-      mods: best.assign.get(e.name).map((i) => ({ slot: J[i].slot, item: J[i].item, eng: J[i].eng })),
+      mods: best.assign.get(e.name).map((i) => ({ slot: J[i].slot, item: J[i].item, eng: J[i].eng, far: J[i].far || null })),
     };
   });
-  return { total, stops, unsolved };
+  return { total, stops, unsolved, rest };
 }
 
 module.exports = { plan, jobs, engineerModule, COORDS };

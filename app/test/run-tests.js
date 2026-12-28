@@ -3586,6 +3586,20 @@ test('ruta de ingenieros: cubre todos los módulos, prefiere los desbloqueados y
   assert.strictEqual(n.stops[0].status, 'locked');
 });
 
+test('ruta de ingenieros: desde la burbuja no manda a Colonia; hace el grado más alto de aquí y avisa', () => {
+  const R = require('../../core/engroute');
+  const D = require('../../core/data/shipdata.json');
+  const eng = { bp: 'LifeSupport_LightWeight', level: 5 };
+  const wish = [{ slot: 'LifeSupport', kind: 'eng', item: 'int_lifesupport_size5_class2', eng }];
+  const r = R.plan({ wish }, D, {}, R.COORDS.Sol);
+  assert.deepStrictEqual(r.stops.map((s) => s.name), ['Lori Jameson']);
+  assert.deepStrictEqual(r.stops[0].mods[0].far, { max: 4, level: 5, who: ['Etienne Dorn'], colonia: true });
+  const hecho = R.plan({ wish: [{ ...wish[0], fromEng: { bp: eng.bp, level: 4, exp: null } }] }, D, {}, R.COORDS.Sol);
+  assert.strictEqual(hecho.stops.length, 0);
+  assert.strictEqual(hecho.rest.length, 1);
+  assert.deepStrictEqual(R.plan({ wish }, D, {}, R.COORDS.Luchtaine).stops.map((s) => s.name), ['Etienne Dorn']);
+});
+
 test('Equipo: lo comprado en Outfitting se marca sin esperar al Loadout, y pasa a pendiente de ingeniería', () => {
   const M = require('../../core/model');
   const H = require('../renderer/shared/build-hecho');
