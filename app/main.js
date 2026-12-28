@@ -1471,28 +1471,37 @@ app.whenReady().then(() => {
   logLine(`[inicio] ED BUBBLE ${pkg.version} · Journal: ${engine.folder}`);
   webApply();
   createWindow();
-  // Overlay de la lista de compra (ventana aparte, desactivada por defecto; ver app/overlay.js)
-  ctx.overlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine });
-  overlayWin = ctx.overlay;
-  ctx.overlay.registerHotkey();
-  ctx.overlay.apply();
-  // Overlay del radar de minería (otra ventana, otros ajustes y otro atajo)
-  ctx.radarOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'radarOverlay', page: 'overlay-radar.html', hotkey: 'CommandOrControl+Alt+R', name: 'overlay-radar',
-    // Re Pág agranda el alcance del radar y Av Pág lo encoge (solo mientras el overlay se ve): Auto · 2 · 5 · 10 km
-    rangeKeys: (dir) => { const steps = [0, 2000, 5000, 10000]; const cur = Math.max(0, steps.indexOf(Number((prefs().radarOverlay || {}).range) || 0)); const nx = steps[Math.min(steps.length - 1, Math.max(0, cur + dir))]; if (nx === steps[cur]) return; settings.radarOverlay = { ...(settings.radarOverlay || {}), range: nx }; saveSettings(); ctx.radarOverlay.apply(); if (win && !win.isDestroyed()) win.webContents.send('ed:prefs-changed'); } });
-  ctx.radarOverlay.registerHotkey();
-  ctx.radarOverlay.apply();
-  // Overlays de la brújula (Ctrl+Alt+B) y del radar de muestras de exobiología (Ctrl+Alt+E)
-  ctx.brujulaOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'brujulaOverlay', page: 'overlay-brujula.html', hotkey: 'CommandOrControl+Alt+B', name: 'overlay-brujula' });
-  ctx.brujulaOverlay.registerHotkey();
-  ctx.brujulaOverlay.apply();
-  ctx.exoOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'exoOverlay', page: 'overlay-exo.html', hotkey: 'CommandOrControl+Alt+E', name: 'overlay-exo' });
-  ctx.exoOverlay.registerHotkey();
-  ctx.exoOverlay.apply();
-  ctx.rareOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'rareOverlay', page: 'overlay-rare.html', hotkey: 'CommandOrControl+Alt+P', name: 'overlay-rare' });
-  ctx.rareOverlay.registerHotkey();
-  ctx.rareOverlay.apply();
-  win.on('closed', () => { ctx.overlay.dispose(); ctx.radarOverlay.dispose(); ctx.brujulaOverlay.dispose(); ctx.exoOverlay.dispose(); ctx.rareOverlay.dispose(); });
+  // Los 5 overlays son 5 ventanas de Chromium: se crean cuando la ventana principal ya ha cargado (antes competían con ella al arrancar)
+  const startOverlays = () => {
+    if (ctx.overlay || !win || win.isDestroyed()) return;
+    const t0 = Date.now();
+    // Overlay de la lista de compra (ventana aparte, desactivada por defecto; ver app/overlay.js)
+    ctx.overlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine });
+    overlayWin = ctx.overlay;
+    ctx.overlay.registerHotkey();
+    ctx.overlay.apply();
+    // Overlay del radar de minería (otra ventana, otros ajustes y otro atajo)
+    ctx.radarOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'radarOverlay', page: 'overlay-radar.html', hotkey: 'CommandOrControl+Alt+R', name: 'overlay-radar',
+      // Re Pág agranda el alcance del radar y Av Pág lo encoge (solo mientras el overlay se ve): Auto · 2 · 5 · 10 km
+      rangeKeys: (dir) => { const steps = [0, 2000, 5000, 10000]; const cur = Math.max(0, steps.indexOf(Number((prefs().radarOverlay || {}).range) || 0)); const nx = steps[Math.min(steps.length - 1, Math.max(0, cur + dir))]; if (nx === steps[cur]) return; settings.radarOverlay = { ...(settings.radarOverlay || {}), range: nx }; saveSettings(); ctx.radarOverlay.apply(); if (win && !win.isDestroyed()) win.webContents.send('ed:prefs-changed'); } });
+    ctx.radarOverlay.registerHotkey();
+    ctx.radarOverlay.apply();
+    // Overlays de la brújula (Ctrl+Alt+B) y del radar de muestras de exobiología (Ctrl+Alt+E)
+    ctx.brujulaOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'brujulaOverlay', page: 'overlay-brujula.html', hotkey: 'CommandOrControl+Alt+B', name: 'overlay-brujula' });
+    ctx.brujulaOverlay.registerHotkey();
+    ctx.brujulaOverlay.apply();
+    ctx.exoOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'exoOverlay', page: 'overlay-exo.html', hotkey: 'CommandOrControl+Alt+E', name: 'overlay-exo' });
+    ctx.exoOverlay.registerHotkey();
+    ctx.exoOverlay.apply();
+    ctx.rareOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'rareOverlay', page: 'overlay-rare.html', hotkey: 'CommandOrControl+Alt+P', name: 'overlay-rare' });
+    ctx.rareOverlay.registerHotkey();
+    ctx.rareOverlay.apply();
+    logLine(`[arranque] overlays creados en ${Date.now() - t0} ms · ${(process.uptime()).toFixed(1)} s desde que arrancó el proceso`);
+  };
+  win.once('ready-to-show', () => logLine(`[arranque] ventana visible a los ${process.uptime().toFixed(1)} s del proceso`));
+  win.webContents.once('did-finish-load', () => { logLine(`[arranque] ventana cargada a los ${process.uptime().toFixed(1)} s del proceso`); setTimeout(startOverlays, 300); });
+  setTimeout(startOverlays, 10000); // por si la ventana tarda: nunca se quedan sin crear
+  win.on('closed', () => { for (const k of ['overlay', 'radarOverlay', 'brujulaOverlay', 'exoOverlay', 'rareOverlay']) if (ctx[k]) ctx[k].dispose(); });
   // Actualizador: avisa en la ventana si hay una release más nueva en GitHub (ver updater.js)
   {
     const { Updater } = require('./updater');
