@@ -121,6 +121,18 @@ async function tick(w) { await new Promise((r) => w.setTimeout(r, 0)); }
           if (!html || html.length < 50) problems.push(`[${stateName} · ${orient} · ${skin} · ${sec}] la sección no pintó nada`);
         }
       }
+      // «Trazar ruta» a un sistema sin estación (Ruta de ingenieros) y luego atracar: ninguna pantalla puede romperse
+      {
+        const before = errors.length + log.length;
+        run("ui.finalDest = null; document.body.insertAdjacentHTML('beforeend', '<button id=\"tp\" data-trplot=\"1\" data-sys=\"Deciat\"></button>')");
+        w.document.getElementById('tp').dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true }));
+        w.document.getElementById('tp').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        run("ui.finalDest = ui.finalDest || { station: null, system: 'Deciat' }; ui.snap.state.location.docked = true; ui.snap.state.location.station = 'Farseer Inc'; ui.section = 'equipo'; ui.screenHtml = null; render()");
+        renders += 1;
+        for (const m of [...errors, ...log].slice(before)) problems.push(`[${stateName} · ${orient} · destino sin estación] ${m.split('\n').slice(0, 3).join(' | ')}`);
+        if (/Error al pintar/.test(run("(document.getElementById('hdr-alerts') || {}).textContent || ''"))) problems.push(`[${stateName} · ${orient} · destino sin estación] la cabecera dice «Error al pintar»`);
+        run("ui.finalDest = null; document.getElementById('tp').remove()");
+      }
       // Ajustes con categorías: cada una pinta, el buscador filtra, y un ajuste de la paleta abre su categoría
       {
         const tag = `[${stateName} · ${orient} · Ajustes]`; const doc = w.document; const eb0 = errors.length + log.length;

@@ -37,7 +37,7 @@ function renderNow() {
   // diagnóstico: qué veía la app al conceder un atraque
   if (s.docking.active && !ui.dockLogged) { ui.dockLogged = true; reportError('atraque', `plataforma ${s.docking.pad} · ${s.docking.stationType} · sección ${ui.section} · salto auto ${ui.autoJump ? 'sí' : 'no'} · modo ${v.mode.key}`); }
   if (!s.docking.active) ui.dockLogged = false;
-  if (ui.finalDest && s.location.docked && s.location.station && siteName(s.location.station).toLowerCase() === siteName(ui.finalDest.station).toLowerCase()) ui.finalDest = null;
+  if (ui.finalDest && ui.finalDest.station && s.location.docked && s.location.station && siteName(s.location.station).toLowerCase() === siteName(ui.finalDest.station).toLowerCase()) ui.finalDest = null;
   renderHeader(s, v);
   renderRail(v);
   const typingId = typing ? document.activeElement.id : null;
