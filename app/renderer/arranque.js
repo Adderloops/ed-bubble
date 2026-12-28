@@ -398,13 +398,14 @@ document.addEventListener('pointerdown', (ev) => {
     if (md.dataset.mkdrop === '1') ui.colSel = ui.colSel2;
     ui.colSel2 = null; ui.mk.page = 0; ui.mk.pick = null; render(); return;
   }
-  const bdB = ev.target.closest('button[data-bdpg], button[data-buildsel], button[data-buildstep], button[data-wishsel], button[data-routesel], button[data-bdelask], button[data-bdelno], button[data-bdel], button[data-buydist], button[data-buysort], button[data-buylarge], button[data-bimport], button[data-shipexp]');
+  const bdB = ev.target.closest('button[data-bdpg], button[data-buildsel], button[data-buildstep], button[data-bmod], button[data-buildonly], button[data-routesel], button[data-bdelask], button[data-bdelno], button[data-bdel], button[data-buydist], button[data-buysort], button[data-buylarge], button[data-bimport], button[data-shipexp]');
   if (bdB && !bdB.disabled) {
     ev.preventDefault(); const d = bdB.dataset;
     if (d.bdpg) { const k = `bd_${d.bdpg}`; ui[k] = Math.max(0, (ui[k] || 0) + Number(d.d)); }
-    else if (d.buildsel) { ui.buildSel = d.buildsel; ui.buildDel = null; ui.wishSel = null; ui.routeSel = 0; ui.bd_route = 0; ui.bd_bmods = 0; ui.bd_wish = 0; }
-    else if (d.buildstep) { const L = ui.builds || []; const i = Math.max(0, Math.min(L.length - 1, L.indexOf(buildSel()) + Number(d.buildstep))); ui.buildSel = L[i] ? L[i].id : null; ui.wishSel = null; ui.bd_wish = 0; ui.routeSel = 0; ui.bd_route = 0; }
-    else if (d.wishsel) { ui.wishSel = Number(d.wishsel); ui.bd_buy = 0; }
+    else if (d.buildsel) { ui.buildSel = d.buildsel; ui.buildDel = null; ui.buildMod = null; ui.routeSel = 0; ui.bd_route = 0; }
+    else if (d.buildstep) { const L = ui.builds || []; const i = Math.max(0, Math.min(L.length - 1, L.indexOf(buildSel()) + Number(d.buildstep))); ui.buildSel = L[i] ? L[i].id : null; ui.buildMod = null; ui.routeSel = 0; ui.bd_route = 0; }
+    else if (d.bmod) { ui.buildMod = d.bmod; ui.bd_buy = 0; ui.buyPick = null; }
+    else if (d.buildonly) { ui.buildOnly = d.buildonly === '1'; ui.bd_bx_arm = 0; ui.bd_bx_core = 0; ui.bd_bx_opt = 0; }
     else if (d.routesel) ui.routeSel = Number(d.routesel);
     else if (d.bdelask) ui.buildDel = d.bdelask;
     else if (d.bdelno) ui.buildDel = null;
@@ -415,7 +416,7 @@ document.addEventListener('pointerdown', (ev) => {
     else if (d.bimport) {
       ui.eqMsg = { ok: true, text: 'Leyendo el portapapeles…' };
       window.edbubble.buildImport().then((r) => {
-        if (r && r.ok) { ui.builds = [r.build, ...(ui.builds || [])]; ui.buildSel = r.build.id; ui.wishSel = null; ui.bd_builds = 0; ui.eqTab = 'wish'; ui.eqMsg = { ok: true, text: `Build importada: ${r.build.shipName}${r.build.name ? ` «${r.build.name}»` : ''} · ${(r.build.wish || []).length} cambios respecto a tu nave` }; }
+        if (r && r.ok) { ui.builds = [r.build, ...(ui.builds || [])]; ui.buildSel = r.build.id; ui.buildMod = null; ui.eqTab = 'builds'; ui.eqMsg = { ok: true, text: `Build importada: ${r.build.shipName}${r.build.name ? ` «${r.build.name}»` : ''} · ${(r.build.wish || []).length} cambios respecto a tu nave` }; }
         else ui.eqMsg = { ok: false, text: (r && r.error) || 'No se pudo importar.' };
         render();
       });

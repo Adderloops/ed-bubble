@@ -14,7 +14,7 @@ const GOTO_TABS = [
   { sec: 'navegacion', tabs: [['route', 'Ruta trazada'], ['raros', 'Planetas raros']], set: (k) => { ui.navTab = k; } },
   { sec: 'colonizacion', tabs: [['raven', 'Raven'], ['buy', 'Comprar'], ['live', 'En vivo'], ['cargo', 'A bordo'], ['log', 'Entregas']], set: (k) => { ui.colAside = k; ui.colMode = 'obras'; } },
   { sec: 'powerplay', tabs: [['act', 'Qué da méritos'], ['mine', 'Tus méritos'], ['watch', 'Vigilados']], set: (k) => { ui.ppTab = k; } },
-  { sec: 'equipo', tabs: [['mine', 'Tu nave'], ['builds', 'Builds'], ['wish', 'Lista de deseos']], set: (k) => { ui.eqTab = k; ui.eqMsg = null; ui.eqMenu = null; ui.eqBuy = null; } },
+  { sec: 'equipo', tabs: [['mine', 'Tu nave'], ['builds', 'Builds']], set: (k) => { ui.eqTab = k; ui.eqMsg = null; ui.eqMenu = null; ui.eqBuy = null; } },
   { sec: 'carrier', tabs: [['mine', 'Tu carrier'], ['others', 'Otros carriers']], set: (k) => { ui.fcTab = k; } },
   { sec: 'comercio', tabs: [['cargo', 'Tu bodega'], ['cheap', 'Barato para comprar'], ['demand', 'Mucha demanda']], set: (k) => { ui.trTab = k; ui.trPage = 0; } },
   { sec: 'navegacion', tabs: [['all', 'Exploración · todos los cuerpos'], ['interest', 'Exploración · cuerpos de interés'], ['todo', 'Exploración · sin escanear']], set: (k) => { ui.navTab = 'explo'; ui.xTab = k; ui.xBodyPage = 0; } },
