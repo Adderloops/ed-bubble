@@ -26,13 +26,22 @@ function fitScreen(s, v) {
     logFit();
   } catch (e) { /* medir nunca debe romper la pantalla */ } finally { ui.fitBusy = false; }
 }
-/** Registro del Puente: las líneas que no caben enteras en su cuadro se ocultan (nunca una línea cortada por la mitad). */
+/** Registro del Puente: si no caben todas las líneas enteras, se reparten en páginas (‹ 1/2 ›); ninguna se pierde ni se corta. */
 function logFit() {
   for (const box of document.querySelectorAll('#screen [data-logfit]')) {
     const kids = [...box.children];
-    for (const c of kids) c.style.display = '';
+    for (const c of kids) c.style.display = 'grid'; // cada línea es una rejilla hora · texto
     const lim = box.getBoundingClientRect().bottom + 0.5;
-    for (const c of kids) if (c.getBoundingClientRect().bottom > lim) c.style.display = 'none';
+    const per = Math.max(1, kids.filter((c) => c.getBoundingClientRect().bottom <= lim).length);
+    const pages = Math.max(1, Math.ceil(kids.length / per));
+    ui.logPage = Math.min(ui.logPage || 0, pages - 1);
+    kids.forEach((c, i) => { if (Math.floor(i / per) !== ui.logPage) c.style.display = 'none'; });
+    const pager = box.parentElement.querySelector('[data-logpager]');
+    if (!pager) continue;
+    pager.style.visibility = pages > 1 ? '' : 'hidden';
+    const [prev, num, next] = pager.children;
+    num.textContent = `${ui.logPage + 1}/${pages}`;
+    prev.disabled = ui.logPage === 0; next.disabled = ui.logPage === pages - 1;
   }
 }
 /** Un nombre largo que no cabe y acaba en «…» enseña el texto completo al pasar el ratón (y la prueba de desbordes sabe que es a propósito). */

@@ -64,11 +64,14 @@ function screenPuente(s, v) {
       </section>
       ${controlsPanel()}
      </div>
-      <section class="pn card">
+     <div style="display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0">
+      <section class="pn card" style="flex:1;min-height:0">
         <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Ruta trazada</span><span class="eb">${r.legs.length ? `${r.jumps} saltos · ${nf(r.distance, 1)} al · ${esc(r.destination)}` : ''}</span></div>
         <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${routeRows}</div>
         <span class="note" style="margin-top:auto">Desde NavRoute.json · cian = combustible recogible, ámbar = no recogible</span>
       </section>
+      ${sessionPanel(s)}
+     </div>
     </div>
    </div>
    <aside class="pn" style="padding:14px;display:flex;flex-direction:column;gap:12px;min-height:0">
@@ -76,10 +79,9 @@ function screenPuente(s, v) {
      <div class="in accent" style="padding:16px;display:flex;flex-direction:column;gap:10px"><span class="eb">Powerplay · ${esc(clean(pp.system) || '—')}</span>${ppCard}</div>
      <div class="in" style="padding:16px;display:flex;flex-direction:column;gap:10px"><span class="eb">Colonización</span>${colCard}</div>
      <div class="in" style="flex:1;padding:16px;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden">
-       <span class="ti" style="font-size:15px">Registro</span>
-       <div data-logfit="1" style="display:flex;flex-direction:column;gap:9px;font-size:14px;min-height:0;overflow:hidden;flex:1">${log || '<span class="dim">—</span>'}</div>
+       <div style="display:flex;justify-content:space-between;align-items:center;min-height:30px"><span class="ti" style="font-size:15px">Registro</span><span data-logpager="1" style="display:flex;align-items:center;gap:8px;visibility:hidden"><button type="button" class="pg" data-logpg="-1">‹</button><span class="num soft" style="font-size:13px">1/1</span><button type="button" class="pg" data-logpg="1">›</button></span></div>
+       <div data-logfit="1" data-page="${ui.logPage || 0}" style="display:flex;flex-direction:column;gap:9px;font-size:14px;min-height:0;overflow:hidden;flex:1">${log || '<span class="dim">—</span>'}</div>
      </div>
-     ${sessionPanel(s)}
    </aside>
   </div>`;
 }
@@ -88,8 +90,8 @@ function screenPuente(s, v) {
 function sessionPanel(s) {
   const S = s.session || {};
   const t0 = S.startedAt ? Date.parse(S.startedAt) : NaN;
-  const head = (right) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="ti" style="font-size:15px">Sesión de hoy</span><span class="eb nowrap" style="font-size:10px">${right}</span></div>`;
-  if (!Number.isFinite(t0)) return `<div class="in" style="padding:12px 14px;display:flex;flex-direction:column;gap:6px;flex:none">${head('')}<span class="soft" style="font-size:14px">Empieza al cargar tu partida en el juego.</span></div>`;
+  const head = (right) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="ti" style="font-size:16px">Sesión de hoy</span><span class="eb nowrap">${right}</span></div>`;
+  if (!Number.isFinite(t0)) return `<section class="pn card" style="flex:none">${head('')}<span class="soft" style="font-size:14px">Empieza al cargar tu partida en el juego.</span></section>`;
   const mins = Math.max(0, Math.floor((Date.now() - t0) / 60000));
   const old = mins > 18 * 60; // el último diario es de otro día: se enseña como «última sesión»
   const when = old ? `Última sesión · ${new Date(t0).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : `Desde las ${new Date(t0).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
@@ -98,16 +100,15 @@ function sessionPanel(s) {
   const cr = (n) => `${nf(n)} CR`;
   const cells = [];
   if (gained != null) cells.push(['Créditos', `${gained > 0 ? '+' : ''}${cr(gained)}`, gained > 0 ? 'cyan' : gained < 0 ? 'red' : '']);
-  cells.push(['Saltos · distancia', `${nf(S.jumps || 0)} · ${nf(S.distance || 0, 0)} al`, '']);
+  cells.push(['Saltos', nf(S.jumps || 0), ''], ['Distancia', `${nf(S.distance || 0, 0)} al`, '']);
   if (S.explorationSold > 0) cells.push(['Exploración vendida', cr(S.explorationSold), '']);
   if (S.organicSold > 0) cells.push(['Exobiología vendida', cr(S.organicSold), '']);
   if (S.bounties > 0) cells.push(['Recompensas', cr(S.bounties), '']);
   if (S.mined > 0) cells.push(['Minerales refinados', `${nf(S.mined)} t`, '']);
   if (S.merits > 0) cells.push(['Méritos', `+${nf(S.merits)}`, '']);
   if (S.deliveredToConstruction > 0) cells.push(['Entregas a construcción', `${nf(S.deliveredToConstruction)} t`, '']);
-  return `<div class="in" style="padding:12px 14px;display:flex;flex-direction:column;gap:10px;flex:none">${head(old ? when : `${when} · ${dur}`)}
-    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${cells.map(([l, v, c]) => statName(l, v, 16, '').replace('class="num"', `class="num ${c}"`)).join('')}</div>
-    <span class="note">Solo salen las cifras con actividad · se pone a cero al cargar partida</span></div>`;
+  return `<section class="pn card" style="flex:none">${head(old ? when : `${when} · ${dur}`)}
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${cells.map(([l, v, c]) => statName(l, v, 18, '').replace('class="num"', `class="num ${c}"`)).join('')}</div></section>`;
 }
 
 /** Lo que otros comandantes han escaneado hace poco en un sistema de la ruta (EDDN). */
