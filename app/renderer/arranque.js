@@ -576,6 +576,8 @@ document.addEventListener('pointerdown', (ev) => {
   if (ev.target.closest('button[data-webpin]')) { ev.preventDefault(); window.edbubble.webNewPin().then((w) => { ui.web = w; render(); }); return; }
   if (ev.target.closest('button[data-webpc]')) { ev.preventDefault(); window.edbubble.webChangePc(); return; }
   if (ev.target.closest('button[data-webforget]')) { ev.preventDefault(); window.edbubble.webForget(); return; }
+  const logPg = ev.target.closest('button[data-logpg]');
+  if (logPg && !logPg.disabled) { ev.preventDefault(); ui.logPage = Math.max(0, (ui.logPage || 0) + Number(logPg.dataset.logpg)); render(); return; }
   const pg = ev.target.closest('button[data-ctlpage]');
   if (pg && !pg.disabled) { ev.preventDefault(); ui.ctlPage = Math.max(0, (ui.ctlPage || 0) + Number(pg.dataset.ctlpage)); render(); }
 });

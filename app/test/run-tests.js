@@ -236,6 +236,26 @@ test('FSDJump: sistema, último salto, sesión y objetivo de salto limpio al lle
   assert.strictEqual(s.session.jumps, 1);
 });
 
+test('sesión de hoy: créditos de partida, ventas de exploración y exobiología, y se pone a cero al cargar partida', () => {
+  const st = model.createState();
+  const ev = (o) => model.applyEvent(st, { timestamp: '2026-12-28T19:42:00Z', ...o });
+  ev({ event: 'LoadGame', Commander: 'X', Credits: 1000000 });
+  ev({ event: 'FSDJump', StarSystem: 'A', SystemAddress: 1, StarPos: [0, 0, 0], JumpDist: 10.5 });
+  ev({ event: 'MultiSellExplorationData', TotalEarnings: 3000, BaseValue: 2500 });
+  ev({ event: 'SellExplorationData', TotalEarnings: 400 });
+  ev({ event: 'SellOrganicData', BioData: [{ Species: 'a', Value: 1000, Bonus: 200 }, { Species: 'b', Value: 500, Bonus: 0 }] });
+  ev({ event: 'Bounty', TotalReward: 700 });
+  const S = st.session;
+  assert.strictEqual(S.creditsStart, 1000000);
+  assert.strictEqual(S.startedAt, '2026-12-28T19:42:00Z');
+  assert.strictEqual(S.jumps, 1);
+  assert.strictEqual(S.explorationSold, 3400);
+  assert.strictEqual(S.organicSold, 1700);
+  assert.strictEqual(S.bounties, 700);
+  ev({ event: 'LoadGame', Commander: 'X', Credits: 2500000 });
+  assert.deepStrictEqual([S === st.session, st.session.jumps, st.session.explorationSold, st.session.creditsStart], [false, 0, 0, 2500000]);
+});
+
 test('colonización: progreso, toneladas que faltan y nombre de la obra por MarketID', () => {
   const s = model.createState();
   model.applyEvent(s, ev('Docked', { StationName: "Orbital Construction Site: Sisters' Pride", StationType: 'SpaceConstructionDepot', MarketID: 42, StarSystem: 'P' }));
