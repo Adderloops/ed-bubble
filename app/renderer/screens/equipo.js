@@ -1,6 +1,6 @@
 'use strict';
 
-/* ---------- Equipo: tu nave, builds y lista de deseos ---------- */
+/* ---------- Equipo: tu nave, builds y ruta de ingenieros ---------- */
 const CORE_SLOTS = [['PowerPlant', 'Planta de energía'], ['MainEngines', 'Propulsores'], ['FrameShiftDrive', 'Motor FSD'], ['LifeSupport', 'Soporte vital'], ['PowerDistributor', 'Distribuidor'], ['Radar', 'Sensores'], ['FuelTank', 'Tanque de combustible'], ['Armour', 'Blindaje']];
 const HP_SIZE = { Huge: 'enorme', Large: 'grande', Medium: 'mediano', Small: 'pequeño' };
 function loadShipData() {
@@ -110,16 +110,16 @@ const IMPORT_TIP = 'Copia la build y pulsa aquí: se lee del portapapeles.&#10;E
 function screenEquipo(s, v) {
   loadShipData(); loadBuilds();
   const D = ui.shipData && ui.shipData !== 'loading' ? ui.shipData : null;
-  const tab = ['mine', 'builds', 'wish', 'route'].includes(ui.eqTab) ? ui.eqTab : 'mine';
+  const tab = ui.eqTab === 'wish' ? 'builds' : ['mine', 'builds', 'route'].includes(ui.eqTab) ? ui.eqTab : 'mine';
   const nB = (ui.builds || []).length;
   const right = tab === 'mine'
     ? `<span style="margin-left:auto;display:flex;gap:8px;align-items:center"><span class="eb dim">Exportar</span>
         <button type="button" class="tab small" data-shipexp="coriolis" title="Abre tu nave actual, con su ingeniería, en coriolis.io (en tu navegador)">Abrir en Coriolis</button><button type="button" class="tab small" data-shipexp="edsy" title="Abre tu nave actual, con su ingeniería, en edsy.org (en tu navegador)">Abrir en EDSY</button><button type="button" class="tab small" data-shipexp="slef" title="Copia tu nave en formato SLEF al portapapeles, para pegarla en Inara, EDSY o Coriolis">Copiar SLEF</button></span>`
     : `<span style="margin-left:auto;display:flex;gap:8px;align-items:center"><button type="button" class="tab small on" data-bimport="1" title="${IMPORT_TIP}">Importar build</button></span>`;
   const msg = ui.eqMsg ? `<span class="eb ${ui.eqMsg.ok ? 'cyan' : 'red'}" style="font-size:11px">${esc(ui.eqMsg.text)}</span>` : '';
-  const tabs = `<section class="pn card" style="gap:8px"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${[['mine', 'Tu nave'], ['builds', `Builds${nB ? ` · ${nB}` : ''}`], ['wish', `Lista de deseos${v.live && v.live.wishUnseen ? ` · ${v.live.wishUnseen} en vivo` : ''}`], ['route', 'Ruta de ingenieros']].map(([k, t]) => `<button type="button" class="tab ${tab === k ? 'on' : ''}" data-eqtab="${k}">${t}</button>`).join('')}${right}</div>${msg}</section>`;
+  const tabs = `<section class="pn card" style="gap:8px"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${[['mine', 'Tu nave'], ['builds', `Builds${nB ? ` · ${nB}` : ''}${v.live && v.live.wishUnseen ? ` · ${v.live.wishUnseen} en vivo` : ''}`], ['route', 'Ruta de ingenieros']].map(([k, t]) => `<button type="button" class="tab ${tab === k ? 'on' : ''}" data-eqtab="${k}">${t}</button>`).join('')}${right}</div>${msg}</section>`;
   if (!D) return `<div style="display:flex;flex-direction:column;gap:12px;height:100%">${tabs}<section class="pn card"><div class="empty">${loadFail.shipData && loadFail.shipData.n >= 3 ? 'No se pudieron cargar los datos de naves.' : 'Cargando datos de naves…'}</div></section></div>`;
-  const body = tab === 'builds' ? eqBuilds(s, D) : tab === 'wish' ? eqWish(s, D) : tab === 'route' ? eqRoute(s, D) : eqMine(s, v, D);
+  const body = tab === 'builds' ? eqBuilds(s, D) : tab === 'route' ? eqRoute(s, D) : eqMine(s, v, D);
   return `<div class="${tab === 'mine' ? '' : 'eqb'}" style="display:flex;flex-direction:column;gap:12px;min-height:0;height:100%">${tabs}${body}</div>${tab === 'mine' ? eqOverlays(s, D) : ''}`;
 }
 const IC_ENG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
@@ -191,7 +191,7 @@ function eqMine(s, v, D) {
   return `${hero}<div style="flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-height:0">${col('Internos principales', L.core, 'core')}${mid}${col('Internos opcionales', L.opt, 'opt')}</div>`;
 }
 const fmtDate = (iso) => (iso ? `${String(iso).slice(8, 10)}-${String(iso).slice(5, 7)}-${String(iso).slice(0, 4)}` : '—');
-/** Lista de deseos de la build al día con tu nave (lo comprado, hecho; lo comprado sin ingeniería, pendiente de ingeniería). */
+/** La build al día con tu nave (lo comprado, hecho; lo comprado sin ingeniería, pendiente de ingeniería). */
 const wishNow = (s, b) => window.buildHecho.alDia(b, window.buildHecho.naveActual(s, b.ship));
 /* ---------- Orden del juego: Anclajes, Apoyo, Internos principales, Internos opcionales y Hangares de vehículos ---------- */
 const EQ_GROUPS = [['hp', 'Anclajes'], ['ut', 'Apoyo'], ['core', 'Internos principales'], ['opt', 'Internos opcionales'], ['veh', 'Hangares de vehículos']];
@@ -226,50 +226,59 @@ function gameSort(D, ship, list, itemOf) {
   const key = (x) => slotRank(D, ship, x.slot, itemOf(x), tpl);
   return list.map((x, i) => ({ x, k: key(x), i })).sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.i - b.i).map((o) => o.x);
 }
-const groupTitle = (D, ship, slot, item) => EQ_GROUPS[slotRank(D, ship, slot, item, internalOrder(D, ship))[0]][1];
-/** Rótulo del grupo cada vez que cambia la lista (también al empezar una página). */
-function groupHead(title, cnt) { return `<span class="eb cyan eq-gh" style="grid-column:1/-1;display:flex;justify-content:space-between;padding:6px 2px 0;border-bottom:1px solid var(--cyandim,currentColor)"><span>${esc(title)}</span>${cnt != null ? `<span class="num soft">${cnt}</span>` : ''}</span>`; }
 function buildSel() { const list = ui.builds || []; return list.find((b) => b.id === ui.buildSel) || list[0] || null; }
+/** Builds: todos los módulos en el orden del juego (se pueden pulsar) y, al lado, lo que toca hacer con el elegido. */
 function eqBuilds(s, D) {
   const list = ui.builds || [];
-  if (!list.length) return `<section class="pn card" style="flex:1"><div class="empty" style="flex-direction:column;gap:10px"><span class="va" style="font-size:20px;color:var(--soft)">Aún no has importado ninguna build</span><span style="font-size:14px;max-width:720px;text-align:center">En EDSY (Export › SLEF) o Coriolis (Export › SLEF) copia el texto, o copia un enlace de importación, y pulsa «Importar build». ED BUBBLE la compara con tu nave del mismo tipo y crea su lista de deseos. Se guarda hasta que la borres.</span><button type="button" class="tab on" data-bimport="1" title="${IMPORT_TIP}">Importar build</button></div></section>`;
+  if (!list.length) return `<section class="pn card" style="flex:1"><div class="empty" style="flex-direction:column;gap:10px"><span class="va" style="font-size:20px;color:var(--soft)">Aún no has importado ninguna build</span><span style="font-size:14px;max-width:720px;text-align:center">En EDSY (Export › SLEF) o Coriolis (Export › SLEF) copia el texto, o copia un enlace de importación, y pulsa «Importar build». ED BUBBLE la compara con tu nave del mismo tipo y te dice qué comprar. Se guarda hasta que la borres.</span><button type="button" class="tab on" data-bimport="1" title="${IMPORT_TIP}">Importar build</button></div></section>`;
   const sel = buildSel();
-  const { items, pager } = bdPage('builds', list, 8);
-  const buyN = (b) => wishNow(s, b).filter((it) => (it.kind === 'buy' || it.kind === 'add') && !it.done).length;
-  const engN = (b) => wishNow(s, b).filter((it) => it.eng && it.eng.bp && it.kind !== 'remove' && !it.done).length;
-  const rows = items.map((b) => {
-    const pend = wishNow(s, b).filter((it) => !it.done).length;
-    const on = sel && b.id === sel.id;
-    return `<button type="button" class="in plan-row ${on ? 'sel' : ''}" data-buildsel="${esc(b.id)}" style="display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px 14px">
-      <span style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><span style="display:flex;flex-direction:column;min-width:0;text-align:left"><span class="va" style="font-size:20px">${esc(or(b.name, b.shipName))}</span><span class="eb dim" style="font-size:10px">${esc(b.shipName)} · ${esc(or(b.app, 'Importada'))} · ${fmtDate(b.at)}</span></span><span class="eb ${pend ? 'amber' : 'cyan'}">${pend ? `${nf(pend)} cambios` : 'Hecha'}</span></span>
-      <span style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Por comprar', nf(buyN(b)), buyN(b) ? 'amber' : 'cyan')}${stat('Ingeniería', nf(engN(b)), engN(b) ? 'amber' : 'cyan')}${stat('Ingenieros', (() => { const r = routeFor(b); return r === 'loading' || r.error ? '…' : nf(r.stops.length); })())}</span></button>`;
-  }).join('');
-  let detail = '';
-  if (sel) {
-    const L = sel.modules || [];
-    const { items: mods, pager: mp } = bdPage('bmods', gameSort(D, sel.ship, L, (m) => m.item), 20);
-    let lastG = null;
-    const modsHtml = mods.map((m) => { const g = groupTitle(D, sel.ship, m.slot, m.item); const h = g !== lastG ? groupHead(g) : ''; lastG = g; return h + modRow(D, m.slot, m, null); }).join('');
-    const confirm = ui.buildDel === sel.id;
-    detail = `<section class="pn card" style="min-height:0;overflow:hidden">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><span style="display:flex;flex-direction:column;min-width:0"><span class="eb">${esc(sel.shipName)} · ${esc(or(sel.app, 'Importada'))}</span><span class="ti" style="font-size:24px">${esc(or(sel.name, sel.shipName))}</span>
-        <span class="soft" style="font-size:13px">${sel.against ? `Comparada con tu ${esc(sel.shipName)}${sel.against.name ? ` «${esc(sel.against.name)}»` : ''}` : `No tienes una ${esc(sel.shipName)}: la lista de deseos es la build entera`}</span></span>
-        <span style="display:flex;gap:6px">${confirm ? `<button type="button" class="tab small" data-bdel="${esc(sel.id)}" style="border-color:var(--red,#ff4b4b);color:var(--red,#ff4b4b)">Sí, borrar</button><button type="button" class="tab small" data-bdelno="1">No</button>` : `<button type="button" class="tab small" data-eqtab="wish">Lista de deseos</button><button type="button" class="tab small" data-bdelask="${esc(sel.id)}">Borrar</button>`}</span></div>
-      <div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">Módulos de la build · ${nf(L.length)}</span>${mp}</div>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">${modsHtml}</div>
-    </section>`;
-  }
-  return `<div style="flex:1;display:grid;grid-template-columns:minmax(0,0.8fr) minmax(0,1.2fr);gap:12px;min-height:0">
-    <section class="pn card" style="min-height:0;overflow:hidden"><div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Builds guardadas</span>${pager}</div><div style="display:flex;flex-direction:column;gap:8px">${rows}</div>
-      ${sel ? (() => {
-        const pend = wishNow(s, sel).filter((it) => !it.done);
-        const cnt = EQ_GROUPS.map(([, t]) => [t, pend.filter((it) => groupTitle(D, sel.ship, it.slot, it.item || it.from) === t).length]);
-        const total = pend.filter((it) => it.kind === 'buy' || it.kind === 'add').reduce((a, it) => a + ((D.modules[it.item] && D.modules[it.item].s && D.modules[it.item].s.cost) || 0), 0);
-        return `<div class="in" style="display:flex;flex-direction:column;gap:6px;padding:12px 14px"><span class="eb">Lo que falta, en el orden del juego</span>${cnt.map(([t, n]) => `<span style="display:flex;justify-content:space-between;font-size:15px;${n ? '' : 'opacity:.45'}"><span>${esc(t)}</span><span class="num ${n ? 'amber' : 'cyan'}">${n ? nf(n) : '✓'}</span></span>`).join('')}<span style="display:flex;justify-content:space-between;border-top:1px solid var(--cyandim,currentColor);padding-top:6px"><span class="eb">Precio normal de lo que falta</span><span class="num">${total ? fmtCr(total) : '—'}</span></span></div>`;
-      })() : ''}
-      ${sel ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><button type="button" class="plot-btn" style="width:100%" data-eqtab="wish">Qué comprar</button><button type="button" class="nav-btn" style="width:100%" data-eqtab="route">Ruta de ingenieros</button></div>` : ''}
-      <span class="note" style="margin-top:auto">Se guardan en tu equipo hasta que las borres. La comparación es con la última vez que el diario vio tu nave de ese tipo.</span></section>
-    ${detail}</div>`;
+  const idx = list.indexOf(sel);
+  const now = wishNow(s, sel);
+  const mods = gameSort(D, sel.ship, now.filter((x) => !(x.kind === 'remove' && x.done)), (x) => x.item || x.from);
+  const pend = now.filter((x) => !x.done);
+  const buy = pend.filter((x) => x.kind === 'buy' || x.kind === 'add');
+  const engN = pend.filter((x) => x.eng && x.eng.bp && x.kind !== 'remove').length;
+  const total = buy.reduce((a, x) => a + ((D.modules[x.item] && D.modules[x.item].s && D.modules[x.item].s.cost) || 0), 0);
+  const only = !!ui.buildOnly;
+  const shown = only ? mods.filter((x) => !x.done) : mods;
+  const cur = shown.find((x) => x.orig === ui.buildMod) || shown.find((x) => !x.done && x.kind !== 'eng') || shown.find((x) => !x.done) || shown[0] || null;
+  const row = (x) => {
+    const [st, sc] = x.done ? ['✓ Puesto', 'cyan'] : x.kind === 'eng' ? ['Ingeniería', 'cyan'] : x.kind === 'remove' ? ['Quitar', 'soft'] : ['Comprar', 'amber'];
+    const moved = x.slot !== x.orig ? ` · lo llevas en ${slotName(x.slot)}` : '';
+    return `<button type="button" class="in bx-row ${cur && x.orig === cur.orig ? 'sel' : ''} ${x.done ? 'ok' : x.kind === 'buy' || x.kind === 'add' ? 'todo' : ''}" data-bmod="${esc(x.orig)}">
+      <span class="bx-top"><span class="eb dim">${esc(slotName(x.orig) + moved)}</span><span class="eb ${sc}">${st}</span></span>
+      <span class="va" style="font-size:15px">${esc(modLabel(D, x.item || x.from).text)}</span>
+      ${x.eng && x.eng.bp ? `<span class="eb ${x.done ? 'dim' : 'cyan'}" style="font-size:10px;line-height:1.35">${esc(engText(x.eng))}</span>` : ''}</button>`;
+  };
+  const order = internalOrder(D, sel.ship);
+  const groupOfX = (x) => EQ_GROUPS[slotRank(D, sel.ship, x.orig, x.item || x.from, order)[0]][0];
+  const inG = (list2, k) => list2.filter((x) => groupOfX(x) === k);
+  const headRow = (k) => {
+    const all = inG(mods, k); const n = all.filter((x) => !x.done && (x.kind === 'buy' || x.kind === 'add')).length;
+    const note = !all.length ? 'la build no lleva' : n ? `${n} por comprar` : 'nada por comprar';
+    return `<span class="bx-gh"><span class="eb cyan">${EQ_GROUPS.find(([g]) => g === k)[1]}</span><span class="eb ${n ? 'amber' : 'dim'}">${note}</span></span>`;
+  };
+  const col = (keys, id) => {
+    const entries = keys.flatMap((k) => inG(shown, k));
+    const { items, pager } = bdPage(`bx_${id}`, entries, 20);
+    // cada fila lleva dentro su rótulo de grupo (así la lista se reparte en páginas sin separarlos)
+    let last = null;
+    const rows = items.map((x) => { const k = groupOfX(x); const h = k !== last ? headRow(k) : ''; last = k; return `<div class="bx-item">${h}${row(x)}</div>`; }).join('');
+    // los grupos sin módulos se anuncian también
+    const first = keys.findIndex((k) => inG(shown, k).length);
+    const none = (before) => keys.filter((k, i) => !inG(shown, k).length && (first < 0 || i < first) === before).map(headRow).join('');
+    return `<section class="pn card bx-col">${none(true)}<div class="bx-list" data-fitlist="bd_bx_${id}">${rows}</div>${none(false)}${pager ? `<div style="margin-top:auto;display:flex;justify-content:center">${pager}</div>` : ''}</section>`;
+  };
+  const confirm = ui.buildDel === sel.id;
+  const against = sel.against ? `comparada con tu ${sel.shipName}${sel.against.name ? ` «${sel.against.name}»` : ''}` : window.buildHecho.naveActual(s, sel.ship) ? `comparada con tu ${sel.shipName}` : `no tienes una ${sel.shipName}: es la build entera`;
+  const sh = ((ui.snap && ui.snap.view.live && ui.snap.view.live.wish) || {})[String(sel.ship || '').toLowerCase()] || [];
+  const bar = `<section class="pn card bx-bar">
+      <span class="bx-sel"><button type="button" class="pg" data-buildstep="-1" ${idx <= 0 ? 'disabled' : ''}>‹</button><span style="display:flex;flex-direction:column;min-width:0;flex:1"><span class="va" style="font-size:20px">${esc(or(sel.name, sel.shipName))}</span><span class="eb dim" style="font-size:10px">${esc(sel.shipName)} · ${esc(or(sel.app, 'Importada'))} · ${fmtDate(sel.at)} · build ${idx + 1} de ${list.length} · ${esc(against)}</span></span><button type="button" class="pg" data-buildstep="1" ${idx >= list.length - 1 ? 'disabled' : ''}>›</button></span>
+      ${stat('Por comprar', nf(buy.length), buy.length ? 'amber' : 'cyan')}${stat('Ingeniería', nf(engN), engN ? 'amber' : 'cyan')}${stat('Precio normal de lo que falta', total ? fmtCr(total) : '—')}
+      <span class="bx-btns"><button type="button" class="tab ${only ? '' : 'on'}" data-buildonly="0">Toda la build</button><button type="button" class="tab ${only ? 'on' : ''}" data-buildonly="1">Solo lo que falta</button><button type="button" class="nav-btn" style="width:190px" data-eqtab="route">Ruta de ingenieros</button>${confirm ? `<button type="button" class="tab small" data-bdel="${esc(sel.id)}" style="border-color:var(--red,#ff4b4b);color:var(--red,#ff4b4b)">Sí, borrar</button><button type="button" class="tab small" data-bdelno="1">No</button>` : `<button type="button" class="tab small" data-bdelask="${esc(sel.id)}">Borrar</button>`}</span>
+      ${sh.length ? `<span class="cyan" style="flex-basis:100%;font-size:13px" title="Astilleros que la vendían hace poco (EDDN)">${esc(sel.shipName)} a la venta: ${esc(sh[0].station || '—')} · ${esc(sh[0].system)}${sh[0].dist != null ? ` · ${nf(sh[0].dist, 1)} al` : ''} · ${liveAgo(sh[0].t)}</span>` : ''}</section>`;
+  const it = !cur ? null : cur.done ? { ...cur, kind: 'swap', own: true } : cur;
+  return `<div style="flex:1;display:flex;flex-direction:column;gap:10px;min-height:0">${bar}<div class="bx-grid">${col(['hp', 'ut'], 'arm')}${col(['core'], 'core')}${col(['opt', 'veh'], 'opt')}<div class="bx-buy">${it ? wishBuy(s, D, sel, it) : '<section class="pn card"><div class="empty">Ya no falta nada: tu nave es igual que esta build.</div></section>'}</div></div></div>`;
 }
 /** Ruta de ingenieros de la build (se calcula en el proceso principal con tu nave, tus rangos y dónde estás; se vuelve a pedir si cambia algo). */
 function routeFor(b) {
@@ -320,36 +329,6 @@ function eqRoute(s, D) {
     <div style="display:flex;gap:8px;margin-top:auto"><button type="button" class="plot-btn" style="width:170px" data-trplot="1" data-sys="${esc(cur.system)}">Trazar ruta</button><button type="button" class="nav-btn" style="width:170px" data-copy="1" data-name="${esc(cur.system)}">Copiar sistema</button></div></section>`;
   return `<div style="flex:1;display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);gap:12px;min-height:0">${left}${right}</div>`;
 }
-const WISH_KIND = { buy: ['Cambiar', 'amber'], add: ['Montar', 'amber'], remove: ['Quitar', 'soft'], eng: ['Ingeniería', 'cyan'] };
-function eqWish(s, D) {
-  const list = ui.builds || [];
-  if (!list.length) return eqBuilds(s, D);
-  const sel = buildSel();
-  const idx = list.indexOf(sel);
-  const nav = `<div style="display:flex;align-items:center;gap:8px"><button type="button" class="pg" data-buildstep="-1" ${idx <= 0 ? 'disabled' : ''}>‹</button><span style="display:flex;flex-direction:column;min-width:0;flex:1"><span class="va nowrap" style="font-size:16px">${esc(or(sel.name, sel.shipName))}</span><span class="eb dim nowrap" style="font-size:10px">${esc(sel.shipName)} · build ${idx + 1} de ${list.length}</span></span><button type="button" class="pg" data-buildstep="1" ${idx >= list.length - 1 ? 'disabled' : ''}>›</button></div>`;
-  const wish = wishNow(s, sel).map((it, i) => ({ ...it, i }));
-  const pend = wish.filter((x) => !x.done);
-  const order = gameSort(D, sel.ship, wish, (x) => x.item || x.from); // en el orden del juego; lo ya hecho queda en su sitio, atenuado
-  const { items, pager } = bdPage('wish', order, 11);
-  const cur = order.find((x) => x.i === ui.wishSel) || order.find((x) => !x.done) || null;
-  const total = pend.filter((x) => x.kind === 'buy' || x.kind === 'add').reduce((a, x) => a + ((D.modules[x.item] && D.modules[x.item].s && D.modules[x.item].s.cost) || 0), 0);
-  let lastG = null;
-  const rows = items.map((x) => {
-    const g = groupTitle(D, sel.ship, x.slot, x.item || x.from); const gh = g !== lastG ? `<span class="eb cyan" style="padding:6px 2px 0;border-bottom:1px solid var(--cyandim,currentColor)">${esc(g)}</span>` : ''; lastG = g;
-    const [kt, kc] = WISH_KIND[x.kind] || ['', ''];
-    const to = x.item ? modLabel(D, x.item).text : 'Dejar vacía';
-    const from = x.from ? modLabel(D, x.from).text : 'Vacía';
-    return `<div style="display:flex;flex-direction:column;gap:4px">${gh}<button type="button" class="in plan-row ${cur && x.i === cur.i ? 'sel' : ''}" data-wishsel="${x.i}" style="grid-template-columns:minmax(0,1fr) 92px;${x.done ? 'opacity:.5' : ''}">
-      <span style="display:flex;flex-direction:column;min-width:0;text-align:left"><span class="va" style="font-size:15px">${x.done ? '✓ ' : ''}${esc(x.kind === 'eng' ? to : to)}</span><span class="eb dim" style="font-size:10px;line-height:1.4">${esc(slotName(x.slot))} · ${x.kind === 'eng' ? `ahora: ${esc(x.fromEng ? engText(x.fromEng) : 'sin ingeniería')}` : `ahora: ${esc(from)}`}</span>${x.eng && x.eng.bp ? `<span class="eb cyan" style="font-size:11px;line-height:1.4">${EI_NUT.replace('class="ei ei-nut"', 'class="ei ei-nut" style="margin-right:4px"')}${esc(engText(x.eng))}</span>` : ''}</span>
-      <span class="eb ${x.done ? 'cyan' : kc}" style="text-align:right">${x.done ? 'Hecho' : kt}</span></button></div>`;
-  }).join('') || '<span class="soft" style="font-size:14px">Tu nave ya es igual que esta build.</span>';
-  const left = `<section class="pn card" style="min-height:0;overflow:hidden">${nav}
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Pendientes', nf(pend.length), pend.length ? 'amber' : 'cyan')}${stat('Hechos', nf(wish.length - pend.length))}${stat('Precio normal', total ? fmtCr(total) : '—')}</div>
-      ${(() => { const sh = ((ui.snap && ui.snap.view.live && ui.snap.view.live.wish) || {})[String(sel.ship || '').toLowerCase()] || []; return sh.length ? `<span class="nowrap cyan" style="font-size:13px" title="Astilleros que la vendían hace poco (EDDN)">${esc(sel.shipName)} a la venta: ${esc(sh[0].station || '—')} · ${esc(sh[0].system)}${sh[0].dist != null ? ` · ${nf(sh[0].dist, 1)} al` : ''} · ${liveAgo(sh[0].t)}</span>` : ''; })()}
-      <div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">Lo que cambia</span>${pager}</div>
-      <div style="display:flex;flex-direction:column;gap:4px">${rows}</div></section>`;
-  return `<div style="flex:1;display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);gap:12px;min-height:0">${left}${wishBuy(s, D, sel, cur)}</div>`;
-}
 function engText(e) {
   if (!e || !e.bp) return '';
   const R = ui.recipes && ui.recipes !== 'loading' ? ui.recipes : null;
@@ -361,12 +340,12 @@ const BUY_DIST = [[0, 'Todas'], [20, '20 al'], [50, '50 al'], [100, '100 al']];
 const buyKey = (x) => `${x.station}|${x.system}`;
 function wishBuy(s, D, b, it) {
   const box = (inner) => `<section class="pn card" style="min-height:0;overflow:hidden">${inner}</section>`;
-  if (!it) return box('<div class="empty">Elige un cambio de la lista.</div>');
+  if (!it) return box('<div class="empty">Elige un módulo.</div>');
   const to = it.item ? modLabel(D, it.item) : null;
-  const head = `<span class="eb">${esc(slotName(it.slot))}</span><span class="ti" style="font-size:22px">${esc(to ? to.text : 'Dejar la ranura vacía')}</span>${to && to.sub ? `<span class="eb dim">${esc(to.sub)}</span>` : ''}`;
+  const head = `<span class="eb">${esc(slotName(it.slot))}</span><span class="ti" style="font-size:22px">${esc(to ? to.text : 'Dejar la ranura vacía')}</span>${to && to.sub ? `<span class="eb dim">${esc(to.sub)}</span>` : ''}${it.done ? '<span class="eb cyan">✓ Ya lo tienes puesto</span>' : ''}`;
   if (it.kind === 'remove') return box(`${head}<span class="soft" style="font-size:15px">La build no lleva nada en esta ranura: puedes venderlo o guardarlo en el almacén de módulos.</span>`);
   const eng = it.eng && it.eng.bp ? `<div class="in" style="display:flex;flex-direction:column;gap:2px;padding:8px 12px"><span class="eb">Ingeniería de la build</span><span class="cyan">${esc(engText(it.eng))}</span>${it.kind === 'eng' && it.fromEng ? `<span class="eb dim" style="font-size:10px">Ahora: ${esc(engText(it.fromEng))}</span>` : ''}</div>` : '';
-  if (it.kind === 'eng') return box(`${head}${eng}<span class="note">Ya tienes el módulo: solo falta la ingeniería. En Ingenieros puedes ver quién la hace y qué materiales pide.</span><button type="button" class="tab small" data-goto="ingenieros" style="align-self:flex-start">Ir a Ingenieros</button>`);
+  if (it.kind === 'eng') return box(`${head}${eng}<span class="note">Ya tienes el módulo: solo falta la ingeniería. En Ingenieros puedes ver quién la hace y qué materiales pide.</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tab small" data-goto="ingenieros">Ir a Ingenieros</button><button type="button" class="tab small" data-eqtab="route">Ruta de ingenieros</button></span>`);
   // dónde comprar
   const q = ui.buy || {};
   if (q.item !== it.item && !q.loading) {
@@ -388,7 +367,7 @@ function wishBuy(s, D, b, it) {
     const { items, pager } = bdPage('buy', r, 7);
     const best = r.reduce((m, x) => Math.max(m, x.discount || 0), 0);
     list = `<div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">${nf(r.length)} estaciones${B.ref ? ` · desde ${esc(B.ref)}` : ''}${best ? ` · <span class="cyan">hasta −${best} %</span>` : ''}</span>${pager}</div>
-      <div style="display:flex;flex-direction:column;gap:4px">${items.map((x) => `<button type="button" class="in buyrow ${buyKey(x) === ui.buyPick ? 'on' : ''}" data-buypick="${esc(buyKey(x))}" style="display:grid;grid-template-columns:minmax(0,1fr) 120px 150px;gap:10px;align-items:center;padding:6px 12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer">
+      <div data-fitlist="bd_buy" style="display:flex;flex-direction:column;gap:4px">${items.map((x) => `<button type="button" class="in buyrow ${buyKey(x) === ui.buyPick ? 'on' : ''}" data-buypick="${esc(buyKey(x))}" style="display:grid;grid-template-columns:minmax(0,1fr) 120px 150px;gap:10px;align-items:center;padding:6px 12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer">
         <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap">${esc(x.station)} <span class="soft" style="font-size:12px">· ${esc(x.pad || '?')}${x.carrier ? ' · carrier' : x.planetary ? ' · superficie' : ''}</span></span><span class="eb dim nowrap" style="font-size:10px">${esc(x.system)}${x.ls != null ? ` · ${nf(x.ls)} ls` : ''}${x.power ? ` · ${esc(x.power)}${x.powerState ? ` (${esc(x.powerState)})` : ''}` : ''}</span></span>
         <span class="num soft" style="text-align:right">${x.distance != null ? `${nf(x.distance, 1)} al` : '—'}</span>
         <span style="display:flex;flex-direction:column;align-items:flex-end"><span class="num ${x.discount ? 'cyan' : ''}">${x.price != null ? fmtCr(x.price) : '—'}</span>${x.discount ? `<span class="eb cyan" style="font-size:10px">−${x.discount} %${x.power ? ' · Powerplay' : ''}</span>` : ''}</span></button>`).join('') || '<span class="soft" style="font-size:14px">Ninguna estación con estos filtros entre las 100 más cercanas que lo venden.</span>'}</div>`;

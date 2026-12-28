@@ -22,7 +22,7 @@ function renderNow() {
     if (ui.wasLive && !vl) window.edbubble.eddnSeen('col');
   }
   ui.wasWatch = vw; ui.wasLive = vl;
-  const vwi = ui.section === 'equipo' && ui.eqTab === 'wish';
+  const vwi = ui.section === 'equipo' && (ui.eqTab === 'builds' || ui.eqTab === 'wish');
   const vfc = ui.section === 'carrier' && (ui.fcTab === 'others' || !(v.carrier && v.carrier.has));
   if (window.edbubble && window.edbubble.eddnSeen) {
     if (ui.wasWish && !vwi) window.edbubble.eddnSeen('mods');

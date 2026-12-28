@@ -3612,7 +3612,7 @@ test('Equipo: lo comprado en Outfitting se marca sin esperar al Loadout, y pasa 
   M.applyEvent(st, { event: 'ModuleSell', ShipID: 99, Slot: 'Radar' });
   assert.deepStrictEqual(pend(), [], 'otra nave: no toca la tuya');
   M.applyEvent(st, { event: 'ModuleStore', ShipID: 36, Slot: 'Radar' });
-  assert.deepStrictEqual(pend(), ['buy Radar']);
+  assert.deepStrictEqual(pend(), ['add Radar']);
 });
 
 (async () => {

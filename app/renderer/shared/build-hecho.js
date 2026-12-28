@@ -20,34 +20,41 @@
   const engOk = (want, h) => !want || !want.bp || !!(h && h.eng && h.eng.bp === want.bp && (h.eng.level || 0) >= (want.level || 0) && (!want.exp || h.eng.exp === want.exp));
 
   /**
-   * La lista de deseos al día. Cada cambio sale con done; si ya tienes el módulo pero le falta la
-   * ingeniería pasa a ser de tipo 'eng'. Vale aunque lo hayas montado en otra ranura del mismo tamaño o mayor.
+   * La build al día con tu nave: una entrada por módulo de la build (más lo que hay que quitar).
+   * done = puesto y con su ingeniería; 'eng' = lo tienes pero le falta la ingeniería. Vale aunque
+   * lo hayas montado en otra ranura (slot dice dónde está y orig la ranura de la build).
    */
   function alDia(build, current) {
-    const wish = (build.wish || []).filter((it) => !(it.kind === 'remove' && low(it.slot) === 'planetaryapproachsuite'));
-    if (!current) return wish.map((it) => ({ ...it, done: false }));
-    const at = new Map(current.filter((m) => m && m.slot).map((m) => [low(m.slot), m]));
+    const removes = (build.wish || []).filter((it) => it.kind === 'remove' && low(it.slot) !== 'planetaryapproachsuite');
+    const wants = build.modules && build.modules.length ? build.modules : (build.wish || []).filter((it) => it.kind !== 'remove');
+    const at = new Map((current || []).filter((m) => m && m.slot).map((m) => [low(m.slot), m]));
     const used = new Set(); // ranuras de tu nave que ya cuentan para algún módulo de la build
-    for (const w of build.modules || []) { const h = at.get(low(w.slot)); if (h && norm(h.item) === norm(w.item)) used.add(low(w.slot)); }
-    const found = wish.map((it) => {
-      if (it.kind === 'remove') return null;
-      const h = at.get(low(it.slot));
-      return h && norm(h.item) === norm(it.item) ? h : null;
+    const found = wants.map((w) => {
+      const h = at.get(low(w.slot));
+      if (!h || norm(h.item) !== norm(w.item)) return null;
+      used.add(low(h.slot)); return h;
     });
-    found.forEach((h) => { if (h) used.add(low(h.slot)); });
-    wish.forEach((it, i) => {
-      if (it.kind === 'remove' || found[i]) return;
-      const free = current.filter((m) => m && m.slot && !used.has(low(m.slot)) && norm(m.item) === norm(it.item));
-      const h = free.find((m) => engOk(it.eng, m)) || free[0];
+    wants.forEach((w, i) => {
+      if (found[i]) return;
+      const free = (current || []).filter((m) => m && m.slot && !used.has(low(m.slot)) && norm(m.item) === norm(w.item));
+      const h = free.find((m) => engOk(w.eng, m)) || free[0];
       if (h) { found[i] = h; used.add(low(h.slot)); }
     });
-    return wish.map((it, i) => {
-      if (it.kind === 'remove') { const h = at.get(low(it.slot)); return { ...it, done: !h || !h.item || used.has(low(it.slot)) }; }
-      const h = found[i];
-      if (!h) return { ...it, done: false };
-      if (engOk(it.eng, h)) return { ...it, slot: h.slot, done: true };
-      return { ...it, slot: h.slot, kind: 'eng', from: h.item, fromEng: h.eng ? { bp: h.eng.bp, level: h.eng.level, exp: h.eng.exp || null } : null, done: false };
+    const eng = (h) => (h && h.eng ? { bp: h.eng.bp, level: h.eng.level, exp: h.eng.exp || null } : null);
+    const out = wants.map((w, i) => {
+      const h = found[i]; const base = { slot: h ? h.slot : w.slot, orig: w.slot, item: w.item, eng: w.eng || null };
+      if (h) {
+        const done = engOk(w.eng, h);
+        return { ...base, kind: done ? 'buy' : 'eng', from: h.item, fromEng: eng(h), done };
+      }
+      const now = at.get(low(w.slot));
+      return { ...base, kind: now && now.item ? 'buy' : 'add', from: now ? now.item || null : null, done: false };
     });
+    for (const it of removes) {
+      const h = at.get(low(it.slot));
+      out.push({ ...it, orig: it.slot, from: h ? h.item || null : it.from, done: !!current && (!h || !h.item || used.has(low(it.slot))) });
+    }
+    return out;
   }
 
   const api = { naveActual, alDia };
