@@ -283,7 +283,7 @@ function eqBuilds(s, D) {
 /** Ruta de ingenieros de la build (se calcula en el proceso principal con tu nave, tus rangos y dónde estás; se vuelve a pedir si cambia algo). */
 function routeFor(b) {
   const loc = ui.snap && ui.snap.state && ui.snap.state.location;
-  const pend = wishNow((ui.snap && ui.snap.state) || {}, b).map((it) => (it.done ? '' : `${it.kind}:${it.slot}`)).join();
+  const pend = wishNow((ui.snap && ui.snap.state) || {}, b).map((it) => (it.done ? '' : `${it.kind}:${it.slot}:${it.fromEng ? `${it.fromEng.bp}${it.fromEng.level}` : ''}`)).join();
   const key = `${b.id}|${(loc && loc.system) || ''}|${pend}|${JSON.stringify((ui.snap && ui.snap.state && ui.snap.state.engineering && ui.snap.state.engineering.ranks) || {})}`;
   const c = ui.routes && ui.routes[b.id];
   if (c && c.key === key && c.data) return c.data;
@@ -303,6 +303,9 @@ function eqRoute(s, D) {
   const R = routeFor(sel);
   if (R === 'loading') return `<div style="flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-height:0"><section class="pn card">${nav}${busyBox('Calculando la ruta…')}</section></div>`;
   if (R && R.error) return `<div style="flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-height:0"><section class="pn card">${nav}<div class="empty" style="color:var(--amber)">${esc(R.error)}</div></section></div>`;
+  const farText = (f) => `${f.who.join(' o ') || 'nadie'}${f.colonia ? ' (Colonia)' : ' (burbuja)'}`;
+  const restHtml = R && R.rest && R.rest.length ? `<span class="eb amber" style="line-height:1.5">${R.rest.map((x) => `${esc(slotName(x.slot))}: ya tiene G${x.far.max}, el G${x.far.level} solo lo hace ${esc(farText(x.far))}`).join('<br>')}</span>` : '';
+  if (restHtml && !R.stops.length) return `<div style="flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-height:0"><section class="pn card">${nav}<div class="empty" style="flex-direction:column;gap:8px"><span>Aquí ya no queda nada que ingenierizar.</span>${restHtml}</div></section></div>`;
   if (!R || !R.stops || !R.stops.length) return `<div style="flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-height:0"><section class="pn card">${nav}<div class="empty">Esta build no necesita ingeniería que no tengas ya.</div></section></div>`;
   const stops = R.stops;
   const cur = stops[ui.routeSel || 0] || stops[0];
@@ -318,8 +321,9 @@ function eqRoute(s, D) {
     <div style="display:flex;justify-content:space-between;align-items:center"><span class="eb">Orden de visita · acaba en ${esc(stops[stops.length - 1].name)}</span>${pager}</div>
     <div style="display:flex;flex-direction:column;gap:4px">${rows}</div>
     ${R.unsolved && R.unsolved.length ? `<span class="eb amber">Sin ingeniero para: ${esc(R.unsolved.map((u) => slotName(u.slot)).join(', '))}</span>` : ''}
+    ${restHtml}
     <span class="note" style="margin-top:auto">Se eligen los ingenieros que cubren toda la build con el recorrido más corto, empezando donde estás. Distancias en línea recta entre sistemas.</span></section>`;
-  const mods = cur.mods.map((m) => `<div class="in eq-mod"><span class="eb dim" style="font-size:10px">${esc(slotName(m.slot))}</span><span class="va" style="font-size:15px">${esc(modLabel(D, m.item).text)}</span><span class="eb cyan" style="font-size:11px;line-height:1.4">${EI_NUT}${esc(engText(m.eng))}</span></div>`).join('');
+  const mods = cur.mods.map((m) => `<div class="in eq-mod"><span class="eb dim" style="font-size:10px">${esc(slotName(m.slot))}</span><span class="va" style="font-size:15px">${esc(modLabel(D, m.item).text)}</span><span class="eb cyan" style="font-size:11px;line-height:1.4">${EI_NUT}${esc(engText(m.eng))}</span>${m.far ? `<span class="eb amber" style="font-size:11px;line-height:1.4">Aquí hasta G${m.far.max} · el G${m.far.level} solo lo hace ${esc(farText(m.far))}</span>` : ''}</div>`).join('');
   const right = `<section class="pn card" style="min-height:0;overflow:hidden">
     <span class="eb">Parada ${stops.indexOf(cur) + 1} de ${stops.length}</span><span class="ti " style="font-size:22px">${esc(cur.name)}</span>
     <span class="soft" style="font-size:14px">${esc(cur.site)} · ${esc(cur.system)}${cur.permit ? ' · necesita permiso' : ''}</span>
