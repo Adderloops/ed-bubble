@@ -5,6 +5,24 @@
  * nuevo / arreglado: listas de [título, detalle].
  */
 const NOVEDADES = [
+  { v: '0.7.0-beta.13',
+    nuevo: [
+      ['Puente: Sesión de hoy', 'Créditos, saltos, distancia, ventas de exploración y exobiología, recompensas, minerales, méritos y entregas de la sesión.'],
+      ['Equipo: Builds', 'Todos los módulos de la build en el orden del juego, seleccionables, con dónde comprarlos y su ingeniería; la Lista de deseos va dentro.'],
+      ['Equipo: Ruta de ingenieros', 'Qué ingenieros visitar y en qué orden, con módulo, grado y experimental en cada parada.'],
+      ['Importar builds de EDMH', 'Enlaces link.edomh.nl o edomh: pegados desde «copy ship to clipboard».'],
+      ['Aviso «Buscando…»', 'Círculo y barra en todas las búsquedas de Spansh, con aviso si tarda más de 6 s.'],
+      ['Radar de plantas', 'Alcance automático y distancia a la planta marcada en el overlay de muestras.'],
+      ['Spansh y arranque más ágiles', 'Reintento rápido, rutas que se consultan antes y overlays que se crean tras la ventana principal.'],
+    ],
+    arreglado: [
+      ['Equipo: lo comprado', 'Se marca bien lo ya comprado, también antes de cerrar Outfitting.'],
+      ['Atracar tras trazar ruta a un ingeniero', 'Ya no sale «Error al pintar Equipo».'],
+      ['Ruta de ingenieros', 'Ya no te manda a Colonia desde la burbuja.'],
+      ['Minería: Zona', 'El formulario «Marcar este sitio» ya no rompe la pantalla.'],
+      ['Pantallas al refrescar', 'No se pierde lo escrito sin guardar (flota, skin, mineral).'],
+      ['Importar ruta de Spansh', 'El formulario se cierra al importar.'],
+    ] },
   { v: '0.7.0-beta.12',
     nuevo: [
       ['Rutas de Spansh desde la app', 'Neutron y Galaxy Plotter con formulario, sin salir de Navegación.'],

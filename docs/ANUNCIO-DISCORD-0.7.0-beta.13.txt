@@ -1,0 +1,26 @@
+🚀 **ED BUBBLE 0.7.0-beta.13 ya disponible**
+
+Beta de arreglos con novedades. La app os avisará y se actualizará sola.
+
+**🛠️ Equipo renovado**
+• **Builds**: todos los módulos en el orden del juego, seleccionables, con dónde comprarlos y su ingeniería; la lista de deseos va dentro.
+• **Ruta de ingenieros**: a quién visitar y en qué orden (solo los de tu zona).
+• Importar builds de **EDMH** y lo comprado se marca al momento.
+
+**📊 Puente**
+• Panel **«Sesión de hoy»**: créditos, saltos, ventas, recompensas, méritos y más.
+
+**🔎 Spansh**
+• Aviso **«Buscando…»** en todas las búsquedas, y rutas y arranque más ágiles.
+
+**🌿 Exobiología**
+• Radar de plantas con alcance automático y distancia a la planta marcada en el overlay.
+
+**🐞 Arreglado**: error al atracar tras trazar ruta a un ingeniero, ruta que mandaba a Colonia desde la burbuja, fallo del campo Zona en Minería, texto perdido al refrescar pantallas e importar rutas de Spansh.
+
+⚠️ El instalador no está firmado: Windows SmartScreen puede avisar.
+
+**📥 Descarga (.exe y APK de la tablet)**
+<https://github.com/Adderloops/ed-bubble/releases/tag/v0.7.0-beta.13>
+
+o7
