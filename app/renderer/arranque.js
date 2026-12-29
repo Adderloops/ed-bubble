@@ -72,6 +72,7 @@ document.addEventListener('change', (ev) => {
 });
 document.addEventListener('input', (ev) => {
   if (forgeInput(ev, false)) return;
+  if (ev.target.id === 'mark-zone') { ev.target.value = ev.target.value.replace(/\D/g, ''); ui.markZone = ev.target.value; return; }
   if (ev.target.id === 'coord-input') { ui.coordText = ev.target.value; return; }
   if (ev.target.id === 'link-name' && ui.linkEdit) { ui.linkEdit.name = ev.target.value; return; }
   if (ev.target.id === 'link-target' && ui.linkEdit) { ui.linkEdit.target = ev.target.value; return; }

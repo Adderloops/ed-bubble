@@ -53,7 +53,7 @@ function renderNow() {
     ui.screenHtml = html; ui.screenLayoutKey = layoutKey;
     fitScreen(s, v);
   }
-  if (sel) { const el = $(typingId); if (el) { el.focus(); el.setSelectionRange(sel[0], sel[1]); } }
+  if (sel) { const el = $(typingId); if (el) { el.focus(); try { if (sel[0] != null) el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* hay campos (number, email…) que no admiten cursor */ } } }
   novedadesTick(); // ventana de Novedades tras actualizar
   setupTick(); // ventana de Puesta a punto (primer arranque o novedades de una versión)
 }
