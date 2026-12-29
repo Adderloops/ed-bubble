@@ -118,7 +118,15 @@ function bioMinimap(s, E, W, H, up) {
   const r = (d) => (d * Math.PI) / 180;
   const proj = (p) => ({ x: (p.lon - center.lon) * Math.cos(r(center.lat)) * r(1) * R, y: -(p.lat - center.lat) * r(1) * R });
   const curRange = E.current ? E.current.range || 0 : 0;
-  const far = Math.max(150, curRange * 1.6, ...all.filter((p) => p.cur || !p.x.done).map((p) => Math.hypot(proj(p).x, proj(p).y) * 1.2), ...(E.scans || []).filter((x) => x.here && !x.sampled && x.dist != null && x.dist < 2000).map((x) => x.dist * 1.15)); // la escala abarca las plantas escaneadas hasta 2 km
+  // alcance automático: se ajusta a lo más cercano que te interesa (planta marcada; si no, la muestra/planta sin muestrear más próxima) y lo lejano queda fuera, solo como dirección en el borde
+  const dOf = (p) => Math.hypot(proj(p).x, proj(p).y);
+  const tgt = s.surfaceTarget && (!s.surfaceTarget.body || s.surfaceTarget.body === s.status.bodyName) && s.surfaceTarget.lat != null ? s.surfaceTarget : null;
+  const cands = [...all.filter((p) => p.cur || !p.x.done).map(dOf), ...(E.scans || []).filter((x) => x.here && !x.sampled && x.lat != null).map(dOf)];
+  const nearCur = all.filter((p) => p.cur).map(dOf).sort((a, b) => a - b)[0];
+  const focus = tgt ? dOf(tgt) : cands.length ? Math.min(...cands) : 0;
+  let need = Math.max(150, focus * 1.25);
+  if (nearCur != null && curRange && nearCur < curRange * 3) need = Math.max(need, curRange * 1.6);
+  const far = [150, 250, 400, 600, 1000, 1500, 2500, 4000, 6000, 10000, 20000, 40000, 100000].find((v) => v >= need) || need;
   const cx = W / 2; const cy = H / 2;
   const RO = Math.min(W, H) / 2 - 4; // aro exterior (bisel)
   const RI = RO - 26; // zona del radar
@@ -184,7 +192,7 @@ function bioMinimap(s, E, W, H, up) {
   }
   const hudSz = Math.max(11, Math.round(RO / 16));
   const hud = `<text x="${f(cx - RI * 0.78)}" y="${f(cy - RI * 0.84)}" fill="${HI}" fill-opacity=".85" font-family="Rajdhani" font-weight="700" font-size="${hudSz}" letter-spacing="1">${hd != null ? `${upMode ? 'RUMBO' : 'MORRO'} ${String(Math.round(hd)).padStart(3, '0')}°` : 'MORRO —'}</text>
-    <text x="${f(cx + RI * 0.78)}" y="${f(cy - RI * 0.84)}" text-anchor="end" fill="${HI}" fill-opacity=".6" font-family="Rajdhani" font-weight="600" font-size="${hudSz}" letter-spacing="1">ESC ${fmtM(step)}</text>`;
+    <text x="${f(cx + RI * 0.78)}" y="${f(cy - RI * 0.84)}" text-anchor="end" fill="${HI}" fill-opacity=".6" font-family="Rajdhani" font-weight="600" font-size="${hudSz}" letter-spacing="1">ALCANCE ${fmtM(far)}</text>`;
   const me = pos ? `<g transform="translate(${cx},${cy}) rotate(${hv || 0})" filter="url(#bz-glow)"><path d="M0,-12 L8,9 L0,4 L-8,9 Z" fill="#fff" stroke="#04101c" stroke-width="1.2"/></g>` : '';
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="display:block;overflow:visible">
     <defs>
