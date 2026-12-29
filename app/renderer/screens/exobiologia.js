@@ -126,7 +126,7 @@ function bioMinimap(s, E, W, H, up) {
   const focus = tgt ? dOf(tgt) : cands.length ? Math.min(...cands) : 0;
   let need = Math.max(150, focus * 1.25);
   if (nearCur != null && curRange && nearCur < curRange * 3) need = Math.max(need, curRange * 1.6);
-  const far = [150, 250, 400, 600, 1000, 1500, 2500, 4000, 6000, 10000, 20000, 40000, 100000].find((v) => v >= need) || need;
+  const far = (() => { for (let k = 100; ; k *= 10) for (const mant of [1, 2.5, 5]) if (k * mant >= Math.max(150, need) && k * mant >= 150) return k * mant; })(); // escalones 250, 500, 1 km, 2,5 km, 5 km, 10 km…
   const cx = W / 2; const cy = H / 2;
   const RO = Math.min(W, H) / 2 - 4; // aro exterior (bisel)
   const RI = RO - 26; // zona del radar
@@ -182,6 +182,12 @@ function bioMinimap(s, E, W, H, up) {
       target = `<line x1="${cx}" y1="${cy}" x2="${f(t.x)}" y2="${f(t.y)}" stroke="#ff5ac8" stroke-opacity=".6" stroke-dasharray="2 4"/><circle class="rdr-dash" cx="${f(t.x)}" cy="${f(t.y)}" r="17" fill="none" stroke="#ff5ac8" stroke-width="1.6" stroke-dasharray="5 4" style="animation-delay:${phase(9000)}"/>${s.surfaceTarget.name ? bioGlyphAt(tgn, f(t.x), f(t.y), 16, BIO_COL.mark) : `<path transform="translate(${f(t.x)},${f(t.y)})" d="M0,-11 L9,0 L0,11 L-9,0 Z" fill="none" stroke="#ff5ac8" stroke-width="2.2"/>`}`;
     }
   }
+  // muestras de la especie en curso que quedan fuera del alcance: punta en el borde que indica la dirección (las 4 más cercanas)
+  const edge = all.filter((p) => p.cur).map((p) => ({ p, q: P(p) })).filter(({ q }) => Math.hypot(q.x - cx, q.y - cy) > RI - 8)
+    .sort((a, b) => dOf(a.p) - dOf(b.p)).slice(0, 4).map(({ p, q }) => {
+      const dx = q.x - cx; const dy = q.y - cy; const d = Math.hypot(dx, dy) || 1; const k = (RI - 7) / d;
+      return `<g transform="translate(${f(cx + dx * k)},${f(cy + dy * k)}) rotate(${f((Math.atan2(dx, -dy) * 180) / Math.PI)})"><path d="M0,-6 L5,4 L0,1.5 L-5,4 Z" fill="#4be08a" fill-opacity=".8" stroke="#04101c" stroke-width=".8"/><title>${fmtM(dOf(p))}</title></g>`;
+    }).join('');
   // morro: haz de luz con degradado y línea de rumbo; marca y valor sobre el bisel
   let beam = ''; let bezelMark = '';
   if (hv != null) {
@@ -211,7 +217,7 @@ function bioMinimap(s, E, W, H, up) {
     <g clip-path="url(#bz-clip)">
       ${upMode ? `<g transform="rotate(${f(rot)} ${cx} ${cy})">${grid}</g>` : grid}${rings}${beam}
       <g class="rdr-sweep" style="animation-delay:${phase(6000)}"><path d="M${cx} ${cy} L${cx} ${cy - RI} A${RI} ${RI} 0 0 1 ${f(pol(40, RI)[0])} ${f(pol(40, RI)[1])} Z" fill="url(#bz-sw)" opacity=".7"/><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - RI}" stroke="${HI}" stroke-opacity=".7"/></g>
-      ${link}${marks}${scanned}${target}
+      ${link}${marks}${scanned}${target}${edge}
     </g>
     ${hud}${me}
   </svg>`;

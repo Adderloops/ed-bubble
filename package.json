@@ -4,7 +4,7 @@
   "description": "ED BUBBLE - companion app for Elite Dangerous: live game data and generated images.",
   "scripts": {
     "start": "npm --prefix app start",
-    "test": "node app/test/run-tests.js && node app/test/updater-test.js && node app/test/smoke-ui.js",
+    "test": "node app/test/run-tests.js && node app/test/updater-test.js && node app/test/radar-alcance.js && node app/test/smoke-ui.js",
     "test:desbordes": "node app/test/overflow-ui.js"
   },
   "author": "Adder",
