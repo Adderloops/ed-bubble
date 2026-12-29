@@ -298,7 +298,7 @@ function mineSurface(s, v) {
       <span class="soft" style="font-size:14px">Guarda el sitio donde estás ahora${web.configured ? ' (en la app y en la web de la flota)' : ' (en la app: sale en la lista, el radar y el overlay)'}${pos ? '' : '; hace falta estar en la superficie'}.</span>
       <div class="in" style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center;padding:10px 14px">
         <span class="eb">Mineral</span><select id="mark-mineral" class="search" style="height:36px">${['<option value="">Elige…</option>'].concat(MINERALS.map(([id, n]) => `<option value="${id}"${mk.mineral === id ? ' selected' : ''}>${esc(n)}</option>`)).join('')}</select>
-        <span class="eb">Zona</span><input id="mark-zone" class="search" type="number" min="1" max="20" value="${ui.markZone != null ? ui.markZone : zoneNow}" placeholder="—" style="height:36px;width:90px">
+        <span class="eb">Zona</span><input id="mark-zone" class="search" type="text" inputmode="numeric" maxlength="2" value="${ui.markZone != null ? ui.markZone : zoneNow}" placeholder="—" style="height:36px;width:90px">
         <span class="eb">Taladros</span><span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${chips('rigs', [1, 2, 3, 4, 5, 6])}<button type="button" class="tab small${mk.one ? ' on' : ''}" data-mark="one:${!mk.one}" title="Solo cabe un taladro: se marca sin desplegarlo">Solo cabe 1</button></span>
         <span class="eb">Cantidad</span>${chips('amount', AMOUNTS)}
         <span class="eb">Densidad</span>${chips('density', DENSITIES)}
@@ -407,11 +407,12 @@ async function markAction(a) {
   const mk = ui.mark;
   const m = document.getElementById('mark-mineral'); if (m && m.value !== mk.mineral) { mk.mineral = m.value; mk.ownMineral = true; }
   const z = document.getElementById('mark-zone'); if (z) ui.markZone = z.value;
-  if (a === 'open') { ui.markOpen = true; ui.markMsg = null; }
-  else if (a === 'close') { ui.markOpen = false; mk.ownMineral = false; mk.ownRigs = false; }
+  if (a === 'open') { ui.markOpen = true; ui.markMsg = null; ui.markZone = null; }
+  else if (a === 'close') { ui.markOpen = false; ui.markZone = null; mk.ownMineral = false; mk.ownRigs = false; }
   else if (a === 'send') {
     ui.markMsg = { ok: true, text: 'Enviando…' }; render();
     const r = await window.edbubble.skullMark({ mineral: mk.mineral, zone: ui.markZone, rigs: mk.rigs, amount: mk.amount, density: mk.density, one_rig: mk.one });
+    if (r.ok) ui.markZone = null;
     ui.markMsg = r.ok ? { ok: true, text: r.local ? 'Sitio guardado' : 'Sitio guardado y enviado a la flota' } : { ok: false, text: r.error };
   } else { const [k, v] = a.split(':'); mk[k] = k === 'one' ? v === 'true' : k === 'rigs' ? Number(v) : v; if (k === 'rigs') mk.ownRigs = true; }
   render();

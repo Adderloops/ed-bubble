@@ -2725,6 +2725,13 @@ test('#106 y #107: barras del plan de colonización con máximo seguro y aviso e
   assert.ok(app.includes('function fitAlerts('));
 });
 
+test('Minería: el campo Zona del formulario no es number, apunta al escribir y el refresco no rompe el foco', () => {
+  const app = readRendererAll();
+  assert.ok(!/id="mark-zone"[^>]*type="number"/.test(app), 'un input number lanza InvalidStateError en setSelectionRange');
+  assert.ok(app.includes("ev.target.id === 'mark-zone'"));
+  assert.ok(/try \{ if \(sel\[0\] != null\) el\.setSelectionRange/.test(app));
+});
+
 test('#113 y #114: distancia del carrier por sistema actual, especies sin repetir y paginador de cerca con fitN', () => {
   const app = readRendererAll();
   assert.ok(app.includes('const key = `${sys}|${here}`;'));
