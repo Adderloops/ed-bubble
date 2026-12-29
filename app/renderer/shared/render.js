@@ -29,7 +29,7 @@ function renderNow() {
     if (ui.wasFc && !vfc) { window.edbubble.eddnSeen('carrier'); window.edbubble.eddnSeen('bar'); }
   }
   ui.wasWish = vwi; ui.wasFc = vfc;
-  const typing = document.activeElement && document.activeElement.tagName === 'INPUT' && !!document.activeElement.id;
+  const typing = !!(document.activeElement && document.activeElement.tagName === 'INPUT' && fieldKey(document.activeElement));
   if (ui.autoJump && v.mode.key !== ui.lastModeKey && !typing) {
     if (!ui.pinned && ui.lastModeKey !== null && BUILT.has(v.mode.section) && v.mode.section !== ui.section && ui.section !== 'ajustes' && jumpAllowed(v.mode.key)) goSection(v.mode.section, true);
     ui.lastModeKey = v.mode.key;
@@ -40,7 +40,7 @@ function renderNow() {
   if (ui.finalDest && ui.finalDest.station && s.location.docked && s.location.station && siteName(s.location.station).toLowerCase() === siteName(ui.finalDest.station).toLowerCase()) ui.finalDest = null;
   renderHeader(s, v);
   renderRail(v);
-  const typingId = typing ? document.activeElement.id : null;
+  const typingId = typing ? fieldKey(document.activeElement) : null;
   const sel = typing ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
   if (document.activeElement && (document.activeElement.id === 'skin-select' || document.activeElement.id === 'font-select' || document.activeElement.id === 'btn-select' || document.activeElement.id === 'layout-select')) return; // no cerrar el desplegable de skins mientras está abierto
   ui.fitUsed = {};
@@ -49,13 +49,42 @@ function renderNow() {
   // evita repintar, medir las listas otra vez y que se reinicien animaciones y scroll en cada actualización del juego.
   const layoutKey = [document.body.className, JSON.stringify(document.body.dataset), ui.stageW, ui.portrait, $('stage').style.height, document.fonts ? document.fonts.status : ''].join('|');
   if (html !== ui.screenHtml || layoutKey !== ui.screenLayoutKey) {
+    const drafts = collectDrafts();
     $('screen').innerHTML = html;
+    restoreDrafts(drafts);
     ui.screenHtml = html; ui.screenLayoutKey = layoutKey;
     fitScreen(s, v);
   }
-  if (sel) { const el = $(typingId); if (el) { el.focus(); try { if (sel[0] != null) el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* hay campos (number, email…) que no admiten cursor */ } } }
+  if (sel) { const el = fieldByKey(typingId); if (el) { el.focus(); try { if (sel[0] != null) el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* hay campos (number, email…) que no admiten cursor */ } } }
   novedadesTick(); // ventana de Novedades tras actualizar
   setupTick(); // ventana de Puesta a punto (primer arranque o novedades de una versión)
+}
+
+/** Clave estable de un campo para reencontrarlo tras repintar: su id o su atributo data-rr-*. */
+function fieldKey(el) {
+  if (!el) return '';
+  if (el.id) return '#' + el.id;
+  for (const a of el.attributes || []) if (/^data-rr-/.test(a.name)) return `[${a.name}="${a.value}"]`;
+  return '';
+}
+function fieldByKey(k) { if (!k) return null; try { return document.querySelector(k.charAt(0) === '#' ? '#' + CSS.escape(k.slice(1)) : k); } catch (e) { return null; } }
+/** Lo que el usuario ha escrito/elegido en la pantalla y aún no se ha guardado (valor distinto del pintado). */
+function collectDrafts() {
+  const out = [];
+  document.querySelectorAll('#screen input, #screen select').forEach((el) => {
+    const key = fieldKey(el); if (!key || el.type === 'button' || el.type === 'range' || el.type === 'color') return;
+    const base = el.tagName === 'SELECT' ? (el.querySelector('option[selected]') || el.options[0] || {}).value : el.defaultValue;
+    if (el.value !== base) out.push({ key, value: el.value, base });
+  });
+  return out;
+}
+/** Devuelve lo escrito, salvo que el dato de fondo haya cambiado (entonces manda el dato nuevo). */
+function restoreDrafts(list) {
+  for (const d of list) {
+    const el = fieldByKey(d.key); if (!el) continue;
+    const base = el.tagName === 'SELECT' ? (el.querySelector('option[selected]') || el.options[0] || {}).value : el.defaultValue;
+    if (base === d.base) el.value = d.value;
+  }
 }
 
 function screenHtml(s, v) {
