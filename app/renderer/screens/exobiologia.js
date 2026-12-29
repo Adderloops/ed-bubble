@@ -85,7 +85,7 @@ const bioBars = (n) => `<span class="sy-b">${'■'.repeat(n)}<i>${'■'.repeat(4
 function bioGenusLine(g) {
   const col = g.done ? BIO_COL.other : g.fresh ? '#ffd23f' : '#cfd8e6';
   const what = g.done ? `<i>${esc(g.variant || '')}${g.variant ? ' · ' : ''}✓ analizada</i>` : '';
-  return `<div class="sy-g${g.fresh ? ' fresh' : ''}">${bioGlyph(g.key, 18, col)}<span class="sy-n"><b>${esc(g.name)}</b>${what}</span>${bioBars(g.bars)}<span class="sy-v">${bioRange(g.lo, g.hi)}</span></div>`;
+  return `<div class="sy-g${g.fresh ? ' fresh' : ''}${g.done ? ' done' : ''}">${bioGlyph(g.key, 18, col)}<span class="sy-n"><b>${esc(g.name)}</b>${what}</span>${bioBars(g.bars)}<span class="sy-v">${bioRange(g.lo, g.hi)}</span></div>`;
 }
 /** Tarjeta de un cuerpo con plantas: título, un bloque por género (valor y barras) y estado. title = null -> «N · X señales» (overlay de sistema). */
 function bioBodyCard(b, title) {

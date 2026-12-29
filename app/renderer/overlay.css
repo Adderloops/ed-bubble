@@ -69,6 +69,7 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl .sy-g { display: grid; grid-template-columns: 20px minmax(0, 1fr) 40px auto; gap: 6px; align-items: center; font-size: 14px; white-space: nowrap; }
 #ovl .sy-g .sy-n { display: flex; flex-direction: column; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; }
 #ovl .sy-g .sy-n i, #ovl .sy-s { font-style: normal; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--soft, #aab); }
+#ovl .sy-g.done .sy-n b, #ovl .sy-g.done .sy-v { text-decoration: line-through; text-decoration-thickness: 1px; opacity: .85; }
 #ovl .sy-g.fresh .sy-n b { color: #ffd23f; }
 #ovl .sy-b { font-size: 10px; letter-spacing: 0; color: var(--amber, #ffb347); }
 #ovl .sy-b i { opacity: .3; font-style: normal; }
