@@ -138,6 +138,7 @@ const DEFAULT_PREFS = {
   brujulaOverlay: { enabled: false, x: 100, y: 0, scale: 100, frame: false, bg: false, opacity: 100 }, // overlay de la brújula de superficie (sin marco ni fondo por defecto)
   exoOverlay: { enabled: false, x: 0, y: 100, scale: 100, frame: true, bg: true, opacity: 85 }, // overlay del radar de muestras de exobiología
   sysOverlay: { enabled: true, x: 0, y: 0, scale: 100, frame: false, bg: false, opacity: 90 }, // overlay de plantas del sistema (cuerpos con plantas y su valor; siempre visible mientras haya plantas)
+  overlayAvoid: { enabled: true, ignore: [], sig: '' }, // que los overlays no se pisen (app/overlay-layout.js): activado, pares que dejaste pisarse y a qué posiciones corresponde
   rareRules: [], // alarma de planetas raros: reglas del comandante (core/rareplanets.js)
   rareOverlay: { enabled: true, x: 100, y: 0, scale: 100, frame: true, bg: true, opacity: 95 }, // overlay de la alarma de planetas raros (sale solo al saltar una alarma)
   ravenActive: [], ravenPaused: [], ravenHidden: [], // Raven Colonial (solo lectura): proyectos que haces ahora (casilla) y proyectos quitados de la lista (×)
@@ -167,6 +168,7 @@ function prefs() {
   const p = { ...DEFAULT_PREFS, ...settings };
   p.jump = { ...DEFAULT_PREFS.jump, ...(settings.jump || {}) };
   p.alerts = { ...DEFAULT_PREFS.alerts, ...(settings.alerts || {}) };
+  p.overlayAvoid = { ...DEFAULT_PREFS.overlayAvoid, ...(settings.overlayAvoid || {}) };
   p.eddn = { ...DEFAULT_PREFS.eddn, ...(settings.eddn || {}) };
   p.web = { ...DEFAULT_PREFS.web, ...(settings.web || {}) };
   p.carrierTwitch = { ...DEFAULT_PREFS.carrierTwitch, ...(settings.carrierTwitch || {}) };
@@ -224,6 +226,7 @@ function cleanPref(key, value) {
   if (key === 'rareRules') return require('../core/rareplanets').cleanRules(value);
   if (/^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay|sysOverlay)\./.test(key)) return overlayPrefs.clean(key, value);
   if (group === 'carrierTwitch') return require('../core/carrier').twitchClean(key, value);
+  if (key === 'overlayAvoid.enabled') return bool(value);
   if (key === 'eddn.enabled') return bool(value);
   if (key === 'web.enabled') return bool(value);
   if (key === 'eddn.radius') { const n = Number(value); return Number.isFinite(n) && n >= 10 && n <= 500 ? Math.round(n) : undefined; }
@@ -1477,28 +1480,33 @@ app.whenReady().then(() => {
   const startOverlays = () => {
     if (ctx.overlay || !win || win.isDestroyed()) return;
     const t0 = Date.now();
+    // Que los overlays no se pisen: los que se solapan se apartan solos y sale un aviso en el juego (app/overlay-layout.js)
+    const layout = require('./overlay-layout').create({ BrowserWindow, screen, globalShortcut, prefs, logLine,
+      saveOverlayPrefs: (map) => { for (const [k, v] of Object.entries(map)) settings[k] = { ...(settings[k] || {}), ...v }; saveSettings(); for (const k of Object.keys(map)) if (ctx[k]) ctx[k].apply(); },
+      saveAvoid: (v) => { settings.overlayAvoid = { ...(settings.overlayAvoid || {}), ...v }; saveSettings(); } });
+    ctx.overlayLayout = layout;
     // Overlay de la lista de compra (ventana aparte, desactivada por defecto; ver app/overlay.js)
-    ctx.overlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine });
+    ctx.overlay = require('./overlay').create({ layout, BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine });
     overlayWin = ctx.overlay;
     ctx.overlay.registerHotkey();
     ctx.overlay.apply();
     // Overlay del radar de minería (otra ventana, otros ajustes y otro atajo)
-    ctx.radarOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'radarOverlay', page: 'overlay-radar.html', hotkey: 'CommandOrControl+Alt+R', name: 'overlay-radar',
+    ctx.radarOverlay = require('./overlay').create({ layout, BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'radarOverlay', page: 'overlay-radar.html', hotkey: 'CommandOrControl+Alt+R', name: 'overlay-radar',
       // Re Pág agranda el alcance del radar y Av Pág lo encoge (solo mientras el overlay se ve): Auto · 2 · 5 · 10 km
       rangeKeys: (dir) => { const steps = [0, 2000, 5000, 10000]; const cur = Math.max(0, steps.indexOf(Number((prefs().radarOverlay || {}).range) || 0)); const nx = steps[Math.min(steps.length - 1, Math.max(0, cur + dir))]; if (nx === steps[cur]) return; settings.radarOverlay = { ...(settings.radarOverlay || {}), range: nx }; saveSettings(); ctx.radarOverlay.apply(); if (win && !win.isDestroyed()) win.webContents.send('ed:prefs-changed'); } });
     ctx.radarOverlay.registerHotkey();
     ctx.radarOverlay.apply();
     // Overlays de la brújula (Ctrl+Alt+B) y del radar de muestras de exobiología (Ctrl+Alt+E)
-    ctx.brujulaOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'brujulaOverlay', page: 'overlay-brujula.html', hotkey: 'CommandOrControl+Alt+B', name: 'overlay-brujula' });
+    ctx.brujulaOverlay = require('./overlay').create({ layout, BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'brujulaOverlay', page: 'overlay-brujula.html', hotkey: 'CommandOrControl+Alt+B', name: 'overlay-brujula' });
     ctx.brujulaOverlay.registerHotkey();
     ctx.brujulaOverlay.apply();
-    ctx.exoOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'exoOverlay', page: 'overlay-exo.html', hotkey: 'CommandOrControl+Alt+E', name: 'overlay-exo' });
+    ctx.exoOverlay = require('./overlay').create({ layout, BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'exoOverlay', page: 'overlay-exo.html', hotkey: 'CommandOrControl+Alt+E', name: 'overlay-exo' });
     ctx.exoOverlay.registerHotkey();
     ctx.exoOverlay.apply();
-    ctx.rareOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'rareOverlay', page: 'overlay-rare.html', hotkey: 'CommandOrControl+Alt+P', name: 'overlay-rare' });
+    ctx.rareOverlay = require('./overlay').create({ layout, BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'rareOverlay', page: 'overlay-rare.html', hotkey: 'CommandOrControl+Alt+P', name: 'overlay-rare' });
     ctx.rareOverlay.registerHotkey();
     ctx.rareOverlay.apply();
-    ctx.sysOverlay = require('./overlay').create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'sysOverlay', page: 'overlay-sistema.html', hotkey: 'CommandOrControl+Alt+S', name: 'overlay-sistema' });
+    ctx.sysOverlay = require('./overlay').create({ layout, BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'sysOverlay', page: 'overlay-sistema.html', hotkey: 'CommandOrControl+Alt+S', name: 'overlay-sistema' });
     ctx.sysOverlay.registerHotkey();
     ctx.sysOverlay.apply();
     logLine(`[arranque] overlays creados en ${Date.now() - t0} ms · ${(process.uptime()).toFixed(1)} s desde que arrancó el proceso`);
@@ -1506,7 +1514,7 @@ app.whenReady().then(() => {
   win.once('ready-to-show', () => logLine(`[arranque] ventana visible a los ${process.uptime().toFixed(1)} s del proceso`));
   win.webContents.once('did-finish-load', () => { logLine(`[arranque] ventana cargada a los ${process.uptime().toFixed(1)} s del proceso`); setTimeout(startOverlays, 300); });
   setTimeout(startOverlays, 10000); // por si la ventana tarda: nunca se quedan sin crear
-  win.on('closed', () => { for (const k of ['overlay', 'radarOverlay', 'brujulaOverlay', 'exoOverlay', 'rareOverlay', 'sysOverlay']) if (ctx[k]) ctx[k].dispose(); });
+  win.on('closed', () => { for (const k of ['overlay', 'radarOverlay', 'brujulaOverlay', 'exoOverlay', 'rareOverlay', 'sysOverlay']) if (ctx[k]) ctx[k].dispose(); if (ctx.overlayLayout) ctx.overlayLayout.dispose(); });
   // Actualizador: avisa en la ventana si hay una release más nueva en GitHub (ver updater.js)
   {
     const { Updater } = require('./updater');

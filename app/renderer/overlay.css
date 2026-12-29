@@ -78,3 +78,5 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl.sy .o-s { white-space: normal; }
 #ovl .sy-k { font-size: 10px; letter-spacing: .06em; color: var(--dim, #6f8aa5); background: rgba(4, 10, 18, .55); padding: 1px 8px; }
 #ovl.nobg .sy-t, #ovl.nobg .o-s { background: rgba(4, 10, 18, .55); padding: 1px 8px; }
+/* Aviso de overlays solapados (overlay-aviso.html) */
+#ovl.av { width: 440px; gap: 6px; background: rgba(4, 10, 18, .88); }
