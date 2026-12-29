@@ -118,7 +118,15 @@ function bioMinimap(s, E, W, H, up) {
   const r = (d) => (d * Math.PI) / 180;
   const proj = (p) => ({ x: (p.lon - center.lon) * Math.cos(r(center.lat)) * r(1) * R, y: -(p.lat - center.lat) * r(1) * R });
   const curRange = E.current ? E.current.range || 0 : 0;
-  const far = Math.max(150, curRange * 1.6, ...all.filter((p) => p.cur || !p.x.done).map((p) => Math.hypot(proj(p).x, proj(p).y) * 1.2), ...(E.scans || []).filter((x) => x.here && !x.sampled && x.dist != null && x.dist < 2000).map((x) => x.dist * 1.15)); // la escala abarca las plantas escaneadas hasta 2 km
+  // alcance automático: se ajusta a lo más cercano que te interesa (planta marcada; si no, la muestra/planta sin muestrear más próxima) y lo lejano queda fuera, solo como dirección en el borde
+  const dOf = (p) => Math.hypot(proj(p).x, proj(p).y);
+  const tgt = s.surfaceTarget && (!s.surfaceTarget.body || s.surfaceTarget.body === s.status.bodyName) && s.surfaceTarget.lat != null ? s.surfaceTarget : null;
+  const cands = [...all.filter((p) => p.cur || !p.x.done).map(dOf), ...(E.scans || []).filter((x) => x.here && !x.sampled && x.lat != null).map(dOf)];
+  const nearCur = all.filter((p) => p.cur).map(dOf).sort((a, b) => a - b)[0];
+  const focus = tgt ? dOf(tgt) : cands.length ? Math.min(...cands) : 0;
+  let need = Math.max(150, focus * 1.25);
+  if (nearCur != null && curRange && nearCur < curRange * 3) need = Math.max(need, curRange * 1.6);
+  const far = (() => { for (let k = 100; ; k *= 10) for (const mant of [1, 2.5, 5]) if (k * mant >= Math.max(150, need) && k * mant >= 150) return k * mant; })(); // escalones 250, 500, 1 km, 2,5 km, 5 km, 10 km…
   const cx = W / 2; const cy = H / 2;
   const RO = Math.min(W, H) / 2 - 4; // aro exterior (bisel)
   const RI = RO - 26; // zona del radar
@@ -174,6 +182,12 @@ function bioMinimap(s, E, W, H, up) {
       target = `<line x1="${cx}" y1="${cy}" x2="${f(t.x)}" y2="${f(t.y)}" stroke="#ff5ac8" stroke-opacity=".6" stroke-dasharray="2 4"/><circle class="rdr-dash" cx="${f(t.x)}" cy="${f(t.y)}" r="17" fill="none" stroke="#ff5ac8" stroke-width="1.6" stroke-dasharray="5 4" style="animation-delay:${phase(9000)}"/>${s.surfaceTarget.name ? bioGlyphAt(tgn, f(t.x), f(t.y), 16, BIO_COL.mark) : `<path transform="translate(${f(t.x)},${f(t.y)})" d="M0,-11 L9,0 L0,11 L-9,0 Z" fill="none" stroke="#ff5ac8" stroke-width="2.2"/>`}`;
     }
   }
+  // muestras de la especie en curso que quedan fuera del alcance: punta en el borde que indica la dirección (las 4 más cercanas)
+  const edge = all.filter((p) => p.cur).map((p) => ({ p, q: P(p) })).filter(({ q }) => Math.hypot(q.x - cx, q.y - cy) > RI - 8)
+    .sort((a, b) => dOf(a.p) - dOf(b.p)).slice(0, 4).map(({ p, q }) => {
+      const dx = q.x - cx; const dy = q.y - cy; const d = Math.hypot(dx, dy) || 1; const k = (RI - 7) / d;
+      return `<g transform="translate(${f(cx + dx * k)},${f(cy + dy * k)}) rotate(${f((Math.atan2(dx, -dy) * 180) / Math.PI)})"><path d="M0,-6 L5,4 L0,1.5 L-5,4 Z" fill="#4be08a" fill-opacity=".8" stroke="#04101c" stroke-width=".8"/><title>${fmtM(dOf(p))}</title></g>`;
+    }).join('');
   // morro: haz de luz con degradado y línea de rumbo; marca y valor sobre el bisel
   let beam = ''; let bezelMark = '';
   if (hv != null) {
@@ -184,7 +198,7 @@ function bioMinimap(s, E, W, H, up) {
   }
   const hudSz = Math.max(11, Math.round(RO / 16));
   const hud = `<text x="${f(cx - RI * 0.78)}" y="${f(cy - RI * 0.84)}" fill="${HI}" fill-opacity=".85" font-family="Rajdhani" font-weight="700" font-size="${hudSz}" letter-spacing="1">${hd != null ? `${upMode ? 'RUMBO' : 'MORRO'} ${String(Math.round(hd)).padStart(3, '0')}°` : 'MORRO —'}</text>
-    <text x="${f(cx + RI * 0.78)}" y="${f(cy - RI * 0.84)}" text-anchor="end" fill="${HI}" fill-opacity=".6" font-family="Rajdhani" font-weight="600" font-size="${hudSz}" letter-spacing="1">ESC ${fmtM(step)}</text>`;
+    <text x="${f(cx + RI * 0.78)}" y="${f(cy - RI * 0.84)}" text-anchor="end" fill="${HI}" fill-opacity=".6" font-family="Rajdhani" font-weight="600" font-size="${hudSz}" letter-spacing="1">ALCANCE ${fmtM(far)}</text>`;
   const me = pos ? `<g transform="translate(${cx},${cy}) rotate(${hv || 0})" filter="url(#bz-glow)"><path d="M0,-12 L8,9 L0,4 L-8,9 Z" fill="#fff" stroke="#04101c" stroke-width="1.2"/></g>` : '';
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="display:block;overflow:visible">
     <defs>
@@ -203,7 +217,7 @@ function bioMinimap(s, E, W, H, up) {
     <g clip-path="url(#bz-clip)">
       ${upMode ? `<g transform="rotate(${f(rot)} ${cx} ${cy})">${grid}</g>` : grid}${rings}${beam}
       <g class="rdr-sweep" style="animation-delay:${phase(6000)}"><path d="M${cx} ${cy} L${cx} ${cy - RI} A${RI} ${RI} 0 0 1 ${f(pol(40, RI)[0])} ${f(pol(40, RI)[1])} Z" fill="url(#bz-sw)" opacity=".7"/><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - RI}" stroke="${HI}" stroke-opacity=".7"/></g>
-      ${link}${marks}${scanned}${target}
+      ${link}${marks}${scanned}${target}${edge}
     </g>
     ${hud}${me}
   </svg>`;
