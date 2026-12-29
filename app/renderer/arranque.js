@@ -315,7 +315,7 @@ document.addEventListener('pointerdown', (ev) => {
     if (d.exoplanclear) { exoUnmark(); return; }
     if (d.exomark) { exoMark(...d.exomark.split('|')); return; }
     if (d.exoscanf) { exoScanFilter(d.exoscanf, d.v); return; }
-    if (d.routeimport) { window.edbubble.routeImport().then((r) => { if (r && r.canceled) return; ui.nr = r && r.ok ? null : { error: (r && r.error) || 'No se pudo importar' }; if (r && r.ok) ui.navTab = 'spansh'; render(); }); return; }
+    if (d.routeimport) { window.edbubble.routeImport().then((r) => { if (r && r.canceled) return; ui.nr = r && r.ok ? null : { error: (r && r.error) || 'No se pudo importar' }; if (r && r.ok) { ui.navTab = 'spansh'; if (ui.sp) ui.sp.editing = false; } render(); }); return; }
   }
   const minPgBtn = ev.target.closest('button[data-mpager]');
   if (minPgBtn && !minPgBtn.disabled) { ev.preventDefault(); const k = { sites: 'sitesPage', prosp: 'prospPage', lock: 'lockPage', mod: 'modPage', eng: 'engPage', plan: 'planPage', eqship: 'eqShipPage', eqgrp: 'eqGrpPage', engexp: 'engExpPage', xbody: 'xBodyPage', xcarto: 'xCartoPage', xbio: 'xBioPage', xnr: 'xNrPage', xexo: 'xExoPage', exobody: 'exoBodyPage', exoknown: 'exoKnownPage', exovar: 'exoVarPage', exosys: 'exoSysPage', trade: 'trPage', trwhere: 'trWherePage', trroute: 'trRoutePage', trbuy: 'trBuyPage', ppmine: 'ppMinePage', cmdrfleet: 'cmdrFleetPage', fclog: 'fcLogPage', links: 'linkPage', keys: 'keysPage', watch: 'watchPage', watchlog: 'watchLogPage', bgssys: 'bgsPage', bgsfac: 'bgsFacPage', live: 'livePage', fcfol: 'fcFolPage', fcbar: 'fcBarPage', exonear: 'exoNearPage', exoscan: 'exoScanPage' }[minPgBtn.dataset.mpager];
