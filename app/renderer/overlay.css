@@ -60,15 +60,21 @@ body::before, body::after, html::before, html::after { display: none !important;
 /* Overlay de plantas del sistema (overlay-sistema.html): una tarjeta por cuerpo con sus géneros, barras de valor y el valor de cada uno */
 #ovl.sy { width: 340px; gap: 6px; }
 #ovl .sy-t { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-#ovl .sy-c { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px; border: 1px solid color-mix(in srgb, var(--cyan, #7fd6ff) 22%, transparent); background: rgba(4, 10, 18, .66); }
+#ovl .sy-c { display: flex; flex-direction: column; gap: 2px; padding: 0 0 4px; border: 1px solid color-mix(in srgb, var(--amber, #ffb347) 45%, transparent); background: rgba(4, 10, 18, .66); }
 #ovl .sy-c.fresh { box-shadow: inset 3px 0 0 #ffd23f; }
-#ovl .sy-c.done { opacity: .8; }
-#ovl .sy-c.done .sy-h b { text-decoration: line-through; text-decoration-thickness: 1px; }
-#ovl .sy-h { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: 16px; }
-#ovl .sy-h span { font-size: 18px; color: var(--text, #e6edf5); white-space: nowrap; }
-#ovl .sy-g { display: grid; grid-template-columns: 20px minmax(0, 1fr) 40px auto; gap: 6px; align-items: center; font-size: 14px; white-space: nowrap; }
+#ovl .sy-c.done { opacity: .85; }
+/* franja del planeta: nombre grande, señales pequeñas y valor total grande; las plantas, debajo y más pequeñas */
+#ovl .sy-h { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 4px 10px; margin-bottom: 3px; background: color-mix(in srgb, var(--amber, #ffb347) 24%, rgba(4, 10, 18, .9)); border-bottom: 1px solid var(--amber, #ffb347); }
+#ovl .sy-h b { font-size: 21px; letter-spacing: .06em; text-transform: uppercase; color: #fff; white-space: nowrap; }
+#ovl .sy-h b small { font-size: 13px; letter-spacing: .08em; font-weight: 500; margin-left: 10px; color: #cfd8e6; }
+#ovl .sy-h span { font-size: 23px; font-weight: 700; color: var(--amber, #ffb347); white-space: nowrap; }
+#ovl .sy-c.done .sy-h { background: rgba(40, 50, 60, .85); border-bottom-color: #6f8aa5; }
+#ovl .sy-c.done .sy-h span { color: #9fb4c8; }
+#ovl .sy-g { display: grid; grid-template-columns: 20px minmax(0, 1fr) 40px auto; gap: 6px; align-items: center; padding: 0 10px 0 22px; font-size: 13px; white-space: nowrap; }
 #ovl .sy-g .sy-n { display: flex; flex-direction: column; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; }
+#ovl .sy-s { padding: 0 10px 0 22px; }
 #ovl .sy-g .sy-n i, #ovl .sy-s { font-style: normal; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--soft, #aab); }
+#ovl .sy-g.done .sy-n b, #ovl .sy-g.done .sy-v { text-decoration: line-through; text-decoration-thickness: 1px; opacity: .85; }
 #ovl .sy-g.fresh .sy-n b { color: #ffd23f; }
 #ovl .sy-b { font-size: 10px; letter-spacing: 0; color: var(--amber, #ffb347); }
 #ovl .sy-b i { opacity: .3; font-style: normal; }
