@@ -301,7 +301,7 @@ function screenAjustes(s, v) {
   const left = `<section class="pn card" style="${portrait ? 'gap:10px;padding:14px 16px' : 'gap:12px;overflow-y:auto'}">
       <span class="ti" style="font-size:18px">Ajustes</span>
       <input id="set-search" class="search" type="search" spellcheck="false" autocomplete="off" aria-label="Buscar ajuste" placeholder="Buscar ajuste…" value="${esc(ui.setQ || '')}" style="${portrait ? 'height:40px' : ''}">
-      <nav aria-label="Categorías de ajustes" style="${portrait ? 'display:flex;flex-wrap:wrap;gap:6px' : 'display:flex;flex-direction:column;gap:6px'}">${catBtns}</nav>
+      <nav aria-label="Categorías de ajustes" style="${portrait ? 'display:flex;flex-wrap:wrap;gap:6px' : 'display:flex;flex-direction:column;gap:4px'}">${catBtns}</nav>
     </section>`;
   const right = `<section class="pn card" id="set-pane" style="overflow-y:auto;gap:12px">${head}${body}</section>`;
   return `${qrOverlay}<div style="display:grid;${portrait ? 'grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)' : 'grid-template-columns:420px minmax(0,1fr)'};gap:12px;min-height:0;height:100%">${left}${right}</div>`;
