@@ -133,6 +133,33 @@ async function tick(w) { await new Promise((r) => w.setTimeout(r, 0)); }
         if (/Error al pintar/.test(run("(document.getElementById('hdr-alerts') || {}).textContent || ''"))) problems.push(`[${stateName} · ${orient} · destino sin estación] la cabecera dice «Error al pintar»`);
         run("ui.finalDest = null; document.getElementById('tp').remove()");
       }
+      // Importar una ruta (CSV y JSON de Spansh) con el formulario «Nueva ruta…» abierto y otra ruta ya guardada: debe salir la importada
+      if (orient === 'horizontal' && stateName === 'comandante atracado') {
+        const tag = `[${stateName} · ${orient} · importar ruta]`; const doc = w.document; const eb0 = errors.length + log.length;
+        const { parseRoute } = require('../../core/routeimport');
+        const FILES = [
+          ['CSV', 'System Name,Distance,Distance Remaining,Neutron Star,Jumps\nSol,0,120,No,0\nAlpha Test,60,60,Yes,1\nDestino CSV,60,0,No,1\n', 'ruta.csv', 'Destino CSV'],
+          ['JSON', JSON.stringify({ result: { range: 40, system_jumps: [{ system: 'Sol', jumps: 0, distance_left: 90 }, { system: 'Beta Test', jumps: 2, neutron_star: true, distance_left: 45 }, { system: 'Destino JSON', jumps: 1, distance_left: 0 }] } }), 'ruta.json', 'Destino JSON'],
+        ];
+        for (const [kind, text, fname, dest] of FILES) {
+          snap.state.neutron = { from: 'Sol', to: 'Ruta Vieja', range: 40, jumps: [{ system: 'Sol', jumps: 0, left: 10 }, { system: 'Ruta Vieja', jumps: 1, left: 0 }], reached: 0, kind: 'neutron' };
+          snap.view = derive.view(snap.state);
+          w.edbubble.routeImport = () => { const p = parseRoute(text, fname); snap.state.neutron = { ...p.route, reached: 0 }; snap.view = derive.view(snap.state); return Promise.resolve({ ok: true, format: p.format, count: p.route.jumps.length, to: p.route.to }); };
+          run("ui.prefs = { ...ui.prefs, skin: 'aura' }; ui.section = 'navegacion'; ui.navTab = 'spansh'; ui.nr = null; if (ui.sp) ui.sp.editing = false; ui.screenHtml = null; render();");
+          const nb = doc.querySelector('[data-sp="new"]'); if (!nb) { problems.push(`${tag} ${kind}: no hay botón «Nueva ruta…»`); continue; }
+          nb.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true })); // abre el formulario con la ruta guardada
+          if (!doc.querySelector('[data-sp="back"]')) problems.push(`${tag} ${kind}: no se abrió el formulario «Nueva ruta…»`);
+          const btn = doc.querySelector('[data-routeimport]');
+          if (!btn) { problems.push(`${tag} ${kind}: no hay botón de importar en el formulario`); continue; }
+          btn.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true }));
+          await tick(w); await tick(w);
+          const scr = doc.getElementById('screen').innerHTML;
+          if (doc.querySelector('[data-sp="back"]') || !scr.includes(`Ruta a ${dest}`)) problems.push(`${tag} ${kind}: tras importar no sale la ruta importada («Ruta a ${dest}»); sigue el formulario o la ruta vieja`);
+          if (scr.includes('Ruta Vieja')) problems.push(`${tag} ${kind}: tras importar sigue saliendo la ruta anterior`);
+        }
+        snap.state.neutron = null; snap.view = derive.view(snap.state);
+        for (const m of [...errors, ...log].slice(eb0)) problems.push(`${tag} ${m.split('\n').slice(0, 3).join(' | ')}`);
+      }
       // Ajustes con categorías: cada una pinta, el buscador filtra, y un ajuste de la paleta abre su categoría
       {
         const tag = `[${stateName} · ${orient} · Ajustes]`; const doc = w.document; const eb0 = errors.length + log.length;
