@@ -63,7 +63,6 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl .sy-c { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px; border: 1px solid color-mix(in srgb, var(--cyan, #7fd6ff) 22%, transparent); background: rgba(4, 10, 18, .66); }
 #ovl .sy-c.fresh { box-shadow: inset 3px 0 0 #ffd23f; }
 #ovl .sy-c.done { opacity: .8; }
-#ovl .sy-c.done .sy-h b { text-decoration: line-through; text-decoration-thickness: 1px; }
 #ovl .sy-h { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: 16px; }
 #ovl .sy-h span { font-size: 18px; color: var(--text, #e6edf5); white-space: nowrap; }
 #ovl .sy-g { display: grid; grid-template-columns: 20px minmax(0, 1fr) 40px auto; gap: 6px; align-items: center; font-size: 14px; white-space: nowrap; }
