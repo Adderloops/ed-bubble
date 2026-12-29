@@ -312,6 +312,44 @@ async function tick(w) { await new Promise((r) => w.setTimeout(r, 0)); }
         }
       } catch (e) { problems.push(`[${stateName} · ${orient}] la paleta «Ir a…» lanzó: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`); }
       for (const m of [...errors, ...log].slice(errBefore)) problems.push(`[${stateName} · ${orient} · Ir a…] ${m.split('\n').slice(0, 3).join(' | ')}`);
+      // Repintar con algo escrito sin guardar (Minería › Zona, mineral, Ajustes › flota): el valor se conserva, y si el dato real cambia manda el real
+      {
+        const tag = `[${stateName} · ${orient} · borradores]`; const doc = w.document; const eb0 = errors.length + log.length;
+        const fire = (el, t) => el.dispatchEvent(new w.Event(t, { bubbles: true }));
+        run("ui.section = 'mineria'; ui.mineTab = 'surface'; ui.markOpen = false; ui.markZone = null; ui.mark = null; ui.screenHtml = null; render(); markAction('open')");
+        const zone = doc.getElementById('mark-zone');
+        if (!zone) { if (/^en el /.test(stateName)) problems.push(`${tag} no se pinta el campo Zona`); }
+        else {
+          zone.focus(); zone.value = '5x'; fire(zone, 'input'); // un number o un cursor mal restaurado rompían aquí el repintado
+          if (zone.value !== '5') problems.push(`${tag} Zona acepta letras (${zone.value})`);
+          for (let i = 0; i < 3; i++) run('ui.screenHtml = null; render()');
+          const z2 = doc.getElementById('mark-zone');
+          if (!z2 || z2.value !== '5') problems.push(`${tag} Zona pierde lo escrito al repintar (${z2 && z2.value})`);
+          if (/Error al pintar/.test(run("(document.getElementById('hdr-alerts') || {}).textContent || ''"))) problems.push(`${tag} repintar con Zona enfocada rompe la pantalla`);
+          // si el dato de fondo cambia (guardar, limpiar, otra zona detectada) lo escrito sin guardar NO se queda pegado: manda el dato nuevo
+          doc.getElementById('mark-zone').value = '7'; run("ui.markZone = '9'; ui.screenHtml = null; render()");
+          if (doc.getElementById('mark-zone').value !== '9') problems.push(`${tag} un valor sin guardar se queda pegado cuando cambia el dato real (${doc.getElementById('mark-zone').value})`);
+          run("ui.markZone = '5'; ui.screenHtml = null; render()");
+          // el mineral elegido en el desplegable aguanta un repintado sin pulsar nada
+          const mi = doc.getElementById('mark-mineral'); mi.value = mi.options[mi.options.length - 1].value; fire(mi, 'change');
+          const want = mi.value; run('ui.screenHtml = null; render()');
+          if (doc.getElementById('mark-mineral').value !== want) problems.push(`${tag} el mineral elegido se pierde al repintar`);
+          // al cerrar, la zona escrita se olvida y vuelve a seguir al dato real
+          run("markAction('close'); markAction('open')");
+          if (doc.getElementById('mark-zone').value === '5' && run('ui.markZone') != null) problems.push(`${tag} la zona escrita no se limpia al cerrar`);
+          run("markAction('close')");
+        }
+        // un campo de Ajustes sin estado propio conserva lo escrito mientras la pantalla se repinta, pero no si su dato de fondo cambia
+        run("ui.section = 'ajustes'; ui.setCat = 'salto'; ui.setQ = 'skull'; ui.screenHtml = null; render();");
+        const sk = doc.getElementById('skull-url');
+        if (!sk) problems.push(`${tag} no sale el campo de la flota en Ajustes`);
+        else {
+          sk.value = 'https://flota.example'; run("ui.eddnSt = { ...(ui.eddnSt || {}), probe: Math.random() }; ui.screenHtml = null; render()");
+          if (doc.getElementById('skull-url').value !== 'https://flota.example') problems.push(`${tag} la URL de la flota se borra al repintar`);
+        }
+        run("ui.setQ = ''; ui.section = 'puente'; ui.screenHtml = null; render()");
+        for (const m of [...errors, ...log].slice(eb0)) problems.push(`${tag} ${m.split('\n').slice(0, 3).join(' | ')}`);
+      }
       // errores asíncronos del arranque o de los stubs (fuera de un render concreto)
       for (const m of loops) problems.push(`[${stateName} · ${orient}] ${m}`);
       dom.window.close();
