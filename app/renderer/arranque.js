@@ -67,6 +67,7 @@ document.addEventListener('change', (ev) => {
   if (ev.target && (ev.target.id === 'btn-select' || ev.target.id === 'btn-select-forge')) { const v = ev.target.value; ev.target.blur(); setPref('skinBtn', v); }
   if (ev.target && (ev.target.id === 'bgen-select' || ev.target.id === 'bgen-select-forge')) { const v = ev.target.value; ev.target.blur(); setPref('skinBtnGen', v); }
   if (ev.target && ev.target.id === 'frame-select') { const v = ev.target.value; ev.target.blur(); setPref('skinFrame', v); }
+  if (ev.target && ev.target.id === 'mark-mineral' && ui.mark) { ui.mark.mineral = ev.target.value; ui.mark.ownMineral = true; return; }
   if (ev.target && ev.target.id === 'ctw-template') setPref('carrierTwitch.template', ev.target.value);
   if (ev.target && ev.target.id === 'layout-select') { const v = ev.target.value; ev.target.blur(); setPref('layoutMode', v); }
 });

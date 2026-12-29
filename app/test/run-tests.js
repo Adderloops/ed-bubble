@@ -2732,6 +2732,14 @@ test('Minería: el campo Zona del formulario no es number, apunta al escribir y 
   assert.ok(/try \{ if \(sel\[0\] != null\) el\.setSelectionRange/.test(app));
 });
 
+test('Repintado: lo escrito sin guardar sobrevive y los campos sin id se reencuentran', () => {
+  const r = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'shared', 'render.js'), 'utf8');
+  assert.ok(r.includes('function collectDrafts(') && r.includes('restoreDrafts(drafts)'));
+  assert.ok(r.includes('function fieldKey(') && r.includes('data-rr-'));
+  assert.ok(/try \{ if \(sel\[0\] != null\) el\.setSelectionRange/.test(r));
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'arranque.js'), 'utf8').includes("ev.target.id === 'mark-mineral'"));
+});
+
 test('#113 y #114: distancia del carrier por sistema actual, especies sin repetir y paginador de cerca con fitN', () => {
   const app = readRendererAll();
   assert.ok(app.includes('const key = `${sys}|${here}`;'));
