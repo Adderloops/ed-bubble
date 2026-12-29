@@ -47,13 +47,16 @@ function drawOverlay() {
     const todo = hereScans.filter((x) => !x.sampled).length;
     const doneN = (E.species || []).filter((x) => x.done).length; // plantas ya analizadas en este cuerpo (aunque no tengan escaneo con posición)
     const near = hereScans.filter((x) => !x.sampled && x.dist != null).sort((a, b) => a.dist - b.dist)[0];
+    const SP = ui.snap && ui.snap.view && ui.snap.view.sysplantas; // plantas del cuerpo (core/sysplantas.js): resumen con géneros y valores
+    const sumB = SP ? (SP.bodies || []).find((x) => x.name === E.bodyName) || null : null;
+    const tgOn = !!(s && s.surfaceTarget && s.surfaceTarget.name && ui.snap.view.surfaceNav && ui.snap.view.surfaceNav.sameBody); // con planta marcada su distancia ya sale en su fila
     const sysN0 = String((st && st.location && st.location.system) || ''); const bn0 = String(E.bodyName || '');
     const short0 = sysN0 && bn0.toLowerCase().startsWith(sysN0.toLowerCase()) ? bn0.slice(sysN0.length).trim() || bn0 : bn0;
     el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px">Plantas · ${esc(short0)}</span><span class="eb" style="font-size:10px;color:var(--cyan)">▲ MORRO ARRIBA</span></div>
-      <div class="o-s">${todo ? `${todo} por muestrear` : hereScans.length ? 'Todas muestreadas' : doneN ? `${doneN} planta${doneN === 1 ? '' : 's'} analizada${doneN === 1 ? '' : 's'} aquí` : 'Sin escaneos aquí todavía'}</div>
+      <div class="o-s">${sumB && !todo ? `${sumB.signals} señal${sumB.signals === 1 ? '' : 'es'} biológica${sumB.signals === 1 ? '' : 's'} · ${sumB.allDone ? 'todas analizadas' : `${sumB.doneN} analizada${sumB.doneN === 1 ? '' : 's'}`}` : todo ? `${todo} por muestrear` : hereScans.length ? 'Todas muestreadas' : doneN ? `${doneN} planta${doneN === 1 ? '' : 's'} analizada${doneN === 1 ? '' : 's'} aquí` : 'Sin escaneos aquí todavía'}</div>
       <div style="height:340px">${bioMinimap(s, E, 340, 340, true)}</div>
-      ${hereScans.length ? '' : genusRows(jb, E) + knownRow(E, s)}${bioLegend(s, E, 4)}
-      <div class="o-f" style="margin:0"><span>${near ? `▶ Más cercana ${fmtM(near.dist)}` : ''}</span><span></span></div>`;
+      ${sumB ? bioBodyCard(sumB, 'Resumen del planeta') : hereScans.length ? '' : genusRows(jb, E) + knownRow(E, s)}${bioLegend(s, E, 4, !!sumB)}
+      ${tgOn ? '' : `<div class="o-f" style="margin:0"><span>${near ? `▶ Más cercana ${fmtM(near.dist)}` : ''}</span><span></span></div>`}`;
     el.hidden = false; reportSize(el.offsetWidth, el.offsetHeight); return;
   }
   const okCol = C.ok ? '#4be08a' : C.nearest == null ? 'var(--amber)' : '#ff5a5a';

@@ -216,6 +216,7 @@ function screenAjustes(s, v) {
   const BV = p.brujulaOverlay || {};
   const XV = p.exoOverlay || {};
   const PV = p.rareOverlay || {};
+  const SV = p.sysOverlay || {};
   const ovBtns = (group, key, cur, list) => `<div style="display:grid;grid-template-columns:repeat(${list.length},minmax(0,1fr));gap:6px">${list.map(([v, t]) => `<button type="button" class="tab small${String(cur) === String(v) ? ' on' : ''}" data-set="${group}.${key}" data-val="${v}">${t}</button>`).join('')}</div>`;
   // Un overlay = una tarjeta: arriba el interruptor grande (lo primero que se ve), luego posición, tamaño, opacidad y prueba
   // Un overlay = una tarjeta: arriba el interruptor grande (lo primero que se ve), luego marco, posición, tamaño, opacidad y prueba.
@@ -251,6 +252,7 @@ function screenAjustes(s, v) {
   const brujulaOvCard = ovCard('brujulaOverlay', BV, 'Overlay · Brújula', 'La brújula sobre el juego, con la distancia y el giro hacia el destino de superficie: la planta que marcas en Exobiología, un destino del juego o unas coordenadas. Sale en la superficie, en el SRV, a pie y en órbita baja cuando el destino está en ese cuerpo. Por defecto va sin marco ni fondo para que no moleste; actívalos aquí si los quieres.', 'Ctrl + Alt + B', '', 'data-ovltest-brujula="1"');
   const exoOvCard = ovCard('exoOverlay', XV, 'Overlay · Muestras de exobiología', 'El radar de muestreo sobre el juego: sale al tomar la primera muestra de una planta y se oculta al analizarla. Enseña cuánto te falta para poder tomar la siguiente, el círculo de distancia mínima y hacia dónde apunta el morro de la nave.', 'Ctrl + Alt + E', '', 'data-ovltest-exo="1"');
   const rareOvCard = ovCard('rareOverlay', PV, 'Overlay · Planetas raros', 'El aviso de tus alarmas de planetas raros sobre el juego (Navegación › Planetas raros): una tarjeta parpadeante con el color de la alarma que sale sola al entrar en un sistema con un planeta que la cumple, y se quita al pulsar «Visto» en la app. En cada alarma eliges si usa el overlay.', 'Ctrl + Alt + P', '', 'data-ovltest-rare="1"');
+  const sysOvCard = ovCard('sysOverlay', SV, 'Overlay · Plantas del sistema', 'Los planetas del sistema que tienen plantas, con cada género y su valor (mínimo – máximo si aún no se sabe la especie), como el de SrvSurvey. Se actualiza solo con el FSS, el DSS y tus escaneos, usa Spansh y las reglas de predicción (puede dar algún falso positivo), y sale mientras haya plantas en el sistema. Para quitarlo, desactívalo aquí.', 'Ctrl + Alt + S', '', 'data-ovltest-sys="1"');
   const aspect = forgeAspect(p, pickers);
   const tabletBlock = `<section class="pn card"><span class="ti" style="font-size:16px">Tablet</span>${webBlock}</section>`;
   const nUnbound = probs.filter((x) => x.status === 'unbound').length;
@@ -266,6 +268,7 @@ function screenAjustes(s, v) {
     { id: 'overlay', label: 'Overlay · Colonización', html: overlayCard, tag: OV.enabled ? 'activado' : '', kw: 'overlay materiales lista compra colonizacion raven superposicion juego ventana posicion transparencia' },
     { id: 'overlaybrujula', label: 'Overlay · Brújula', html: brujulaOvCard, tag: BV.enabled ? 'activado' : '', kw: 'overlay brujula destino planta marcada exobiologia superficie coordenadas superposicion juego ventana posicion transparencia' },
     { id: 'overlayrare', label: 'Overlay · Planetas raros', html: rareOvCard, tag: PV.enabled ? 'activado' : '', kw: 'overlay planetas raros alarma aviso atmosfera exploracion superposicion juego ventana posicion transparencia' },
+    { id: 'overlaysistema', label: 'Overlay · Plantas del sistema', html: sysOvCard, tag: SV.enabled ? 'activado' : '', kw: 'overlay plantas sistema planetas exobiologia valor srvsurvey generos fss superposicion juego ventana posicion transparencia' },
     { id: 'overlayexo', label: 'Overlay · Muestras de exobiología', html: exoOvCard, tag: XV.enabled ? 'activado' : '', kw: 'overlay muestras exobiologia plantas radar distancia minima morro superposicion juego ventana posicion transparencia' },
     { id: 'overlayradar', label: 'Overlay · Radar de minería', html: radarOvCard, tag: RV.enabled ? 'activado' : '', kw: 'overlay radar mineria rhino exploracion sitios flota superposicion juego ventana posicion transparencia' },
     ...(isWeb ? [] : [{ id: 'carriertwitch', label: 'Carrier para Twitch', html: carrierTwitchCard, tag: CTP.enabled ? 'activado' : '', kw: 'carrier twitch chat bot streamer.bot comando directo streaming txt archivo ubicacion' }]),
@@ -298,7 +301,7 @@ function screenAjustes(s, v) {
   const left = `<section class="pn card" style="${portrait ? 'gap:10px;padding:14px 16px' : 'gap:12px;overflow-y:auto'}">
       <span class="ti" style="font-size:18px">Ajustes</span>
       <input id="set-search" class="search" type="search" spellcheck="false" autocomplete="off" aria-label="Buscar ajuste" placeholder="Buscar ajuste…" value="${esc(ui.setQ || '')}" style="${portrait ? 'height:40px' : ''}">
-      <nav aria-label="Categorías de ajustes" style="${portrait ? 'display:flex;flex-wrap:wrap;gap:6px' : 'display:flex;flex-direction:column;gap:6px'}">${catBtns}</nav>
+      <nav aria-label="Categorías de ajustes" style="${portrait ? 'display:flex;flex-wrap:wrap;gap:6px' : 'display:flex;flex-direction:column;gap:4px'}">${catBtns}</nav>
     </section>`;
   const right = `<section class="pn card" id="set-pane" style="overflow-y:auto;gap:12px">${head}${body}</section>`;
   return `${qrOverlay}<div style="display:grid;${portrait ? 'grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)' : 'grid-template-columns:420px minmax(0,1fr)'};gap:12px;min-height:0;height:100%">${left}${right}</div>`;

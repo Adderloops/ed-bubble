@@ -1235,6 +1235,32 @@ test('overlays de brújula y de muestras: ajustes válidos', () => {
   assert.strictEqual(op.clean('exoOverlay.onlyMarket', true), undefined); assert.strictEqual(op.clean('otroOverlay.x', 1), undefined);
 });
 
+test('overlay de plantas del sistema: ajustes válidos y valores del caso real (planeta 5: 20,7 M)', () => {
+  const op = require('../../core/overlayprefs');
+  assert.strictEqual(op.clean('sysOverlay.enabled', false), false); assert.strictEqual(op.clean('sysOverlay.scale', 120), 120); assert.strictEqual(op.clean('sysOverlay.x', 500), undefined);
+  const sp = require('../../core/sysplantas');
+  assert.deepStrictEqual([null, 2.9e6, 3e6, 6.9e6, 7e6, 11.9e6, 12e6].map(sp.bars), [0, 1, 2, 2, 3, 3, 4]);
+  const state = { location: { system: 'Syn X' }, bioVariants: { '5|stratum tectonicas|lime': 1 }, bio: {},
+    exploration: { system: { address: 1, name: 'Syn X' }, bioValues: {}, unsold: { bio: [
+      { system: 1, body: 5, genus: 'Bacterium', name: 'Bacterium Cerbrus', variant: 'Bacterium Cerbrus - Lime' }, { system: 1, body: 5, genus: 'Stratum', name: 'Stratum Tectonicas', variant: 'Stratum Tectonicas - Emerald' }] } } };
+  const explo = { system: { total: 9 }, bodies: [
+    { id: 5, name: 'Syn X 5', kind: 'planet', bio: 2, genuses: [{ key: '$Codex_Ent_Bacterial_Genus_Name;' }, { key: '$Codex_Ent_Stratum_Genus_Name;' }],
+      predSpecies: [{ genus: 'Bacterium', species: 'Bacterium Cerbrus' }, { genus: 'Stratum', species: 'Stratum Tectonicas' }, { genus: 'Stratum', species: 'Stratum Frigus' }] },
+    { id: 7, name: 'Syn X 7', kind: 'planet', bio: 3, predSpecies: [{ genus: 'Tussock', species: 'Tussock Ventusa' }, { genus: 'Tussock', species: 'Tussock Stigmasis' }, { genus: 'Fungoida', species: 'Fungoida Setisis' }] },
+    { id: 8, name: 'Syn X 8', kind: 'planet', bio: 0 }, { id: 1, name: 'Syn X A', kind: 'star', bio: 0 }] };
+  const v = sp.view(state, explo);
+  assert.strictEqual(v.bodies.length, 2, 'solo los cuerpos con señales biológicas');
+  const b5 = v.bodies.find((b) => b.id === 5);
+  assert.strictEqual(b5.short, '5'); assert.strictEqual(b5.allDone, true);
+  assert.strictEqual(b5.lo, 20700600, 'Bacterium Cerbrus 1,69 M + Stratum Tectonicas 19,01 M = 20,7 M'); assert.strictEqual(b5.hi, 20700600);
+  assert.deepStrictEqual(b5.genera.map((g) => [g.name, g.variant, g.done]), [['Stratum', 'Emerald', true], ['Bacterium', 'Lime', true]]);
+  const b7 = v.bodies.find((b) => b.id === 7);
+  assert.strictEqual(b7.allDone, false); assert.ok(b7.genera.some((g) => g.name === 'Tussock' && g.lo === 3227700 && g.hi === 19010800 && g.bars === 4 && !g.confirmed), 'varias especies posibles: mínimo y máximo');
+  assert.ok(b7.fresh, 'especies que nunca has analizado'); assert.strictEqual(v.bodies[0].id, 5, 'ordenados por valor máximo (20,7 M antes que 20,68 M)');
+  assert.strictEqual(v.lo, 20700600 + b7.lo); assert.strictEqual(v.signals, 5);
+  assert.strictEqual(sp.view({ ...state, exploration: { ...state.exploration, unsold: { bio: [] } } }, { bodies: [] }).bodies.length, 0, 'sin plantas no hay nada que enseñar');
+});
+
 test('#49 exobiología: nombres de especie sin repetir el género (Sinuous Tubers, Anemone)', () => {
   const bp = require('../../core/biopredict');
   // propiedades con los nombres que lee predict() (los de bodyProps)
