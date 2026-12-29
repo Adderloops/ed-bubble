@@ -91,7 +91,7 @@ function bioGenusLine(g) {
 function bioBodyCard(b, title) {
   const status = b.allDone ? `✓ ${b.doneN} de ${b.signals} analizadas` : b.doneN ? `${b.doneN} de ${b.signals} analizadas` : b.genera.some((g) => !g.confirmed) ? 'géneros por confirmar con el DSS' : 'sin analizar';
   const fresh = b.fresh && !b.allDone ? ' · nunca la has escaneado' : '';
-  const head = title || `${esc(b.short)} · ${b.signals} señal${b.signals === 1 ? '' : 'es'}`;
+  const head = title || `${esc(b.short)}<small>${b.signals} señal${b.signals === 1 ? '' : 'es'}</small>`;
   const showRange = title ? b.hi != null : b.genera.length > 1 && b.hi != null;
   return `<div class="sy-c${b.fresh && !b.allDone ? ' fresh' : ''}${b.allDone && !title ? ' done' : ''}"><div class="sy-h"><b>${head}</b>${showRange ? `<span>${bioRange(b.lo, b.hi)}</span>` : ''}</div>${b.genera.map(bioGenusLine).join('')}<i class="sy-s">${status}${fresh}</i></div>`;
 }
