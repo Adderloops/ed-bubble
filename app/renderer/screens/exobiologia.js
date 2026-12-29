@@ -77,12 +77,31 @@ function bioGlyphAt(genus, x, y, size, color) {
   return `<g><polygon points="${hex}" fill="#04101c" fill-opacity=".85" stroke="${color}" stroke-width="1.4"/><svg x="${(x - h).toFixed(1)}" y="${(y - h).toFixed(1)}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${BIO_GLYPH[genus] || BIO_GLYPH_DEFAULT}</svg></g>`;
 }
 const BIO_COL = { new: '#f0a443', cur: '#4be08a', curIn: '#ff5a5a', other: '#8fb4de', mark: '#ff5ac8' };
+/* ---------- Resumen de plantas de un cuerpo (overlay de muestras y overlay de sistema; datos de core/sysplantas.js) ---------- */
+const bioM = (v) => `${(v / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 2 })} M`;
+const bioRange = (lo, hi) => (lo == null ? '¿?' : lo === hi ? bioM(lo) : `${bioM(lo)} – ${bioM(hi)}`);
+/** Barras de valor: 1 por debajo de 3 M, 2 por debajo de 7 M, 3 por debajo de 12 M y 4 por encima. */
+const bioBars = (n) => `<span class="sy-b">${'■'.repeat(n)}<i>${'■'.repeat(4 - n)}</i></span>`;
+function bioGenusLine(g) {
+  const col = g.done ? BIO_COL.other : g.fresh ? '#ffd23f' : '#cfd8e6';
+  const what = g.done ? `<i>${esc(g.variant || '')}${g.variant ? ' · ' : ''}✓ analizada</i>` : '';
+  return `<div class="sy-g${g.fresh ? ' fresh' : ''}">${bioGlyph(g.key, 18, col)}<span class="sy-n"><b>${esc(g.name)}</b>${what}</span>${bioBars(g.bars)}<span class="sy-v">${bioRange(g.lo, g.hi)}</span></div>`;
+}
+/** Tarjeta de un cuerpo con plantas: título, un bloque por género (valor y barras) y estado. title = null -> «N · X señales» (overlay de sistema). */
+function bioBodyCard(b, title) {
+  const status = b.allDone ? `✓ ${b.doneN} de ${b.signals} analizadas` : b.doneN ? `${b.doneN} de ${b.signals} analizadas` : b.genera.some((g) => !g.confirmed) ? 'géneros por confirmar con el DSS' : 'sin analizar';
+  const fresh = b.fresh && !b.allDone ? ' · nunca la has escaneado' : '';
+  const head = title || `${esc(b.short)} · ${b.signals} señal${b.signals === 1 ? '' : 'es'}`;
+  const showRange = title ? b.hi != null : b.genera.length > 1 && b.hi != null;
+  return `<div class="sy-c${b.fresh && !b.allDone ? ' fresh' : ''}${b.allDone && !title ? ' done' : ''}"><div class="sy-h"><b>${head}</b>${showRange ? `<span>${bioRange(b.lo, b.hi)}</span>` : ''}</div>${b.genera.map(bioGenusLine).join('')}<i class="sy-s">${status}${fresh}</i></div>`;
+}
+
 /**
  * Leyenda del radar: la planta marcada primero (con su dirección respecto al morro), luego las más cercanas con su icono y
  * un estado (sin muestrear / muestra n de 3 / analizada), y la clave de colores. `max` = filas.
  */
-function bioLegend(s, E, max) {
-  const scans = (E.scans || []).filter((x) => x.here);
+function bioLegend(s, E, max, noDone) {
+  const scans = (E.scans || []).filter((x) => x.here && !(noDone && x.sampled && x.done)); // noDone: las analizadas ya salen en el resumen del planeta
   const t = s.surfaceTarget && s.surfaceTarget.name ? s.surfaceTarget : null;
   const near = (a, b) => Math.abs(a - b) < 1e-4;
   const isMark = (x) => !!(t && near(x.lat, t.lat) && near(x.lon, t.lon));
@@ -146,7 +165,7 @@ function bioMinimap(s, E, W, H, up) {
   }).join('');
   const card = [['N', 0, '#ff6b6b'], ['E', 90, '#cfe3f5'], ['S', 180, '#cfe3f5'], ['O', 270, '#cfe3f5']].map(([t, a, c]) => { const [x, y] = pol(a, RO - 19); return `<text${upMode ? ` transform="rotate(${f(-rot)} ${f(x)} ${f(y)})"` : ''} x="${f(x)}" y="${f(y)}" text-anchor="middle" dominant-baseline="middle" font-family="Rajdhani" font-weight="700" font-size="${Math.max(11, Math.round(RO / 15))}" fill="${c}">${t}</text>`; }).join('');
   // anillos de distancia (con su valor) y rejilla
-  const step = [50, 100, 200, 250, 500, 1000, 2000, 5000].find((v) => v * sc >= 44) || 5000;
+  const step = (() => { for (let k = 10; ; k *= 10) for (const mant of [1, 2, 2.5, 5]) if (k * mant * sc >= 44) return k * mant; })(); // 50 m ... 100 km, 250 km...: el primero que deja ≥ 44 px entre anillos
   const rings = [1, 2, 3, 4, 5].map((i) => i * step).filter((v) => v * sc < RI - 4).map((v) => `<circle cx="${cx}" cy="${cy}" r="${f(v * sc)}" fill="none" stroke="${A}" stroke-opacity=".22" stroke-dasharray="2 5"/><text x="${f(upMode ? cx + v * sc * 0.64 + 4 : cx + 5)}" y="${f(upMode ? cy - v * sc * 0.77 : cy - v * sc - 3)}" fill="${HI}" fill-opacity=".6" font-family="Rajdhani" font-weight="600" font-size="11">${v >= 1000 ? `${v / 1000} km` : `${v} m`}</text>`).join('');
   const grid = [0, 45, 90, 135].map((a) => { const [x1, y1] = pol(a, RI); const [x2, y2] = pol(a + 180, RI); return `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${A}" stroke-opacity="${a % 90 === 0 ? 0.28 : 0.1}"/>`; }).join('');
   // muestras

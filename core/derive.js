@@ -382,6 +382,7 @@ function view(state) {
       suitMods: e.suit.map((id) => om.modInfo(id).es), weaponMods: e.weapon.map((id) => om.modInfo(id).es),
     })),
   };
+  const explo = require('./exploration').view(state);
   return {
     dockPadHour: dockPad ? dockPad.hour : null,
     upgrades,
@@ -392,7 +393,8 @@ function view(state) {
     combat: require('./combat').view(state),
     crime: require('./crime').view(state),
     missions: require('./missions').view(state),
-    exploration: require('./exploration').view(state),
+    exploration: explo,
+    sysplantas: require('./sysplantas').view(state, explo),
     exobio: require('./exobio').view(state),
     trade: require('./trade').view(state),
     neutron: neutronView(state),

@@ -28,4 +28,9 @@ t('radar: al acercarte a la planta marcada el alcance baja y nunca sube', () => 
 });
 t('radar: sin marca se ajusta a la muestra más cercana', () => assert.strictEqual(alc(mk(null), E([3000, 224000])).far, 5000));
 t('radar: con el círculo de distancia mínima cerca, se ve entero', () => assert.ok(alc(mk(null), E([200], 500)).far >= 800));
+t('radar: con alcance de 250 km los anillos salen repartidos (50 y 100 km), no amontonados en el centro', () => {
+  const h = bioMinimap(mk(mark(100000)), E([100000]), 340, 340, true);
+  const rings = (h.match(/stroke-dasharray="2 5"/g) || []).length;
+  assert.ok(rings >= 2 && rings <= 5, `anillos: ${rings}`);
+});
 console.log(fails ? `${fails} fallan` : 'radar-alcance OK'); process.exit(fails ? 1 : 0);

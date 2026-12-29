@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('edbubble', {
   overlayTestBrujula: () => ipcRenderer.invoke('ed:overlay-test-brujula'),
   rare: (op, arg) => ipcRenderer.invoke('ed:rare', op, arg),
   onRare: (cb) => ipcRenderer.on('ed:rare', (_e, list) => cb(list)),
+  overlayTestSys: () => ipcRenderer.invoke('ed:overlay-test-sys'),
   overlayTestRare: () => ipcRenderer.invoke('ed:overlay-test-rare'),
   overlayTestExo: () => ipcRenderer.invoke('ed:overlay-test-exo'),
   onOverlayTest: (cb) => ipcRenderer.on('ed:overlay-test', (_e, until) => cb(until)),

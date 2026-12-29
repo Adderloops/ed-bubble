@@ -558,6 +558,7 @@ document.addEventListener('pointerdown', (ev) => {
   const goSet = ev.target.closest('button[data-gosettings]'); // atajo desde una página a los ajustes de su overlay
   if (goSet) { ev.preventDefault(); ui.setCat = goSet.dataset.gosettings === 'radarOverlay' ? 'overlayradar' : 'overlay'; ui.setQ = ''; goSection('ajustes'); render(); return; }
   if (ev.target.closest('button[data-ovltest-brujula]')) { ev.preventDefault(); window.edbubble.overlayTestBrujula(); return; }
+  if (ev.target.closest('button[data-ovltest-sys]')) { ev.preventDefault(); window.edbubble.overlayTestSys(); return; }
   if (ev.target.closest('button[data-ovltest-rare]')) { ev.preventDefault(); window.edbubble.overlayTestRare(); return; }
   if (ev.target.closest('button[data-ovltest-exo]')) { ev.preventDefault(); window.edbubble.overlayTestExo(); return; }
   if (ev.target.closest('button[data-ovltest-radar]')) { ev.preventDefault(); window.edbubble.overlayTestRadar(); return; }
@@ -566,9 +567,9 @@ document.addEventListener('pointerdown', (ev) => {
   if (sw && !sw.disabled) {
     ev.preventDefault();
     const key = sw.dataset.set;
-    if (sw.dataset.val !== undefined) setPref(key, /^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay)\.(scale|opacity|range)$/.test(key) ? Number(sw.dataset.val) : sw.dataset.val);
+    if (sw.dataset.val !== undefined) setPref(key, /^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay|sysOverlay)\.(scale|opacity|range)$/.test(key) ? Number(sw.dataset.val) : sw.dataset.val);
     else { const [g, k] = key.split('.'); setPref(key, key === 'onlyActive' ? ui.prefs.onlyActive === false : !(k ? ui.prefs[g][k] : ui.prefs[key])); }
-    if (/^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay)\.(frame|bg|scale|opacity)$/.test(key)) ovlPreview(key.split('.')[0]);
+    if (/^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay|sysOverlay)\.(frame|bg|scale|opacity)$/.test(key)) ovlPreview(key.split('.')[0]);
     return;
   }
   const dm = ev.target.closest('button[data-display]');
@@ -635,7 +636,7 @@ let ovlPreviewT = null;
 /** Enseña el overlay 15 s con datos de ejemplo después de cambiar su marco / posición / tamaño / opacidad. */
 function ovlPreview(group) {
   clearTimeout(ovlPreviewT);
-  ovlPreviewT = setTimeout(() => { const api = window.edbubble; if (group === 'radarOverlay') api.overlayTestRadar(); else if (group === 'brujulaOverlay') api.overlayTestBrujula(); else if (group === 'exoOverlay') api.overlayTestExo(); else if (group === 'rareOverlay') api.overlayTestRare(); else api.overlayTest(); }, 250);
+  ovlPreviewT = setTimeout(() => { const api = window.edbubble; if (group === 'radarOverlay') api.overlayTestRadar(); else if (group === 'brujulaOverlay') api.overlayTestBrujula(); else if (group === 'exoOverlay') api.overlayTestExo(); else if (group === 'rareOverlay') api.overlayTestRare(); else if (group === 'sysOverlay') api.overlayTestSys(); else api.overlayTest(); }, 250);
 }
 document.addEventListener('input', (ev) => { const r = ev.target.closest && ev.target.closest('input[data-ovrange]'); if (!r) return; const v = document.querySelector(`[data-ovval="${r.dataset.ovrange}"]`); if (v) v.textContent = `${r.value} %`; });
 document.addEventListener('change', (ev) => { const r = ev.target.closest && ev.target.closest('input[data-ovrange]'); if (!r) return; setPref(r.dataset.ovrange, Number(r.value)); ovlPreview(r.dataset.ovrange.split('.')[0]); });

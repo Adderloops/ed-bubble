@@ -19,6 +19,7 @@ function register(ctx) {
   handle('ed:overlay-test-radar', () => (ctx.radarOverlay ? ctx.radarOverlay.test() : false));
   handle('ed:overlay-test-brujula', () => (ctx.brujulaOverlay ? ctx.brujulaOverlay.test() : false));
   handle('ed:overlay-test-exo', () => (ctx.exoOverlay ? ctx.exoOverlay.test() : false));
+  handle('ed:overlay-test-sys', () => (ctx.sysOverlay ? ctx.sysOverlay.test() : false));
   handle('ed:overlay-test-rare', () => (ctx.rareOverlay ? ctx.rareOverlay.test() : false));
   handle('ed:settings', () => prefs());
   handle('ed:settings-set', (_e, key, value) => {
@@ -36,6 +37,7 @@ function register(ctx) {
     if (group === 'brujulaOverlay' && ctx.brujulaOverlay) ctx.brujulaOverlay.apply();
     if (group === 'exoOverlay' && ctx.exoOverlay) ctx.exoOverlay.apply();
     if (group === 'rareOverlay' && ctx.rareOverlay) ctx.rareOverlay.apply();
+    if (group === 'sysOverlay' && ctx.sysOverlay) ctx.sysOverlay.apply();
     if (key === 'rareRules' && ctx.engine) ctx.engine.setRareRules(prefs().rareRules);
     if (key === 'bgsAuto' && ctx.engine) ctx.engine.changed();
     return prefs();
