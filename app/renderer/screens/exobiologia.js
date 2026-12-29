@@ -85,13 +85,13 @@ const bioBars = (n) => `<span class="sy-b">${'■'.repeat(n)}<i>${'■'.repeat(4
 function bioGenusLine(g) {
   const col = g.done ? BIO_COL.other : g.fresh ? '#ffd23f' : '#cfd8e6';
   const what = g.done ? `<i>${esc(g.variant || '')}${g.variant ? ' · ' : ''}✓ analizada</i>` : '';
-  return `<div class="sy-g${g.fresh ? ' fresh' : ''}">${bioGlyph(g.key, 18, col)}<span class="sy-n"><b>${esc(g.name)}</b>${what}</span>${bioBars(g.bars)}<span class="sy-v">${bioRange(g.lo, g.hi)}</span></div>`;
+  return `<div class="sy-g${g.fresh ? ' fresh' : ''}${g.done ? ' done' : ''}">${bioGlyph(g.key, 18, col)}<span class="sy-n"><b>${esc(g.name)}</b>${what}</span>${bioBars(g.bars)}<span class="sy-v">${bioRange(g.lo, g.hi)}</span></div>`;
 }
 /** Tarjeta de un cuerpo con plantas: título, un bloque por género (valor y barras) y estado. title = null -> «N · X señales» (overlay de sistema). */
 function bioBodyCard(b, title) {
   const status = b.allDone ? `✓ ${b.doneN} de ${b.signals} analizadas` : b.doneN ? `${b.doneN} de ${b.signals} analizadas` : b.genera.some((g) => !g.confirmed) ? 'géneros por confirmar con el DSS' : 'sin analizar';
   const fresh = b.fresh && !b.allDone ? ' · nunca la has escaneado' : '';
-  const head = title || `${esc(b.short)} · ${b.signals} señal${b.signals === 1 ? '' : 'es'}`;
+  const head = title || `${esc(b.short)}<small>${b.signals} señal${b.signals === 1 ? '' : 'es'}</small>`;
   const showRange = title ? b.hi != null : b.genera.length > 1 && b.hi != null;
   return `<div class="sy-c${b.fresh && !b.allDone ? ' fresh' : ''}${b.allDone && !title ? ' done' : ''}"><div class="sy-h"><b>${head}</b>${showRange ? `<span>${bioRange(b.lo, b.hi)}</span>` : ''}</div>${b.genera.map(bioGenusLine).join('')}<i class="sy-s">${status}${fresh}</i></div>`;
 }
