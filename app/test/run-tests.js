@@ -1261,6 +1261,48 @@ test('overlay de plantas del sistema: ajustes válidos y valores del caso real (
   assert.strictEqual(sp.view({ ...state, exploration: { ...state.exploration, unsold: { bio: [] } } }, { bodies: [] }).bodies.length, 0, 'sin plantas no hay nada que enseñar');
 });
 
+test('overlays que no se pisan: se aparta el que llegó después, al hueco libre más cercano', () => {
+  const L = require('../../core/overlaylayout'); const wa = { x: 0, y: 0, width: 1920, height: 1080 };
+  const sys = { key: 'sysOverlay', prefs: { x: 0, y: 0, scale: 100 }, size: { w: 340, h: 529 }, since: 1 };
+  const exo = { key: 'exoOverlay', prefs: { x: 0, y: 30, scale: 100 }, size: { w: 340, h: 588 }, since: 2 };
+  let r = L.resolve({ items: [sys, exo], wa });
+  assert.deepStrictEqual(Object.keys(r.over), ['exoOverlay'], 'el que llegó después se aparta');
+  assert.strictEqual(r.moved[0].blockers[0], 'sysOverlay'); assert.strictEqual(L.direction(r.moved[0]), 'a la derecha');
+  const rects = [sys, { ...exo, prefs: { ...exo.prefs, ...r.over.exoOverlay } }].map((i) => require('../../core/overlayprefs').place(i.prefs, i.size, wa, 20));
+  assert.ok(!L.overlaps(rects[0], rects[1]), 'ya no se tocan');
+  assert.deepStrictEqual(L.resolve({ items: [{ ...sys, since: 3 }, exo], wa }).moved[0].key, 'sysOverlay', 'si el de sistema llega después, es él quien se aparta');
+  assert.deepStrictEqual(L.resolve({ items: [sys, { ...exo, prefs: { x: 100, y: 0, scale: 100 } }], wa }).moved, [], 'sin solape no se mueve nadie');
+  assert.deepStrictEqual(L.resolve({ items: [sys, exo], wa, ignore: new Set([L.pairKey('sysOverlay', 'exoOverlay')]) }).moved, [], 'un par que dejaste pisarse no se toca');
+  // pantalla pequeña: si no cabe sin encoger, se encoge
+  const small = { x: 0, y: 0, width: 800, height: 600 };
+  r = L.resolve({ items: [{ ...sys, size: { w: 340, h: 400 } }, { ...exo, size: { w: 340, h: 400 } }], wa: small });
+  assert.ok(r.moved.length === 1 && (!r.over.exoOverlay.scale || r.over.exoOverlay.scale <= 100));
+});
+
+testAsync('overlays que no se pisan: aviso en el juego, Ctrl+Alt+G guarda y Ctrl+Alt+Z recuerda dejarlos como estaban', () => {
+  const keys = {}; const saved = []; const avoid = []; let avisos = 0;
+  class FakeWin { constructor() { this.destroyed = false; this.webContents = { isLoading: () => false, send: () => { avisos += 1; }, once() {} }; } removeMenu() {} setIgnoreMouseEvents() {} setAlwaysOnTop() {} on() {} loadFile() {} setBounds() {} showInactive() {} hide() {} close() {} isDestroyed() { return this.destroyed; } }
+  const prefsObj = { sysOverlay: { x: 0, y: 0, scale: 100 }, exoOverlay: { x: 0, y: 30, scale: 100 }, overlayAvoid: { enabled: true, ignore: [], sig: '' } };
+  const mgr = require('../overlay-layout').create({ BrowserWindow: FakeWin, screen: { getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }) },
+    globalShortcut: { register: (k, f) => { keys[k] = f; return true; }, unregister: (k) => { delete keys[k]; } }, prefs: () => prefsObj, logLine: () => {},
+    saveOverlayPrefs: (m) => saved.push(m), saveAvoid: (v) => { avoid.push(v); Object.assign(prefsObj.overlayAvoid, v); } });
+  const ov = (key, prefs, size, since) => ({ state: () => ({ key, visible: true, size, since, prefs }), place() {} });
+  mgr.register('sysOverlay', ov('sysOverlay', prefsObj.sysOverlay, { w: 340, h: 529 }, 1)); mgr.register('exoOverlay', ov('exoOverlay', prefsObj.exoOverlay, { w: 340, h: 588 }, 2));
+  mgr.changed();
+  return new Promise((res) => setTimeout(() => {
+    assert.deepStrictEqual(mgr.effective('exoOverlay', prefsObj.exoOverlay).x, 25, 'el de muestras se aparta');
+    assert.strictEqual(mgr.effective('sysOverlay', prefsObj.sysOverlay).x, 0, 'el de sistema no se mueve');
+    assert.ok(keys['CommandOrControl+Alt+G'] && keys['CommandOrControl+Alt+Z'], 'atajos del aviso activos'); assert.ok(avisos >= 1, 'sale el aviso');
+    keys['CommandOrControl+Alt+Z']();
+    assert.strictEqual(avoid.length, 1); assert.deepStrictEqual(avoid[0].ignore, ['exoOverlay+sysOverlay']);
+    setTimeout(() => {
+      assert.strictEqual(mgr.effective('exoOverlay', prefsObj.exoOverlay).x, 0, 'dejado como estaba');
+      assert.ok(!keys['CommandOrControl+Alt+G'], 'sin aviso, sin atajos');
+      mgr.dispose(); res();
+    }, 200);
+  }, 250));
+});
+
 test('#49 exobiología: nombres de especie sin repetir el género (Sinuous Tubers, Anemone)', () => {
   const bp = require('../../core/biopredict');
   // propiedades con los nombres que lee predict() (los de bodyProps)
@@ -3156,7 +3198,7 @@ test('#121 instalador: todo lo que core/ y app/ cargan de src/ y definitions/ es
       const t = resolveReq(f, m[1]); if (!t) continue;
       const rel = path.relative(repo, t).split(path.sep).join('/');
       if (!/^(src|definitions)\//.test(rel) && !/^app\/(?!node_modules)/.test(rel) && !rel.startsWith('core/')) continue;
-      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver|updater|overlay|carrier-twitch|foreground|mousewatch)\.js$|^app\/ipc\/[a-z]+\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
+      if (/^app\//.test(rel)) { if (!/^app\/(main|preload|webserver|updater|overlay|overlay-layout|carrier-twitch|foreground|mousewatch)\.js$|^app\/ipc\/[a-z]+\.js$|^app\/package\.json$/.test(rel)) missing.push(`${path.relative(repo, f)} -> ${rel} (app/)`); continue; }
       if (!inStage(rel)) missing.push(`${path.relative(repo, f).split(path.sep).join('/')} -> ${rel}`);
       queue.push(t);
     }

@@ -17,12 +17,13 @@ const MARGIN = 20;
  * Un overlay = una ventana. Hay dos: la lista de Materiales Colonización (ajustes «overlay», overlay.html, Ctrl+Alt+O) y el radar de
  * minería (ajustes «radarOverlay», overlay-radar.html, Ctrl+Alt+R). opts.key / page / hotkey / name los distinguen.
  */
-function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine: writeLog, key = 'overlay', page = 'overlay.html', hotkey = 'CommandOrControl+Alt+O', name = 'overlay', rangeKeys = null }) {
+function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine: writeLog, key = 'overlay', page = 'overlay.html', hotkey = 'CommandOrControl+Alt+O', name = 'overlay', rangeKeys = null, layout = null }) {
   const HOTKEY = hotkey;
   const logLine = (m) => { writeLog(`[${name}] ${m.replace(/^\[overlay\] /, '')}`); console.warn(`[${name}] ${m.replace(/^\[overlay\] /, '')}`); }; // también en la consola de PowerShell, donde se mira el registro
   let win = null;
   let size = { w: 0, h: 0 }; // tamaño del contenido en px CSS (lo manda el propio overlay; 0 = nada que enseñar)
   let hiddenByUser = false;
+  let shownSince = 0; // desde cuándo se ve (el que llegó después es el que se aparta si dos se pisan)
   let testing = false; // «Probar overlay»: se enseña 15 s con datos de ejemplo aunque esté desactivado
 
   const cfg = () => (prefs()[key] || {});
@@ -33,7 +34,7 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
 
   function place() {
     if (!live()) return;
-    const b = overlayPrefs.place(cfg(), size, screen.getPrimaryDisplay().workArea, MARGIN);
+    const b = overlayPrefs.place(layout ? layout.effective(key, cfg()) : cfg(), size, screen.getPrimaryDisplay().workArea, MARGIN); // layout: si otro overlay lo pisa, el sitio que le da (core/overlaylayout.js)
     win.webContents.setZoomFactor(b.zoom);
     win.setBounds({ x: b.x, y: b.y, width: b.w, height: b.h });
   }
@@ -50,7 +51,8 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
 
   function show() {
     if (!live()) return setRangeKeys(false);
-    if (size.w > 0 && size.h > 0 && (cfg().enabled || testing) && (!hiddenByUser || testing) && (testing || fg.gameInFront())) { place(); if (!win.isVisible()) win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); setRangeKeys(!testing); } else { setRangeKeys(false); if (win.isVisible()) win.hide(); }
+    if (size.w > 0 && size.h > 0 && (cfg().enabled || testing) && (!hiddenByUser || testing) && (testing || fg.gameInFront())) { if (!win.isVisible()) shownSince = Date.now(); place(); if (!win.isVisible()) win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); setRangeKeys(!testing); } else { setRangeKeys(false); if (win.isVisible()) win.hide(); }
+    if (layout) layout.changed();
   }
 
   function build() {
@@ -75,7 +77,7 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
     const on = !!cfg().enabled || testing;
     if (cfg().enabled) fg.start(); else fg.stop();
     if (on && !live()) build();
-    else if (!on && live()) { win.close(); win = null; }
+    else if (!on && live()) { win.close(); win = null; if (layout) layout.changed(); }
     else if (live()) { win.webContents.send('ed:overlay-prefs'); show(); }
   }
 
@@ -109,7 +111,11 @@ function create({ BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine
   /** Reenvía a la ventana del overlay (si está abierta y cargada) un mensaje del proceso principal. */
   function send(ch, data) { if (live() && !win.webContents.isLoading()) win.webContents.send(ch, data); }
 
-  return { apply, test, registerHotkey, dispose, send };
+  /** Para core/overlaylayout.js: ¿se ve?, con qué tamaño (px CSS), desde cuándo y con qué ajustes. */
+  const state = () => ({ key, visible: live() && win.isVisible(), size, since: shownSince, prefs: cfg() });
+  if (layout) layout.register(key, { state, place });
+
+  return { apply, test, registerHotkey, dispose, send, state };
 }
 
 module.exports = { create };
