@@ -68,9 +68,20 @@ function drawOverlay() {
     <div class="st" style="color:${okCol}">${status}</div>
     <div style="height:340px">${bioMinimap(s, E, 340, 340, true)}</div>
     ${bioLegend(s, E, 4)}
-    <div class="o-f" style="margin:0"><span>${C.nearest != null ? `▶ Más cercana ${fmtM(C.nearest)}` : ''}</span><span>${analysed ? `${analysed} analizada${analysed === 1 ? '' : 's'}` : ''}</span></div>`;
+    <div class="o-f" style="margin:0"><span>${markedLine(s, E, C)}</span><span>${analysed ? `${analysed} analizada${analysed === 1 ? '' : 's'}` : ''}</span></div>`;
   el.hidden = false;
   reportSize(el.offsetWidth, el.offsetHeight);
+}
+
+/** Línea de abajo: con una planta marcada en este cuerpo, la distancia a ella; si no, la muestra más cercana de la especie en curso. */
+function markedLine(s, E, C) {
+  const tg = s && s.surfaceTarget; const pos = E && E.pos;
+  if (tg && tg.lat != null && pos && E.radius && (!tg.body || tg.body === (s.status && s.status.bodyName))) {
+    const r = Math.PI / 180;
+    const d = Math.hypot((tg.lon - pos.lon) * Math.cos(pos.lat * r) * r * E.radius, (tg.lat - pos.lat) * r * E.radius);
+    return `▶ Planta marcada ${fmtM(d)}`;
+  }
+  return C.nearest != null ? `▶ Más cercana ${fmtM(C.nearest)}` : '';
 }
 
 /** Géneros posibles en el cuerpo (con su valor), para cuando aún no hay escaneos: de las predicciones o, si faltan, de las señales del diario. */
