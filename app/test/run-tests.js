@@ -1205,8 +1205,8 @@ test('exobiología: plantas escaneadas (CodexEntry) con coordenadas salen en «T
   m.applyStatus(s, { Latitude: 0, Longitude: 0, BodyName: 'B 1', PlanetRadius: 1000000, Heading: 90 }, { isOnFoot: 'true' });
   s.bodies['B 1'] = { id: 5 };
   const codex = (name, loc, lat, lon) => m.applyEvent(s, { timestamp: '2026-12-23T10:00:00Z', event: 'CodexEntry', Name: name, Name_Localised: loc, Category: '$Codex_Category_Biology;', Latitude: lat, Longitude: lon });
-  codex('$Codex_Ent_Cactoid_02_Name;', 'Cactoida Pullulanta', 0, 0.01);
-  codex('$Codex_Ent_Cactoid_02_Name;', 'Cactoida Pullulanta', 0, 0.01); // repetido: una sola vez
+  codex('$Codex_Ent_Cactoid_04_Name;', 'Cactoida Pullulanta', 0, 0.01);
+  codex('$Codex_Ent_Cactoid_04_Name;', 'Cactoida Pullulanta', 0, 0.01); // repetido: una sola vez
   codex('$Codex_Ent_Shrubs_03_Name;', 'Frutexa Flammasis', 0.02, 0);
   m.applyEvent(s, { timestamp: '2026-12-23T10:00:00Z', event: 'CodexEntry', Name: '$Codex_Ent_L_Tubers_Name;', Category: '$Codex_Category_Cultural;' }); // sin coordenadas ni biología: se ignora
   let E = derive.view(s).exobio;
@@ -1216,7 +1216,7 @@ test('exobiología: plantas escaneadas (CodexEntry) con coordenadas salen en «T
   assert.ok(E.scans[0].dist < E.scans[1].dist, 'ordenadas por cercanía');
   // una muestra tomada en el mismo sitio sustituye al escaneo
   m.applyStatus(s, { Latitude: 0, Longitude: 0.01, BodyName: 'B 1', PlanetRadius: 1000000, Heading: 90 }, { isOnFoot: 'true' });
-  m.applyEvent(s, { timestamp: '2026-12-23T10:01:00Z', event: 'ScanOrganic', ScanType: 'Log', Genus: '$Codex_Ent_Cactoid_Genus_Name;', Genus_Localised: 'Cactoida', Species: '$Codex_Ent_Cactoid_02_Name;', Species_Localised: 'Cactoida Pullulanta', Body: 5 });
+  m.applyEvent(s, { timestamp: '2026-12-23T10:01:00Z', event: 'ScanOrganic', ScanType: 'Log', Genus: '$Codex_Ent_Cactoid_Genus_Name;', Genus_Localised: 'Cactoida', Species: '$Codex_Ent_Cactoid_04_Name;', Species_Localised: 'Cactoida Pullulanta', Body: 5 });
   E = derive.view(s).exobio;
   assert.strictEqual(E.scans.length, 2); assert.ok(E.scans.some((x) => x.sampled && x.step === 1)); assert.ok(!E.scans.some((x) => !x.sampled && x.genus === 'Cactoid'));
   // marcar: al estar en el cuerpo, el plan pasa a destino de la brújula con el nombre de la planta
@@ -1312,6 +1312,15 @@ test('plantas con el juego en español: sin géneros duplicados, con valor y sin
   assert.strictEqual(require('../../core/bioname').english('$Codex_Ent_Tussocks_02_K_Name;', 'Tussoc Ventusa - Amarillo'), 'Tussock Ventusa - Yellow');
   const acc = {}; bv.note(acc, { event: 'ScanOrganic', ScanType: 'Analyse', Species: '$Codex_Ent_Tussocks_02_Name;', Genus_Localised: 'Tussoc', Variant_Localised: 'Tussoc Ventusa - Amarillo' }, [0, 0, 0]);
   assert.deepStrictEqual(Object.keys(acc), [bv.key(18, 'Tussock Ventusa', 'Yellow')], 'el índice guarda la especie en inglés');
+});
+
+test('nombres de plantas en otros idiomas: géneros raros y colores salen en inglés (tabla de EDMC-BioScan)', () => {
+  const b = require('../../core/bioname');
+  assert.strictEqual(b.english('$Codex_Ent_Sphere_Name;', 'Anémona Luteolum'), 'Luteolum Anemone');
+  assert.strictEqual(b.english('$Codex_Ent_Fonticulus_03_M_Name;', 'Fonticulua upupam - Amatista').toLowerCase(), 'fonticulua upupam - amethyst');
+  assert.strictEqual(b.english('$Codex_Ent_Tussocks_02_M_Name;', 'Tussock Ventusa - Gelb'), 'Tussock Ventusa - Yellow');
+  assert.strictEqual(b.english('$Codex_Ent_Tussocks_02_M_Name;', 'Tussock Ventusa - Yellow'), 'Tussock Ventusa - Yellow');
+  assert.ok(require('../../core/data/bio-payouts.json').values['luteolum anemone'] > 0, 'las plantas raras ya tienen pago base');
 });
 
 test('overlays de brújula y de muestras: ajustes válidos', () => {
