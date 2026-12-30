@@ -7,6 +7,7 @@
 function render() { drawOverlay(); } // raven.js llama a render() cuando llegan datos nuevos
 
 function drawOverlay() {
+  i18nSync();
   const el = document.getElementById('ovl');
   const o = (ui.prefs && ui.prefs.overlay) || {};
   applySkin();
@@ -59,11 +60,11 @@ function drawOverlay() {
     const cls = `${ok ? ' ok' : ''}${sold ? (sold.has(r.key) ? ' buy' : ' off') : ''}`;
     return `<div class="o-r${cls}"><span>${sold && sold.has(r.key) ? '<b class="o-m">▶</b>' : ''}${esc(r.name)}</span><span class="t">${nf(r.remaining)}</span><span class="a">${r.aboard ? nf(r.aboard) : '—'}</span></div>`;
   }).join('');
-  el.innerHTML = `<div class="o-h ti">Materiales Colonización</div><div class="o-s">${act.map((p) => esc(ravenDisplayName(p))).join(' · ')}</div>${siteNote ? `<div class="o-b">${esc(siteNote)}</div>` : ''}${sold ? `<div class="o-b">▶ Se venden aquí: ${shop.resources.filter((r) => sold.has(r.key)).length} de ${shop.resources.length}</div>` : ''}
+  el.innerHTML = `<div class="o-h ti">Materiales Colonización</div><div class="o-s">${act.map((p) => esc(ravenDisplayName(p))).join(' · ')}</div>${siteNote ? `<div class="o-b">${esc(siteNote)}</div>` : ''}${sold ? `<div class="o-b">${esc(t('▶ Se venden aquí: {a} de {b}', { a: shop.resources.filter((r) => sold.has(r.key)).length, b: shop.resources.length }))}</div>` : ''}
     <div class="o-r h"><span>Mercancía</span><span class="t">Faltan</span><span class="a">A bordo</span></div>${rows}
     <div class="o-f"><span>▶ ${nf(shop.remaining)} t faltan</span>${shop.trips != null ? `<span>▶ ${nf(shop.trips)} viajes</span>` : ''}</div>`;
   el.hidden = false;
-  reportSize(el.offsetWidth, el.offsetHeight);
+  i18nDom(el); reportSize(el.offsetWidth, el.offsetHeight);
 }
 
 let lastSize = '';

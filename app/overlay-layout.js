@@ -11,6 +11,8 @@ const path = require('path');
 const L = require('../core/overlaylayout');
 
 const LABELS = { overlay: 'Materiales Colonización', radarOverlay: 'Radar de minería', brujulaOverlay: 'Brújula', exoOverlay: 'Muestras de exobiología', rareOverlay: 'Planetas raros', sysOverlay: 'Plantas del sistema' };
+const LABELS_EN = { overlay: 'Colonisation Materials', radarOverlay: 'Mining radar', brujulaOverlay: 'Compass', exoOverlay: 'Exobiology samples', rareOverlay: 'Rare planets', sysOverlay: 'System plants' };
+const DIR_EN = { 'a la derecha': 'to the right', 'a la izquierda': 'to the left', abajo: 'down', arriba: 'up' };
 const SHOW_MS = 20000;
 
 function create({ BrowserWindow, screen, globalShortcut, prefs, saveOverlayPrefs, saveAvoid, logLine }) {
@@ -45,6 +47,7 @@ function create({ BrowserWindow, screen, globalShortcut, prefs, saveOverlayPrefs
   }
 
   function textFor(moved) {
+    if ((prefs().lang) === 'en') return moved.map((m) => `I moved <b>${LABELS_EN[m.key] || m.key}</b> ${DIR_EN[L.direction(m)] || L.direction(m)} so it doesn't cover <b>${[...new Set(m.blockers)].map((k) => LABELS_EN[k] || k).join(' or ')}</b>.`).join(' ');
     return moved.map((m) => `He movido <b>${LABELS[m.key] || m.key}</b> ${L.direction(m)} para que no tape a <b>${[...new Set(m.blockers)].map((k) => LABELS[k] || k).join(' ni a ')}</b>.`).join(' ');
   }
 

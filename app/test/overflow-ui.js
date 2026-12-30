@@ -52,6 +52,7 @@ const FULL = !!process.env.OVERFLOW_FULL;
 const only = (v) => (v ? String(v).split(',').filter(Boolean) : null);
 const ONLY_SKINS = only(process.env.OVERFLOW_SKINS); const ONLY_SECS = only(process.env.OVERFLOW_SECTIONS);
 const SHOTS = process.env.OVERFLOW_SHOTS || '';
+const HARVEST = process.env.I18N_HARVEST ? new Set() : null; // I18N_HARVEST=archivo.json: guarda todos los textos vistos (para traducirlos)
 
 /* ---------- escenarios de Minería con TODOS los botones a la vista ---------- */
 function mineScenario(kind) {
@@ -123,6 +124,7 @@ const PREFS = {
   ...fx.PREFS, radarOverlay: { enabled: true, x: 100, y: 55, scale: 60, frame: false, bg: false, opacity: 100, range: 0 },
   tutorial: { on: false, seen: {} }, overlay: { enabled: false }, brujulaOverlay: { enabled: true }, exoOverlay: { enabled: true }, rareOverlay: { enabled: true }, sysOverlay: { enabled: true },
   carrierTwitch: { enabled: true, file: '', template: '' },
+  lang: process.env.OVERFLOW_LANG === 'en' ? 'en' : 'es', // OVERFLOW_LANG=en: mide la app en inglés
 };
 function initScript(snap, isWeb, unbound) {
   const data = JSON.stringify({ build: BUILD, route: ROUTE, snap, prefs: PREFS, real: { ...fx.REAL, controls: unbound ? fx.REAL.controls : fx.REAL.controlsBound }, isWeb });
@@ -219,6 +221,7 @@ async function main() {
             const measure = async (extra) => {
               const res = await page.evaluate(`(() => { fit(); render(); return [...(${audit.toString()})(), ...(${textAudit.toString()})()]; })()`);
               audits += 1;
+              if (HARVEST) for (const x of await page.evaluate('i18nHarvest(document.getElementById("stage"))')) HARVEST.add(x);
               if (process.env.OVERFLOW_ALLSHOTS) { fs.mkdirSync(process.env.OVERFLOW_ALLSHOTS, { recursive: true }); await page.screenshot({ path: path.join(process.env.OVERFLOW_ALLSHOTS, `${vp.id}__${st.name}__${skin.id}__${sec}__${extra || 'inicio'}`.replace(/[^\wáéíóúñ.-]+/g, '_').slice(0, 150) + '.png') }); }
               for (const f of res) {
                 const key = `${f.kind}|${f.el}|${f.text}|${f.detail.replace(/\d+/g, 'N')}`;
@@ -291,6 +294,7 @@ async function main() {
     }
     process.exit(1);
   }
+  if (HARVEST) { fs.writeFileSync(process.env.I18N_HARVEST, JSON.stringify([...HARVEST].sort(), null, 1)); console.log(`i18n: ${HARVEST.size} textos guardados en ${process.env.I18N_HARVEST}`); }
   console.log(`OK  overflow-ui: ${audits} medidas, ningún botón, texto ni panel se sale (${secs} s)`);
 }
 main().catch((e) => { console.log('FALLA  overflow-ui:', e && e.stack || e); process.exit(1); });

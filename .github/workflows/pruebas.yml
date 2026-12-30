@@ -29,6 +29,7 @@ jobs:
       fail-fast: false
       matrix:
         vista: [ventana, vertical, tablet-1280]
+        idioma: [es, en] # la app en español y en inglés (los textos ingleses son más largos o más cortos)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,3 +47,4 @@ jobs:
         env:
           CI: 'true'
           OVERFLOW_VIEWPORTS: ${{ matrix.vista }}
+          OVERFLOW_LANG: ${{ matrix.idioma }}

@@ -26,7 +26,7 @@ module.exports = function textAudit() {
     if (!t) return;
     let tag = '';
     // los botones {nombre}, {sistema}… de Ajustes › Carrier son las fichas de la plantilla: a propósito
-    if (BROKEN.test(t) && !(el.tagName === 'BUTTON' && /^\{[a-z_]+\}$/.test(t))) tag = 'valor roto'; else if (EN.test(t)) tag = 'inglés';
+    if (BROKEN.test(t) && !(el.tagName === 'BUTTON' && /^\{[a-z_]+\}$/.test(t))) tag = 'valor roto'; else if (EN.test(t) && document.documentElement.lang !== 'en') tag = 'inglés'; // con la app en inglés es lo normal
     if (!tag) return;
     const k = `${tag}|${t}`;
     if (seen.has(k)) return; seen.add(k);
