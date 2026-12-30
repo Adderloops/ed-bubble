@@ -101,15 +101,21 @@ function bioBodyRow(b) {
   const icons = b.genera.map((g) => bioGlyph(g.key, 16, g.done ? BIO_COL.other : g.fresh ? '#ffd23f' : '#cfd8e6')).join('');
   return `<div class="sy-c sy-r${b.fresh && !b.allDone ? ' fresh' : ''}${b.allDone ? ' done' : ''}"><b>${esc(b.short)}</b><span class="sy-i">${icons}</span><em>${b.signals} señ.</em><span class="sy-v">${b.hi ? bioRange(b.lo, b.hi) : '¿?'}</span></div>`;
 }
+/** Bote de muestras con tres huecos: los llenos son las muestras tomadas (n de 3). Mide lo que una línea de texto. */
+function bioVial(n) {
+  const cells = [0, 1, 2].map((i) => `<rect x="5" y="${(20.5 - 6.8 * i).toFixed(1)}" width="12" height="5.4" rx="1.2" fill="${i < n ? '#3fe0a0' : 'rgba(207,216,230,.16)'}"${i < n ? ' style="filter:drop-shadow(0 0 3px #3fe0a0)"' : ''}/>`).join('');
+  return `<svg class="sm-v" viewBox="0 0 22 32" width="23" height="32"><rect x="4" y="0.5" width="14" height="4" rx="1.4" fill="#cfd8e6"/><path d="M4.5 4.5h13v20.5a3.5 3.5 0 0 1-3.5 3.5h-6a3.5 3.5 0 0 1-3.5-3.5z" fill="rgba(4,10,18,.78)" stroke="#cfd8e6" stroke-width="1.5"/>${cells}</svg>`;
+}
+/** «2/3» resaltado + bote. */
+const bioCount = (n) => `<span class="sm-c"><b>${n}/3</b>${bioVial(n)}</span>`;
 /** Muestreo en curso (de la 1.ª a la 3.ª muestra): planta, tres puntos, mínimo, valor y si ya puedes tomar la siguiente. body = cuerpo de sysplantas o null. */
 function bioSampling(C, body) {
   if (!C) return '';
   const g = body && body.genera.find((x) => String(x.name || '').toLowerCase() === String(C.genus || '').toLowerCase());
   const col = C.ok ? '#4be08a' : C.nearest == null ? 'var(--amber)' : '#ff5a5a';
   const status = C.nearest == null ? 'Sin posición' : C.ok ? 'Ya puedes tomar la siguiente' : `Aléjate ${fmtM(C.need)} más`;
-  const dots = [1, 2, 3].map((i) => `<i class="${i <= C.step ? 'on' : ''}"></i>`).join('');
   const sub = [`MUESTRA ${C.step} DE 3`, C.range != null ? `MÍN. ${fmtM(C.range)}` : '', g ? bioRange(g.lo, g.hi) : ''].filter(Boolean).join(' · ');
-  return `<div class="sy-m"><div class="sy-mh"><b>${esc(C.species || C.genus)}</b><span class="dots">${dots}</span></div><div class="sy-ms">${sub}</div><div class="sy-mst" style="color:${col}">${status}</div></div>`;
+  return `<div class="sy-m"><div class="sy-mh"><b>${esc(C.species || C.genus)}</b>${bioCount(C.step)}</div><div class="sy-ms">${sub}</div><div class="sy-mst" style="color:${col}">${status}</div></div>`;
 }
 
 /**

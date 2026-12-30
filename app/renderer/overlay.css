@@ -92,6 +92,11 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl .sy-mh b { font-size: 18px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #ovl .sy-ms { font-size: 12px; letter-spacing: .06em; color: #cfd8e6; margin-top: 2px; }
 #ovl .sy-mst { font-size: 15px; font-weight: 700; margin-top: 2px; }
+#ovl .sm-r { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#ovl .sm-r .st { font-size: 17px; font-weight: 700; }
+#ovl .sm-c { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+#ovl .sm-c b { font-size: 20px; color: #3fe0a0; text-shadow: 0 0 8px #3fe0a0; }
+#ovl .sm-v { display: block; flex: none; overflow: visible; }
 #ovl .sy-k { font-size: 10px; letter-spacing: .06em; color: var(--dim, #6f8aa5); background: rgba(4, 10, 18, .55); padding: 1px 8px; }
 #ovl.nobg .sy-t, #ovl.nobg .o-s { background: rgba(4, 10, 18, .55); padding: 1px 8px; }
 /* Aviso de overlays solapados (overlay-aviso.html) */
