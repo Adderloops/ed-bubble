@@ -65,9 +65,9 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl .sy-c.done { opacity: .85; }
 /* franja del planeta: nombre grande, señales pequeñas y valor total grande; las plantas, debajo y más pequeñas */
 #ovl .sy-h { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 4px 10px; margin-bottom: 3px; background: color-mix(in srgb, var(--amber, #ffb347) 24%, rgba(4, 10, 18, .9)); border-bottom: 1px solid var(--amber, #ffb347); }
-#ovl .sy-h b { font-size: 21px; letter-spacing: .06em; text-transform: uppercase; color: #fff; white-space: nowrap; }
-#ovl .sy-h b small { font-size: 13px; letter-spacing: .08em; font-weight: 500; margin-left: 10px; color: #cfd8e6; }
-#ovl .sy-h span { font-size: 23px; font-weight: 700; color: var(--amber, #ffb347); white-space: nowrap; }
+#ovl .sy-h b { min-width: 0; font-size: 20px; letter-spacing: .06em; text-transform: uppercase; color: #fff; white-space: nowrap; }
+#ovl .sy-h b small { font-size: 12px; letter-spacing: .04em; font-weight: 500; margin-left: 8px; color: #cfd8e6; }
+#ovl .sy-h span { flex: none; font-size: 21px; font-weight: 700; color: var(--amber, #ffb347); white-space: nowrap; }
 #ovl .sy-c.done .sy-h { background: rgba(40, 50, 60, .85); border-bottom-color: #6f8aa5; }
 #ovl .sy-c.done .sy-h span { color: #9fb4c8; }
 #ovl .sy-g { display: grid; grid-template-columns: 20px minmax(0, 1fr) 40px auto; gap: 6px; align-items: center; padding: 0 10px 0 22px; font-size: 13px; white-space: nowrap; }
