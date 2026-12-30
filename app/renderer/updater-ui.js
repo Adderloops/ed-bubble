@@ -16,27 +16,27 @@
     let ic = '⬆';
     const acts = [];
     if (st.status === 'available') {
-      tx.append(el('b', '', `Nueva versión ${st.version} disponible`));
-      tx.append(el('span', '', st.canInstall ? `Tienes la ${st.current}` : `Tienes la ${st.current}. Modo desarrollo: instálala desde GitHub`));
-      if (st.canInstall) acts.push(btn('Actualizar ahora', 'pri', () => api.updaterDownload()));
-      else if (st.page) acts.push(btn('Ver en GitHub', 'pri', () => api.updaterOpen()));
-      acts.push(btn(st.canInstall ? 'Más tarde' : 'Cerrar', '', () => { dismissed = st.version; render(st); }));
+      tx.append(el('b', '', t('Nueva versión {v} disponible', { v: st.version })));
+      tx.append(el('span', '', st.canInstall ? t('Tienes la {v}', { v: st.current }) : t('Tienes la {v}. Modo desarrollo: instálala desde GitHub', { v: st.current })));
+      if (st.canInstall) acts.push(btn(t('Actualizar ahora'), 'pri', () => api.updaterDownload()));
+      else if (st.page) acts.push(btn(t('Ver en GitHub'), 'pri', () => api.updaterOpen()));
+      acts.push(btn(st.canInstall ? t('Más tarde') : t('Cerrar'), '', () => { dismissed = st.version; render(st); }));
     } else if (st.status === 'downloading') {
       ic = '⬇';
-      tx.append(el('b', '', `Descargando ${st.version}… ${st.progress || 0} %`));
+      tx.append(el('b', '', t('Descargando {v}… {p} %', { v: st.version, p: st.progress || 0 })));
       const bar = el('div', 'upd-bar'); const fill = el('i'); fill.style.width = `${st.progress || 0}%`; bar.append(fill); tx.append(bar);
-      acts.push(btn('Cancelar', '', () => api.updaterCancel()));
+      acts.push(btn(t('Cancelar'), '', () => api.updaterCancel()));
     } else if (st.status === 'ready') {
-      tx.append(el('b', '', `Versión ${st.version} lista`));
-      tx.append(el('span', '', 'Se cerrará la app, se instalará y se volverá a abrir sola'));
-      acts.push(btn('Instalar y reiniciar', 'pri', () => api.updaterInstall()));
-      acts.push(btn('Más tarde', '', () => { box.hidden = true; }));
+      tx.append(el('b', '', t('Versión {v} lista', { v: st.version })));
+      tx.append(el('span', '', t('Se cerrará la app, se instalará y se volverá a abrir sola')));
+      acts.push(btn(t('Instalar y reiniciar'), 'pri', () => api.updaterInstall()));
+      acts.push(btn(t('Más tarde'), '', () => { box.hidden = true; }));
     } else {
       ic = '!';
-      tx.append(el('b', '', 'No se pudo descargar la actualización'));
+      tx.append(el('b', '', t('No se pudo descargar la actualización')));
       tx.append(el('span', '', st.error || ''));
-      acts.push(btn('Reintentar', 'pri', () => api.updaterDownload()));
-      acts.push(btn('Cerrar', '', () => { box.hidden = true; }));
+      acts.push(btn(t('Reintentar'), 'pri', () => api.updaterDownload()));
+      acts.push(btn(t('Cerrar'), '', () => { box.hidden = true; }));
     }
     box.append(el('span', 'upd-ic', ic), tx, el('span', 'upd-sp'), ...acts);
     box.hidden = false;

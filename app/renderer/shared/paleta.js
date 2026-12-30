@@ -55,9 +55,9 @@ function gotoItems() {
   for (const x of SECTIONS) {
     if (x.group) { group = x.group; continue; }
     if (!x.id || !BUILT.has(x.id)) continue;
-    out.push({ type: 'sección', label: x.label, detail: x.home ? 'Inicio' : group, kw: x.id, run: () => gotoGo(x.id) });
+    out.push({ type: 'sección', label: t(x.label), detail: x.home ? t('Inicio') : t(group), kw: x.id, run: () => gotoGo(x.id) });
   }
-  const secLabel = (id) => (SECTIONS.find((y) => y.id === id) || {}).label || id;
+  const secLabel = (id) => t((SECTIONS.find((y) => y.id === id) || {}).label || id);
   for (const g of GOTO_TABS) {
     if (!BUILT.has(g.sec)) continue;
     for (const [k, t] of g.tabs) out.push({ type: 'pestaña', label: `${secLabel(g.sec)} · ${t}`, detail: '', kw: g.sec, run: () => gotoGo(g.sec, () => g.set(k)) });

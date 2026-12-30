@@ -199,6 +199,35 @@ async function tick(w) { await new Promise((r) => w.setTimeout(r, 0)); }
         run("ui.section = 'puente'; ui.setCat = 'salto'; ui.setQ = ''; ui.screenHtml = null; render();");
         for (const m of [...errors, ...log].slice(eb0)) problems.push(`${tag} ${m.split('\n').slice(0, 3).join(' | ')}`);
       }
+      // Idioma: la pregunta de la primera vez, el cambio de idioma de la app al instante y el aviso de que no coinciden
+      {
+        const tag = `[${stateName} · ${orient} · Idioma]`; const doc = w.document; const eb0 = errors.length + log.length;
+        const click = (sel) => { const b = doc.querySelector(sel); if (!b) { problems.push(`${tag} no existe ${sel}`); return; } b.click(); };
+        run("ui.section = 'puente'; ui.prefs = { ...ui.prefs, langAsked: false, lang: 'es', gameLang: 'auto' }; ui.snap.state.gameLang = { code: 'en', raw: 'English/UK' }; ui.langDismissed = false; render();");
+        if (!run('LANGQ.open') || !doc.querySelector('#lang [role=dialog]')) problems.push(`${tag} la pregunta no sale en el primer arranque`);
+        else {
+          if (run('LANGQ.game') !== 'en' || run('LANGQ.app') !== 'en') problems.push(`${tag} no viene marcada con el idioma del diario (${run('LANGQ.game')}/${run('LANGQ.app')})`);
+          if (run('SETUP.open') || run('NOV.open')) problems.push(`${tag} salen otras ventanas encima de la pregunta`);
+          click('#lang [data-lang-game="es"]'); if (run('LANGQ.app') !== 'es') problems.push(`${tag} la app no sigue al idioma del juego`);
+          click('#lang [data-lang-app="en"]'); click('#lang [data-lang-game="en"]'); click('#lang [data-lang-game="es"]');
+          if (run('LANGQ.app') !== 'en') problems.push(`${tag} elegir el idioma del juego pisa lo que ya se eligió para la app`);
+          if (!/deben coincidir/.test(doc.getElementById('lang').textContent)) problems.push(`${tag} falta el aviso de que app y juego deben coincidir`);
+          click('#lang [data-lang-ok]');
+          if (run('LANGQ.open') || run('ui.prefs.langAsked') !== true || run('ui.prefs.lang') !== 'en' || run('ui.prefs.gameLang') !== 'es') problems.push(`${tag} «Continuar» no guarda las respuestas (${run('JSON.stringify([ui.prefs.langAsked, ui.prefs.lang, ui.prefs.gameLang])')})`);
+          if (!doc.getElementById('lang').hidden || doc.getElementById('lang').children.length) problems.push(`${tag} tras contestar queda el velo`);
+        }
+        // app en inglés: menú y cabecera traducidos; juego en español: aviso en Ajustes con el botón para igualarlos
+        run("ui.prefs = { ...ui.prefs, lang: 'en', gameLang: 'es', langAsked: true }; ui.section = 'ajustes'; ui.setCat = 'idioma'; ui.setQ = ''; ui.screenHtml = null; render();");
+        const rail = doc.getElementById('rail').textContent; const hs = doc.getElementById('hdr-settings').textContent;
+        if (!/Command bridge/.test(rail) || /Puente de mando/.test(rail) || hs.trim() !== 'Settings') problems.push(`${tag} la app en inglés no traduce menú y cabecera (${hs.trim()})`);
+        if (!doc.querySelector('[data-lang-now]')) problems.push(`${tag} sin aviso de que no coinciden app en inglés y juego en español`);
+        else { click('[data-lang-now]'); if (run('ui.prefs.lang') !== 'es') problems.push(`${tag} el botón del aviso no pone la app en español`); }
+        run('render()');
+        if (!/Puente de mando/.test(doc.getElementById('rail').textContent) || doc.getElementById('hdr-settings').textContent.trim() !== 'Ajustes') problems.push(`${tag} al volver a español no vuelve el texto original`);
+        if (doc.querySelector('[data-lang-now]')) problems.push(`${tag} el aviso sigue con app y juego en español`);
+        run("ui.section = 'puente'; ui.setCat = 'salto'; ui.screenHtml = null; render();");
+        for (const m of [...errors, ...log].slice(eb0)) problems.push(`${tag} ${m.split('\n').slice(0, 3).join(' | ')}`);
+      }
       // Puesta a punto: ventana de primer arranque / novedades, categoría de Ajustes y paleta
       {
         const tag = `[${stateName} · ${orient} · Puesta a punto]`; const doc = w.document; const eb0 = errors.length + log.length;

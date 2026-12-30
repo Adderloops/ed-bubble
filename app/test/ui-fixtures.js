@@ -85,7 +85,7 @@ const SNAPSHOTS = [
 const PREFS = {
   autoJump: false, startSection: 'puente', lastSection: 'puente', skin: 'aura', skinFont: 'rajdhani', skinBtn: 'actual', layoutMode: 'auto',
   jump: {}, alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, trade: true },
-  rigMin: 75, web: { enabled: false }, bgsAuto: false, onlyActive: true, fullscreen: false, autoUpdate: false, setupSeenVersion: '0.7.0',
+  rigMin: 75, web: { enabled: false }, bgsAuto: false, onlyActive: true, fullscreen: false, autoUpdate: false, setupSeenVersion: '0.7.0', lang: 'es', gameLang: 'auto', langAsked: true,
 };
 /** Datos que en la app real da main.js (reutilizan los mismos módulos de core/). */
 function realData() {
