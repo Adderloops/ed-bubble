@@ -9,8 +9,8 @@ const NOVEDADES = [
     nuevo: [
       ['Overlay Plantas del sistema', 'Planetas con señales biológicas, géneros, valores y barras; se actualiza solo con el FSS/DSS (Ctrl+Alt+S).'],
       ['Plantas recogidas y nuevas', 'Las ya analizadas salen tachadas y las que no tienes en el códex, en violeta.'],
-      ['Overlays que no se pisan', 'El que llega después se aparta solo al hueco libre; Ctrl+Alt+G lo deja como estaba.'],
-      ['Muestreo más claro', '«n/3» con bote de tres huecos y distancia a la planta marcada arriba.'],
+      ['Overlays que no se pisan', 'El que llega después se aparta solo al hueco libre; Ctrl+Alt+G guarda la nueva posición y Ctrl+Alt+Z lo deja como estaba.'],
+      ['Muestreo más claro', '«n/3» con bote de tres huecos y, arriba, el aviso de cuánto te falta alejarte para la siguiente muestra.'],
     ],
     arreglado: [
       ['Plantas del sistema', 'Se refresca solo y los escaneos de una especie ya analizada no cuentan como por muestrear.'],
