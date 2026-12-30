@@ -29,14 +29,14 @@ body::before, body::after, html::before, html::after { display: none !important;
 /* sin marco: sin borde ni brillo; sin fondo: sin el panel oscuro (el texto lleva un contorno oscuro para leerse sobre el juego); sin los dos, también sin relleno */
 #ovl.nofr.pn { border: none; box-shadow: none; }
 #ovl.nobg.pn { background: none; text-shadow: 0 0 3px #000, 0 0 6px #000, 0 0 10px #000; }
-#ovl.nofr.nobg.pn { padding: 0; }
+#ovl.nofr.nobg.pn { padding: 0 6px 0 8px; } /* un margen: la primera letra del título se cortaba contra el borde de la ventana */
 #ovl.nobg .o-r { border-bottom-color: transparent; }
 /* Overlays de la brújula (overlay-brujula.html) y de muestras de exobiología (overlay-exo.html) */
 #ovl.cp { width: 330px; gap: 8px; align-items: center; }
 #ovl.cp .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
 #ovl.cp .big { font-family: var(--num-font, 'Rajdhani'); font-size: 40px; line-height: 1; color: var(--amber, #ffb347); }
 #ovl.cp .o-f .on { color: #4be08a; }
-#ovl.ex { width: 340px; gap: 8px; }
+#ovl.ex { width: 354px; gap: 8px; }
 #ovl.ex .st { font-size: 22px; font-weight: 700; }
 #ovl .dots { display: inline-flex; gap: 5px; }
 #ovl .dots i { width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--cyan, #7fd6ff); display: inline-block; }
@@ -58,7 +58,7 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl.rd.nofr.nobg.pn { padding: 4px 6px; }
 #ovl.rd .o-rg { font-size: 16px; letter-spacing: .08em; color: var(--nv-hi, var(--cyan)); border: 1px solid currentColor; padding: 0 8px; }
 /* Overlay de plantas del sistema (overlay-sistema.html): una tarjeta por cuerpo con sus géneros, barras de valor y el valor de cada uno */
-#ovl.sy { width: 340px; gap: 6px; }
+#ovl.sy { width: 354px; gap: 6px; }
 #ovl .sy-t { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 #ovl .sy-c { display: flex; flex-direction: column; gap: 2px; padding: 0 0 4px; border: 1px solid color-mix(in srgb, var(--amber, #ffb347) 45%, transparent); background: rgba(4, 10, 18, .66); }
 #ovl .sy-c.fresh { box-shadow: inset 3px 0 0 #ffd23f; }
@@ -92,6 +92,11 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl .sy-mh b { font-size: 18px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #ovl .sy-ms { font-size: 12px; letter-spacing: .06em; color: #cfd8e6; margin-top: 2px; }
 #ovl .sy-mst { font-size: 15px; font-weight: 700; margin-top: 2px; }
+#ovl .sm-r { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#ovl .sm-r .sm-n { font-size: 20px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #3fe0a0; text-shadow: 0 0 8px #3fe0a0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ovl .sm-c { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+#ovl .sm-c b { font-size: 20px; color: #3fe0a0; text-shadow: 0 0 8px #3fe0a0; }
+#ovl .sm-v { display: block; flex: none; overflow: visible; }
 #ovl .sy-k { font-size: 10px; letter-spacing: .06em; color: var(--dim, #6f8aa5); background: rgba(4, 10, 18, .55); padding: 1px 8px; }
 #ovl.nobg .sy-t, #ovl.nobg .o-s { background: rgba(4, 10, 18, .55); padding: 1px 8px; }
 /* Aviso de overlays solapados (overlay-aviso.html) */

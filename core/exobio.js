@@ -73,10 +73,13 @@ function scanList(state, species, pos, R) {
   for (const sp of species) {
     for (const p of sp.points) out.push({ body: here, name: sp.species || sp.genus, genus: genusId(sp.genusKey) || null, lat: p.lat, lon: p.lon, sampled: true, step: sp.step, done: sp.done });
   }
+  // especies ya analizadas en este cuerpo (por nombre, sin la variante): sus otras plantas ya no cuentan como «por muestrear»
+  const doneNames = new Set(species.filter((x) => x.done && x.species).map((x) => String(x.species).toLowerCase()));
   for (const c of state.bioScans || []) {
     const gid = (/^\$Codex_Ent_([A-Za-z]+)_/.exec(c.key || '') || [])[1] || null;
     if (c.body === here && R && out.some((o) => o.body === here && o.sampled && dist(o, c, R) < 15)) continue;
-    out.push({ body: c.body, name: c.name, genus: gid, lat: c.lat, lon: c.lon, sampled: false, step: 0, done: false });
+    const analysed = c.body === here && doneNames.has(String(c.name || '').split(' - ')[0].toLowerCase());
+    out.push({ body: c.body, name: c.name, genus: gid, lat: c.lat, lon: c.lon, sampled: analysed, step: analysed ? 3 : 0, done: analysed });
   }
   for (const o of out) { o.here = !!(o.body && o.body === here); o.dist = o.here && pos && R ? dist(pos, o, R) : null; }
   out.sort((a, b) => (b.here - a.here) || ((a.dist ?? 1e18) - (b.dist ?? 1e18)));
