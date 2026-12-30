@@ -1300,7 +1300,7 @@ test('plantas con el juego en español: sin géneros duplicados, con valor y sin
   sc('Tubus', '04', 'Tubus', 'Tubus Rosarium', 'Tubus Rosarium - Gris');
   sc('Bacterial', '01', 'Bacteria', 'Bacteria Aurasus', 'Bacteria Aurasus - Lima');
   sc('Tussocks', '02', 'Tussoc', 'Tussoc Ventusa', 'Tussoc Ventusa - Amarillo');
-  bv.addBase(s, { [bv.key(18, 'Tussock Ventusa', 'Amarillo')]: 1 });
+  bv.addBase(s, { [bv.key(18, 'Tussock Ventusa', 'Yellow')]: 1 });
   const b = derive.view(s).sysplantas.bodies.find((x) => x.id === 9);
   assert.ok(b, 'el cuerpo sale');
   assert.strictEqual(b.genera.length, 4, 'cuatro géneros, sin duplicados («Bacterium»/«Bacteria», «Tussock»/«Tussoc»): ' + b.genera.map((g) => g.name));
@@ -1309,9 +1309,9 @@ test('plantas con el juego en español: sin géneros duplicados, con valor y sin
   const t = b.genera.find((g) => /tussock/i.test(g.name));
   assert.strictEqual(t.species, 'Tussock Ventusa', 'especie en inglés');
   assert.strictEqual(bv.isNewSpecies(s, 'Tussock Ventusa'), false, 'la tienes en el códex aunque el diario esté en español');
-  assert.strictEqual(require('../../core/bioname').english('$Codex_Ent_Tussocks_02_K_Name;', 'Tussoc Ventusa - Amarillo'), 'Tussock Ventusa - Amarillo');
+  assert.strictEqual(require('../../core/bioname').english('$Codex_Ent_Tussocks_02_K_Name;', 'Tussoc Ventusa - Amarillo'), 'Tussock Ventusa - Yellow');
   const acc = {}; bv.note(acc, { event: 'ScanOrganic', ScanType: 'Analyse', Species: '$Codex_Ent_Tussocks_02_Name;', Genus_Localised: 'Tussoc', Variant_Localised: 'Tussoc Ventusa - Amarillo' }, [0, 0, 0]);
-  assert.deepStrictEqual(Object.keys(acc), [bv.key(18, 'Tussock Ventusa', 'Amarillo')], 'el índice guarda la especie en inglés');
+  assert.deepStrictEqual(Object.keys(acc), [bv.key(18, 'Tussock Ventusa', 'Yellow')], 'el índice guarda la especie en inglés');
 });
 
 test('overlays de brújula y de muestras: ajustes válidos', () => {
