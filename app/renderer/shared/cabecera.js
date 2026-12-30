@@ -33,25 +33,25 @@ function renderAlertPop() {
 function renderHeader(s, v) {
   $('hdr-section').textContent = `ED BUBBLE · ${secLabel(SECTIONS.find((x) => x.id === ui.section))}`;
   $('hdr-settings').classList.toggle('on', ui.section === 'ajustes');
-  $('hdr-system').textContent = or(clean(s.location.system), 'Esperando al juego…');
+  $('hdr-system').textContent = or(clean(s.location.system), t('Esperando al juego…'));
   { const hs = $('hdr-system'); hs.style.fontSize = ''; if (hs.clientWidth && hs.scrollWidth > hs.clientWidth) { const fs = parseFloat(getComputedStyle(hs).fontSize); hs.style.fontSize = `${Math.max(12, Math.floor(fs * hs.clientWidth / hs.scrollWidth) - 1)}px`; } } // nombres de sistema largos: se reduce la letra para que quepan enteros
   const a = v.alerts.filter((x) => (!x.kind || ui.prefs.alerts[x.kind] !== false) && (x.level !== 'rare' || rareLive(x)));
   $('hdr-alerts').innerHTML = a.length
-    ? `<span class="eb">Alertas</span>${a.map((x) => {
+    ? `<span class="eb">${t('Alertas')}</span>${a.map((x) => {
       const go = x.goto || (x.level === 'info' ? 'vuelo' : null);
       const title = x.title || (x.level === 'info' && !x.goto ? 'Ver el esquema de atraque en Vuelo' : '');
       const st = `${x.level === 'rare' ? rareStyle(x.color) : ''}${go && x.level !== 'info' ? 'cursor:pointer' : ''}`;
       return `<span class="alert ${x.level}"${go ? ` data-goto="${go}"` : ''}${x.tab ? ` data-gotab="${esc(x.tab)}"` : ''}${title ? ` title="${esc(title)}"` : ''}${st ? ` style="${st}"` : ''}>${esc(x.text)}</span>`;
     }).join('')}`
-    : '<span class="eb dim">Alertas</span><span class="va soft" style="font-size:17px">Sin alertas activas</span>';
+    : `<span class="eb dim">${t('Alertas')}</span><span class="va soft" style="font-size:17px">${t('Sin alertas activas')}</span>`;
   ui.alertsHidden = null;
   fitAlerts($('hdr-alerts'));
   renderAlertPop();
   const recent = s.connection.lastEventAt && (Date.now() - Date.parse(s.connection.lastEventAt) < 15 * 60 * 1000);
   const lamp = (on, label, title) => `<span class="eb lamp ${on ? 'cyan' : ''}" title="${esc(title)}"><span class="dot ${on ? 'on' : ''}"></span>${label}</span>`;
-  $('hdr-lamps').innerHTML = lamp(s.connection.journal, 'Journal', s.connection.journalFile || 'Sin Journal')
-    + lamp(s.connection.status && recent, 'Juego en vivo', recent ? 'Eventos en los últimos 15 min' : 'Sin eventos recientes')
-    + lamp(ui.extOk === true, 'Datos externos', ui.extOk === true ? 'Spansh responde' : ui.extOk === false ? 'Spansh no responde' : 'Sin consultas a Spansh todavía')
+  $('hdr-lamps').innerHTML = lamp(s.connection.journal, 'Journal', s.connection.journalFile || t('Sin Journal'))
+    + lamp(s.connection.status && recent, t('Juego en vivo'), recent ? t('Eventos en los últimos 15 min') : t('Sin eventos recientes'))
+    + lamp(ui.extOk === true, t('Datos externos'), ui.extOk === true ? t('Spansh responde') : ui.extOk === false ? t('Spansh no responde') : t('Sin consultas a Spansh todavía'))
     + (v.live && v.live.enabled ? lamp(!!(v.live.status && v.live.status.connected), 'EDDN', liveStatusText(v.live)) : '');
 }
 
@@ -66,7 +66,7 @@ function railBtn(x, live) {
   return `<button type="button" class="nv${on}${pin}${x.home ? ' home' : ''}" data-sec="${x.id}"${dis}${tip}>${nic}<span class="nv-lb">${esc(secLabel(x))}${x.id === 'srv' && srvTabOf(ui.snap && ui.snap.view && ui.snap.view.srv) ? '<small class="nv-sub">desplegado</small>' : ''}</span>${ico || dot}</button>`;
 }
 function autojumpNote() {
-  return `<span class="note foot" id="autojump">${ui.pinned ? `Página fijada: <b class="cyan">${esc((SECTIONS.find((x) => x.id === ui.pinned) || {}).label || '')}</b> · el salto automático espera` : `Salto automático a la sección: <b class="${ui.autoJump ? 'cyan' : 'dim'}">${ui.autoJump ? 'activado' : 'desactivado'}</b>`}</span>`;
+  return `<span class="note foot" id="autojump">${ui.pinned ? `${t('Página fijada')}: <b class="cyan">${esc(t((SECTIONS.find((x) => x.id === ui.pinned) || {}).label || ''))}</b> · ${t('el salto automático espera')}` : `${t('Salto automático a la sección')}: <b class="${ui.autoJump ? 'cyan' : 'dim'}">${ui.autoJump ? t('activado') : t('desactivado')}</b>`}</span>`;
 }
 /** Menú vertical: Puente + un botón por grupo (Nave, Viaje…); el grupo de la sección actual enseña su nombre y se despliega al pulsarlo. */
 function railPortraitHtml(live) {
@@ -81,7 +81,7 @@ function railPortraitHtml(live) {
     const isCur = gr.items.some((x) => x.id === ui.section);
     const pinned = gr.items.some((x) => x.id === ui.pinned);
     const open = ui.railOpen === gr.name;
-    const lb = isCur ? `<small>${esc(gr.name)} ▾</small><b>${esc(secLabel(cur))}</b>` : `${esc(gr.name)} ▾`;
+    const lb = isCur ? `<small>${esc(t(gr.name))} ▾</small><b>${esc(secLabel(cur))}</b>` : `${esc(t(gr.name))} ▾`;
     return `<button type="button" class="nv rb rg${isCur ? ' cur' : ''}${open ? ' open' : ''}" data-grp="${esc(gr.name)}"><span class="nv-lb">${lb}</span>${pinned ? PIN_ICON : ''}</button>`;
   }).join('');
   const og = groups.find((x) => x.name === ui.railOpen);
@@ -92,7 +92,7 @@ function renderRail(v) {
   const live = v ? v.mode.section : null;
   const html = ui.portrait
     ? railPortraitHtml(live)
-    : SECTIONS.map((x) => (x.group ? `<span class="gp">${x.group}</span>` : x.hidden ? '' : railBtn(x, live))).join('') + autojumpNote();
+    : SECTIONS.map((x) => (x.group ? `<span class="gp">${esc(t(x.group))}</span>` : x.hidden ? '' : railBtn(x, live))).join('') + autojumpNote();
   // solo se repinta si cambia: así la barra de la pulsación larga no se reinicia cada segundo
   if (html !== ui.railHtml) {
     ui.railHtml = html; $('rail').innerHTML = html;

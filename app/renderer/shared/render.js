@@ -11,6 +11,7 @@ function render() {
 }
 
 function renderNow() {
+  langSync(); // idioma de la app antes de pintar nada (shared/idioma-ui.js)
   applySkin();
   const snap = ui.snap; if (!snap) return;
   const { state: s, view: v } = snap;
@@ -56,6 +57,7 @@ function renderNow() {
     fitScreen(s, v);
   }
   if (sel) { const el = fieldByKey(typingId); if (el) { el.focus(); try { if (sel[0] != null) el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* hay campos (number, email…) que no admiten cursor */ } } }
+  langTick(); // idioma de la app y pregunta del idioma (shared/idioma-ui.js)
   novedadesTick(); // ventana de Novedades tras actualizar
   setupTick(); // ventana de Puesta a punto (primer arranque o novedades de una versión)
 }

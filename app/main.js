@@ -131,6 +131,7 @@ function defaultBounds() {
 const DEFAULT_PREFS = {
   autoJump: true,
   jump: { vuelo: true, approach: true, docked: true, depot: true, orbita: true, mineria: true, combate: true, exploracion: true, exobiologia: true, comercio: true, srv: true, apie: true }, // a qué secciones salta solo
+  lang: 'es', gameLang: 'auto', langAsked: false, // idioma de la app y del juego; langAsked = ya se hizo la pregunta del idioma
   startSection: 'puente', lastSection: 'puente', // al abrir: Puente o la última sección vista
   alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, trade: true }, // avisos opcionales en la cabecera
   overlay: { enabled: false, x: 100, y: 0, scale: 100, frame: true, bg: true, opacity: 85, onlyMarket: true }, // overlay de la lista de compra sobre el juego (ventana aparte)
@@ -200,6 +201,9 @@ function cleanTutorial(v) {
 function cleanPref(key, value) {
   const bool = (x) => (typeof x === 'boolean' ? x : undefined);
   if (key === 'autoJump' || key === 'autoUpdate' || key === 'fullscreen' || key === 'bgsAuto' || key === 'onlyActive') return bool(value);
+  if (key === 'lang') return ['es', 'en'].includes(value) ? value : undefined; // idioma de la app (renderer/shared/i18n.js)
+  if (key === 'gameLang') return ['auto', 'es', 'en', 'other'].includes(value) ? value : undefined; // idioma del juego: 'auto' = el del diario
+  if (key === 'langAsked') return typeof value === 'boolean' ? value : undefined;
   if (key === 'startSection') return ['puente', 'ultima'].includes(value) ? value : undefined;
   if (key === 'lastSection') return SECTION_IDS.includes(value) ? value : undefined;
   if (key === 'skin') return ['aura', 'bridge', 'holo', 'industrial', 'phosphor', 'amethyst', 'neon', 'nave', 'nave-amber', 'nave-green', 'nave-violet', 'nave-silver', 'nave-imperial', 'nave-nebula', 'nave-emerald', 'nave-elite', 'forge'].includes(value) ? value : undefined;

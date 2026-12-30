@@ -245,6 +245,8 @@ function setModules(state, e, changes) {
 const HANDLERS = {
   Fileheader(state, e) {
     state.session.startedAt = e.timestamp || state.session.startedAt;
+    const gl = require('./idioma').fromFileheader(e.language); // idioma del juego (ver core/idioma.js)
+    if (gl) state.gameLang = gl;
   },
   Commander(state, e) { state.cmdr.name = e.Name || state.cmdr.name; },
   LoadGame(state, e) {

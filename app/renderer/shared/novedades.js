@@ -17,6 +17,7 @@ const novCurrent = () => !!(ui.info && NOVEDADES.some((e) => e.v === ui.info.ver
 function novedadesDue() {
   if (window.edbubble && window.edbubble.isWeb) return false;
   if (!ui.prefsLoaded || !ui.info || !ui.snap || ui.novedadesDismissed || !novCurrent()) return false;
+  if (typeof langDue === 'function' && langDue()) return false; // primero la pregunta del idioma
   return (ui.prefs && ui.prefs.novedadesSeen) !== ui.info.version;
 }
 const novedadesBusy = () => NOV.open || novedadesDue();

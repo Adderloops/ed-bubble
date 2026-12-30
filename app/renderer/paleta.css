@@ -26,3 +26,5 @@ html.portrait .goto-back { padding-top: 120px; }
 /* Puesta a punto: ventana modal sobre el escenario (shared/puesta-a-punto.js) */
 #setup { position: absolute; inset: 0; z-index: 80; display: flex; justify-content: center; align-items: center; background: rgba(2, 6, 12, .72); }
 #setup[hidden] { display: none; }
+#lang { position: absolute; inset: 0; z-index: 90; display: flex; justify-content: center; align-items: center; background: rgba(2, 6, 12, .82); }
+#lang[hidden] { display: none; }

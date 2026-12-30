@@ -10,7 +10,7 @@ const SECTIONS = [
   { group: 'Comandante' }, { id: 'cmdr', label: 'CMDR', built: true }, { id: 'crimen', label: 'Crimen', built: true }, { id: 'ingenieros', label: 'Ingenieros', built: true }, { id: 'carrier', label: 'Carrier', built: true }, { id: 'camara', label: 'Cámara', built: true }, { id: 'utilidades', label: 'Utilidades', built: true }, { id: 'controles', label: 'Controles', built: true }, { id: 'ajustes', label: 'Ajustes', built: true, hidden: true }, // se abre desde la cabecera
 ];
 /** Nombre de la sección en el menú: el botón SRV pasa a ser RHINO o NOMAD según el vehículo desplegado. */
-const secLabel = (x) => (x.id === 'srv' && ui.snap && ui.snap.view && typeof srvNavLabel === 'function' ? srvNavLabel(ui.snap.view) : x.label);
+const secLabel = (x) => (x.id === 'srv' && ui.snap && ui.snap.view && typeof srvNavLabel === 'function' ? srvNavLabel(ui.snap.view) : t(x.label));
 const BUILT = new Set(SECTIONS.filter((s) => s.built).map((s) => s.id));
 
 const ui = {

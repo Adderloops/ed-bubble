@@ -3806,6 +3806,42 @@ test('Equipo: lo comprado en Outfitting se marca sin esperar al Loadout, y pasa 
   assert.deepStrictEqual(pend(), ['add Radar']);
 });
 
+test('Idioma: el idioma del juego sale del Fileheader del diario y el aviso solo salta si no coincide', () => {
+  const I = require('../../core/idioma');
+  assert.strictEqual(I.fromFileheader('Spanish/ES (ES)').code, 'es');
+  assert.strictEqual(I.fromFileheader('English/UK').code, 'en');
+  assert.strictEqual(I.fromFileheader('German/DE').code, 'de');
+  assert.strictEqual(I.fromFileheader(''), null);
+  assert.strictEqual(I.fromFileheader('Klingon/KL'), null);
+  assert.strictEqual(I.effectiveGame('auto', 'es'), 'es');
+  assert.strictEqual(I.effectiveGame('en', 'es'), 'en', 'forzado a mano gana al diario');
+  assert.strictEqual(I.effectiveGame('auto', null), null);
+  assert.strictEqual(I.appFor('es'), 'es'); assert.strictEqual(I.appFor('fr'), 'en');
+  assert.strictEqual(I.mismatch('en', 'es'), true); assert.strictEqual(I.mismatch('es', 'es'), false);
+  assert.strictEqual(I.mismatch('es', 'fr'), false, 'idioma que la app no traduce: sin aviso');
+  const st = model.createState();
+  model.applyEvent(st, { event: 'Fileheader', timestamp: '2026-01-01T10:00:00Z', language: 'Spanish/ES (ES)' });
+  assert.strictEqual(st.gameLang.code, 'es');
+  model.applyEvent(st, { event: 'Fileheader', timestamp: '2026-01-02T10:00:00Z', language: 'English/UK' });
+  assert.strictEqual(st.gameLang.code, 'en', 'si cambia el idioma del juego, se actualiza');
+});
+
+test('Idioma: textos t() — español de origen, inglés si hay traducción y el español si falta', () => {
+  const vm = require('vm');
+  const src = ['shared/i18n.js', 'i18n/en.js'].map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', f), 'utf8')).join('\n');
+  const ctx = { document: { documentElement: {}, querySelectorAll: () => [] } }; vm.createContext(ctx);
+  vm.runInContext(`${src}\nthis.t = t; this.setAppLang = setAppLang; this.EN = I18N_EN;`, ctx);
+  assert.strictEqual(ctx.t('Combate'), 'Combate');
+  ctx.setAppLang('en');
+  assert.strictEqual(ctx.t('Combate'), 'Combat');
+  assert.strictEqual(ctx.t('Nueva versión {v} disponible', { v: '1.0' }), 'New version 1.0 available');
+  assert.strictEqual(ctx.t('Texto sin traducir {x}', { x: 3 }), 'Texto sin traducir 3');
+  ctx.setAppLang('es');
+  assert.strictEqual(ctx.t('Combate'), 'Combate');
+  // todas las claves del diccionario con variables usan las mismas variables en inglés
+  for (const [es, en] of Object.entries(ctx.EN)) assert.deepStrictEqual((en.match(/\{\w+\}/g) || []).sort(), (es.match(/\{\w+\}/g) || []).sort(), `variables distintas en «${es}»`);
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) {
     try { await fn(); ok += 1; console.log(`  OK  ${name}`); } catch (e) { fail += 1; console.log(`  FALLA  ${name}\n        ${e.message}`); }

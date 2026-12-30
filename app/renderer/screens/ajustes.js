@@ -264,26 +264,27 @@ function screenAjustes(s, v) {
   const nClients = W && W.clients ? W.clients.length : 0;
   const nSetup = isWeb ? 0 : setupPendingCount();
   const CATS = [
-    ...(isWeb ? [] : [{ id: 'puesta', label: 'Puesta a punto', html: setupCardHtml() + novCardHtml(), tag: nSetup ? `${nSetup} por revisar` : '', kw: 'bienvenida asistente primer arranque novedades cambios versión actualización comprobaciones configurar' }]),
-    { id: 'salto', label: 'Salto automático', html: jump, kw: 'saltar seccion cambiar solo automatico' },
-    { id: 'aspecto', label: 'Aspecto', html: aspect, kw: 'skin tema color fuente tipografia letra botones forma scify estilo' },
-    ...(isWeb ? [{ id: 'tablet', label: 'Esta tablet', html: tabletScreens, kw: 'pantalla completa vibrar encendida sesion pc cerrar' }]
-      : [{ id: 'pantalla', label: 'Pantalla y orientación', html: screens, kw: 'monitor ventana vertical horizontal automatica completa indicadores' },
-        { id: 'tablet', label: 'Tablet', html: tabletBlock, tag: webOn && nClients ? `${nClients} ${nClients === 1 ? 'conectada' : 'conectadas'}` : '', kw: 'movil navegador pin qr wifi cliente web' }]),
-    { id: 'overlay', label: 'Overlay · Colonización', html: overlayCard, tag: OV.enabled ? 'activado' : '', kw: 'overlay materiales lista compra colonizacion raven superposicion juego ventana posicion transparencia' },
-    { id: 'overlaybrujula', label: 'Overlay · Brújula', html: brujulaOvCard, tag: BV.enabled ? 'activado' : '', kw: 'overlay brujula destino planta marcada exobiologia superficie coordenadas superposicion juego ventana posicion transparencia' },
-    { id: 'overlayrare', label: 'Overlay · Planetas raros', html: rareOvCard, tag: PV.enabled ? 'activado' : '', kw: 'overlay planetas raros alarma aviso atmosfera exploracion superposicion juego ventana posicion transparencia' },
-    { id: 'overlaydisp', label: 'Overlay · Disposición', html: avoidCard, tag: AV.enabled === false ? '' : 'activado', kw: 'overlay disposicion solapar solapan pisan colocar posicion huecos aviso' },
-    { id: 'overlaysistema', label: 'Overlay · Plantas del sistema', html: sysOvCard, tag: SV.enabled ? 'activado' : '', kw: 'overlay plantas sistema planetas exobiologia valor srvsurvey generos fss superposicion juego ventana posicion transparencia' },
-    { id: 'overlayexo', label: 'Overlay · Muestras de exobiología', html: exoOvCard, tag: XV.enabled ? 'activado' : '', kw: 'overlay muestras exobiologia plantas radar distancia minima morro superposicion juego ventana posicion transparencia' },
-    { id: 'overlayradar', label: 'Overlay · Radar de minería', html: radarOvCard, tag: RV.enabled ? 'activado' : '', kw: 'overlay radar mineria rhino exploracion sitios flota superposicion juego ventana posicion transparencia' },
-    ...(isWeb ? [] : [{ id: 'carriertwitch', label: 'Carrier para Twitch', html: carrierTwitchCard, tag: CTP.enabled ? 'activado' : '', kw: 'carrier twitch chat bot streamer.bot comando directo streaming txt archivo ubicacion' }]),
-    { id: 'skull', label: 'Skull Mining (flota)', html: skullCard, tag: SW.configured ? 'conectado' : '', kw: 'skull mining flota web sitios minería url clave marcar' },
-    { id: 'avisos', label: 'Al abrir y avisos', html: start, kw: 'alertas cabecera inicio abrir arrancar' },
-    { id: 'eddn', label: 'Datos en vivo (EDDN)', html: eddnCard, kw: 'eddn comunidad vigilados radio colonizacion' },
-    { id: 'teclas', label: 'Teclas del juego', html: keys, tag: nUnbound ? `${nUnbound} sin asignar` : probs.length ? `${probs.length} pendientes` : '', kw: 'controles binds asignar pendientes preset' },
-    { id: 'datos', label: 'Datos y registro', html: about, kw: 'idioma version journal registro carpeta informacion' },
-    ...(isWeb ? [] : [{ id: 'actualizaciones', label: 'Actualizaciones', html: upd, kw: 'version github actualizar' }]),
+    ...(isWeb ? [] : [{ id: 'puesta', label: t('Puesta a punto'), html: setupCardHtml() + novCardHtml(), tag: nSetup ? t('{n} por revisar', { n: nSetup }) : '', kw: 'bienvenida asistente primer arranque novedades cambios versión actualización comprobaciones configurar' }]),
+    { id: 'salto', label: t('Salto automático'), html: jump, kw: 'saltar seccion cambiar solo automatico' },
+    { id: 'idioma', label: t('Idioma'), html: langSettingsHtml(), tag: langMismatch() ? t('no coincide') : '', kw: 'idioma language español inglés english spanish juego diario traducir' },
+    { id: 'aspecto', label: t('Aspecto'), html: aspect, kw: 'skin tema color fuente tipografia letra botones forma scify estilo' },
+    ...(isWeb ? [{ id: 'tablet', label: t('Esta tablet'), html: tabletScreens, kw: 'pantalla completa vibrar encendida sesion pc cerrar' }]
+      : [{ id: 'pantalla', label: t('Pantalla y orientación'), html: screens, kw: 'monitor ventana vertical horizontal automatica completa indicadores' },
+        { id: 'tablet', label: t('Tablet'), html: tabletBlock, tag: webOn && nClients ? `${nClients} ${nClients === 1 ? 'conectada' : 'conectadas'}` : '', kw: 'movil navegador pin qr wifi cliente web' }]),
+    { id: 'overlay', label: t('Overlay · Colonización'), html: overlayCard, tag: OV.enabled ? t('activado') : '', kw: 'overlay materiales lista compra colonizacion raven superposicion juego ventana posicion transparencia' },
+    { id: 'overlaybrujula', label: t('Overlay · Brújula'), html: brujulaOvCard, tag: BV.enabled ? t('activado') : '', kw: 'overlay brujula destino planta marcada exobiologia superficie coordenadas superposicion juego ventana posicion transparencia' },
+    { id: 'overlayrare', label: t('Overlay · Planetas raros'), html: rareOvCard, tag: PV.enabled ? t('activado') : '', kw: 'overlay planetas raros alarma aviso atmosfera exploracion superposicion juego ventana posicion transparencia' },
+    { id: 'overlaydisp', label: t('Overlay · Disposición'), html: avoidCard, tag: AV.enabled === false ? '' : t('activado'), kw: 'overlay disposicion solapar solapan pisan colocar posicion huecos aviso' },
+    { id: 'overlaysistema', label: t('Overlay · Plantas del sistema'), html: sysOvCard, tag: SV.enabled ? t('activado') : '', kw: 'overlay plantas sistema planetas exobiologia valor srvsurvey generos fss superposicion juego ventana posicion transparencia' },
+    { id: 'overlayexo', label: t('Overlay · Muestras de exobiología'), html: exoOvCard, tag: XV.enabled ? t('activado') : '', kw: 'overlay muestras exobiologia plantas radar distancia minima morro superposicion juego ventana posicion transparencia' },
+    { id: 'overlayradar', label: t('Overlay · Radar de minería'), html: radarOvCard, tag: RV.enabled ? t('activado') : '', kw: 'overlay radar mineria rhino exploracion sitios flota superposicion juego ventana posicion transparencia' },
+    ...(isWeb ? [] : [{ id: 'carriertwitch', label: t('Carrier para Twitch'), html: carrierTwitchCard, tag: CTP.enabled ? t('activado') : '', kw: 'carrier twitch chat bot streamer.bot comando directo streaming txt archivo ubicacion' }]),
+    { id: 'skull', label: t('Skull Mining (flota)'), html: skullCard, tag: SW.configured ? t('conectado') : '', kw: 'skull mining flota web sitios minería url clave marcar' },
+    { id: 'avisos', label: t('Al abrir y avisos'), html: start, kw: 'alertas cabecera inicio abrir arrancar' },
+    { id: 'eddn', label: t('Datos en vivo (EDDN)'), html: eddnCard, kw: 'eddn comunidad vigilados radio colonizacion' },
+    { id: 'teclas', label: t('Teclas del juego'), html: keys, tag: nUnbound ? t('{n} sin asignar', { n: nUnbound }) : probs.length ? t('{n} pendientes', { n: probs.length }) : '', kw: 'controles binds asignar pendientes preset' },
+    { id: 'datos', label: t('Datos y registro'), html: about, kw: 'idioma version journal registro carpeta informacion' },
+    ...(isWeb ? [] : [{ id: 'actualizaciones', label: t('Actualizaciones'), html: upd, kw: 'version github actualizar' }]),
   ];
   const cat = CATS.find((x) => x.id === ui.setCat) || CATS[0];
   // el título propio del bloque ya lo dice la categoría: se quita el primero de cada bloque (y las tarjetas anidadas pierden marco)
@@ -303,11 +304,11 @@ function screenAjustes(s, v) {
   } else body = flat(cat.html);
   const portrait = !!ui.portrait;
   const head = toks.length ? `<span class="ti" style="font-size:18px">Resultados de la búsqueda</span>` : `<span class="ti" style="font-size:18px">${esc(cat.label)}</span>`;
-  const catBtns = CATS.map((k) => `<button type="button" class="tab${!toks.length && k.id === cat.id ? ' on' : ''}" data-setcat="${k.id}" aria-pressed="${!toks.length && k.id === cat.id}" style="${portrait ? 'padding:0 12px;white-space:nowrap' : 'width:100%;height:34px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left'}"><span>${esc(k.label)}</span>${k.tag ? `<span class="amber" style="font-size:12px;letter-spacing:.06em;white-space:nowrap">${esc(k.tag)}</span>` : ''}</button>`).join('');
+  const catBtns = CATS.map((k) => `<button type="button" class="tab${!toks.length && k.id === cat.id ? ' on' : ''}" data-setcat="${k.id}" aria-pressed="${!toks.length && k.id === cat.id}" style="${portrait ? 'padding:0 12px;white-space:nowrap' : 'width:100%;height:32px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left'}"><span>${esc(k.label)}</span>${k.tag ? `<span class="amber" style="font-size:12px;letter-spacing:.06em;white-space:nowrap">${esc(k.tag)}</span>` : ''}</button>`).join('');
   const left = `<section class="pn card" style="${portrait ? 'gap:10px;padding:14px 16px' : 'gap:12px;overflow-y:auto'}">
-      <span class="ti" style="font-size:18px">Ajustes</span>
-      <input id="set-search" class="search" type="search" spellcheck="false" autocomplete="off" aria-label="Buscar ajuste" placeholder="Buscar ajuste…" value="${esc(ui.setQ || '')}" style="${portrait ? 'height:40px' : ''}">
-      <nav aria-label="Categorías de ajustes" style="${portrait ? 'display:flex;flex-wrap:wrap;gap:6px' : 'display:flex;flex-direction:column;gap:4px'}">${catBtns}</nav>
+      <span class="ti" style="font-size:18px">${t('Ajustes')}</span>
+      <input id="set-search" class="search" type="search" spellcheck="false" autocomplete="off" aria-label="${t('Buscar ajuste')}" placeholder="${t('Buscar ajuste…')}" value="${esc(ui.setQ || '')}" style="${portrait ? 'height:40px' : ''}">
+      <nav aria-label="Categorías de ajustes" style="${portrait ? 'display:flex;flex-wrap:wrap;gap:6px' : 'display:flex;flex-direction:column;gap:3px'}">${catBtns}</nav>
     </section>`;
   const right = `<section class="pn card" id="set-pane" style="overflow-y:auto;gap:12px">${head}${body}</section>`;
   return `${qrOverlay}<div style="display:grid;${portrait ? 'grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)' : 'grid-template-columns:420px minmax(0,1fr)'};gap:12px;min-height:0;height:100%">${left}${right}</div>`;
