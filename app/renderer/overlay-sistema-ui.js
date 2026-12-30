@@ -77,6 +77,8 @@ if (window.edbubble.onOverlayTest) window.edbubble.onOverlayTest((until) => { ui
   try { ui.snap = await window.edbubble.snapshot(); } catch (e) { /* sin datos todavía */ }
   await loadPrefs();
   window.edbubble.onUpdate((snap) => { ui.snap = snap; drawOverlay(); });
+  // Esta ventana no recibe los cambios por 'ed:update' (solo la de Materiales): los pide ella, cada segundo, para que el muestreo y lo analizado salgan al momento
+  setInterval(async () => { try { const s = await window.edbubble.snapshot(); if (s) { ui.snap = s; drawOverlay(); } } catch (e) { /* lo intenta de nuevo */ } }, 1000);
   if (window.edbubble.onOverlayPrefs) window.edbubble.onOverlayPrefs(loadPrefs);
   drawOverlay();
 })();

@@ -1229,6 +1229,23 @@ test('exobiología: plantas escaneadas (CodexEntry) con coordenadas salen en «T
   assert.strictEqual(s.bioScans.length, 0);
 });
 
+test('plantas escaneadas de una especie ya analizada en el cuerpo no cuentan como «por muestrear» (diario real 2026-12-30: Tussock Ventusa)', () => {
+  const m = require('../../core/model'); const derive = require('../../core/derive');
+  const s = m.createState();
+  m.applyEvent(s, { timestamp: '2026-12-30T11:00:00Z', event: 'FSDJump', StarSystem: 'Junga', SystemAddress: 7505555952362, StarPos: [1, 1, 1] });
+  s.bodies['Junga 16 f'] = { id: 43 };
+  m.applyStatus(s, { Latitude: 36.4, Longitude: -134.3, BodyName: 'Junga 16 f', PlanetRadius: 1000000, Heading: 0 }, { isOnFoot: 'true' });
+  const cod = (lat, lon) => m.applyEvent(s, { timestamp: '2026-12-30T11:56:00Z', event: 'CodexEntry', Name: '$Codex_Ent_Tussocks_02_Name;', Name_Localised: 'Tussock Ventusa - Green', Category: '$Codex_Category_Biology;', Latitude: lat, Longitude: lon, BodyID: 43, SystemAddress: 7505555952362 });
+  cod(36.458344, -134.267853); cod(36.418468, -134.31987);
+  let E = derive.view(s).exobio;
+  assert.strictEqual(E.scans.filter((x) => x.here && !x.sampled).length, 2, 'antes de analizar: dos escaneos por muestrear');
+  const org = (t) => m.applyEvent(s, { timestamp: '2026-12-30T12:00:00Z', event: 'ScanOrganic', ScanType: t, Genus: '$Codex_Ent_Tussocks_Genus_Name;', Genus_Localised: 'Tussock', Species: '$Codex_Ent_Tussocks_02_Name;', Species_Localised: 'Tussock Ventusa', Variant_Localised: 'Tussock Ventusa - Green', SystemAddress: 7505555952362, Body: 43 });
+  org('Log'); org('Sample'); org('Sample'); org('Analyse');
+  E = derive.view(s).exobio;
+  assert.strictEqual(E.scans.filter((x) => x.here && !x.sampled).length, 0, 'tras analizar la especie, esos escaneos ya no están por muestrear');
+  assert.ok(E.scans.filter((x) => x.here).every((x) => x.done));
+});
+
 test('overlays de brújula y de muestras: ajustes válidos', () => {
   const op = require('../../core/overlayprefs');
   assert.strictEqual(op.clean('brujulaOverlay.frame', true), true); assert.strictEqual(op.clean('exoOverlay.x', 40), 40);
