@@ -1265,6 +1265,25 @@ test('overlays: ninguno se queda congelado (cada página pide el estado cada poc
   assert.strictEqual(v.system, 'Paemalites');
 });
 
+test('códex: plantas nuevas (especie sin descubrir en tu región, y IsNewEntry del escaneo de composición)', () => {
+  const m = require('../../core/model'); const derive = require('../../core/derive'); const bv = require('../../core/biovariants');
+  const s = m.createState();
+  m.applyEvent(s, { timestamp: '2026-12-30T11:00:00Z', event: 'FSDJump', StarSystem: 'Sol', SystemAddress: 1, StarPos: [0, 0, 0] });
+  assert.strictEqual(bv.isNewSpecies(s, 'Tussock Ventusa'), null, 'sin historial aún no se marca nada como nuevo');
+  bv.addBase(s, { [bv.key(18, 'Stratum Tectonicas', 'Emerald')]: 1 });
+  assert.strictEqual(bv.isNewSpecies(s, 'Tussock Ventusa'), true, 'especie que no tienes en esta región');
+  assert.strictEqual(bv.isNewSpecies(s, 'Stratum Tectonicas'), false, 'otra variante de una especie que ya tienes no es especie nueva');
+  s.bodies['Sol 1 a'] = { id: 7 };
+  m.applyStatus(s, { Latitude: 0, Longitude: 0, BodyName: 'Sol 1 a', PlanetRadius: 1000000, Heading: 0 }, { isOnFoot: 'true' });
+  const cod = (isNew, lat) => m.applyEvent(s, { timestamp: '2026-12-30T11:56:00Z', event: 'CodexEntry', Name: '$Codex_Ent_Tussocks_02_K_Name;', Name_Localised: 'Tussock Ventusa - Green', Category: '$Codex_Category_Biology;', SubCategory: '$Codex_SubCategory_Organic_Structures;', Region: '$Codex_RegionName_18;', Latitude: lat, Longitude: 0.5, BodyID: 7, SystemAddress: 1, IsNewEntry: isNew });
+  cod(true, 0.1); cod(false, 0.2);
+  let E = derive.view(s).exobio;
+  assert.deepStrictEqual(E.scans.map((x) => x.isNew).sort(), [false, true], 'solo el escaneo que descubrió la entrada sale como nueva');
+  m.applyEvent(s, { timestamp: '2026-12-30T11:58:00Z', event: 'ScanOrganic', ScanType: 'Log', Genus: '$Codex_Ent_Tussocks_Genus_Name;', Genus_Localised: 'Tussock', Species: '$Codex_Ent_Tussocks_02_Name;', Species_Localised: 'Tussock Ventusa', Variant_Localised: 'Tussock Ventusa - Green', SystemAddress: 1, Body: 7 });
+  E = derive.view(s).exobio;
+  assert.ok(E.current && E.current.isNew, 'la planta en curso se marca como nueva en tu códex');
+});
+
 test('overlays de brújula y de muestras: ajustes válidos', () => {
   const op = require('../../core/overlayprefs');
   assert.strictEqual(op.clean('brujulaOverlay.frame', true), true); assert.strictEqual(op.clean('exoOverlay.x', 40), 40);

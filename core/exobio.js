@@ -50,7 +50,9 @@ function view(state) {
   const species = Object.values(onBody).map((x) => {
     const range = colonyRange(x.genusKey || x.genus);
     const points = (x.samples || []).map((p) => ({ ...p, dist: pos && R ? dist(pos, p, R) : null }));
-    return { genusKey: x.genusKey || null, genus: x.genus, species: x.species, variant: x.variant, step: x.step, done: x.step >= 3, range, points, at: x.at };
+    const nm = String(x.species || '').toLowerCase();
+    return { genusKey: x.genusKey || null, genus: x.genus, species: x.species, variant: x.variant, step: x.step, done: x.step >= 3, range, points, at: x.at,
+      isNew: !!nm && (state.bioScans || []).some((c) => c.isNew && c.body === S.bodyName && String(c.name || '').split(' - ')[0].trim().toLowerCase() === nm) }; // nueva en tu códex: el escaneo de composición la descubrió
   });
   const cur = state.bioCurrent && state.bioCurrent.body === bodyId ? species.find((x) => x.genusKey === state.bioCurrent.genus && !x.done) || null : null;
   let current = null;
@@ -71,7 +73,7 @@ function scanList(state, species, pos, R) {
   const here = state.status.bodyName || null;
   const out = [];
   for (const sp of species) {
-    for (const p of sp.points) out.push({ body: here, name: sp.species || sp.genus, genus: genusId(sp.genusKey) || null, lat: p.lat, lon: p.lon, sampled: true, step: sp.step, done: sp.done });
+    for (const p of sp.points) out.push({ body: here, name: sp.species || sp.genus, genus: genusId(sp.genusKey) || null, lat: p.lat, lon: p.lon, sampled: true, step: sp.step, done: sp.done, isNew: !!sp.isNew && !sp.done });
   }
   // especies ya analizadas en este cuerpo (por nombre, sin la variante): sus otras plantas ya no cuentan como «por muestrear»
   const doneNames = new Set(species.filter((x) => x.done && x.species).map((x) => String(x.species).toLowerCase()));
@@ -79,7 +81,7 @@ function scanList(state, species, pos, R) {
     const gid = (/^\$Codex_Ent_([A-Za-z]+)_/.exec(c.key || '') || [])[1] || null;
     if (c.body === here && R && out.some((o) => o.body === here && o.sampled && dist(o, c, R) < 15)) continue;
     const analysed = c.body === here && doneNames.has(String(c.name || '').split(' - ')[0].toLowerCase());
-    out.push({ body: c.body, name: c.name, genus: gid, lat: c.lat, lon: c.lon, sampled: analysed, step: analysed ? 3 : 0, done: analysed });
+    out.push({ body: c.body, name: c.name, genus: gid, lat: c.lat, lon: c.lon, sampled: analysed, step: analysed ? 3 : 0, done: analysed, isNew: !!c.isNew && !analysed });
   }
   for (const o of out) { o.here = !!(o.body && o.body === here); o.dist = o.here && pos && R ? dist(pos, o, R) : null; }
   out.sort((a, b) => (b.here - a.here) || ((a.dist ?? 1e18) - (b.dist ?? 1e18)));

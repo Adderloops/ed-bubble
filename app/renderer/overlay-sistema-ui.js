@@ -55,7 +55,7 @@ function drawOverlay() {
     ${bioSampling(E && E.current, cur)}
     ${shown.map((b) => (cur && b !== cur ? bioBodyRow(b) : sysBody(b))).join('')}${more > 0 ? `<div class="o-s" style="text-align:right">+ ${more} más en la app</div>` : ''}
     <div class="o-f sy-f"><span>Total en el sistema</span><b>${bioRange(S.lo, S.hi)}</b></div>
-    <div class="sy-k">Barras: &lt;3 M · &lt;7 M · &lt;12 M · más. Amarillo: nunca escaneada. Predicción: puede fallar.</div>`;
+    <div class="sy-k">Barras: &lt;3 M · &lt;7 M · &lt;12 M · más. Violeta ★: nueva en tu códex. Predicción: puede fallar.</div>`;
   }
   el.hidden = false;
   reportSize(el.offsetWidth, el.offsetHeight);
