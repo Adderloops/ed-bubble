@@ -1039,7 +1039,7 @@ var I18N_EN = Object.assign(typeof I18N_EN !== 'undefined' ? I18N_EN : {}, {
  "Reembolso": "Refund",
  "Refinado": "Refined",
  "Refinería": "Refinery",
- "Refuerzo": "Reinforcement",
+ "Refuerzo": "Reinforce",
  "Registro": "Log",
  "Relojes y ciclos": "Clocks and cycles",
  "Renio": "Rhenium",

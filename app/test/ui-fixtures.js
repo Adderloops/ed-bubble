@@ -76,6 +76,18 @@ const SNAPSHOTS = [
   ['vacío (recién arrancado)', () => snapshot(model.createState())],
   ['comandante atracado', () => snapshot(play([...BASE, ...PLACE]))],
   ['en vuelo y combate', () => snapshot(play([...BASE, ...PLACE, ...FLIGHT, ...COMBAT]))],
+  ['en vuelo con escudos caídos, registro variado y Powerplay', () => {
+    const st = play([...BASE, ...PLACE, ...FLIGHT, ...COMBAT,
+      { event: 'FSDJump', StarSystem: 'Sistema fortificado', SystemAddress: 77, StarPos: [10, 0, 4], JumpDist: 9.5, FuelUsed: 1.1, FuelLevel: 29, Population: 5000, PowerplayState: 'Fortified', ControllingPower: 'Li Yong-Rui', Powers: ['Li Yong-Rui'], Factions: [] },
+      { event: 'SupercruiseEntry', StarSystem: 'Sistema fortificado' }, { event: 'SupercruiseExit', Body: 'Sistema fortificado 1', BodyType: 'Planet' },
+      { event: 'ApproachBody', Body: 'Sistema fortificado 1', BodyID: 2, StarSystem: 'Sistema fortificado' }, { event: 'Touchdown', PlayerControlled: true, Body: 'Sistema fortificado 1', Latitude: 1, Longitude: 2 },
+      { event: 'Liftoff', PlayerControlled: true, Body: 'Sistema fortificado 1' }, { event: 'LeaveBody', Body: 'Sistema fortificado 1', BodyID: 2, StarSystem: 'Sistema fortificado' },
+      { event: 'DockingRequested', StationName: 'Daedalus' }, { event: 'DockingGranted', StationName: 'Daedalus', LandingPad: 12 }, { event: 'DockingDenied', StationName: 'Daedalus', Reason: 'NoSpace' },
+      { event: 'Interdicted', Submitted: false, Interdictor: 'Pirata', IsPlayer: false }, { event: 'EscapeInterdiction', Interdictor: 'Pirata' }, { event: 'Shutdown' }]);
+    st.status.flags = { areShieldsUp: false, isSupercruise: true };
+    model.applyNavRoute(st, { Route: [{ StarSystem: 'Sistema fortificado', StarClass: 'K', StarPos: [10, 0, 4] }, { StarSystem: 'Barnard', StarClass: 'N', StarPos: [20, 0, 4] }] });
+    return snapshot(st);
+  }],
   ['en el Scarab', () => onSurface('testbuggy', { event: 'LaunchSRV', SRVType: 'testbuggy', SRVType_Localised: 'SRV Scarab', Loadout: 'starter', ID: 1, PlayerControlled: true }, { isInSRV: true, areLightsOn: true })],
   ['en el Rhino', () => onSurface('mev_rhino', { event: 'LaunchSRV', SRVType: 'mev_rhino', SRVType_Localised: 'Rhino', Loadout: 'starter', ID: 2, PlayerControlled: true }, { isInSRV: true })],
   ['en la Nomad', () => onSurface('lander01', { event: 'LaunchVessel', VesselType: 'lander01', VesselType_Localised: 'Nomad', Loadout: 'starter', ID: 31, PlayerControlled: true }, { isInSRV: true, isNightVision: true })],

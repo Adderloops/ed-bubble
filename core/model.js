@@ -97,7 +97,7 @@ const tidyRaw = (x) => {
   return t.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 };
 const loc = (e, key) => e[`${key}_Localised`] || tidyRaw(e[key]) || null;
-const DENIED = { NoSpace: 'no hay plataforma libre', TooLarge: 'tu nave es demasiado grande', Hostile: 'la estación te es hostil', Offences: 'tienes delitos pendientes aquí', Distance: 'estás demasiado lejos', ActiveFighter: 'tienes un caza fuera', NoReason: 'sin motivo', RestrictedAccess: 'acceso restringido', JumpImminent: 'el carrier va a saltar', DockOffline: 'atraque fuera de servicio' };
+const DENIED = { NoSpace: 'sin plataforma', TooLarge: 'tu nave es demasiado grande', Hostile: 'la estación te es hostil', Offences: 'tienes delitos pendientes aquí', Distance: 'estás demasiado lejos', ActiveFighter: 'tienes un caza fuera', NoReason: 'sin motivo', RestrictedAccess: 'acceso restringido', JumpImminent: 'el carrier va a saltar', DockOffline: 'atraque fuera de servicio' };
 const deniedText = (r) => DENIED[r] || (r ? String(r).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() : '');
 
 /** Sin vehículo desplegado (SRV, Rhino, Nomad…). */

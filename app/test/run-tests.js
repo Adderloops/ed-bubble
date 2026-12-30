@@ -3828,7 +3828,7 @@ test('Idioma: el idioma del juego sale del Fileheader del diario y el aviso solo
 
 test('Idioma: textos t() — español de origen, inglés si hay traducción y el español si falta', () => {
   const vm = require('vm');
-  const src = ['shared/i18n.js', 'i18n/en.js', 'i18n/en-paginas.js', 'i18n/en-tutorial.js', 'i18n/en-overlays.js'].map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', f), 'utf8')).join('\n');
+  const src = ['shared/i18n.js', 'i18n/en.js', 'i18n/en-fragmentos.js', 'i18n/en-paginas.js', 'i18n/en-tutorial.js', 'i18n/en-overlays.js'].map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', f), 'utf8')).join('\n');
   const ctx = { document: { documentElement: {}, querySelectorAll: () => [] } }; vm.createContext(ctx);
   vm.runInContext(`${src}\nthis.t = t; this.setAppLang = setAppLang; this.EN = I18N_EN;`, ctx);
   assert.strictEqual(ctx.t('Combate'), 'Combate');
@@ -3836,6 +3836,13 @@ test('Idioma: textos t() — español de origen, inglés si hay traducción y el
   assert.strictEqual(ctx.t('Combate'), 'Combat');
   assert.strictEqual(ctx.t('Nueva versión {v} disponible', { v: '1.0' }), 'New version 1.0 available');
   assert.strictEqual(ctx.t('Texto sin traducir {x}', { x: 3 }), 'Texto sin traducir 3');
+  // textos mezclados con datos: se traducen por trozos, sin tocar los nombres ni las {claves}
+  vm.runInContext('this.L = i18nLookup', ctx);
+  assert.strictEqual(ctx.L('1 saltos · 46,5 al'), '1 jump · 46,5 ly');
+  assert.strictEqual(ctx.L('Atracado en Nueva Base'), 'Docked at Nueva Base');
+  assert.strictEqual(ctx.L('siguiente'), 'next');
+  assert.strictEqual(ctx.L('Test · Raven hace 5 min'), 'Test · Raven 5 min ago');
+  assert.strictEqual(ctx.L('{COMBUSTIBLE}'), null, 'las claves entre llaves no se traducen');
   ctx.setAppLang('es');
   assert.strictEqual(ctx.t('Combate'), 'Combate');
   // todas las claves del diccionario con variables usan las mismas variables en inglés

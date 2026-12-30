@@ -146,7 +146,7 @@ function screenVuelo(s, v) {
   <div style="display:grid;grid-template-columns:minmax(0,1fr) 560px;gap:12px;min-height:0">
    <main style="display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0">
     <section class="pn hero vuelo-hero" style="grid-template-columns:minmax(0,1fr) 340px">
-      <div style="display:flex;flex-direction:column;gap:8px;min-width:0"><span class="eb" style="display:flex;align-items:center;gap:8px"><span class="dot on"></span>Modo de vuelo</span><span class="ti title">${esc(v.mode.label)}</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;min-width:0"><span class="eb" style="display:flex;align-items:center;gap:8px"><span class="dot on"></span>Modo de vuelo</span><span class="ti title" style="font-size:${String(v.mode.label).length >= 12 ? 40 : String(v.mode.label).length >= 10 ? 44 : 48}px">${esc(v.mode.label)}</span></div>
       <div class="ship-slot">${RETICLE}${shipRender(s.ship.type)}</div>
       <div class="in accent kv" style="padding:12px 14px">
         <span class="eb" style="font-size:10px">Nave</span><span class="va nowrap" style="font-size:15px">${esc(or(s.ship.name))} · ${esc(shipName(s.ship.type, s.ship.typeLocalised))}</span>
@@ -231,5 +231,5 @@ function routeGraph(r, width, big = true) {
 function routeProgressText(r) {
   const next = Math.min(r.totalJumps, r.doneJumps + 1);
   const left = Math.max(0, r.fullDistance - r.doneDistance);
-  return r.doneJumps >= r.totalJumps ? 'Destino alcanzado' : `Salto ${next} de ${r.totalJumps} · quedan ${nf(left, 1)} al`;
+  return r.doneJumps >= r.totalJumps ? t('Destino alcanzado') : t('Salto {a} de {b} · quedan {d} al', { a: next, b: r.totalJumps, d: nf(left, 1) });
 }

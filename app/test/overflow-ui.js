@@ -127,8 +127,9 @@ const PREFS = {
   lang: process.env.OVERFLOW_LANG === 'en' ? 'en' : 'es', // OVERFLOW_LANG=en: mide la app en inglés
 };
 function initScript(snap, isWeb, unbound) {
+  const esWords = PREFS.lang === 'en' ? require('./es-words.json') : null; // palabras españolas que no deben salir con la app en inglés
   const data = JSON.stringify({ build: BUILD, route: ROUTE, snap, prefs: PREFS, real: { ...fx.REAL, controls: unbound ? fx.REAL.controls : fx.REAL.controlsBound }, isWeb });
-  return `(() => { const D = ${data};
+  return `(() => { window.__ES_WORDS = ${JSON.stringify(esWords)}; const D = ${data};
     const ok = (v) => () => Promise.resolve(v);
     const known = { snapshot: ok(D.snap), settings: ok(D.prefs), setSetting: ok(D.prefs), controls: ok(D.real.controls), displays: ok([]), info: ok({ version: '0.7.0', journalFolder: '', log: '' }),
       carrierTwitch: ok({ enabled: true, file: 'C:\\\\Users\\\\NombreDeUsuarioMuyLargo\\\\Documents\\\\ED BUBBLE\\\\carrier.txt', customFile: false, template: 'Mi carrier {nombre} ({indicativo}) está en {sistema}. {salto}', preview: 'Mi carrier ESPERANZA (K7X-42Z) está en Merope. Salto a Sol programado a las 21:45.', at: '2026-12-26T16:08:00Z', error: null }),

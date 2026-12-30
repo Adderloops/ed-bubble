@@ -11,6 +11,8 @@ module.exports = function textAudit() {
   const BROKEN = /\bundefined\b|\bNaN\b|\[object Object\]|\bInfinity\b|(^|[\s(:·])null($|[\s).,:·%])|\{[a-zA-Z_]+\}|%[sd]\b|\bNaN%|\bundefined%/;
   // palabras de interfaz en inglés que no deberían salir (nombres del juego como «Scarab», «Journal», «Carrier» no están)
   const EN = /\b(Loading|Cancel|Save|Settings|Search|Close|Open|Delete|Remove|Apply|Reset|Refresh|Enabled|Disabled|Enable|Disable|Unknown|None|Yes|No data|Failed|Success|Warning|Please|Select|Click|Back|Next|Previous|Edit|Add|Copy|Paste|Download|Upload|Status|Distance|Remaining|Required|Available|Current|Target|Name|Value|Type|Amount|Result|Results|Click here|Not found|not found|Invalid|Retry)\b/;
+  // con la app en inglés no debe quedar texto en español (marcas de acento o palabras de enlace típicas)
+  const ES = /[áéíóúñ¿¡]|\b(el|la|los|las|del|con|sin|para|por|una|que|desde|hasta|más|aquí|todo|todas|todos|está|hay)\b/i;
   const seen = new Set();
   const visible = (e) => {
     const r = e.getBoundingClientRect();
@@ -26,7 +28,7 @@ module.exports = function textAudit() {
     if (!t) return;
     let tag = '';
     // los botones {nombre}, {sistema}… de Ajustes › Carrier son las fichas de la plantilla: a propósito
-    if (BROKEN.test(t) && !(el.tagName === 'BUTTON' && /^\{[a-z_]+\}$/.test(t))) tag = 'valor roto'; else if (EN.test(t) && document.documentElement.lang !== 'en') tag = 'inglés'; // con la app en inglés es lo normal
+    if (BROKEN.test(t) && !(el.tagName === 'BUTTON' && /^\{[a-z_]+\}$/.test(t))) tag = 'valor roto'; else if (EN.test(t) && document.documentElement.lang !== 'en') tag = 'inglés'; else if (document.documentElement.lang === 'en' && (ES.test(t) || (window.__ES_WORDS && !/^\{[a-z]+\}$/.test(t) && (window.__ES_RE = window.__ES_RE || new RegExp(`(?<![\\p{L}])(${window.__ES_WORDS.join('|')})(?![\\p{L}])`, 'iu')).test(t)))) tag = 'español sin traducir'; // con la app en inglés es lo normal
     if (!tag) return;
     const k = `${tag}|${t}`;
     if (seen.has(k)) return; seen.add(k);

@@ -66,7 +66,7 @@ function screenPuente(s, v) {
      </div>
      <div style="display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0">
       <section class="pn card" style="flex:1;min-height:0">
-        <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Ruta trazada</span><span class="eb">${r.legs.length ? `${r.jumps} saltos · ${nf(r.distance, 1)} al · ${esc(r.destination)}` : ''}</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Ruta trazada</span><span class="eb">${r.legs.length ? `${tn(r.jumps, '{n} salto', '{n} saltos')} · ${nf(r.distance, 1)} al · ${esc(r.destination)}` : ''}</span></div>
         <div style="display:flex;flex-direction:column;gap:4px;min-height:0">${routeRows}</div>
         <span class="note" style="margin-top:auto">Desde NavRoute.json · cian = combustible recogible, ámbar = no recogible</span>
       </section>
@@ -94,7 +94,7 @@ function sessionPanel(s) {
   if (!Number.isFinite(t0)) return `<section class="pn card" style="flex:none">${head('')}<span class="soft" style="font-size:14px">Empieza al cargar tu partida en el juego.</span></section>`;
   const mins = Math.max(0, Math.floor((Date.now() - t0) / 60000));
   const old = mins > 18 * 60; // el último diario es de otro día: se enseña como «última sesión»
-  const when = old ? `Última sesión · ${new Date(t0).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : `Desde las ${new Date(t0).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+  const when = old ? `Última sesión · ${new Date(t0).toLocaleDateString(I18N.lang === 'en' ? 'en-GB' : 'es-ES', { day: 'numeric', month: 'short' })}` : `Desde las ${new Date(t0).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
   const dur = mins >= 60 ? `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')} min` : `${mins} min`;
   const gained = S.creditsStart != null && s.cmdr.credits != null ? s.cmdr.credits - S.creditsStart : null;
   const cr = (n) => `${nf(n)} CR`;
