@@ -28,14 +28,35 @@ function drawOverlay() {
   const why = !S ? 'sin datos' : !S.bodies.length ? 'este sistema no tiene plantas conocidas' : 'visible';
   if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay-sistema] ${why}`); }
   if (why !== 'visible') { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
+  const E = ui.snap && ui.snap.view && ui.snap.view.exobio;
+  const st = ui.snap && ui.snap.state;
+  const onSurface = !!(E && E.bodyName && E.pos);
+  const cur = (onSurface && S.bodies.find((b) => b.name === E.bodyName)) || null; // el planeta donde estás: desplegado; los demás, en una línea
+  // En órbita (o con un planeta seleccionado al salir de ella) el overlay habla solo de ese planeta; en el espacio, de todos
+  const orbitName = st && st.status && st.status.bodyName;
+  const d = (st && st.destination) || {};
+  const selected = !orbitName && d.body != null && d.system != null && st.location && d.system === st.location.systemAddress ? S.bodies.find((b) => b.id === d.body) : null;
+  const focus = !cur && ((orbitName && S.bodies.find((b) => b.name === orbitName)) || selected) || null;
+  const focusWhy = focus ? (orbitName ? 'EN ÓRBITA' : 'SELECCIONADO') : '';
+  const others = focus ? S.bodies.filter((b) => b !== focus) : [];
   const shown = S.bodies.slice(0, SYS_MAX);
   const more = S.bodies.length - shown.length;
   const found = S.totalBodies != null ? `${S.bodies.length} de ${S.totalBodies} cuerpos` : `${S.bodies.length} cuerpo${S.bodies.length === 1 ? '' : 's'}`;
-  el.innerHTML = `<div class="sy-t"><span class="o-h" style="font-size:20px">Plantas en el sistema</span><span class="eb" style="font-size:10px;color:var(--cyan)">${S.allDone ? 'TODO ANALIZADO' : 'EN VIVO'}</span></div>
+  if (focus) {
+    el.innerHTML = `<div class="sy-t"><span class="o-h" style="font-size:19px;white-space:nowrap">Planeta ${esc(focus.short)}</span><span class="eb" style="font-size:10px;color:var(--cyan)">${focusWhy}</span></div>
+      <div class="o-s">${esc(S.system || '')} · ${focus.signals} señal${focus.signals === 1 ? '' : 'es'} biológica${focus.signals === 1 ? '' : 's'}</div>
+      ${bioSampling(E && E.current, focus)}
+      ${bioBodyCard(focus, null)}
+      <div class="o-f sy-f"><span>Valor del planeta</span><b>${bioRange(focus.lo, focus.hi)}</b></div>
+      ${others.length ? `<div class="sy-k">Otros ${others.length} planeta${others.length === 1 ? '' : 's'} con plantas: ${bioRange(S.lo - focus.lo, S.hi - focus.hi)}. Sal de aquí o quita la selección para verlos todos.</div>` : ''}`;
+  } else {
+    el.innerHTML = `<div class="sy-t"><span class="o-h" style="font-size:19px;white-space:nowrap">Plantas en el sistema</span><span class="eb" style="font-size:10px;color:var(--cyan)">${S.allDone ? 'TODO ANALIZADO' : 'EN VIVO'}</span></div>
     <div class="o-s">${esc(S.system || '')} · ${found} · ${S.signals} señal${S.signals === 1 ? '' : 'es'}</div>
-    ${shown.map(sysBody).join('')}${more > 0 ? `<div class="o-s" style="text-align:right">+ ${more} más en la app</div>` : ''}
+    ${bioSampling(E && E.current, cur)}
+    ${shown.map((b) => (cur && b !== cur ? bioBodyRow(b) : sysBody(b))).join('')}${more > 0 ? `<div class="o-s" style="text-align:right">+ ${more} más en la app</div>` : ''}
     <div class="o-f sy-f"><span>Total en el sistema</span><b>${bioRange(S.lo, S.hi)}</b></div>
     <div class="sy-k">Barras: &lt;3 M · &lt;7 M · &lt;12 M · más. Amarillo: nunca escaneada. Predicción: puede fallar.</div>`;
+  }
   el.hidden = false;
   reportSize(el.offsetWidth, el.offsetHeight);
 }
