@@ -83,14 +83,15 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl .sy-b { font-size: 10px; letter-spacing: 0; color: var(--amber, #ffb347); }
 #ovl .sy-b i { opacity: .3; font-style: normal; }
 #ovl .sy-v { text-align: right; color: var(--text, #e6edf5); }
-#ovl .sy-f { gap: 12px; background: rgba(4, 10, 18, .66); padding: 2px 8px; font-size: 15px; white-space: nowrap; }
-#ovl .sy-f b { color: var(--amber, #ffb347); font-size: 17px; }
+#ovl .sy-f { gap: 8px; background: rgba(4, 10, 18, .66); padding: 2px 8px; font-size: 14px; white-space: nowrap; }
+#ovl .sy-f > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#ovl .sy-f b { flex: none; color: var(--amber, #ffb347); font-size: 16px; }
 #ovl.sy .o-s { white-space: normal; }
 #ovl .sy-r { flex-direction: row; align-items: center; gap: 8px; padding: 3px 10px; }
 #ovl .sy-r b { font-size: 17px; letter-spacing: .05em; text-transform: uppercase; color: #fff; min-width: 54px; white-space: nowrap; }
-#ovl .sy-r .sy-i { display: flex; gap: 2px; flex: 1; }
-#ovl .sy-r em { font-style: normal; font-size: 11px; letter-spacing: .08em; color: #cfd8e6; white-space: nowrap; }
-#ovl .sy-r .sy-v { font-size: 16px; font-weight: 700; color: var(--amber, #ffb347); white-space: nowrap; }
+#ovl .sy-r .sy-i { display: flex; gap: 2px; flex: 1 1 0; min-width: 0; overflow: hidden; }
+#ovl .sy-r em { flex: none; font-style: normal; font-size: 11px; letter-spacing: .08em; color: #cfd8e6; white-space: nowrap; }
+#ovl .sy-r .sy-v { flex: none; font-size: 15px; font-weight: 700; color: var(--amber, #ffb347); white-space: nowrap; }
 #ovl .sy-m { margin: 6px 0 4px; padding: 6px 10px; border-left: 4px solid #3fe0a0; background: rgba(63, 224, 160, .1); }
 #ovl .sy-mh { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 #ovl .sy-mh b { font-size: 18px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

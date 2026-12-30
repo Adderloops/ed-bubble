@@ -818,7 +818,8 @@ function applyStatus(state, raw, decoded) {
   state.cmdr.legalState = raw.LegalState || 'Clean';
   crime.applyStatus(state, raw);
   const prevDest = state.destination || {};
-  state.destination = raw.Destination
+  // sin nombre = destino quitado (el juego puede dejar System/Body sueltos al desmarcar)
+  state.destination = raw.Destination && (raw.Destination.Name_Localised || raw.Destination.Name)
     ? { name: raw.Destination.Name_Localised || raw.Destination.Name || null, raw: raw.Destination.Name || null, body: raw.Destination.Body ?? null, system: raw.Destination.System ?? null }
     : { name: null, body: null, system: null };
   // cuándo se fijó este destino (para saber si es más nuevo que tus coordenadas pegadas)
