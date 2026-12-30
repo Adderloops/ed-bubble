@@ -1284,6 +1284,36 @@ test('códex: plantas nuevas (especie sin descubrir en tu región, y IsNewEntry 
   assert.ok(E.current && E.current.isNew, 'la planta en curso se marca como nueva en tu códex');
 });
 
+test('plantas con el juego en español: sin géneros duplicados, con valor y sin falsas «nuevas» (captura 6 F de Swoiphs VF-D d13-4)', () => {
+  const m = require('../../core/model'); const derive = require('../../core/derive'); const bv = require('../../core/biovariants');
+  const s = m.createState();
+  m.applyEvent(s, { timestamp: '2026-12-30T11:00:00Z', event: 'FSDJump', StarSystem: 'Sol', SystemAddress: 1, StarPos: [0, 0, 0] });
+  m.applyEvent(s, { timestamp: '2026-12-30T11:00:30Z', event: 'Scan', ScanType: 'Detailed', BodyName: 'Sol 6 f', BodyID: 9, SystemAddress: 1, PlanetClass: 'Rocky body', DistanceFromArrivalLS: 100, MassEM: 0.01, SurfaceGravity: 3, Landable: true });
+  const G = (k, loc) => ({ Genus: `$Codex_Ent_${k}_Genus_Name;`, Genus_Localised: loc });
+  m.applyEvent(s, { timestamp: '2026-12-30T11:01:00Z', event: 'SAASignalsFound', BodyName: 'Sol 6 f', BodyID: 9, SystemAddress: 1, Signals: [{ Type: '$SAA_SignalType_Biological;', Count: 4 }],
+    Genuses: [G('Shrubs', 'Frutexa'), G('Tubus', 'Tubus'), G('Bacterial', 'Bacteria'), G('Tussocks', 'Tussoc')] });
+  const sc = (k, n, gl, sl, vl) => ['Log', 'Sample', 'Sample', 'Analyse'].forEach((t) => {
+    const e = { timestamp: '2026-12-30T12:00:00Z', event: 'ScanOrganic', ScanType: t, Genus: `$Codex_Ent_${k}_Genus_Name;`, Genus_Localised: gl, Species: `$Codex_Ent_${k}_${n}_Name;`, Species_Localised: sl, Variant: `$Codex_Ent_${k}_${n}_M_Name;`, Variant_Localised: vl, SystemAddress: 1, Body: 9 };
+    m.applyEvent(s, e);
+  });
+  sc('Shrubs', '03', 'Frutexa', 'Frutexa Metallicum', 'Frutexa Metallicum - Lima');
+  sc('Tubus', '04', 'Tubus', 'Tubus Rosarium', 'Tubus Rosarium - Gris');
+  sc('Bacterial', '01', 'Bacteria', 'Bacteria Aurasus', 'Bacteria Aurasus - Lima');
+  sc('Tussocks', '02', 'Tussoc', 'Tussoc Ventusa', 'Tussoc Ventusa - Amarillo');
+  bv.addBase(s, { [bv.key(18, 'Tussock Ventusa', 'Amarillo')]: 1 });
+  const b = derive.view(s).sysplantas.bodies.find((x) => x.id === 9);
+  assert.ok(b, 'el cuerpo sale');
+  assert.strictEqual(b.genera.length, 4, 'cuatro géneros, sin duplicados («Bacterium»/«Bacteria», «Tussock»/«Tussoc»): ' + b.genera.map((g) => g.name));
+  assert.strictEqual(b.doneN, 4, '4 de 4 analizadas');
+  assert.ok(b.genera.every((g) => g.done && g.lo != null), 'todas con valor (no «¿?»)');
+  const t = b.genera.find((g) => /tussock/i.test(g.name));
+  assert.strictEqual(t.species, 'Tussock Ventusa', 'especie en inglés');
+  assert.strictEqual(bv.isNewSpecies(s, 'Tussock Ventusa'), false, 'la tienes en el códex aunque el diario esté en español');
+  assert.strictEqual(require('../../core/bioname').english('$Codex_Ent_Tussocks_02_K_Name;', 'Tussoc Ventusa - Amarillo'), 'Tussock Ventusa - Amarillo');
+  const acc = {}; bv.note(acc, { event: 'ScanOrganic', ScanType: 'Analyse', Species: '$Codex_Ent_Tussocks_02_Name;', Genus_Localised: 'Tussoc', Variant_Localised: 'Tussoc Ventusa - Amarillo' }, [0, 0, 0]);
+  assert.deepStrictEqual(Object.keys(acc), [bv.key(18, 'Tussock Ventusa', 'Amarillo')], 'el índice guarda la especie en inglés');
+});
+
 test('overlays de brújula y de muestras: ajustes válidos', () => {
   const op = require('../../core/overlayprefs');
   assert.strictEqual(op.clean('brujulaOverlay.frame', true), true); assert.strictEqual(op.clean('exoOverlay.x', 40), 40);

@@ -1,0 +1,36 @@
+'use strict';
+/**
+ * Nombres de plantas independientes del idioma del juego. El diario trae el nombre traducido («Bacteria», «Tussoc»…) pero
+ * también el identificador interno ($Codex_Ent_Tussocks_Genus_Name;). Todo lo que compara especies (valor, códex, analizadas)
+ * se hace con el nombre en inglés, que es el de las reglas y las tablas de pagos: la especie es «género + epíteto latino»
+ * y el epíteto no se traduce, así que solo hay que sustituir el género por el inglés.
+ */
+
+// clave interna del género -> nombre inglés (solo los que el diario escribe igual que las reglas)
+const GENUS_EN = {
+  Bacterial: 'Bacterium', Fonticulus: 'Fonticulua', Shrubs: 'Frutexa', Tussocks: 'Tussock', Cactoid: 'Cactoida', Clypeus: 'Clypeus', Conchas: 'Concha',
+  Electricae: 'Electricae', Fumerolas: 'Fumerola', Fungoids: 'Fungoida', Osseus: 'Osseus', Recepta: 'Recepta', Stratum: 'Stratum', Tubus: 'Tubus', Aleoids: 'Aleoida',
+};
+
+/** Género en inglés a partir de cualquier clave interna del diario ($Codex_Ent_Tussocks_02_M_Name; …); null si no se conoce. */
+function genus(key) {
+  const m = /^\$Codex_Ent_([A-Za-z]+(?:_[A-Za-z]+)*?)(?:_\d+.*|_Genus_Name;|_Name;)$/.exec(String(key || ''));
+  return m ? GENUS_EN[m[1]] || null : null;
+}
+
+/**
+ * Pasa un nombre traducido a inglés. key = clave interna (género, especie o variante); name = «Tussoc Ventusa» o «Tussoc Ventusa - Amarillo»;
+ * genusLoc = género traducido si el evento lo trae. Solo cambia el género; la variante (color) se deja como viene.
+ */
+function english(key, name, genusLoc) {
+  const en = genus(key);
+  const s = String(name || '');
+  if (!en || !s) return s;
+  const gl = String(genusLoc || '').trim();
+  if (gl && s.toLowerCase().startsWith(gl.toLowerCase())) return en + s.slice(gl.length);
+  const first = s.split(' ')[0];
+  if (!gl && first.toLowerCase() !== en.toLowerCase()) return en + s.slice(first.length);
+  return s;
+}
+
+module.exports = { genus, english, GENUS_EN };

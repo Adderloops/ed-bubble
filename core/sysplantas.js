@@ -52,7 +52,7 @@ function view(state, explo) {
     for (const g of b.genuses || []) { const id = genusId(g.key); const nm = GENUS[id] || g.name || id; known.set(nm.toLowerCase(), nm); }
     // especies ya analizadas aquí (del diario sin vender y de las muestras de esta sesión)
     const done = new Map(); // género(min) -> { species, variant }
-    for (const x of unsold.filter((y) => y.body === b.id)) { const nm = x.genus || String(x.name || '').split(' ')[0]; done.set(String(nm).toLowerCase(), { species: x.name || x.species, variant: x.variant || null }); }
+    for (const x of unsold.filter((y) => y.body === b.id)) { const nm = GENUS[genusId(x.genusKey)] || x.genus || String(x.name || '').split(' ')[0]; done.set(String(nm).toLowerCase(), { species: x.name || x.species, variant: x.variant || null }); }
     for (const x of Object.values((state.bio || {})[b.id] || {})) {
       if (!(x.step >= 3) || !x.species) continue;
       const nm = GENUS[genusId(x.genusKey)] || x.genus || String(x.species).split(' ')[0];
