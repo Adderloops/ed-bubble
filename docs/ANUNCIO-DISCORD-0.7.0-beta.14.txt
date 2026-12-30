@@ -1,0 +1,22 @@
+🚀 **ED BUBBLE 0.7.0-beta.14 ya disponible**
+
+Beta de overlays de exobiología. La app os avisará y se actualizará sola.
+
+**🌿 Plantas del sistema**
+• Nuevo overlay con los planetas con vida, sus géneros, valores y barras. Las plantas ya recogidas salen tachadas y las que no tienes en el códex, en violeta.
+• Se actualiza solo con el FSS/DSS. Atajo Ctrl+Alt+S.
+
+**🧭 Overlays que no se pisan**
+• Si dos overlays se solapan, el nuevo se aparta solo al hueco libre. Ctrl+Alt+G para dejarlo como estaba.
+
+**🎯 Muestreo**
+• «n/3» con bote de tres huecos y distancia a la planta marcada arriba.
+
+**🐞 Arreglado**: overlay que no se refrescaba, texto cortado, anillos del radar amontonados, filas repetidas y lista de categorías de Ajustes.
+
+⚠️ El instalador no está firmado: Windows SmartScreen puede avisar.
+
+**📥 Descarga (.exe y APK de la tablet)**
+<https://github.com/Adderloops/ed-bubble/releases/tag/v0.7.0-beta.14>
+
+o7
