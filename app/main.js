@@ -1427,7 +1427,7 @@ app.whenReady().then(() => {
   (async () => {
     const file = path.join(app.getPath('userData'), 'bio-variants.json');
     let cache = {}; try { cache = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { cache = {}; }
-    if (cache.v !== 3) cache = { v: 3 }; // v3 (colores también en inglés), v2: nombres de especie en inglés (antes, con el juego en otro idioma, salían traducidos): se vuelve a leer todo
+    if (cache.v !== 4) cache = { v: 4 }; // v4 (especies raras y colores de otros idiomas), v3, v2: nombres de especie en inglés (antes, con el juego en otro idioma, salían traducidos): se vuelve a leer todo
     try {
       const changed = await require('../core/biovariants').indexFolderAsync(engine.folder, cache) || !fs.existsSync(file);
       engine.setBioVariants(cache.have);
