@@ -1246,6 +1246,25 @@ test('plantas escaneadas de una especie ya analizada en el cuerpo no cuentan com
   assert.ok(E.scans.filter((x) => x.here).every((x) => x.done));
 });
 
+test('overlays: ninguno se queda congelado (cada página pide el estado cada poco) y al saltar de sistema no queda nada del anterior', () => {
+  const fs = require('fs'); const path = require('path');
+  const dir = path.join(__dirname, '../renderer');
+  for (const f of fs.readdirSync(dir).filter((x) => /^overlay.*-ui\.js$/.test(x) && x !== 'overlay-aviso-ui.js')) {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.ok(/setInterval\([\s\S]{0,120}snapshot\(\)/.test(src), `${f}: debe pedir el estado cada poco (solo la ventana de Materiales recibe ed:update); si no, enseña datos viejos`);
+  }
+  const m = require('../../core/model'); const derive = require('../../core/derive');
+  const s = m.createState();
+  m.applyEvent(s, { timestamp: '2026-12-30T11:00:00Z', event: 'FSDJump', StarSystem: 'Junga', SystemAddress: 1, StarPos: [1, 1, 1] });
+  m.applyEvent(s, { timestamp: '2026-12-30T11:00:30Z', event: 'Scan', ScanType: 'Detailed', BodyName: 'Junga 16 f', BodyID: 43, SystemAddress: 1, PlanetClass: 'Rocky body', DistanceFromArrivalLS: 100, MassEM: 0.01, SurfaceGravity: 3, Landable: true });
+  m.applyEvent(s, { timestamp: '2026-12-30T11:01:00Z', event: 'SAASignalsFound', BodyName: 'Junga 16 f', BodyID: 43, SystemAddress: 1, Signals: [{ Type: '$SAA_SignalType_Biological;', Count: 2 }], Genuses: [{ Genus: '$Codex_Ent_Tussocks_Genus_Name;', Genus_Localised: 'Tussock' }] });
+  assert.ok(derive.view(s).sysplantas.bodies.length >= 1, 'en Junga hay plantas');
+  m.applyEvent(s, { timestamp: '2026-12-30T12:20:00Z', event: 'FSDJump', StarSystem: 'Paemalites', SystemAddress: 2, StarPos: [2, 2, 2] });
+  const v = derive.view(s).sysplantas;
+  assert.strictEqual(v.bodies.length, 0, 'en el sistema nuevo no queda ningún cuerpo del anterior');
+  assert.strictEqual(v.system, 'Paemalites');
+});
+
 test('overlays de brújula y de muestras: ajustes válidos', () => {
   const op = require('../../core/overlayprefs');
   assert.strictEqual(op.clean('brujulaOverlay.frame', true), true); assert.strictEqual(op.clean('exoOverlay.x', 40), 40);

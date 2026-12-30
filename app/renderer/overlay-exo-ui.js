@@ -64,9 +64,9 @@ function drawOverlay() {
   const analysed = E.species.filter((x) => x.done).length;
   // el detalle del muestreo (planta, valor) sale en «Plantas del sistema»; aquí el radar y, justo debajo, lo que necesitas para moverte: el aviso de distancia y las muestras que llevas
   const gName = String(C.genus || C.species || '').split(' ')[0];
-  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(gName)}</span><span class="eb" style="font-size:10px;color:var(--cyan)">▲ MORRO ARRIBA</span></div>
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${okCol}">${status}</span><span class="eb" style="font-size:10px;color:var(--cyan);white-space:nowrap">▲ MORRO ARRIBA</span></div>
     <div style="height:340px">${bioMinimap(s, E, 340, 340, true)}</div>
-    <div class="sm-r"><span class="st" style="color:${okCol}">${status}</span>${bioCount(C.step)}</div>
+    <div class="sm-r"><span class="sm-n">${esc(gName)}</span>${bioCount(C.step)}</div>
     ${bioLegend(s, E, 4, true)}
     <div class="o-f" style="margin:0"><span>${markedLine(s, E, C)}</span><span>${analysed ? `${analysed} analizada${analysed === 1 ? '' : 's'}` : ''}</span></div>`;
   el.hidden = false;
