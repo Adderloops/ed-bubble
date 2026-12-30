@@ -2061,7 +2061,17 @@ var I18N_FRAG = {
   "Nombre de tu skin": "Your skin name",
   "ahora": "now",
   "hoy": "today",
-  "ayer": "yesterday"
+  "ayer": "yesterday",
+  "El juego tiene trazados {n} saltos hasta <b>{d}</b>.": "The game has {n} jumps plotted to <b>{d}</b>.",
+  "El juego no tiene ninguna ruta trazada.": "The game has no route plotted.",
+  "Tu ruta de Spansh a <b>{d}</b> tiene {n} salto por delante.": "Your Spansh route to <b>{d}</b> has {n} jump ahead.",
+  "Tu ruta de Spansh a <b>{d}</b> tiene {n} saltos por delante.": "Your Spansh route to <b>{d}</b> has {n} jumps ahead.",
+  "El juego traza su propia ruta hasta {d}, sin pasar por las estrellas de neutrones": "The game plots its own route to {d}, without passing through the neutron stars",
+  "Quedan": "Left",
+  "Punto": "Point",
+  "Neutrones": "Neutrons",
+  "Recalcular": "Recalculate",
+  "Elegir Neutron o Galaxy Plotter y otro destino": "Choose Neutron or Galaxy Plotter and another destination"
 };
 var I18N_EN = typeof I18N_EN !== 'undefined' ? I18N_EN : {};
 for (const k of Object.keys(I18N_FRAG)) if (!Object.prototype.hasOwnProperty.call(I18N_EN, k)) I18N_EN[k] = I18N_FRAG[k]; // no pisa las traducciones de texto completo
