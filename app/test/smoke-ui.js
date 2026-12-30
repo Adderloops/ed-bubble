@@ -156,6 +156,13 @@ async function tick(w) { await new Promise((r) => w.setTimeout(r, 0)); }
           const scr = doc.getElementById('screen').innerHTML;
           if (doc.querySelector('[data-sp="back"]') || !scr.includes(`Ruta a ${dest}`)) problems.push(`${tag} ${kind}: tras importar no sale la ruta importada («Ruta a ${dest}»); sigue el formulario o la ruta vieja`);
           if (scr.includes('Ruta Vieja')) problems.push(`${tag} ${kind}: tras importar sigue saliendo la ruta anterior`);
+          if (!/FSD Boost/.test(scr) || !/Supercharged/.test(scr)) problems.push(`${tag} ${kind}: falta el aviso de «FSD Boost › Supercharged» antes de trazar`);
+          if (!/Trazar el (siguiente punto|punto al que vas)/.test(scr)) problems.push(`${tag} ${kind}: el botón principal no traza el siguiente punto`);
+          if (/Trazar ruta hasta el destino final/.test(scr)) problems.push(`${tag} ${kind}: sigue el botón «Trazar ruta hasta el destino final»`);
+          const tabs = [...doc.querySelectorAll('[data-navtab]')].map((x) => x.dataset.navtab);
+          if (tabs[0] !== 'spansh') problems.push(`${tag} ${kind}: la pestaña de Spansh no es la primera con una ruta activa (${tabs.join(',')})`);
+          run("ui.navTab = 'route'; ui.screenHtml = null; render();");
+          if (!/ESTA ES LA RUTA DEL JUEGO, NO LA DE SPANSH/.test(doc.getElementById('screen').innerHTML)) problems.push(`${tag} ${kind}: la pestaña «Ruta del juego» no avisa de que no es la de Spansh`);
         }
         snap.state.neutron = null; snap.view = derive.view(snap.state);
         for (const m of [...errors, ...log].slice(eb0)) problems.push(`${tag} ${m.split('\n').slice(0, 3).join(' | ')}`);
