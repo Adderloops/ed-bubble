@@ -22,10 +22,15 @@ BrandingText "ED BUBBLE ${VERSION} · Adder"
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TITLE "Instalar ${APPNAME} ${VERSION}"
-!define MUI_WELCOMEPAGE_TEXT "ED BUBBLE es una ventana para tu segunda pantalla que muestra en vivo los datos de Elite Dangerous y pulsa por ti las teclas de tus controles.$\r$\n$\r$\nEs una versión de prueba (beta). Al terminar, abre la sección Controles de la app y sigue la guía.$\r$\n$\r$\nPulsa Siguiente para continuar."
+!define MUI_WELCOMEPAGE_TITLE "$(WELCOME_TITLE)"
+!define MUI_WELCOMEPAGE_TEXT "$(WELCOME_TEXT)"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
-!define MUI_FINISHPAGE_RUN_TEXT "Abrir ED BUBBLE"
+!define MUI_FINISHPAGE_RUN_TEXT "$(FINISH_RUN)"
+; idioma del instalador: en una instalación normal pregunta (español / English); en una actualización automática (/S) no sale ninguna ventana
+!define MUI_LANGDLL_ALWAYSSHOW
+!define MUI_LANGDLL_REGISTRY_ROOT HKCU
+!define MUI_LANGDLL_REGISTRY_KEY "Software\EDBUBBLE"
+!define MUI_LANGDLL_REGISTRY_VALUENAME "InstallerLanguage"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -34,6 +39,22 @@ BrandingText "ED BUBBLE ${VERSION} · Adder"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Spanish"
+!insertmacro MUI_LANGUAGE "English"
+
+LangString WELCOME_TITLE ${LANG_SPANISH} "Instalar ${APPNAME} ${VERSION}"
+LangString WELCOME_TITLE ${LANG_ENGLISH} "Install ${APPNAME} ${VERSION}"
+LangString WELCOME_TEXT ${LANG_SPANISH} "ED BUBBLE es una ventana para tu segunda pantalla que muestra en vivo los datos de Elite Dangerous y pulsa por ti las teclas de tus controles.$\r$\n$\r$\nEs una versión de prueba (beta). Al terminar, abre la sección Controles de la app y sigue la guía.$\r$\n$\r$\nPulsa Siguiente para continuar."
+LangString WELCOME_TEXT ${LANG_ENGLISH} "ED BUBBLE is a window for your second screen that shows live Elite Dangerous data and presses your game controls' keys for you.$\r$\n$\r$\nThis is a test (beta) version. When it finishes, open the Controls section of the app and follow the guide.$\r$\n$\r$\nClick Next to continue."
+LangString FINISH_RUN ${LANG_SPANISH} "Abrir ED BUBBLE"
+LangString FINISH_RUN ${LANG_ENGLISH} "Open ED BUBBLE"
+
+Function .onInit
+  !insertmacro MUI_LANGDLL_DISPLAY
+FunctionEnd
+
+Function un.onInit
+  !insertmacro MUI_UNGETLANGUAGE
+FunctionEnd
 
 VIProductVersion "${VERSION4}"
 VIAddVersionKey /LANG=${LANG_SPANISH} "ProductName" "${APPNAME}"
@@ -42,6 +63,12 @@ VIAddVersionKey /LANG=${LANG_SPANISH} "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=${LANG_SPANISH} "ProductVersion" "${VERSION}"
 VIAddVersionKey /LANG=${LANG_SPANISH} "CompanyName" "Adder"
 VIAddVersionKey /LANG=${LANG_SPANISH} "LegalCopyright" "© Adder · GPLv3"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductName" "${APPNAME}"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "FileDescription" "${APPNAME} installer"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "FileVersion" "${VERSION}"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductVersion" "${VERSION}"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "CompanyName" "Adder"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" "© Adder · GPLv3"
 
 Section "ED BUBBLE" SecMain
   SectionIn RO

@@ -17,6 +17,7 @@ function sysExample() {
 const sysBody = (b) => bioBodyCard(b, null);
 
 function drawOverlay() {
+  i18nSync();
   const el = document.getElementById('ovl');
   const o = (ui.prefs && ui.prefs.sysOverlay) || {};
   applySkin();
@@ -43,24 +44,24 @@ function drawOverlay() {
   const others = focus ? S.bodies.filter((b) => b !== focus) : [];
   const shown = S.bodies.slice(0, SYS_MAX);
   const more = S.bodies.length - shown.length;
-  const found = S.totalBodies != null ? `${S.bodies.length} de ${S.totalBodies} cuerpos` : `${S.bodies.length} cuerpo${S.bodies.length === 1 ? '' : 's'}`;
+  const found = S.totalBodies != null ? t('{a} de {b} cuerpos', { a: S.bodies.length, b: S.totalBodies }) : tn(S.bodies.length, '{n} cuerpo', '{n} cuerpos');
   if (focus) {
-    el.innerHTML = `<div class="sy-t"><span class="o-h" style="font-size:19px;white-space:nowrap">Planeta ${esc(focus.short)}</span><span class="eb" style="font-size:10px;color:var(--cyan)">${focusWhy}</span></div>
-      <div class="o-s">${esc(S.system || '')} · ${focus.signals} señal${focus.signals === 1 ? '' : 'es'} biológica${focus.signals === 1 ? '' : 's'}</div>
+    el.innerHTML = `<div class="sy-t"><span class="o-h" style="font-size:19px;white-space:nowrap">${esc(t('Planeta {s}', { s: focus.short }))}</span><span class="eb" style="font-size:10px;color:var(--cyan)">${focusWhy}</span></div>
+      <div class="o-s">${esc(S.system || '')} · ${tn(focus.signals, '{n} señal biológica', '{n} señales biológicas')}</div>
       ${bioSampling(E && E.current, focus)}
       ${bioBodyCard(focus, null)}
       <div class="o-f sy-f"><span>Valor del planeta</span><b>${bioRange(focus.lo, focus.hi)}</b></div>
       ${others.length ? `<div class="sy-k">Otros ${others.length} planeta${others.length === 1 ? '' : 's'} con plantas: ${bioRange(S.lo - focus.lo, S.hi - focus.hi)}. Sal de aquí o quita la selección para verlos todos.</div>` : ''}`;
   } else {
     el.innerHTML = `<div class="sy-t"><span class="o-h" style="font-size:19px;white-space:nowrap">Plantas en el sistema</span><span class="eb" style="font-size:10px;color:var(--cyan)">${S.allDone ? 'TODO ANALIZADO' : 'EN VIVO'}</span></div>
-    <div class="o-s">${esc(S.system || '')} · ${found} · ${S.signals} señal${S.signals === 1 ? '' : 'es'}</div>
+    <div class="o-s">${esc(S.system || '')} · ${found} · ${tn(S.signals, '{n} señal', '{n} señales')}</div>
     ${bioSampling(E && E.current, cur)}
     ${shown.map((b) => (cur && b !== cur ? bioBodyRow(b) : sysBody(b))).join('')}${more > 0 ? `<div class="o-s" style="text-align:right">+ ${more} más en la app</div>` : ''}
     <div class="o-f sy-f"><span>Total en el sistema</span><b>${bioRange(S.lo, S.hi)}</b></div>
     <div class="sy-k">Barras: &lt;3 M · &lt;7 M · &lt;12 M · más. Violeta ★: nueva en tu códex. Predicción: puede fallar.</div>`;
   }
   el.hidden = false;
-  reportSize(el.offsetWidth, el.offsetHeight);
+  i18nDom(el); reportSize(el.offsetWidth, el.offsetHeight);
 }
 function render() { drawOverlay(); }
 

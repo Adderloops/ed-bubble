@@ -24,6 +24,7 @@ var I18N_EN = Object.assign(typeof I18N_EN !== 'undefined' ? I18N_EN : {}, {
   'Sin Journal': 'No journal', 'Juego en vivo': 'Game live', 'Eventos en los últimos 15 min': 'Events in the last 15 min', 'Sin eventos recientes': 'No recent events', 'Datos externos': 'External data',
   'Spansh responde': 'Spansh is responding', 'Spansh no responde': 'Spansh is not responding', 'Sin consultas a Spansh todavía': 'No Spansh requests yet',
   '{n} sin asignar': '{n} unassigned', '{n} pendientes': '{n} pending', '{n} por revisar': '{n} to review',
+  'Consejo {i} de {n}': 'Tip {i} of {n}',
   // idioma
   'Idioma': 'Language', 'Idioma de la app': 'App language', 'Idioma del juego': 'Game language', 'Idioma / Language': 'Language / Idioma',
   '¿En qué idioma tienes Elite Dangerous?': 'Which language is Elite Dangerous in?',

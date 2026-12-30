@@ -7,7 +7,13 @@ const MINERALS = [["monazite","Monacita"],["alexandrite","Alejandrita"],["grandi
 /* Nombre del mineral en español: la flota y el plugin lo mandan en inglés («Platinum»). */
 const MINERAL_EXTRA = [['painite', 'Painita'], ['bromellite', 'Bromelita'], ['benitoite', 'Benitoíta'], ['musgravite', 'Musgravita'], ['voidopals', 'Ópalos del vacío'], ['voidopal', 'Ópalo del vacío'], ['bauxite', 'Bauxita'], ['indite', 'Indita'], ['cobalt', 'Cobalto'], ['gallite', 'Gallita'], ['lepidolite', 'Lepidolita'], ['rutile', 'Rutilo'], ['bertrandite', 'Bertrandita'], ['coltan', 'Coltán'], ['goslarite', 'Goslarita'], ['praseodymium', 'Praseodimio'], ['neodymium', 'Neodimio'], ['lowtemperaturediamonds', 'Diamantes de baja temp.'], ['liquidoxygen', 'Oxígeno líquido'], ['hydrogenperoxide', 'Peróxido de hidrógeno'], ['cryolite', 'Criolita'], ['moissanite', 'Moissanita'], ['taaffeite', 'Taaffeíta'], ['jadeite', 'Jadeíta'], ['alexandrite', 'Alejandrita']];
 const MINERAL_ES = (() => { const m = new Map(); MINERALS.concat(MINERAL_EXTRA).forEach(([id, n]) => m.set(id, n)); return m; })();
-const mnName = (v) => { const raw = String(v == null ? '' : v); const k = raw.toLowerCase().replace(/[^a-z0-9]/g, ''); return MINERAL_ES.get(k) || MINERAL_ES.get(k.replace(/s$/, '')) || raw; };
+// Con la app en inglés: el nombre del mineral como lo escribe el juego en inglés (id → nombre)
+const MINERAL_EN = { periclasedunite: 'Periclase dunite', lowtemperaturediamond: 'Low temp. diamonds', lowtemperaturediamonds: 'Low temp. diamonds', helium3: 'Helium-3', quartzpyroxenite: 'Quartz pyroxenite', methanolmonohydratecrystals: 'Methanol crystals', hematite: 'Haematite', voidopals: 'Void opals', voidopal: 'Void opal', liquidoxygen: 'Liquid oxygen', hydrogenperoxide: 'Hydrogen peroxide' };
+const mnName = (v) => {
+  const raw = String(v == null ? '' : v); const k = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (typeof I18N !== 'undefined' && I18N.lang === 'en') return MINERAL_EN[k] || (MINERAL_ES.has(k) || MINERAL_ES.has(k.replace(/s$/, '')) ? k.charAt(0).toUpperCase() + k.slice(1) : raw);
+  return MINERAL_ES.get(k) || MINERAL_ES.get(k.replace(/s$/, '')) || raw;
+};
 const AMOUNTS = ["Alta","Media","Baja","Agotado"];
 const DENSITIES = ["Alta","Media","Baja"];
 const fmtDur = (sec) => { if (sec == null) return '—'; const m = Math.round(sec / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };

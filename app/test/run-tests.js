@@ -3828,7 +3828,7 @@ test('Idioma: el idioma del juego sale del Fileheader del diario y el aviso solo
 
 test('Idioma: textos t() — español de origen, inglés si hay traducción y el español si falta', () => {
   const vm = require('vm');
-  const src = ['shared/i18n.js', 'i18n/en.js'].map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', f), 'utf8')).join('\n');
+  const src = ['shared/i18n.js', 'i18n/en.js', 'i18n/en-paginas.js', 'i18n/en-tutorial.js', 'i18n/en-overlays.js'].map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', f), 'utf8')).join('\n');
   const ctx = { document: { documentElement: {}, querySelectorAll: () => [] } }; vm.createContext(ctx);
   vm.runInContext(`${src}\nthis.t = t; this.setAppLang = setAppLang; this.EN = I18N_EN;`, ctx);
   assert.strictEqual(ctx.t('Combate'), 'Combate');

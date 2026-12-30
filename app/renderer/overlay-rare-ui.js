@@ -6,6 +6,7 @@
 function render() { drawOverlay(); }
 
 function drawOverlay() {
+  i18nSync();
   const el = document.getElementById('ovl');
   const o = (ui.prefs && ui.prefs.rareOverlay) || {};
   applySkin();
@@ -20,11 +21,11 @@ function drawOverlay() {
   const shown = list.slice(0, 3);
   el.innerHTML = shown.map((a) => {
     const what = [a.atmo && !/^no atmosphere$/i.test(a.atmo) ? a.atmo : null, a.cls, a.volc].filter(Boolean).join(' · ');
-    const bits = [a.known ? `1 de ${nf(a.known)} conocidos` : null, a.value ? `≈ ${nf(a.value / 1e6, 1)} M CR al cartografiar` : null, a.landable ? 'aterrizable' : null, a.terra ? 'terraformable' : null, a.gravity != null ? `${nf(a.gravity, 2)} g` : null, a.temp != null ? `${nf(a.temp, 0)} K` : null, a.dist != null ? `a ${nf(a.dist, 0)} Ls` : null].filter(Boolean).join(' · ');
-    return `<div class="rc" style="${rareStyle(a.color)}"><div class="rk"><i></i>★ Planeta raro · ${esc(a.ruleName)}</div><div class="rn">${esc(a.body || a.system)}</div><div class="rl">${esc(what)}</div><div class="rs">${esc(bits)}${a.src === 'spansh' ? ' · ya conocido por Spansh' : ''}</div></div>`;
-  }).join('') + (list.length > shown.length ? `<div class="o-s" style="text-align:right">+ ${list.length - shown.length} más en la app</div>` : '');
+    const bits = [a.known ? t('1 de {n} conocidos', { n: nf(a.known) }) : null, a.value ? t('≈ {n} M CR al cartografiar', { n: nf(a.value / 1e6, 1) }) : null, a.landable ? t('aterrizable') : null, a.terra ? t('terraformable') : null, a.gravity != null ? `${nf(a.gravity, 2)} g` : null, a.temp != null ? `${nf(a.temp, 0)} K` : null, a.dist != null ? t('a {n} Ls', { n: nf(a.dist, 0) }) : null].filter(Boolean).join(' · ');
+    return `<div class="rc" style="${rareStyle(a.color)}"><div class="rk"><i></i>${esc(t('★ Planeta raro · {n}', { n: a.ruleName }))}</div><div class="rn">${esc(a.body || a.system)}</div><div class="rl">${esc(what)}</div><div class="rs">${esc(bits)}${a.src === 'spansh' ? ` · ${t('ya conocido por Spansh')}` : ''}</div></div>`;
+  }).join('') + (list.length > shown.length ? `<div class="o-s" style="text-align:right">${esc(t('+ {n} más en la app', { n: list.length - shown.length }))}</div>` : '');
   el.hidden = false;
-  reportSize(el.offsetWidth, el.offsetHeight);
+  i18nDom(el); reportSize(el.offsetWidth, el.offsetHeight);
 }
 
 let lastSize = '';

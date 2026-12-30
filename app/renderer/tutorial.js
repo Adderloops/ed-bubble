@@ -75,9 +75,9 @@ function tutDraw() {
   const tip = a.steps[a.i];
   const n = a.steps.length;
   const dots = a.steps.map((_, k) => `<i class="${k === a.i ? 'on' : k < a.i ? 'done' : ''}"></i>`).join('');
-  root.querySelector('.tut-card').innerHTML = `<span class="eb">Consejo ${a.i + 1} de ${n} · ${esc(tutLabel(a.sec))}</span>
-    <span class="ti tut-title">${esc(tip.title)}</span>
-    <div class="tut-body">${tip.html}</div>
+  root.querySelector('.tut-card').innerHTML = `<span class="eb">${esc(t('Consejo {i} de {n}', { i: a.i + 1, n }))} · ${esc(t(tutLabel(a.sec)))}</span>
+    <span class="ti tut-title">${esc(t(tip.title))}</span>
+    <div class="tut-body">${t(tip.html)}</div>
     <div class="tut-foot"><span class="tut-dots" aria-hidden="true">${dots}</span>
       <button type="button" class="tab small" data-tut="off" title="No sale ningún consejo más. Lo puedes volver a activar en Ajustes › Puesta a punto">No volver a mostrar</button>
       <button type="button" class="tab small" data-tut="skip">Saltar</button>

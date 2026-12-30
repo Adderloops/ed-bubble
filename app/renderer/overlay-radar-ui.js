@@ -7,6 +7,7 @@
 function render() { drawOverlay(); }
 
 function drawOverlay() {
+  i18nSync();
   const el = document.getElementById('ovl');
   const o = (ui.prefs && ui.prefs.radarOverlay) || {};
   applySkin();
@@ -41,7 +42,7 @@ function drawOverlay() {
   const rg = radarRangeM();
   if (ui.lastRange !== undefined && ui.lastRange !== rg) ui.rangeUntil = Date.now() + 4000; // al cambiar el alcance se enseña 4 s
   ui.lastRange = rg;
-  const rangeTag = Date.now() < (ui.rangeUntil || 0) ? `<span class="o-rg">ALCANCE ${rg ? `${rg / 1000} km` : 'AUTO'}</span>` : '';
+  const rangeTag = Date.now() < (ui.rangeUntil || 0) ? `<span class="o-rg">${t('ALCANCE')} ${rg ? `${rg / 1000} km` : 'AUTO'}</span>` : '';
   const near = sites.find((x) => x.usable !== false) || sites[0];
   const byMin = {};
   sites.forEach((x) => { const k = mnName(x.mineral || x.type || '?'); (byMin[k] = byMin[k] || { n: 0, x }).n += 1; });
@@ -51,9 +52,9 @@ function drawOverlay() {
   if (ex && !ex.center) bits.push('▶ sin centro marcado');
   if (inSrv && mv.zoneUnknown) bits.push('▲ zona desconocida · fíjala como destino');
   if (near) bits.push(`▶ ${esc(mnName(near.mineral || near.type || '?'))} ${fmtDist(near.dist)} ${turnArrow(near.rel)}`);
-  el.innerHTML = `<div class="o-h ti" style="display:flex;justify-content:space-between;align-items:baseline"><span>${inSrv ? 'Radar · Rhino' : 'Radar · sitios'}</span>${rangeTag}</div>${siteRadar(sites, null, pos, true, 560, exr, heading)}${legend}${bits.length ? `<div class="o-f">${bits.map((b) => `<span>${b}</span>`).join('')}</div>` : ''}`;
+  el.innerHTML = `<div class="o-h ti" style="display:flex;justify-content:space-between;align-items:baseline"><span>${inSrv ? t('Radar · Rhino') : t('Radar · sitios')}</span>${rangeTag}</div>${siteRadar(sites, null, pos, true, 560, exr, heading)}${legend}${bits.length ? `<div class="o-f">${bits.map((b) => `<span>${b}</span>`).join('')}</div>` : ''}`;
   el.hidden = false;
-  reportSize(el.offsetWidth, el.offsetHeight);
+  i18nDom(el); reportSize(el.offsetWidth, el.offsetHeight);
 }
 
 let lastSize = '';

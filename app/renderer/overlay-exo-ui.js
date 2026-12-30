@@ -7,6 +7,7 @@
 function render() { drawOverlay(); }
 
 function drawOverlay() {
+  i18nSync();
   const el = document.getElementById('ovl');
   const o = (ui.prefs && ui.prefs.exoOverlay) || {};
   applySkin();
@@ -52,15 +53,15 @@ function drawOverlay() {
     const tgOn = !!(s && s.surfaceTarget && s.surfaceTarget.name && ui.snap.view.surfaceNav && ui.snap.view.surfaceNav.sameBody); // con planta marcada su distancia ya sale en su fila
     const sysN0 = String((st && st.location && st.location.system) || ''); const bn0 = String(E.bodyName || '');
     const short0 = sysN0 && bn0.toLowerCase().startsWith(sysN0.toLowerCase()) ? bn0.slice(sysN0.length).trim() || bn0 : bn0;
-    el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px">Plantas · ${esc(short0)}</span><span class="eb" style="font-size:10px;color:var(--cyan)">▲ MORRO ARRIBA</span></div>
-      <div class="o-s">${sumB && !todo ? `${sumB.signals} señal${sumB.signals === 1 ? '' : 'es'} biológica${sumB.signals === 1 ? '' : 's'} · ${sumB.allDone ? 'todas analizadas' : `${sumB.doneN} analizada${sumB.doneN === 1 ? '' : 's'}`}` : todo ? `${todo} por muestrear` : hereScans.length ? 'Todas muestreadas' : doneN ? `${doneN} planta${doneN === 1 ? '' : 's'} analizada${doneN === 1 ? '' : 's'} aquí` : 'Sin escaneos aquí todavía'}</div>
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px">${esc(t('Plantas · {s}', { s: short0 }))}</span><span class="eb" style="font-size:10px;color:var(--cyan)">▲ MORRO ARRIBA</span></div>
+      <div class="o-s">${sumB && !todo ? `${tn(sumB.signals, '{n} señal biológica', '{n} señales biológicas')} · ${sumB.allDone ? t('todas analizadas') : tn(sumB.doneN, '{n} analizada', '{n} analizadas')}` : todo ? t('{n} por muestrear', { n: todo }) : hereScans.length ? t('Todas muestreadas') : doneN ? tn(doneN, '{n} planta analizada aquí', '{n} plantas analizadas aquí') : t('Sin escaneos aquí todavía')}</div>
       <div style="height:340px">${bioMinimap(s, E, 340, 340, true)}</div>
       ${hereScans.length || sumB ? '' : genusRows(jb, E) + knownRow(E, s)}${bioLegend(s, E, 4, !!sumB)}
-      ${tgOn ? '' : `<div class="o-f" style="margin:0"><span>${near ? `▶ Más cercana ${fmtM(near.dist)}` : ''}</span><span></span></div>`}`;
-    el.hidden = false; reportSize(el.offsetWidth, el.offsetHeight); return;
+      ${tgOn ? '' : `<div class="o-f" style="margin:0"><span>${near ? t('▶ Más cercana {d}', { d: fmtM(near.dist) }) : ''}</span><span></span></div>`}`;
+    el.hidden = false; i18nDom(el); reportSize(el.offsetWidth, el.offsetHeight); return;
   }
   const okCol = C.ok ? '#4be08a' : C.nearest == null ? 'var(--amber)' : '#ff5a5a';
-  const status = C.nearest == null ? 'Sin posición' : C.ok ? 'Ya puedes tomar la siguiente' : `Aléjate ${fmtM(C.need)} más`;
+  const status = C.nearest == null ? 'Sin posición' : C.ok ? 'Ya puedes tomar la siguiente' : t('Aléjate {d} más', { d: fmtM(C.need) });
   const analysed = E.species.filter((x) => x.done).length;
   // el detalle del muestreo (planta, valor) sale en «Plantas del sistema»; aquí el radar y, justo debajo, lo que necesitas para moverte: el aviso de distancia y las muestras que llevas
   const gName = String(C.genus || C.species || '').split(' ')[0];
@@ -70,7 +71,7 @@ function drawOverlay() {
     ${bioLegend(s, E, 4, true)}
     <div class="o-f" style="margin:0"><span>${markedLine(s, E, C)}</span><span>${analysed ? `${analysed} analizada${analysed === 1 ? '' : 's'}` : ''}</span></div>`;
   el.hidden = false;
-  reportSize(el.offsetWidth, el.offsetHeight);
+  i18nDom(el); reportSize(el.offsetWidth, el.offsetHeight);
 }
 
 /** Línea de abajo: con una planta marcada en este cuerpo, la distancia a ella; si no, la muestra más cercana de la especie en curso. */
@@ -79,9 +80,9 @@ function markedLine(s, E, C) {
   if (tg && tg.lat != null && pos && E.radius && (!tg.body || tg.body === (s.status && s.status.bodyName))) {
     const r = Math.PI / 180;
     const d = Math.hypot((tg.lon - pos.lon) * Math.cos(pos.lat * r) * r * E.radius, (tg.lat - pos.lat) * r * E.radius);
-    return `▶ Planta marcada ${fmtM(d)}`;
+    return t('▶ Planta marcada {d}', { d: fmtM(d) });
   }
-  return C.nearest != null ? `▶ Más cercana ${fmtM(C.nearest)}` : '';
+  return C.nearest != null ? t('▶ Más cercana {d}', { d: fmtM(C.nearest) }) : '';
 }
 
 /** Géneros posibles en el cuerpo (con su valor), para cuando aún no hay escaneos: de las predicciones o, si faltan, de las señales del diario. */
@@ -100,7 +101,7 @@ function genusRows(jb, E) {
   const doneG = new Set((E.species || []).filter((x) => x.done).map((x) => String(x.genus || '').toLowerCase()));
   const all = [...by.values()].map((g) => ({ ...g, done: doneG.has(g.name.toLowerCase()) }));
   const rows = all.slice(0, 4).map((g) => `<div class="lg-r">${bioGlyph(bioGenusOf(g.name), 22, '#cfd8e6')}<span class="lg-n"><b>${esc(g.name)}</b><i>${g.done ? 'analizada ✓' : 'posible'}</i></span><span class="lg-d">${g.lo == null ? '' : g.lo === g.hi ? M(g.lo) : `${M(g.lo)} – ${M(g.hi)}`}</span></div>`).join('');
-  return `<div class="eb" style="font-size:10px">Géneros en este cuerpo${all.length > 4 ? ` · +${all.length - 4} más` : ''}</div>${rows}`;
+  return `<div class="eb" style="font-size:10px">${t('Géneros en este cuerpo')}${all.length > 4 ? ` · ${t('+{n} más', { n: all.length - 4 })}` : ''}</div>${rows}`;
 }
 
 /** La planta conocida más cercana por otros comandantes (Spansh o Canonn), con distancia y hacia dónde queda respecto al morro. */
@@ -126,7 +127,7 @@ function knownRow(E, s) {
   if (rel != null) { rel = ((rel + 540) % 360) - 180; }
   const where = rel == null ? '' : Math.abs(rel) <= 5 ? 'de frente' : `${Math.round(Math.abs(rel))}° a la ${rel > 0 ? 'derecha' : 'izquierda'}`;
   const src = best.src === 'canonn' ? 'Canonn' : best.src === 'ambos' ? 'Spansh + Canonn' : 'Spansh';
-  return `<div class="lg-r">${bioGlyph(bioGenusOf(best.name), 22, '#cfd8e6')}<span class="lg-n"><b>${esc(best.name)}</b><i>más cercana conocida · ${rel == null ? '' : `<span style="display:inline-block;transform:rotate(${Math.round(rel)}deg)">▲</span> `}${where} · ${src}</i></span><span class="lg-d">${fmtDist(best.d)}</span></div>`;
+  return `<div class="lg-r">${bioGlyph(bioGenusOf(best.name), 22, '#cfd8e6')}<span class="lg-n"><b>${esc(best.name)}</b><i>${t('más cercana conocida')} · ${rel == null ? '' : `<span style="display:inline-block;transform:rotate(${Math.round(rel)}deg)">▲</span> `}${where} · ${src}</i></span><span class="lg-d">${fmtDist(best.d)}</span></div>`;
 }
 
 let lastSize = '';

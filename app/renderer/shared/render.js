@@ -53,6 +53,7 @@ function renderNow() {
     const drafts = collectDrafts();
     $('screen').innerHTML = html;
     restoreDrafts(drafts);
+    i18nDom($('screen')); // con la app en inglés, traduce lo pintado antes de medir (shared/i18n.js)
     ui.screenHtml = html; ui.screenLayoutKey = layoutKey;
     fitScreen(s, v);
   }
@@ -60,6 +61,7 @@ function renderNow() {
   langTick(); // idioma de la app y pregunta del idioma (shared/idioma-ui.js)
   novedadesTick(); // ventana de Novedades tras actualizar
   setupTick(); // ventana de Puesta a punto (primer arranque o novedades de una versión)
+  i18nDom($('stage')); // y el resto (menú, ventanas, paleta)
 }
 
 /** Clave estable de un campo para reencontrarlo tras repintar: su id o su atributo data-rr-*. */
