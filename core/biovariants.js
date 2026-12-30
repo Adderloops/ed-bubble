@@ -11,6 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const biopredict = require('./biopredict');
+const bioname = require('./bioname');
 
 const key = (region, species, variant) => `${region}|${String(species).trim().toLowerCase()}|${String(variant).trim().toLowerCase()}`;
 
@@ -27,11 +28,11 @@ const regionOfCodex = (s) => { const m = /RegionName_(\d+)/.exec(String(s || '')
 function note(acc, e, pos) {
   if (!e || !acc) return false;
   if (e.event === 'ScanOrganic' && e.ScanType === 'Analyse') {
-    const sv = splitName(e.Variant_Localised);
+    const sv = splitName(bioname.english(e.Species || e.Variant, e.Variant_Localised, e.Genus_Localised));
     const region = biopredict.regionAt(pos);
     if (sv && region) { acc[key(region, sv.species, sv.variant)] = 1; return true; }
   } else if (e.event === 'CodexEntry' && /Biology/.test(String(e.Category || '')) && /Organic/i.test(String(e.SubCategory || ''))) {
-    const sv = splitName(e.Name_Localised);
+    const sv = splitName(bioname.english(e.Name, e.Name_Localised));
     const region = regionOfCodex(e.Region);
     if (sv && region) { acc[key(region, sv.species, sv.variant)] = 1; return true; }
   }

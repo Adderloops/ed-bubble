@@ -170,7 +170,8 @@ function apply(state, e) {
     }
     case 'ScanOrganic': {
       if (e.ScanType !== 'Analyse') return false;
-      X.unsold.bio.push({ species: e.Species || null, name: e.Species_Localised || e.Species || e.Genus_Localised || '', genus: e.Genus_Localised || e.Genus || null,
+      const BN = require('./bioname');
+      X.unsold.bio.push({ species: e.Species || null, genusKey: e.Genus || null, name: (e.Species_Localised && BN.english(e.Species || e.Genus, e.Species_Localised, e.Genus_Localised)) || e.Species || e.Genus_Localised || '', genus: BN.genus(e.Genus) || e.Genus_Localised || e.Genus || null,
         variant: e.Variant_Localised || null, system: e.SystemAddress ?? X.system.address, systemName: X.system.address === e.SystemAddress ? X.system.name : null,
         body: e.Body ?? null, bodyName: (X.bodies[e.Body] || {}).name || null, at: e.timestamp || null });
       return true;
@@ -179,7 +180,7 @@ function apply(state, e) {
       let total = 0;
       for (const d of e.BioData || []) {
         total += (d.Value || 0) + (d.Bonus || 0);
-        if (d.Value) learnBioValues(state, { [d.Species]: d.Value, [nameKey(d.Species_Localised)]: d.Value });
+        if (d.Value) learnBioValues(state, { [d.Species]: d.Value, [nameKey(require('./bioname').english(d.Species || d.Genus, d.Species_Localised, d.Genus_Localised))]: d.Value });
         const i = X.unsold.bio.findIndex((x) => x.species === d.Species);
         if (i >= 0) X.unsold.bio.splice(i, 1);
       }

@@ -400,12 +400,13 @@ const HANDLERS = {
     const body = state.status.bodyName || e.NearestDestination || null;
     const list = state.bioScans || (state.bioScans = []);
     if (list.some((x) => x.body === body && x.key === e.Name && Math.abs(x.lat - lat) < 1e-5 && Math.abs(x.lon - lon) < 1e-5)) return;
-    list.push({ body, key: e.Name || null, name: e.Name_Localised || e.Name || '', lat, lon, isNew: e.IsNewEntry === true, at: e.timestamp || null });
+    list.push({ body, key: e.Name || null, name: require('./bioname').english(e.Name, e.Name_Localised) || e.Name || '', lat, lon, isNew: e.IsNewEntry === true, at: e.timestamp || null });
     if (list.length > 400) list.shift();
   },
   ScanOrganic(state, e) {
     require('./biovariants').live(state, e);
     if (e.Body == null || !e.Genus) return;
+    const BN = require('./bioname');
     // el juego escribe Log (1.ª muestra), Sample (2.ª), Sample (3.ª) y, unos segundos después, Analyse (sin moverte)
     const byBody = state.bio[e.Body] || (state.bio[e.Body] = {});
     const S = state.status;
@@ -416,7 +417,7 @@ const HANDLERS = {
     if (e.ScanType === 'Analyse') { step = 3; samples = (!other && prev && prev.samples) || []; }
     else if (e.ScanType === 'Log' || !prev || other || prev.step >= 3) { step = e.ScanType === 'Log' ? 1 : 2; samples = pos ? [pos] : []; }
     else { step = Math.min(3, (prev.step || 1) + 1); samples = (prev.samples || []).concat(pos ? [pos] : []); }
-    byBody[e.Genus] = { genus: e.Genus_Localised || e.Genus, species: e.Species_Localised || e.Species || null, variant: e.Variant_Localised || null, step,
+    byBody[e.Genus] = { genus: BN.genus(e.Genus) || e.Genus_Localised || e.Genus, species: (e.Species_Localised && BN.english(e.Species || e.Genus, e.Species_Localised, e.Genus_Localised)) || e.Species || null, variant: e.Variant_Localised || null, step,
       analysed: e.ScanType === 'Analyse', genusKey: e.Genus, speciesKey: e.Species || null, samples, at: e.timestamp || null };
     state.bioCurrent = step < 3 ? { body: e.Body, genus: e.Genus, bodyName: S.bodyName || null } : null;
     pushLog(state, e, 'Exobiología', `${e.Species_Localised || e.Genus_Localised || ''} · ${e.ScanType === 'Analyse' ? 'analizada' : `${step}/3`}`);
