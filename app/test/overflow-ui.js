@@ -116,6 +116,12 @@ function scenarios() {
     return fx.snapshot(fx.play(events));
   };
   list.push({ name: 'rico (colonización + Raven, exobiología, combate)', mk: rich, setup: { rich: true } });
+  // Ruta de Spansh importada (Exact Plotter real de Adder: Saha Mati → Crookie JJ-T b3-0) en el punto 8 de 41, con la ruta del juego aparte
+  list.push({ name: 'Navegación · ruta de Spansh importada', setup: { section: 'navegacion' }, mk: () => {
+    const R = require('../../core/routeimport').parseRoute(fs.readFileSync(path.join(__dirname, 'spansh', 'exact-saha-mati-crookie.json'), 'utf8'), 'x.json').route;
+    const st = fx.play([...fx.BASE, ...fx.PLACE]); st.location.system = 'Swoiwns QJ-P d6-14'; st.neutron = { ...R, reached: 7 };
+    return fx.snapshot(st);
+  } });
   return list;
 }
 
