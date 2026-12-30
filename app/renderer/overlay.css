@@ -65,9 +65,9 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl .sy-c.done { opacity: .85; }
 /* franja del planeta: nombre grande, señales pequeñas y valor total grande; las plantas, debajo y más pequeñas */
 #ovl .sy-h { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 4px 10px; margin-bottom: 3px; background: color-mix(in srgb, var(--amber, #ffb347) 24%, rgba(4, 10, 18, .9)); border-bottom: 1px solid var(--amber, #ffb347); }
-#ovl .sy-h b { font-size: 21px; letter-spacing: .06em; text-transform: uppercase; color: #fff; white-space: nowrap; }
-#ovl .sy-h b small { font-size: 13px; letter-spacing: .08em; font-weight: 500; margin-left: 10px; color: #cfd8e6; }
-#ovl .sy-h span { font-size: 23px; font-weight: 700; color: var(--amber, #ffb347); white-space: nowrap; }
+#ovl .sy-h b { min-width: 0; font-size: 20px; letter-spacing: .06em; text-transform: uppercase; color: #fff; white-space: nowrap; }
+#ovl .sy-h b small { font-size: 12px; letter-spacing: .04em; font-weight: 500; margin-left: 8px; color: #cfd8e6; }
+#ovl .sy-h span { flex: none; font-size: 21px; font-weight: 700; color: var(--amber, #ffb347); white-space: nowrap; }
 #ovl .sy-c.done .sy-h { background: rgba(40, 50, 60, .85); border-bottom-color: #6f8aa5; }
 #ovl .sy-c.done .sy-h span { color: #9fb4c8; }
 #ovl .sy-g { display: grid; grid-template-columns: 20px minmax(0, 1fr) 40px auto; gap: 6px; align-items: center; padding: 0 10px 0 22px; font-size: 13px; white-space: nowrap; }
@@ -83,14 +83,15 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl .sy-b { font-size: 10px; letter-spacing: 0; color: var(--amber, #ffb347); }
 #ovl .sy-b i { opacity: .3; font-style: normal; }
 #ovl .sy-v { text-align: right; color: var(--text, #e6edf5); }
-#ovl .sy-f { gap: 12px; background: rgba(4, 10, 18, .66); padding: 2px 8px; font-size: 15px; white-space: nowrap; }
-#ovl .sy-f b { color: var(--amber, #ffb347); font-size: 17px; }
+#ovl .sy-f { gap: 8px; background: rgba(4, 10, 18, .66); padding: 2px 8px; font-size: 14px; white-space: nowrap; }
+#ovl .sy-f > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#ovl .sy-f b { flex: none; color: var(--amber, #ffb347); font-size: 16px; }
 #ovl.sy .o-s { white-space: normal; }
 #ovl .sy-r { flex-direction: row; align-items: center; gap: 8px; padding: 3px 10px; }
 #ovl .sy-r b { font-size: 17px; letter-spacing: .05em; text-transform: uppercase; color: #fff; min-width: 54px; white-space: nowrap; }
-#ovl .sy-r .sy-i { display: flex; gap: 2px; flex: 1; }
-#ovl .sy-r em { font-style: normal; font-size: 11px; letter-spacing: .08em; color: #cfd8e6; white-space: nowrap; }
-#ovl .sy-r .sy-v { font-size: 16px; font-weight: 700; color: var(--amber, #ffb347); white-space: nowrap; }
+#ovl .sy-r .sy-i { display: flex; gap: 2px; flex: 1 1 0; min-width: 0; overflow: hidden; }
+#ovl .sy-r em { flex: none; font-style: normal; font-size: 11px; letter-spacing: .08em; color: #cfd8e6; white-space: nowrap; }
+#ovl .sy-r .sy-v { flex: none; font-size: 15px; font-weight: 700; color: var(--amber, #ffb347); white-space: nowrap; }
 #ovl .sy-m { margin: 6px 0 4px; padding: 6px 10px; border-left: 4px solid #3fe0a0; background: rgba(63, 224, 160, .1); }
 #ovl .sy-mh { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 #ovl .sy-mh b { font-size: 18px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

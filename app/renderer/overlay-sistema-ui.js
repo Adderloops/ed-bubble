@@ -30,12 +30,14 @@ function drawOverlay() {
   if (why !== 'visible') { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
   const E = ui.snap && ui.snap.view && ui.snap.view.exobio;
   const st = ui.snap && ui.snap.state;
-  const onSurface = !!(E && E.bodyName && E.pos);
+  const fl = (ui.snap && ui.snap.state && ui.snap.state.status && ui.snap.state.status.flags) || {};
+  // Status.json trae latitud/longitud también en órbita: en superficie solo cuenta a pie, en SRV o aterrizado
+  const onSurface = !!(E && E.bodyName && E.pos && (fl.isOnFoot || fl.isInSRV || fl.isLanded));
   const cur = (onSurface && S.bodies.find((b) => b.name === E.bodyName)) || null; // el planeta donde estás: desplegado; los demás, en una línea
   // En órbita (o con un planeta seleccionado al salir de ella) el overlay habla solo de ese planeta; en el espacio, de todos
   const orbitName = st && st.status && st.status.bodyName;
   const d = (st && st.destination) || {};
-  const selected = !orbitName && d.body != null && d.system != null && st.location && d.system === st.location.systemAddress ? S.bodies.find((b) => b.id === d.body) : null;
+  const selected = !orbitName && d.name && d.body != null && d.system != null && st.location && d.system === st.location.systemAddress ? S.bodies.find((b) => b.id === d.body) : null;
   const focus = !cur && ((orbitName && S.bodies.find((b) => b.name === orbitName)) || selected) || null;
   const focusWhy = focus ? (orbitName ? 'EN ÓRBITA' : 'SELECCIONADO') : '';
   const others = focus ? S.bodies.filter((b) => b !== focus) : [];
