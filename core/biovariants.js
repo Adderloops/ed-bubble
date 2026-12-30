@@ -122,4 +122,14 @@ function view(state) {
   return v;
 }
 
-module.exports = { indexFolderAsync, addBase, ensure, note, scanText, indexFolder, live, view, splitName, key };
+/** ¿Esta especie es nueva en tu códex (ninguna variante suya descubierta) en la región donde estás? null = aún no se sabe (el historial no ha llegado). */
+function isNewSpecies(state, species) {
+  const keys = Object.keys(state.bioVariants || {});
+  const sp = String(species || '').trim().toLowerCase();
+  if (!keys.length || !sp) return null;
+  const rid = biopredict.regionAt(state.location && state.location.starPos);
+  const pre = rid ? `${rid}|${sp}|` : null;
+  return !keys.some((k) => (pre ? k.startsWith(pre) : k.split('|')[1] === sp));
+}
+
+module.exports = { isNewSpecies, indexFolderAsync, addBase, ensure, note, scanText, indexFolder, live, view, splitName, key };

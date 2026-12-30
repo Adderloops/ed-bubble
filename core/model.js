@@ -400,7 +400,7 @@ const HANDLERS = {
     const body = state.status.bodyName || e.NearestDestination || null;
     const list = state.bioScans || (state.bioScans = []);
     if (list.some((x) => x.body === body && x.key === e.Name && Math.abs(x.lat - lat) < 1e-5 && Math.abs(x.lon - lon) < 1e-5)) return;
-    list.push({ body, key: e.Name || null, name: e.Name_Localised || e.Name || '', lat, lon, at: e.timestamp || null });
+    list.push({ body, key: e.Name || null, name: e.Name_Localised || e.Name || '', lat, lon, isNew: e.IsNewEntry === true, at: e.timestamp || null });
     if (list.length > 400) list.shift();
   },
   ScanOrganic(state, e) {

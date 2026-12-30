@@ -40,9 +40,8 @@ function view(state, explo) {
   const sysName = (X.system && X.system.name) || (state.location && state.location.system) || null;
   const bodiesIn = ((explo && explo.bodies) || []).filter((b) => b.kind !== 'star' && (b.bio || 0) > 0);
   const valueOf = (species) => { const v = (X.bioValues || {})[nameKey(species)]; return v != null ? v : basePayout(species); };
-  const haveKeys = Object.keys(state.bioVariants || {});
-  const have = new Set(haveKeys.map((k) => k.split('|')[1]).filter(Boolean)); // especies que ya has analizado alguna vez
-  const haveKnown = haveKeys.length > 0; // el historial de diarios se lee al arrancar: hasta que llegue, no se marca nada como «nunca escaneada»
+  const isNewSp = require('./biovariants').isNewSpecies;
+  const haveKnown = Object.keys(state.bioVariants || {}).length > 0; // el historial de diarios se lee al arrancar: hasta que llegue, no se marca nada como nuevo
   const unsold = ((X.unsold && X.unsold.bio) || []).filter((x) => x.system === addr);
   const short = (n) => { const s = String(sysName || ''); const t = String(n || ''); return s && t.toLowerCase().startsWith(s.toLowerCase()) ? t.slice(s.length).trim() || t : t; };
 
@@ -78,7 +77,7 @@ function view(state, explo) {
       const lo = vals.length ? Math.min(...vals) : null; const hi = vals.length ? Math.max(...vals) : null;
       const names = d ? [d.species] : g.species;
       return { key: keyOfName(g.name), name: g.name, done: !!d, species: d ? d.species : names.length === 1 ? names[0] : null, variant: d && d.variant ? String(d.variant).split(' - ').slice(1).join(' - ') || String(d.variant) : null,
-        lo, hi, bars: bars(hi), confirmed: known.has(k) || !!d, fresh: haveKnown && !d && names.length > 0 && names.every((s) => !have.has(String(s).toLowerCase())) };
+        lo, hi, bars: bars(hi), confirmed: known.has(k) || !!d, fresh: haveKnown && !d && names.length > 0 && names.every((s) => isNewSp(state, s) === true) };
     }).sort((a, c) => (c.hi || 0) - (a.hi || 0));
     const sum = (f) => genera.reduce((n, g) => n + (g[f] || 0), 0);
     const doneN = genera.filter((g) => g.done).length;

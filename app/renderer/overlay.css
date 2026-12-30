@@ -61,7 +61,7 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl.sy { width: 354px; gap: 6px; }
 #ovl .sy-t { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 #ovl .sy-c { display: flex; flex-direction: column; gap: 2px; padding: 0 0 4px; border: 1px solid color-mix(in srgb, var(--amber, #ffb347) 45%, transparent); background: rgba(4, 10, 18, .66); }
-#ovl .sy-c.fresh { box-shadow: inset 3px 0 0 #ffd23f; }
+#ovl .sy-c.fresh { box-shadow: inset 3px 0 0 #b57bff, 0 0 10px rgba(181, 123, 255, .35); border-color: #b57bff; }
 #ovl .sy-c.done { opacity: .85; }
 /* franja del planeta: nombre grande, señales pequeñas y valor total grande; las plantas, debajo y más pequeñas */
 #ovl .sy-h { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 4px 10px; margin-bottom: 3px; background: color-mix(in srgb, var(--amber, #ffb347) 24%, rgba(4, 10, 18, .9)); border-bottom: 1px solid var(--amber, #ffb347); }
@@ -75,7 +75,11 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl .sy-s { padding: 0 10px 0 22px; }
 #ovl .sy-g .sy-n i, #ovl .sy-s { font-style: normal; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--soft, #aab); }
 #ovl .sy-g.done .sy-n b, #ovl .sy-g.done .sy-v { text-decoration: line-through; text-decoration-thickness: 1px; opacity: .85; }
-#ovl .sy-g.fresh .sy-n b { color: #ffd23f; }
+#ovl .sy-g.fresh .sy-n b { color: #c9a0ff; text-shadow: 0 0 6px rgba(181, 123, 255, .7); }
+#ovl .sy-g.fresh .sy-n i { color: #c9a0ff; }
+#ovl .sy-r em u { text-decoration: none; color: #c9a0ff; font-weight: 700; letter-spacing: .1em; }
+#ovl .sy-m.nuevo { border-left-color: #b57bff; background: rgba(181, 123, 255, .14); }
+#ovl .sy-mn { font-size: 13px; font-weight: 700; letter-spacing: .1em; color: #c9a0ff; text-shadow: 0 0 6px rgba(181, 123, 255, .7); }
 #ovl .sy-b { font-size: 10px; letter-spacing: 0; color: var(--amber, #ffb347); }
 #ovl .sy-b i { opacity: .3; font-style: normal; }
 #ovl .sy-v { text-align: right; color: var(--text, #e6edf5); }

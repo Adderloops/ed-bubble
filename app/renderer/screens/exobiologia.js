@@ -76,21 +76,21 @@ function bioGlyphAt(genus, x, y, size, color) {
   const hex = Array.from({ length: 6 }, (_, k) => `${(x + R * Math.cos(((60 * k - 90) * Math.PI) / 180)).toFixed(1)},${(y + R * Math.sin(((60 * k - 90) * Math.PI) / 180)).toFixed(1)}`).join(' ');
   return `<g><polygon points="${hex}" fill="#04101c" fill-opacity=".85" stroke="${color}" stroke-width="1.4"/><svg x="${(x - h).toFixed(1)}" y="${(y - h).toFixed(1)}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${BIO_GLYPH[genus] || BIO_GLYPH_DEFAULT}</svg></g>`;
 }
-const BIO_COL = { new: '#f0a443', cur: '#4be08a', curIn: '#ff5a5a', other: '#8fb4de', mark: '#ff5ac8' };
+const BIO_COL = { new: '#f0a443', cur: '#4be08a', curIn: '#ff5a5a', other: '#8fb4de', mark: '#ff5ac8', nuevo: '#b57bff' }; // nuevo: planta que no tienes en el códex
 /* ---------- Resumen de plantas de un cuerpo (overlay de muestras y overlay de sistema; datos de core/sysplantas.js) ---------- */
 const bioM = (v) => `${(v / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 2 })} M`;
 const bioRange = (lo, hi) => (lo == null ? '¿?' : lo === hi ? bioM(lo) : `${bioM(lo)} – ${bioM(hi)}`);
 /** Barras de valor: 1 por debajo de 3 M, 2 por debajo de 7 M, 3 por debajo de 12 M y 4 por encima. */
 const bioBars = (n) => `<span class="sy-b">${'■'.repeat(n)}<i>${'■'.repeat(4 - n)}</i></span>`;
 function bioGenusLine(g) {
-  const col = g.done ? BIO_COL.other : g.fresh ? '#ffd23f' : '#cfd8e6';
-  const what = g.done ? `<i>${esc(g.variant || '')}${g.variant ? ' · ' : ''}✓ analizada</i>` : '';
+  const col = g.done ? BIO_COL.other : g.fresh ? BIO_COL.nuevo : '#cfd8e6';
+  const what = g.done ? `<i>${esc(g.variant || '')}${g.variant ? ' · ' : ''}✓ analizada</i>` : g.fresh ? '<i>★ nueva en tu códex</i>' : '';
   return `<div class="sy-g${g.fresh ? ' fresh' : ''}${g.done ? ' done' : ''}">${bioGlyph(g.key, 18, col)}<span class="sy-n"><b>${esc(g.name)}</b>${what}</span>${bioBars(g.bars)}<span class="sy-v">${bioRange(g.lo, g.hi)}</span></div>`;
 }
 /** Tarjeta de un cuerpo con plantas: título, un bloque por género (valor y barras) y estado. title = null -> «N · X señales» (overlay de sistema). */
 function bioBodyCard(b, title) {
   const status = b.allDone ? `✓ ${b.doneN} de ${b.signals} analizadas` : b.doneN ? `${b.doneN} de ${b.signals} analizadas` : b.genera.some((g) => !g.confirmed) ? 'géneros por confirmar con el DSS' : 'sin analizar';
-  const fresh = b.fresh && !b.allDone ? ' · nunca la has escaneado' : '';
+  const fresh = b.fresh && !b.allDone ? ' · ★ hay plantas nuevas para tu códex' : '';
   const head = title || `${esc(b.short)}<small>${b.signals} señal${b.signals === 1 ? '' : 'es'}</small>`;
   const showRange = title ? b.hi != null : b.genera.length > 1 && b.hi != null;
   return `<div class="sy-c${b.fresh && !b.allDone ? ' fresh' : ''}${b.allDone && !title ? ' done' : ''}"><div class="sy-h"><b>${head}</b>${showRange ? `<span>${bioRange(b.lo, b.hi)}</span>` : ''}</div>${b.genera.map(bioGenusLine).join('')}<i class="sy-s">${status}${fresh}</i></div>`;
@@ -98,8 +98,8 @@ function bioBodyCard(b, title) {
 
 /** Cuerpo en una sola línea (overlay de sistema, cuando estás en otro planeta): nombre, iconos de género, señales y rango de valor. */
 function bioBodyRow(b) {
-  const icons = b.genera.map((g) => bioGlyph(g.key, 16, g.done ? BIO_COL.other : g.fresh ? '#ffd23f' : '#cfd8e6')).join('');
-  return `<div class="sy-c sy-r${b.fresh && !b.allDone ? ' fresh' : ''}${b.allDone ? ' done' : ''}"><b>${esc(b.short)}</b><span class="sy-i">${icons}</span><em>${b.signals} señ.</em><span class="sy-v">${b.hi ? bioRange(b.lo, b.hi) : '¿?'}</span></div>`;
+  const icons = b.genera.map((g) => bioGlyph(g.key, 16, g.done ? BIO_COL.other : g.fresh ? BIO_COL.nuevo : '#cfd8e6')).join('');
+  return `<div class="sy-c sy-r${b.fresh && !b.allDone ? ' fresh' : ''}${b.allDone ? ' done' : ''}"><b>${esc(b.short)}</b><span class="sy-i">${icons}</span><em>${b.fresh && !b.allDone ? '<u>★ NUEVA</u>' : `${b.signals} señ.`}</em><span class="sy-v">${b.hi ? bioRange(b.lo, b.hi) : '¿?'}</span></div>`;
 }
 /** Bote de muestras con tres huecos: los llenos son las muestras tomadas (n de 3). Mide lo que una línea de texto. */
 function bioVial(n) {
@@ -115,7 +115,8 @@ function bioSampling(C, body) {
   const col = C.ok ? '#4be08a' : C.nearest == null ? 'var(--amber)' : '#ff5a5a';
   const status = C.nearest == null ? 'Sin posición' : C.ok ? 'Ya puedes tomar la siguiente' : `Aléjate ${fmtM(C.need)} más`;
   const sub = [`MUESTRA ${C.step} DE 3`, C.range != null ? `MÍN. ${fmtM(C.range)}` : '', g ? bioRange(g.lo, g.hi) : ''].filter(Boolean).join(' · ');
-  return `<div class="sy-m"><div class="sy-mh"><b>${esc(C.species || C.genus)}</b>${bioCount(C.step)}</div><div class="sy-ms">${sub}</div><div class="sy-mst" style="color:${col}">${status}</div></div>`;
+  const nuevo = C.isNew ? '<div class="sy-mn">★ NUEVA EN TU CÓDEX</div>' : '';
+  return `<div class="sy-m${C.isNew ? ' nuevo' : ''}"><div class="sy-mh"><b>${esc(C.species || C.genus)}</b>${bioCount(C.step)}</div><div class="sy-ms">${sub}</div>${nuevo}<div class="sy-mst" style="color:${col}">${status}</div></div>`;
 }
 
 /**
@@ -136,12 +137,12 @@ function bioLegend(s, E, max, noDone) {
     rows.push(`<div class="lg-r mark">${bioGlyph(g, 22, BIO_COL.mark)}<span class="lg-n"><b>★ ${esc(t.name)}</b><i>marcada · destino de la brújula</i></span><span class="lg-d">${nav && nav.distance != null ? fmtDist(nav.distance) : ''}<i>${arrow}</i></span></div>`);
   }
   for (const x of scans.filter((y) => !isMark(y)).slice(0, Math.max(0, max - rows.length))) {
-    const st = x.sampled ? (x.done ? 'analizada' : `muestra ${x.step} de 3`) : 'sin muestrear';
-    const col = x.sampled ? (x.done ? BIO_COL.other : BIO_COL.cur) : BIO_COL.new;
+    const st = (x.sampled ? (x.done ? 'analizada' : `muestra ${x.step} de 3`) : 'sin muestrear') + (x.isNew ? ' · ★ nueva en tu códex' : '');
+    const col = x.sampled ? (x.done ? BIO_COL.other : BIO_COL.cur) : x.isNew ? BIO_COL.nuevo : BIO_COL.new;
     rows.push(`<div class="lg-r">${bioGlyph(x.genus, 20, col)}<span class="lg-n"><b>${esc(x.name || (BIO_GENUS[x.genus] || ''))}</b><i>${st}</i></span><span class="lg-d">${x.dist != null ? fmtDist(x.dist) : ''}</span></div>`);
   }
   const key = (c, t2) => `<span class="lg-k"><i style="background:${c}"></i>${t2}</span>`;
-  return `<div class="lg">${rows.join('')}<div class="lg-keys">${key(BIO_COL.new, 'sin muestrear')}${key(BIO_COL.cur, 'en curso')}${key(BIO_COL.curIn, 'demasiado cerca')}${key(BIO_COL.mark, 'marcada')}</div></div>`;
+  return `<div class="lg">${rows.join('')}<div class="lg-keys">${key(BIO_COL.new, 'sin muestrear')}${key(BIO_COL.nuevo, 'nueva en tu códex')}${key(BIO_COL.cur, 'en curso')}${key(BIO_COL.curIn, 'demasiado cerca')}${key(BIO_COL.mark, 'marcada')}</div></div>`;
 }
 
 /**
@@ -208,7 +209,7 @@ function bioMinimap(s, E, W, H, up) {
   const isMk = (x) => !!(tg && Math.abs(x.lat - tg.lat) < 1e-4 && Math.abs(x.lon - tg.lon) < 1e-4);
   const scanned = (E.scans || []).filter((x) => x.here && !x.sampled).map((x) => {
     const q = P(x); if (Math.hypot(q.x - cx, q.y - cy) > RI - 8) return '';
-    return isMk(x) ? '' : bioGlyphAt(x.genus, f(q.x), f(q.y), 16, BIO_COL.new);
+    return isMk(x) ? '' : bioGlyphAt(x.genus, f(q.x), f(q.y), x.isNew ? 18 : 16, x.isNew ? BIO_COL.nuevo : BIO_COL.new);
   }).join('');
   // distancia a la muestra más cercana de la especie en curso
   let link = '';
