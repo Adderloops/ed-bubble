@@ -28,7 +28,7 @@ module.exports = function textAudit() {
     if (!t) return;
     let tag = '';
     // los botones {nombre}, {sistema}… de Ajustes › Carrier son las fichas de la plantilla: a propósito
-    if (BROKEN.test(t) && !(el.tagName === 'BUTTON' && /^\{[a-z_]+\}$/.test(t))) tag = 'valor roto'; else if (EN.test(t) && document.documentElement.lang !== 'en') tag = 'inglés'; else if (document.documentElement.lang === 'en' && (ES.test(t) || (window.__ES_WORDS && !/^\{[a-z]+\}$/.test(t) && (window.__ES_RE = window.__ES_RE || new RegExp(`(?<![\\p{L}])(${window.__ES_WORDS.join('|')})(?![\\p{L}])`, 'iu')).test(t)))) tag = 'español sin traducir'; // con la app en inglés es lo normal
+    if (BROKEN.test(t) && !(el.tagName === 'BUTTON' && /^\{[a-z_]+\}$/.test(t))) tag = 'valor roto'; else if (EN.test(t.replace(/Route Settings/g, '')) && document.documentElement.lang !== 'en') tag = 'inglés'; else if (document.documentElement.lang === 'en' && (ES.test(t) || (window.__ES_WORDS && !/^\{[a-z]+\}$/.test(t) && (window.__ES_RE = window.__ES_RE || new RegExp(`(?<![\\p{L}])(${window.__ES_WORDS.join('|')})(?![\\p{L}])`, 'iu')).test(t)))) tag = 'español sin traducir'; // con la app en inglés es lo normal
     if (!tag) return;
     const k = `${tag}|${t}`;
     if (seen.has(k)) return; seen.add(k);

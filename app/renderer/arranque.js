@@ -615,7 +615,7 @@ if (window.edbubble) {
   if (window.edbubble.onBody) window.edbubble.onBody((b) => { if (b && b.body) { ui.bodyInfo[b.body] = b; render(); } });
   window.edbubble.onPlotStatus((p) => {
     ui.plot = { ...p, at: Date.now() };
-    if (!p.running && p.ok) ui.navTab = 'route'; // ver la ruta recién trazada
+    if (!p.running && p.ok && !(ui.snap && ui.snap.view && ui.snap.view.neutron)) ui.navTab = 'route'; // ver la ruta recién trazada (con una ruta de Spansh activa, te quedas en ella)
     render();
     if (!p.running) setTimeout(render, 8100);
   });
