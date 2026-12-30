@@ -96,6 +96,22 @@ function bioBodyCard(b, title) {
   return `<div class="sy-c${b.fresh && !b.allDone ? ' fresh' : ''}${b.allDone && !title ? ' done' : ''}"><div class="sy-h"><b>${head}</b>${showRange ? `<span>${bioRange(b.lo, b.hi)}</span>` : ''}</div>${b.genera.map(bioGenusLine).join('')}<i class="sy-s">${status}${fresh}</i></div>`;
 }
 
+/** Cuerpo en una sola línea (overlay de sistema, cuando estás en otro planeta): nombre, iconos de género, señales y rango de valor. */
+function bioBodyRow(b) {
+  const icons = b.genera.map((g) => bioGlyph(g.key, 16, g.done ? BIO_COL.other : g.fresh ? '#ffd23f' : '#cfd8e6')).join('');
+  return `<div class="sy-c sy-r${b.fresh && !b.allDone ? ' fresh' : ''}${b.allDone ? ' done' : ''}"><b>${esc(b.short)}</b><span class="sy-i">${icons}</span><em>${b.signals} señ.</em><span class="sy-v">${b.hi ? bioRange(b.lo, b.hi) : '¿?'}</span></div>`;
+}
+/** Muestreo en curso (de la 1.ª a la 3.ª muestra): planta, tres puntos, mínimo, valor y si ya puedes tomar la siguiente. body = cuerpo de sysplantas o null. */
+function bioSampling(C, body) {
+  if (!C) return '';
+  const g = body && body.genera.find((x) => String(x.name || '').toLowerCase() === String(C.genus || '').toLowerCase());
+  const col = C.ok ? '#4be08a' : C.nearest == null ? 'var(--amber)' : '#ff5a5a';
+  const status = C.nearest == null ? 'Sin posición' : C.ok ? 'Ya puedes tomar la siguiente' : `Aléjate ${fmtM(C.need)} más`;
+  const dots = [1, 2, 3].map((i) => `<i class="${i <= C.step ? 'on' : ''}"></i>`).join('');
+  const sub = [`MUESTRA ${C.step} DE 3`, C.range != null ? `MÍN. ${fmtM(C.range)}` : '', g ? bioRange(g.lo, g.hi) : ''].filter(Boolean).join(' · ');
+  return `<div class="sy-m"><div class="sy-mh"><b>${esc(C.species || C.genus)}</b><span class="dots">${dots}</span></div><div class="sy-ms">${sub}</div><div class="sy-mst" style="color:${col}">${status}</div></div>`;
+}
+
 /**
  * Leyenda del radar: la planta marcada primero (con su dirección respecto al morro), luego las más cercanas con su icono y
  * un estado (sin muestrear / muestra n de 3 / analizada), y la clave de colores. `max` = filas.

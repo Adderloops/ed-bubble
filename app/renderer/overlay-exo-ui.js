@@ -55,22 +55,19 @@ function drawOverlay() {
     el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px">Plantas · ${esc(short0)}</span><span class="eb" style="font-size:10px;color:var(--cyan)">▲ MORRO ARRIBA</span></div>
       <div class="o-s">${sumB && !todo ? `${sumB.signals} señal${sumB.signals === 1 ? '' : 'es'} biológica${sumB.signals === 1 ? '' : 's'} · ${sumB.allDone ? 'todas analizadas' : `${sumB.doneN} analizada${sumB.doneN === 1 ? '' : 's'}`}` : todo ? `${todo} por muestrear` : hereScans.length ? 'Todas muestreadas' : doneN ? `${doneN} planta${doneN === 1 ? '' : 's'} analizada${doneN === 1 ? '' : 's'} aquí` : 'Sin escaneos aquí todavía'}</div>
       <div style="height:340px">${bioMinimap(s, E, 340, 340, true)}</div>
-      ${sumB ? bioBodyCard(sumB, 'Resumen del planeta') : hereScans.length ? '' : genusRows(jb, E) + knownRow(E, s)}${bioLegend(s, E, 4, !!sumB)}
+      ${hereScans.length || sumB ? '' : genusRows(jb, E) + knownRow(E, s)}${bioLegend(s, E, 4, !!sumB)}
       ${tgOn ? '' : `<div class="o-f" style="margin:0"><span>${near ? `▶ Más cercana ${fmtM(near.dist)}` : ''}</span><span></span></div>`}`;
     el.hidden = false; reportSize(el.offsetWidth, el.offsetHeight); return;
   }
   const okCol = C.ok ? '#4be08a' : C.nearest == null ? 'var(--amber)' : '#ff5a5a';
   const status = C.nearest == null ? 'Sin posición' : C.ok ? 'Ya puedes tomar la siguiente' : `Aléjate ${fmtM(C.need)} más`;
   const analysed = E.species.filter((x) => x.done).length;
-  const dots = [1, 2, 3].map((i) => `<i class="${i <= C.step ? 'on' : ''}"></i>`).join('');
-  const sysN = String((st && st.location && st.location.system) || ''); const bn = String(E.bodyName || '');
-  const bodyShort = sysN && bn.toLowerCase().startsWith(sysN.toLowerCase()) ? bn.slice(sysN.length).trim() || bn : bn;
-  const sub = [esc(bodyShort), `Muestra ${C.step} de 3`, C.range != null ? `mín. ${fmtM(C.range)}` : ''].filter(Boolean).join(' · ');
-  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(C.species || C.genus)}</span><span class="dots">${dots}</span></div>
-    <div class="o-s">${sub}</div>
-    <div class="st" style="color:${okCol}">${status}</div>
+  // el detalle del muestreo (planta, muestra n de 3, valor) sale en «Plantas del sistema»; aquí solo el radar y lo que necesitas para moverte
+  const gName = String(C.genus || C.species || '').split(' ')[0];
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="o-h" style="font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(gName)} · ${C.step}/3</span><span class="eb" style="font-size:10px;color:var(--cyan)">▲ MORRO ARRIBA</span></div>
+    <div class="st" style="color:${okCol};font-size:16px">${status}</div>
     <div style="height:340px">${bioMinimap(s, E, 340, 340, true)}</div>
-    ${bioLegend(s, E, 4)}
+    ${bioLegend(s, E, 4, true)}
     <div class="o-f" style="margin:0"><span>${markedLine(s, E, C)}</span><span>${analysed ? `${analysed} analizada${analysed === 1 ? '' : 's'}` : ''}</span></div>`;
   el.hidden = false;
   reportSize(el.offsetWidth, el.offsetHeight);

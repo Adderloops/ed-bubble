@@ -28,12 +28,15 @@ function drawOverlay() {
   const why = !S ? 'sin datos' : !S.bodies.length ? 'este sistema no tiene plantas conocidas' : 'visible';
   if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay-sistema] ${why}`); }
   if (why !== 'visible') { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
+  const E = ui.snap && ui.snap.view && ui.snap.view.exobio;
+  const cur = (E && E.bodyName && S.bodies.find((b) => b.name === E.bodyName)) || null; // el planeta donde estás: desplegado; los demás, en una línea
   const shown = S.bodies.slice(0, SYS_MAX);
   const more = S.bodies.length - shown.length;
   const found = S.totalBodies != null ? `${S.bodies.length} de ${S.totalBodies} cuerpos` : `${S.bodies.length} cuerpo${S.bodies.length === 1 ? '' : 's'}`;
-  el.innerHTML = `<div class="sy-t"><span class="o-h" style="font-size:20px">Plantas en el sistema</span><span class="eb" style="font-size:10px;color:var(--cyan)">${S.allDone ? 'TODO ANALIZADO' : 'EN VIVO'}</span></div>
+  el.innerHTML = `<div class="sy-t"><span class="o-h" style="font-size:19px;white-space:nowrap">Plantas en el sistema</span><span class="eb" style="font-size:10px;color:var(--cyan)">${S.allDone ? 'TODO ANALIZADO' : 'EN VIVO'}</span></div>
     <div class="o-s">${esc(S.system || '')} · ${found} · ${S.signals} señal${S.signals === 1 ? '' : 'es'}</div>
-    ${shown.map(sysBody).join('')}${more > 0 ? `<div class="o-s" style="text-align:right">+ ${more} más en la app</div>` : ''}
+    ${bioSampling(E && E.current, cur)}
+    ${shown.map((b) => (cur && b !== cur ? bioBodyRow(b) : sysBody(b))).join('')}${more > 0 ? `<div class="o-s" style="text-align:right">+ ${more} más en la app</div>` : ''}
     <div class="o-f sy-f"><span>Total en el sistema</span><b>${bioRange(S.lo, S.hi)}</b></div>
     <div class="sy-k">Barras: &lt;3 M · &lt;7 M · &lt;12 M · más. Amarillo: nunca escaneada. Predicción: puede fallar.</div>`;
   el.hidden = false;
