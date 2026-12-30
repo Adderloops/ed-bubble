@@ -5,6 +5,19 @@
  * nuevo / arreglado: listas de [título, detalle].
  */
 const NOVEDADES = [
+  { v: '0.7.0-beta.14',
+    nuevo: [
+      ['Overlay Plantas del sistema', 'Planetas con señales biológicas, géneros, valores y barras; se actualiza solo con el FSS/DSS (Ctrl+Alt+S).'],
+      ['Plantas recogidas y nuevas', 'Las ya analizadas salen tachadas y las que no tienes en el códex, en violeta.'],
+      ['Overlays que no se pisan', 'El que llega después se aparta solo al hueco libre; Ctrl+Alt+G lo deja como estaba.'],
+      ['Muestreo más claro', '«n/3» con bote de tres huecos y distancia a la planta marcada arriba.'],
+    ],
+    arreglado: [
+      ['Plantas del sistema', 'Se refresca solo y los escaneos de una especie ya analizada no cuentan como por muestrear.'],
+      ['Texto cortado', 'Ya no se pierde la primera letra en los overlays.'],
+      ['Radar de muestreo', 'Los anillos ya no se amontonan con alcances de 250 km o más.'],
+      ['Ajustes', 'La lista de categorías cabe con la categoría nueva.'],
+    ] },
   { v: '0.7.0-beta.13',
     nuevo: [
       ['Puente: Sesión de hoy', 'Créditos, saltos, distancia, ventas de exploración y exobiología, recompensas, minerales, méritos y entregas de la sesión.'],
