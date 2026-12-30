@@ -38,6 +38,7 @@ function register(ctx) {
     if (group === 'exoOverlay' && ctx.exoOverlay) ctx.exoOverlay.apply();
     if (group === 'rareOverlay' && ctx.rareOverlay) ctx.rareOverlay.apply();
     if (group === 'sysOverlay' && ctx.sysOverlay) ctx.sysOverlay.apply();
+    if (key === 'lang') for (const k of ['overlay', 'radarOverlay', 'brujulaOverlay', 'exoOverlay', 'rareOverlay', 'sysOverlay']) if (ctx[k]) ctx[k].apply(); // las ventanas de overlay cambian de idioma al momento
     if (group === 'overlayAvoid' && ctx.overlayLayout) ctx.overlayLayout.changed();
     if (key === 'rareRules' && ctx.engine) ctx.engine.setRareRules(prefs().rareRules);
     if (key === 'bgsAuto' && ctx.engine) ctx.engine.changed();

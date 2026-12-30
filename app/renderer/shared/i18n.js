@@ -46,10 +46,58 @@ function i18nLookup(core) {
   if (en) {
     if (Object.prototype.hasOwnProperty.call(en, core)) out = en[core];
     else { const [tpl, nums] = i18nTpl(core); if (nums.length && Object.prototype.hasOwnProperty.call(en, tpl)) { let i = 0; out = en[tpl].replace(/\{#\}/g, () => nums[i++] ?? ''); } }
+    if (out == null) out = i18nLow(core);
+    if (out == null) out = i18nFrag(core);
   }
   if (I18N_CACHE.size > 5000) I18N_CACHE.clear();
   I18N_CACHE.set(core, out);
   return out;
+}
+/** Coincidencia exacta sin distinguir mayúsculas («siguiente» / «SIGUIENTE» con «Siguiente»); el inglés copia el uso de mayúsculas. */
+let I18N_LOW = null;
+function i18nLow(core) {
+  const en = typeof I18N_EN !== 'undefined' ? I18N_EN : null; if (!en) return null;
+  if (!I18N_LOW) { I18N_LOW = {}; for (const k of Object.keys(en)) { const l = k.toLowerCase(); if (!(l in I18N_LOW)) I18N_LOW[l] = en[k]; } }
+  const l = I18N_LOW[core.toLowerCase()]; if (l == null) return null;
+  if (core === core.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(core)) return l.toUpperCase();
+  if (/^[a-záéíóúñ]/.test(core) && /^[A-Z][a-z]/.test(l)) return l.charAt(0).toLowerCase() + l.slice(1);
+  return l;
+}
+/** Textos mezclados con datos («3 saltos · 46,5 al»): sustituye cada trozo conocido (I18N_FRAG) dentro del texto. Devuelve null si no cambia nada. */
+let I18N_FRAG_RE = null;
+function i18nFrag(core) {
+  const fr = typeof I18N_FRAG !== 'undefined' ? I18N_FRAG : null; if (!fr) return null; // (también se completa a sí mismo con las partes de los textos del diccionario)
+  if (!I18N_FRAG_RE) {
+    // además de los trozos sueltos, los textos del diccionario con datos dentro («Estación · Daedalus», «… sistema actual (Sol)») se parten por « · » y los paréntesis: cada parte con su inglés
+    const SEP = /( · |\(|\))/; const en = typeof I18N_EN !== 'undefined' ? I18N_EN : {};
+    for (const [es, e] of Object.entries(en)) {
+      if (!SEP.test(es) || es.length > 160) continue;
+      const a = es.split(SEP); const b = e.split(SEP);
+      if (a.length !== b.length || a.some((x, i) => i % 2 && x !== b[i])) continue;
+      for (let i = 0; i < a.length; i += 2) { const x = a[i].trim(); const y = b[i].trim(); if (x.length >= 4 && x !== y && !/\d|\{/.test(x) && !Object.prototype.hasOwnProperty.call(fr, x)) fr[x] = y; }
+    }
+    // «Atracado en Daedalus» / «Docked at Daedalus»: lo que sobra quitando el nombre propio del final es el trozo reutilizable
+    for (const [es, e] of Object.entries(en)) {
+      if (es.length > 80 || /[\d{·()]/.test(es)) continue;
+      const a = es.split(' '); const b = e.split(' ');
+      while (a.length > 1 && b.length > 1 && a[a.length - 1] === b[b.length - 1] && /^[A-ZÁÉÍÓÚÑ]/.test(a[a.length - 1])) { a.pop(); b.pop(); }
+      const x = a.join(' '); const y = b.join(' ');
+      if (a.length < es.split(' ').length && x.length >= 4 && x !== y && !Object.prototype.hasOwnProperty.call(fr, x)) fr[x] = y;
+    }
+    for (const [es, e] of Object.entries(en)) { // las palabras y frases cortas del diccionario también valen como trozos
+      if (es.length <= 28 && es.length >= 4 && es !== e && !/[\d{]/.test(es) && !Object.prototype.hasOwnProperty.call(fr, es)) fr[es] = e;
+    }
+    const keys = Object.keys(fr).filter((k) => k.trim().length >= 3).sort((a, b) => b.length - a.length);
+    const L = '[\\p{L}\\p{N}]';
+    I18N_FRAG_RE = new RegExp(keys.map((k) => { const e = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return `${new RegExp(`^${L}`, 'u').test(k) ? `(?<!${L})` : ''}${e}${new RegExp(`${L}$`, 'u').test(k) ? `(?!${L})` : ''}`; }).join('|'), 'giu');
+  }
+  const low = {}; for (const k of Object.keys(fr)) low[k.toLowerCase()] = fr[k];
+  let changed = false;
+  let s = core.split(/(\{[^}]*\})/).map((part, i) => (i % 2 ? part : part.replace(I18N_FRAG_RE, (m) => { const en = low[m.toLowerCase()]; if (en == null) return m; changed = true; return m === m.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(m) ? en.toUpperCase() : en; }))).join(''); // lo que va entre {llaves} son claves de comandos: no se toca
+  s = s.replace(/(\d)\s+al\b/gi, (m, d) => { changed = true; return `${d} ly`; }); // «46,5 al» = años luz
+  s = s.replace(/\bhace\s+(<?\d[\d.,]*)\s+(min|h|d|días|meses)\b/gi, (m, n, u) => { changed = true; return `${n} ${{ días: 'days', meses: 'months' }[u.toLowerCase()] || u} ago`; }); // «hace 5 min» → «5 min ago»
+  s = s.replace(/(^|[^\d.,])1 (jump|signal)s\b/gi, '$11 $2'); // «1 salto» sale del español ya en singular; por si acaso
+  return changed ? s : null;
 }
 const I18N_ATTRS = ['title', 'placeholder', 'aria-label', 'alt'];
 /** Traduce los textos ya pintados de una zona (la interfaz se escribe en español y, con la app en inglés, se traduce aquí). */

@@ -59,7 +59,7 @@ function screenComercio(s, v) {
     <section class="pn card" style="min-height:0">
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="ti" style="font-size:16px">Powerplay</span>${P.power ? `<span class="eb dim nowrap">${esc(P.power)}</span>` : ''}</div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${stat('Este sistema', kind ? kind[0] : '—', P.kind === 'reinforcement' ? 'cyan' : P.kind === 'undermining' ? 'amber' : '')}${stat('Estado', P.state || '—')}</div>
-      ${P.finance ? '<span class="eb cyan">Ética Finanzas: +50 % de méritos (estimado) por comerciar aquí</span>' : ''}
+      ${P.finance ? '<span class="eb cyan">Ética Finanzas: +50 % méritos (est.)</span>' : ''}
       <span style="font-size:14px;line-height:1.35">${rule}</span>
       <span class="soft" style="font-size:12px;line-height:1.35">En «Tu bodega», «Dónde vender» busca también estaciones de sistemas de refuerzo de tu potencia (méritos). Reglas de la guía de Powerplay 2.0 de Inara (orientativas).</span>
     </section>
