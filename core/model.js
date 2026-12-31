@@ -142,7 +142,7 @@ function applyMarket(state, raw) {
 
 /** Al cambiar de sistema se olvida lo del anterior: aproximación, cuerpos, exobiología y asentamientos. */
 function clearSystemData(state) {
-  state.location.approach = null; state.bodies = {}; state.bio = {}; state.bioCurrent = null; state.bioScans = []; state.settlements = {};
+  state.location.approach = null; state.leftBody = null; state.bodies = {}; state.bio = {}; state.bioCurrent = null; state.bioScans = []; state.settlements = {};
 }
 
 function setSystemInfo(state, e) {
@@ -359,10 +359,12 @@ const HANDLERS = {
     pushLog(state, e, 'Supercrucero', `Salida · ${e.Body || ''}`);
   },
   ApproachBody(state, e) {
+    state.leftBody = null;
     state.location.approach = { body: e.Body || null, bodyId: e.BodyID ?? null, systemAddress: e.SystemAddress ?? state.location.systemAddress };
     pushLog(state, e, 'Aproximación', e.Body);
   },
-  LeaveBody(state, e) { state.location.approach = null; pushLog(state, e, 'Alejándose', e.Body); },
+  // al salir de un planeta el overlay de plantas vuelve a la lista completa aunque el destino siga fijado en él (se borra al acercarte otra vez o al quitar el destino)
+  LeaveBody(state, e) { state.location.approach = null; state.leftBody = { id: e.BodyID ?? null, name: e.Body || null }; pushLog(state, e, 'Alejándose', e.Body); },
   // al acercarte a un puerto o asentamiento de superficie: sus coordenadas exactas (para la brújula)
   ApproachSettlement(state, e) {
     if (!e.Name || e.Latitude == null || e.Longitude == null) return;
@@ -827,6 +829,7 @@ function applyStatus(state, raw, decoded) {
   state.destination = raw.Destination && (raw.Destination.Name_Localised || raw.Destination.Name)
     ? { name: raw.Destination.Name_Localised || raw.Destination.Name || null, raw: raw.Destination.Name || null, body: raw.Destination.Body ?? null, system: raw.Destination.System ?? null }
     : { name: null, body: null, system: null };
+  if (!state.destination.name) state.leftBody = null; // sin destino: el próximo que fijes cuenta de nuevo
   state.destination.rawStatus = raw.Destination ? JSON.stringify(raw.Destination) : null; // tal cual lo escribe el juego (para el registro)
   // cuándo se fijó este destino (para saber si es más nuevo que tus coordenadas pegadas)
   state.destination.since = prevDest.name === state.destination.name && prevDest.system === state.destination.system && prevDest.since

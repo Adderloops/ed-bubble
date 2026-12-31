@@ -50,7 +50,9 @@ function drawOverlay() {
   const orbitName = st && st.status && st.status.bodyName;
   const d = (st && st.destination) || {};
   const selected = !orbitName && d.name && d.body != null && d.system != null && st.location && d.system === st.location.systemAddress ? S.bodies.find((b) => b.id === d.body) : null;
-  const focus = !cur && ((orbitName && S.bodies.find((b) => b.name === orbitName)) || selected) || null;
+  const left = st && st.leftBody; // el planeta que acabas de dejar no manda aunque siga fijado como destino
+  const focus0 = !cur && ((orbitName && S.bodies.find((b) => b.name === orbitName)) || selected) || null;
+  const focus = focus0 && left && ((left.id != null && focus0.id === left.id) || (left.name && focus0.name === left.name)) ? null : focus0;
   const focusWhy = focus ? (orbitName ? 'EN ÓRBITA' : 'SELECCIONADO') : '';
   const others = focus ? S.bodies.filter((b) => b !== focus) : [];
   const shown = S.bodies.slice(0, SYS_MAX);

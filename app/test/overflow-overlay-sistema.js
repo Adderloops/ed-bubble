@@ -26,12 +26,12 @@ const SYS = { system: 'Swoiphs VF-O D13-4', signals: 31, lo: 153250000, hi: 1586
   const page = await browser.newPage({ viewport: { width: 700, height: 1100 } });
   await page.addInitScript(() => { window.edbubble = new Proxy({ onUpdate() {}, onOverlayPrefs() {} }, { get: (t, k) => (k in t ? t[k] : () => Promise.resolve(null)) }); });
   const problems = [];
-  const scene = async (name, E, flags, status, dest) => {
+  const scene = async (name, E, flags, status, dest, left) => {
     await page.goto(pathToFileURL(path.join(__dirname, '..', 'renderer', 'overlay-sistema.html')).href);
-    await page.evaluate(([SYS, E, flags, status, dest]) => {
-      ui.snap = { state: { status: { ...status, flags }, destination: dest || {}, location: { systemAddress: 1 } }, view: { sysplantas: SYS, exobio: E } };
+    await page.evaluate(([SYS, E, flags, status, dest, left]) => {
+      ui.snap = { state: { status: { ...status, flags }, destination: dest || {}, leftBody: left || null, location: { systemAddress: 1 } }, view: { sysplantas: SYS, exobio: E } };
       drawOverlay();
-    }, [SYS, E, flags, status, dest]);
+    }, [SYS, E, flags, status, dest, left]);
     const res = await page.evaluate(() => {
       const el = document.getElementById('ovl'); const out = []; const R = el.getBoundingClientRect();
       for (const e of el.querySelectorAll('*')) {
@@ -62,6 +62,11 @@ const SYS = { system: 'Swoiphs VF-O D13-4', signals: 31, lo: 153250000, hi: 1586
   await scene('seleccionado', { bodyName: null, pos: null }, {}, { bodyName: null }, { name: '6 B', body: 2, system: 1 });
   const d = await scene('desmarcado', { bodyName: null, pos: null }, {}, { bodyName: null }, { name: null, body: null, system: null });
   if (d.cards < 5) problems.push('desmarcado: debería volver a mostrar todos los planetas');
+  // 15:07-15:09 del 31-12: sales de AB 7 d (LeaveBody) y el juego sigue dando ese cuerpo como destino -> todos los planetas
+  const e = await scene('dejado', { bodyName: null, pos: null }, {}, { bodyName: null }, { name: '6 B', body: 2, system: 1 }, { id: 2, name: 'Swoiphs VF-O D13-4 6 B' });
+  if (e.cards < 5) problems.push('dejado: al salir del planeta debería volver a mostrar todos aunque siga fijado');
+  const f = await scene('dejado-otro', { bodyName: null, pos: null }, {}, { bodyName: null }, { name: '6 C', body: 3, system: 1 }, { id: 2, name: 'Swoiphs VF-O D13-4 6 B' });
+  if (f.cards >= 5) problems.push('dejado-otro: un destino distinto al que dejaste sí debe mandar');
   await browser.close();
   if (problems.length) { console.log('FALLA  overflow-overlay-sistema:\n  ' + [...new Set(problems)].join('\n  ')); process.exit(1); }
   console.log('OK  overflow-overlay-sistema: espacio, órbita, superficie, seleccionado y desmarcado sin desbordes');
