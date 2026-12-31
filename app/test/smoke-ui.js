@@ -139,7 +139,7 @@ async function tick(w) { await new Promise((r) => w.setTimeout(r, 0)); }
         const { parseRoute } = require('../../core/routeimport');
         const FILES = [
           ['CSV', 'System Name,Distance,Distance Remaining,Neutron Star,Jumps\nSol,0,120,No,0\nAlpha Test,60,60,Yes,1\nDestino CSV,60,0,No,1\n', 'ruta.csv', 'Destino CSV'],
-          ['JSON', JSON.stringify({ result: { range: 40, system_jumps: [{ system: 'Sol', jumps: 0, distance_left: 90 }, { system: 'Beta Test', jumps: 2, neutron_star: true, distance_left: 45 }, { system: 'Destino JSON', jumps: 1, distance_left: 0 }] } }), 'ruta.json', 'Destino JSON'],
+          ['JSON', JSON.stringify({ result: { range: 40, system_jumps: [{ system: 'Sol', jumps: 0, distance_left: 90 }, { system: 'Beta Test', jumps: 2, neutron_star: true, distance_left: 45, distance_jumped: 45 }, { system: 'Destino JSON', jumps: 1, distance_left: 0, distance_jumped: 45 }] } }), 'ruta.json', 'Destino JSON'],
         ];
         for (const [kind, text, fname, dest] of FILES) {
           snap.state.neutron = { from: 'Sol', to: 'Ruta Vieja', range: 40, jumps: [{ system: 'Sol', jumps: 0, left: 10 }, { system: 'Ruta Vieja', jumps: 1, left: 0 }], reached: 0, kind: 'neutron' };
@@ -159,6 +159,7 @@ async function tick(w) { await new Promise((r) => w.setTimeout(r, 0)); }
           if (!/FSD Boost/.test(scr) || !/Supercharged/.test(scr)) problems.push(`${tag} ${kind}: falta el aviso de «FSD Boost › Supercharged» antes de trazar`);
           if (!/Trazar el (siguiente punto|punto al que vas)/.test(scr)) problems.push(`${tag} ${kind}: el botón principal no traza el siguiente punto`);
           if (/Trazar ruta hasta el destino final/.test(scr)) problems.push(`${tag} ${kind}: sigue el botón «Trazar ruta hasta el destino final»`);
+          if (!/title="Distancia del salto hasta este sistema"/.test(scr) || !/title="Distancia del salto"/.test(scr)) problems.push(`${tag} ${kind}: faltan las distancias (al) en la lista de la ruta de Spansh y en el siguiente punto`);
           const tabs = [...doc.querySelectorAll('[data-navtab]')].map((x) => x.dataset.navtab);
           if (tabs[0] !== 'spansh') problems.push(`${tag} ${kind}: la pestaña de Spansh no es la primera con una ruta activa (${tabs.join(',')})`);
           run("ui.navTab = 'route'; ui.screenHtml = null; render();");
