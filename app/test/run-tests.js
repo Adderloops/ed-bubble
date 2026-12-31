@@ -1377,6 +1377,16 @@ test('Plantas del sistema: una variante nueva de una especie que ya tienes (IsNe
   assert.strictEqual(g().fresh, true, 'el juego dice IsNewEntry: variante nueva -> violeta');
 });
 
+test('Plantas del sistema: «posible» (azul) hasta confirmar el género con el DSS y «nueva» (violeta) después; textos en inglés', () => {
+  const fs = require('fs'); const path = require('path');
+  const exo = fs.readFileSync(path.join(__dirname, '../renderer/screens/exobiologia.js'), 'utf8');
+  assert.ok(/maybe = g\.fresh && !g\.confirmed && !g\.done/.test(exo), 'un género sin confirmar con el DSS solo es posible');
+  assert.ok(/sure = b\.genera\.some\(\(g\) => g\.fresh && g\.confirmed/.test(exo), 'la tarjeta violeta exige un género confirmado');
+  const en = fs.readFileSync(path.join(__dirname, '../renderer/i18n/en-overlays.js'), 'utf8');
+  for (const k of ['☆ posible nueva', '☆ POSIBLE', ' · ☆ puede haber plantas nuevas', 'Azul ☆: posible']) assert.ok(en.includes(k), 'traducción: ' + k);
+  assert.ok(/\.sy-c\.maybe/.test(fs.readFileSync(path.join(__dirname, '../renderer/overlay.css'), 'utf8')), 'estilo azul de posible');
+});
+
 test('overlays de brújula y de muestras: ajustes válidos', () => {
   const op = require('../../core/overlayprefs');
   assert.strictEqual(op.clean('brujulaOverlay.frame', true), true); assert.strictEqual(op.clean('exoOverlay.x', 40), 40);

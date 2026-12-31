@@ -112,3 +112,6 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl .sy-e i { font-style: normal; font-size: 12px; color: var(--soft, #aab); line-height: 1.25; }
 #ovl .sy-e.warn { border-left-color: #e0a63f; } #ovl .sy-e.warn b { color: #f0c46a; }
 #ovl .sy-e.wait { border-left-color: #6a7a90; } #ovl .sy-e.wait b { color: #aeb9c8; }
+#ovl .sy-c.maybe { border-color: rgba(92, 200, 255, .6); border-style: dashed; box-shadow: inset 3px 0 0 rgba(92, 200, 255, .5), 0 0 8px rgba(92, 200, 255, .18); } /* posible: azul, hasta confirmar el planeta con el DSS */
+#ovl .sy-g.maybe .sy-n b { color: #8fd8ff; text-shadow: 0 0 6px rgba(92, 200, 255, .5); } #ovl .sy-g.maybe .sy-n i { color: #8fd8ff; }
+#ovl .sy-r em u.mb { color: #8fd8ff; }
