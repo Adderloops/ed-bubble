@@ -3844,6 +3844,12 @@ test('Idioma: el idioma del juego sale del Fileheader del diario y el aviso solo
   assert.strictEqual(st.gameLang.code, 'en', 'si cambia el idioma del juego, se actualiza');
 });
 
+test('Idioma: gobierno, economía y seguridad se guardan con el valor interno aunque el juego esté en español', () => {
+  const st = model.createState();
+  model.applyEvent(st, { event: 'Location', timestamp: '2026-01-02T10:00:00Z', StarSystem: 'Sol', SystemAddress: 1, StarPos: [0, 0, 0], SystemEconomy: '$economy_HighTech;', SystemEconomy_Localised: 'Alta tecnología', SystemSecondEconomy: '$economy_None;', SystemSecondEconomy_Localised: 'Ninguno', SystemGovernment: '$government_Democracy;', SystemGovernment_Localised: 'Democracia', SystemSecurity: '$SYSTEM_SECURITY_medium;', SystemSecurity_Localised: 'Seguridad media' });
+  assert.deepStrictEqual([st.location.economy, st.location.secondEconomy, st.location.government, st.location.security], ['HighTech', 'None', 'Democracy', 'Medium']);
+});
+
 test('Idioma: textos t() — español de origen, inglés si hay traducción y el español si falta', () => {
   const vm = require('vm');
   const src = ['shared/i18n.js', 'i18n/en.js', 'i18n/en-fragmentos.js', 'i18n/en-paginas.js', 'i18n/en-tutorial.js', 'i18n/en-overlays.js'].map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', f), 'utf8')).join('\n');
