@@ -48,13 +48,30 @@ const MIME = {
 function lanAddresses() { return rankAddresses(os.networkInterfaces()); }
 
 /** Prepara index.html para el navegador: viewport, manifiesto, estilos táctiles y el shim antes de los scripts de la interfaz. */
-function webIndex(html) {
+/** Huella de los ficheros de la interfaz (rutas, tamaños y fechas): cambia cuando el PC se actualiza. La tablet la compara para recargar sola. */
+function assetStamp(dir) {
+  try {
+    const crypto = require('crypto'); const h = crypto.createHash('sha1');
+    const walk = (d, rel) => {
+      for (const n of fs.readdirSync(d).sort()) {
+        if (n.startsWith('.')) continue;
+        const f = path.join(d, n); const st = fs.statSync(f);
+        if (st.isDirectory()) walk(f, `${rel}${n}/`); else h.update(`${rel}${n}:${st.size}:${Math.floor(st.mtimeMs)};`);
+      }
+    };
+    walk(dir, '');
+    return h.digest('hex').slice(0, 12);
+  } catch (e) { return ''; }
+}
+
+function webIndex(html, stamp) {
   let h = String(html);
   // CSP: además de lo de siempre, permitir el WebSocket a este mismo PC
   h = h.replace(/(<meta http-equiv="Content-Security-Policy" content=")([^"]*)(")/i, (_m, a, c, z) => `${a}${c.includes('connect-src') ? c : `${c}; connect-src 'self' ws: wss:`}; media-src 'self' data:${z}`);
   const head = [
     '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">',
     '<meta name="theme-color" content="#04080f">',
+    stamp ? `<meta name="ed-stamp" content="${String(stamp).replace(/[^a-z0-9]/gi, '')}">` : '',
     '<meta name="mobile-web-app-capable" content="yes">',
     '<meta name="apple-mobile-web-app-capable" content="yes">',
     '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
@@ -108,6 +125,7 @@ class WebClientServer {
     this.limiter = createLimiter(); // el contador está en la IP, no en la conexión: reconectar no lo reinicia
     this.pingTimer = null;
     this.indexCache = null;
+    this.stamp = this.o.rendererDir ? assetStamp(this.o.rendererDir) : ''; // se calcula al arrancar: la misma para la página y para el aviso a la tablet
     this.udp = null;
   }
 
@@ -215,7 +233,7 @@ class WebClientServer {
     if (p === '/' || p === '/index.html') { res.writeHead(302, { Location: '/r/' }); res.end(); return; }
     if (p === '/r/' || p === '/r/index.html') {
       try {
-        if (!this.indexCache || process.env.ED_BUBBLE_WEB_DEV) this.indexCache = webIndex(fs.readFileSync(path.join(this.o.rendererDir, 'index.html'), 'utf8'));
+        if (!this.indexCache || process.env.ED_BUBBLE_WEB_DEV) this.indexCache = webIndex(fs.readFileSync(path.join(this.o.rendererDir, 'index.html'), 'utf8'), this.stamp);
       } catch (e) { res.writeHead(500); res.end('index.html no encontrado'); return; }
       res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
       res.end(req.method === 'HEAD' ? undefined : this.indexCache);
@@ -351,7 +369,7 @@ class WebClientServer {
       c.tokenHash = hash;
       const first = !c.authed;
       c.authed = true;
-      this.reply(c, { t: 'auth', ok: true, version: this.o.version || null, token });
+      this.reply(c, { t: 'auth', ok: true, version: this.o.version || null, stamp: this.stamp || null, token });
       for (const [ch, data] of this.o.initial() || []) { if (data !== undefined && data !== null) this.reply(c, { t: 'ev', ch, data }); }
       if (first) { this.o.log(`[tablet] conectada ${c.ip}`); this.o.onChange(); }
       return;
@@ -372,4 +390,4 @@ class WebClientServer {
   }
 }
 
-module.exports = { WebClientServer, webIndex, lanAddresses, frame };
+module.exports = { WebClientServer, webIndex, assetStamp, lanAddresses, frame };
