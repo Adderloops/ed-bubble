@@ -855,8 +855,12 @@ test('plataformas: mapa de puertos estelares (línea, profundidad, tamaño) y co
   assert.deepStrictEqual(pads.padInfo('Ocellus', 3), { hour: 6, depth: 3, size: 'S', source: 'mapa' });
   assert.deepStrictEqual(pads.padInfo('Orbis', 40), { hour: 4, depth: 3, size: 'L', source: 'mapa' });
   assert.strictEqual(pads.padInfo('Orbis', 1).hour, 6); // la 1, bajo la ranura
-  assert.deepStrictEqual(pads.padInfo('AsteroidBase', 2), { hour: 6, depth: null, size: null, source: 'comprobada' }); // Bogdanov's Folly
-  assert.strictEqual(pads.padInfo('AsteroidBase', 5), null); // sin comprobar: sin esquema
+  assert.deepStrictEqual(pads.padInfo('AsteroidBase', 2), { hour: 6, depth: 0, size: 'L', source: 'mapa' }); // Bogdanov's Folly: la 2 a las 6
+  assert.strictEqual(pads.padInfo('AsteroidBase', 24).hour, 0);
+  assert.strictEqual(pads.padInfo('AsteroidBase', 37).hour, 3);
+  assert.strictEqual(pads.padInfo('AsteroidBase', 19), null); // solo hay 18 plataformas
+  const ast = Object.values(pads.ASTEROID).map((p) => 'SML'[p[2] - 1]).join('');
+  assert.deepStrictEqual([ast.split('S').length - 1, ast.split('M').length - 1, ast.split('L').length - 1], [4, 8, 6]);
   assert.strictEqual(pads.padInfo('Bernal', 24).hour, 0); // la 24, encima
   assert.strictEqual(pads.padHour('Dodec', 32), 8);
   // Dodec: hora del mapa de puertos estelares, sin profundidad ni tamaño (Cleopatra Vista, 2026-12-04)
