@@ -2,6 +2,9 @@
 
 /* Inglés del contenido de las páginas (textos pintados en español → traducidos en shared/i18n.js › i18nDom). Las cifras salen como {#}. Generado a partir de la lista de textos visibles; se completa a mano. */
 var I18N_EN = Object.assign(typeof I18N_EN !== 'undefined' ? I18N_EN : {}, {
+ "Distancia del salto": "Jump distance",
+ "Distancia del salto hasta este sistema": "Jump distance to this system",
+ "al": "ly",
  "Route Settings ›": "Route Settings ›",
  "Route Settings": "Route Settings",
  "FSD Boost": "FSD Boost",
