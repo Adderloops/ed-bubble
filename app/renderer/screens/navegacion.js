@@ -1,6 +1,5 @@
 'use strict';
 
-const tx = (es, vars) => t(es, vars); // alias: dentro de las funciones de esta pantalla «t» es el objetivo de FSD (variable local)
 
 /* ---------- Navegación: dónde estoy y adónde voy ---------- */
 const NAV_PAGE = 13;
@@ -97,7 +96,7 @@ function screenNavegacion(s, v) {
   const NSP = v.neutron;
   if (NSP && !ui.navSeenN) { ui.navSeenN = true; ui.navTab = 'spansh'; } else if (!NSP) ui.navSeenN = false; // con una ruta de Spansh activa, esa pestaña va primero y se abre sola
   const spTab = `<button type="button" class="tab ${ui.navTab === 'spansh' ? 'on' : ''}" data-navtab="spansh">${NSP ? `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cyan);margin-right:6px"></span>Ruta de Spansh · <span>${esc(NSP.to)}</span>` : 'Rutas de Spansh'}</button>`;
-  const gameWarn = NSP && ui.navTab === 'route' ? `<div style="display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--amber);background:rgba(255,176,46,.1)"><span class="amber" style="font-weight:800;letter-spacing:.06em;font-size:13px">ESTA ES LA RUTA DEL JUEGO, NO LA DE SPANSH</span><span class="soft" style="flex:1;min-width:0;font-size:13px">${r.legs.length ? tx('El juego tiene trazados {n} saltos hasta <b>{d}</b>.', { n: nf(r.jumps), d: esc(r.destination) }) : tx('El juego no tiene ninguna ruta trazada.')} ${NSP.jumpsLeft === 1 ? tx('Tu ruta de Spansh a <b>{d}</b> tiene {n} salto por delante.', { d: esc(NSP.to), n: nf(NSP.jumpsLeft) }) : tx('Tu ruta de Spansh a <b>{d}</b> tiene {n} saltos por delante.', { d: esc(NSP.to), n: nf(NSP.jumpsLeft) })}</span><button type="button" class="tab nowrap" style="color:var(--cyan)" data-navtab="spansh">Ver la ruta de Spansh</button></div>` : '';
+  const gameWarn = NSP && ui.navTab === 'route' ? `<div style="display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--amber);background:rgba(255,176,46,.1)"><span class="amber" style="font-weight:800;letter-spacing:.06em;font-size:13px">ESTA ES LA RUTA DEL JUEGO, NO LA DE SPANSH</span><span class="soft" style="flex:1;min-width:0;font-size:13px">${r.legs.length ? tg('El juego tiene trazados {n} saltos hasta <b>{d}</b>.', { n: nf(r.jumps), d: esc(r.destination) }) : tg('El juego no tiene ninguna ruta trazada.')} ${NSP.jumpsLeft === 1 ? tg('Tu ruta de Spansh a <b>{d}</b> tiene {n} salto por delante.', { d: esc(NSP.to), n: nf(NSP.jumpsLeft) }) : tg('Tu ruta de Spansh a <b>{d}</b> tiene {n} saltos por delante.', { d: esc(NSP.to), n: nf(NSP.jumpsLeft) })}</span><button type="button" class="tab nowrap" style="color:var(--cyan)" data-navtab="spansh">Ver la ruta de Spansh</button></div>` : '';
   return `
   <div style="display:grid;grid-template-columns:600px minmax(0,1fr);gap:12px;min-height:0">
     <div style="display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0">${sysCard}${targetCard}${searchCard}</div>

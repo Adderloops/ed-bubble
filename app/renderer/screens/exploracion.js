@@ -1,5 +1,6 @@
 'use strict';
 
+
 /* ---------- Exploración: sistema actual, datos sin vender y ruta de neutrones ---------- */
 const STAR_CODES = { O: 'Estrella O (azul)', B: 'Estrella B (azul-blanca)', A: 'Estrella A (blanca)', F: 'Estrella F (blanca-amarilla)', G: 'Estrella G (amarilla)', K: 'Estrella K (naranja)', M: 'Estrella M (roja)',
   L: 'Enana marrón L', T: 'Enana marrón T', Y: 'Enana marrón Y', TTS: 'Estrella T Tauri', AeBe: 'Estrella Herbig Ae/Be', N: 'Estrella de neutrones', H: 'Agujero negro', SupermassiveBlackHole: 'Agujero negro supermasivo',
@@ -297,7 +298,7 @@ function screenCombate(s, v) {
       <section class="pn card">
         <span class="ti" style="font-size:16px">Esta sesión de juego</span>
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-          ${stat('Bonos de combate', `${nf(S.bonds)} · ${fmtCr(S.bondCr)}`)}${stat('Recompensas', `${nf(S.bounties)} · ${fmtCr(S.bountyCr)}`)}${stat('Interdicciones', `${nf((S.interdicted || 0) + (S.escaped || 0))}${S.escaped ? ` · ${nf(S.escaped)} evadidas` : ''}`)}${stat('Destruido', nf(S.deaths), S.deaths ? 'red' : '')}
+          ${stat('Bonos de combate', `${nf(S.bonds)} · ${fmtCr(S.bondCr)}`)}${stat('Recompensas', `${nf(S.bounties)} · ${fmtCr(S.bountyCr)}`)}${stat('Interdicciones', `${nf((S.interdicted || 0) + (S.escaped || 0))}${S.escaped ? ` · ${tg('{n} evadidas', { n: nf(S.escaped) })}` : ''}`)}${stat('Destruido', nf(S.deaths), S.deaths ? 'red' : '')}
         </div>
       </section>
       <section class="pn card" style="flex:1;min-height:0;overflow:hidden">

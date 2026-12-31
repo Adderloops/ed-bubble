@@ -13,6 +13,8 @@ module.exports = function textAudit() {
   const EN = /\b(Loading|Cancel|Save|Settings|Search|Close|Open|Delete|Remove|Apply|Reset|Refresh|Enabled|Disabled|Enable|Disable|Unknown|None|Yes|No data|Failed|Success|Warning|Please|Select|Click|Back|Next|Previous|Edit|Add|Copy|Paste|Download|Upload|Status|Distance|Remaining|Required|Available|Current|Target|Name|Value|Type|Amount|Result|Results|Click here|Not found|not found|Invalid|Retry)\b/;
   // con la app en inglés no debe quedar texto en español (marcas de acento o palabras de enlace típicas)
   const ES = /[áéíóúñ¿¡]|\b(el|la|los|las|del|con|sin|para|por|una|que|desde|hasta|más|aquí|todo|todas|todos|está|hay)\b/i;
+  // terminaciones típicas del español en palabras largas («cartografiado», «exploración», «rápidamente») y «En …» al empezar (salvo «En route»)
+  const ESX = /(^|[^\p{L}])(?!(?:colorado|tornado|granada|armada|einheriar)\b)\p{L}{4,}(ado|ada|ados|adas|ido|ida|idos|idas|ción|ciones|sión|siones|mente|ando|iendo|izar|iar|dad|dades)(?![\p{L}])|^En (?!route)/iu;
   const seen = new Set();
   const visible = (e) => {
     const r = e.getBoundingClientRect();
@@ -28,7 +30,7 @@ module.exports = function textAudit() {
     if (!t) return;
     let tag = '';
     // los botones {nombre}, {sistema}… de Ajustes › Carrier son las fichas de la plantilla: a propósito
-    if (BROKEN.test(t) && !(el.tagName === 'BUTTON' && /^\{[a-z_]+\}$/.test(t))) tag = 'valor roto'; else if (EN.test(t.replace(/Route Settings/g, '')) && document.documentElement.lang !== 'en') tag = 'inglés'; else if (document.documentElement.lang === 'en' && (ES.test(t) || (window.__ES_WORDS && !/^\{[a-z]+\}$/.test(t) && (window.__ES_RE = window.__ES_RE || new RegExp(`(?<![\\p{L}])(${window.__ES_WORDS.join('|')})(?![\\p{L}])`, 'iu')).test(t)))) tag = 'español sin traducir'; // con la app en inglés es lo normal
+    if (BROKEN.test(t) && !(el.tagName === 'BUTTON' && /^\{[a-z_]+\}$/.test(t))) tag = 'valor roto'; else if (EN.test(t.replace(/Route Settings/g, '')) && document.documentElement.lang !== 'en') tag = 'inglés'; else if (document.documentElement.lang === 'en' && (ES.test(t) || ESX.test(t) || (window.__ES_WORDS && !/^\{[a-z]+\}$/.test(t) && (window.__ES_RE = window.__ES_RE || new RegExp(`(?<![\\p{L}])(${window.__ES_WORDS.join('|')})(?![\\p{L}])`, 'iu')).test(t)))) tag = 'español sin traducir'; // con la app en inglés es lo normal
     if (!tag) return;
     const k = `${tag}|${t}`;
     if (seen.has(k)) return; seen.add(k);

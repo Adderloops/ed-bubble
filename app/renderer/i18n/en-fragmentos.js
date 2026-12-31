@@ -2071,7 +2071,26 @@ var I18N_FRAG = {
   "Punto": "Point",
   "Neutrones": "Neutrons",
   "Recalcular": "Recalculate",
-  "Elegir Neutron o Galaxy Plotter y otro destino": "Choose Neutron or Galaxy Plotter and another destination"
+  "Elegir Neutron o Galaxy Plotter y otro destino": "Choose Neutron or Galaxy Plotter and another destination",
+  "En {st} · {sy}": "At {st} · {sy}",
+  "Hacia {d}": "Heading to {d}",
+  "En {sy}": "In {sy}",
+  "En {b}": "On {b}",
+  "una estación": "a station",
+  "superficie": "surface",
+  "{n} evadidas": "{n} escaped",
+  "evadidas": "escaped",
+  "Evadida": "Evaded",
+  "En Spansh": "In Spansh",
+  "Cartografiar": "Map",
+  "Cartografiado": "Mapped",
+  "Primero en cartografiar": "First to map",
+  "cartografiado": "mapped",
+  "cartografiados": "mapped",
+  "primeros": "firsts",
+  "primero": "first",
+  "cartografiar": "map",
+  "{v} cartografiado": "{v} if mapped"
 };
 var I18N_EN = typeof I18N_EN !== 'undefined' ? I18N_EN : {};
 for (const k of Object.keys(I18N_FRAG)) if (!Object.prototype.hasOwnProperty.call(I18N_EN, k)) I18N_EN[k] = I18N_FRAG[k]; // no pisa las traducciones de texto completo

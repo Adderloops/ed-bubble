@@ -88,6 +88,12 @@ const SNAPSHOTS = [
     model.applyNavRoute(st, { Route: [{ StarSystem: 'Sistema fortificado', StarClass: 'K', StarPos: [10, 0, 4] }, { StarSystem: 'Barnard', StarClass: 'N', StarPos: [20, 0, 4] }] });
     return snapshot(st);
   }],
+  ['exploración con planetas valiosos, primeros y cartografiados', () => snapshot(play([...BASE, ...PLACE, ...FLIGHT,
+    { event: 'Scan', ScanType: 'Detailed', BodyName: 'Alpha Centauri B 1', BodyID: 4, StarSystem: 'Alpha Centauri', SystemAddress: 1, DistanceFromArrivalLS: 410, PlanetClass: 'Earth-like world', TerraformState: '', Landable: false, WasDiscovered: false, WasMapped: false, SurfaceGravity: 9.2, Radius: 6100000, MassEM: 1.1 },
+    { event: 'Scan', ScanType: 'Detailed', BodyName: 'Alpha Centauri B 2', BodyID: 5, StarSystem: 'Alpha Centauri', SystemAddress: 1, DistanceFromArrivalLS: 520, PlanetClass: 'High metal content body', TerraformState: 'Terraformable', Landable: false, WasDiscovered: true, WasMapped: false, SurfaceGravity: 11, Radius: 6500000, MassEM: 1.3 },
+    { event: 'Scan', ScanType: 'Detailed', BodyName: 'Alpha Centauri B 3', BodyID: 6, StarSystem: 'Alpha Centauri', SystemAddress: 1, DistanceFromArrivalLS: 640, PlanetClass: 'Water world', TerraformState: '', Landable: false, WasDiscovered: false, WasMapped: false, SurfaceGravity: 8, Radius: 5800000, MassEM: 0.9 },
+    { event: 'SAAScanComplete', BodyName: 'Alpha Centauri B 1', BodyID: 4, ProbesUsed: 5, EfficiencyTarget: 6 },
+    { event: 'SAAScanComplete', BodyName: 'Alpha Centauri B 3', BodyID: 6, ProbesUsed: 6, EfficiencyTarget: 6 }]))],
   ['en el Scarab', () => onSurface('testbuggy', { event: 'LaunchSRV', SRVType: 'testbuggy', SRVType_Localised: 'SRV Scarab', Loadout: 'starter', ID: 1, PlayerControlled: true }, { isInSRV: true, areLightsOn: true })],
   ['en el Rhino', () => onSurface('mev_rhino', { event: 'LaunchSRV', SRVType: 'mev_rhino', SRVType_Localised: 'Rhino', Loadout: 'starter', ID: 2, PlayerControlled: true }, { isInSRV: true })],
   ['en la Nomad', () => onSurface('lander01', { event: 'LaunchVessel', VesselType: 'lander01', VesselType_Localised: 'Nomad', Loadout: 'starter', ID: 31, PlayerControlled: true }, { isInSRV: true, isNightVision: true })],
