@@ -62,7 +62,7 @@ function drawOverlay() {
       ${bioSampling(E && E.current, focus)}
       ${bioBodyCard(focus, null)}
       <div class="o-f sy-f"><span>Valor del planeta</span><b>${bioRange(focus.lo, focus.hi)}</b></div>
-      ${others.length ? `<div class="sy-k">Otros ${others.length} planeta${others.length === 1 ? '' : 's'} con plantas: ${bioRange(S.lo - focus.lo, S.hi - focus.hi)}. Sal de aquí o quita la selección para verlos todos.</div>` : ''}`;
+      ${others.length ? `<div class="sy-k">${esc(tn(others.length, 'Otro planeta con plantas: {r}. Sal de aquí o quita la selección para verlos todos.', 'Otros {n} planetas con plantas: {r}. Sal de aquí o quita la selección para verlos todos.').replace('{r}', bioRange(S.lo - focus.lo, S.hi - focus.hi)))}</div>` : ''}`;
   } else {
     el.innerHTML = `<div class="sy-t"><span class="o-h" style="font-size:19px;white-space:nowrap">Plantas en el sistema</span><span class="eb" style="font-size:10px;color:var(--cyan)">${S.allDone ? 'TODO ANALIZADO' : 'EN VIVO'}</span></div>
     <div class="o-s">${esc(S.system || '')} · ${found} · ${tn(S.signals, '{n} señal', '{n} señales')}</div>

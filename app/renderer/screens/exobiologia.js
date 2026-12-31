@@ -89,7 +89,7 @@ function bioGenusLine(g) {
 }
 /** Tarjeta de un cuerpo con plantas: título, un bloque por género (valor y barras) y estado. title = null -> «N · X señales» (overlay de sistema). */
 function bioBodyCard(b, title) {
-  const status = b.allDone ? `✓ ${b.doneN} de ${b.signals} analizadas` : b.doneN ? `${b.doneN} de ${b.signals} analizadas` : b.genera.some((g) => !g.confirmed) ? 'géneros por confirmar con el DSS' : 'sin analizar';
+  const status = b.allDone ? t('✓ {a} de {b} analizadas', { a: b.doneN, b: b.signals }) : b.doneN ? t('{a} de {b} analizadas', { a: b.doneN, b: b.signals }) : b.genera.some((g) => !g.confirmed) ? t('géneros por confirmar con el DSS') : t('sin analizar');
   const fresh = b.fresh && !b.allDone ? ' · ★ hay plantas nuevas para tu códex' : '';
   const head = title || `${esc(b.short)}<small>${b.signals} señal${b.signals === 1 ? '' : 'es'}</small>`;
   const showRange = title ? b.hi != null : b.genera.length > 1 && b.hi != null;
@@ -113,8 +113,8 @@ function bioSampling(C, body) {
   if (!C) return '';
   const g = body && body.genera.find((x) => String(x.name || '').toLowerCase() === String(C.genus || '').toLowerCase());
   const col = C.ok ? '#4be08a' : C.nearest == null ? 'var(--amber)' : '#ff5a5a';
-  const status = C.nearest == null ? 'Sin posición' : C.ok ? 'Ya puedes tomar la siguiente' : `Aléjate ${fmtM(C.need)} más`;
-  const sub = [`MUESTRA ${C.step} DE 3`, C.range != null ? `MÍN. ${fmtM(C.range)}` : '', g ? bioRange(g.lo, g.hi) : ''].filter(Boolean).join(' · ');
+  const status = C.nearest == null ? t('Sin posición') : C.ok ? t('Ya puedes tomar la siguiente') : t('Aléjate {d} más', { d: fmtM(C.need) });
+  const sub = [t('MUESTRA {s} DE 3', { s: C.step }), C.range != null ? t('MÍN. {d}', { d: fmtM(C.range) }) : '', g ? bioRange(g.lo, g.hi) : ''].filter(Boolean).join(' · ');
   const nuevo = C.isNew ? '<div class="sy-mn">★ NUEVA EN TU CÓDEX</div>' : '';
   return `<div class="sy-m${C.isNew ? ' nuevo' : ''}"><div class="sy-mh"><b>${esc(C.species || C.genus)}</b>${bioCount(C.step)}</div><div class="sy-ms">${sub}</div>${nuevo}<div class="sy-mst" style="color:${col}">${status}</div></div>`;
 }
