@@ -83,23 +83,26 @@ const bioRange = (lo, hi) => (lo == null ? '¿?' : lo === hi ? bioM(lo) : `${bio
 /** Barras de valor: 1 por debajo de 3 M, 2 por debajo de 7 M, 3 por debajo de 12 M y 4 por encima. */
 const bioBars = (n) => `<span class="sy-b">${'■'.repeat(n)}<i>${'■'.repeat(4 - n)}</i></span>`;
 function bioGenusLine(g) {
-  const col = g.done ? BIO_COL.other : g.fresh ? BIO_COL.nuevo : '#cfd8e6';
-  const what = g.done ? `<i>${esc(g.variant || '')}${g.variant ? ' · ' : ''}✓ analizada</i>` : g.fresh ? '<i>★ nueva en tu códex</i>' : '';
-  return `<div class="sy-g${g.fresh ? ' fresh' : ''}${g.done ? ' done' : ''}">${bioGlyph(g.key, 18, col)}<span class="sy-n"><b>${esc(g.species || g.name)}</b>${what}</span>${bioBars(g.bars)}<span class="sy-v">${bioRange(g.lo, g.hi)}</span></div>`;
+  const maybe = g.fresh && !g.confirmed && !g.done; // género aún sin confirmar con el DSS: solo es una posibilidad
+  const col = g.done ? BIO_COL.other : maybe ? '#5cc8ff' : g.fresh ? BIO_COL.nuevo : '#cfd8e6';
+  const what = g.done ? `<i>${esc(g.variant || '')}${g.variant ? ' · ' : ''}✓ analizada</i>` : maybe ? `<i>${t('☆ posible nueva')}</i>` : g.fresh ? '<i>★ nueva en tu códex</i>' : '';
+  return `<div class="sy-g${maybe ? ' maybe' : g.fresh ? ' fresh' : ''}${g.done ? ' done' : ''}">${bioGlyph(g.key, 18, col)}<span class="sy-n"><b>${esc(g.species || g.name)}</b>${what}</span>${bioBars(g.bars)}<span class="sy-v">${bioRange(g.lo, g.hi)}</span></div>`;
 }
 /** Tarjeta de un cuerpo con plantas: título, un bloque por género (valor y barras) y estado. title = null -> «N · X señales» (overlay de sistema). */
 function bioBodyCard(b, title) {
   const status = b.allDone ? t('✓ {a} de {b} analizadas', { a: b.doneN, b: b.signals }) : b.doneN ? t('{a} de {b} analizadas', { a: b.doneN, b: b.signals }) : b.genera.some((g) => !g.confirmed) ? t('géneros por confirmar con el DSS') : t('sin analizar');
-  const fresh = b.fresh && !b.allDone ? ' · ★ hay plantas nuevas para tu códex' : '';
+  const sure = b.genera.some((g) => g.fresh && g.confirmed && !g.done); const maybeB = !sure && b.genera.some((g) => g.fresh && !g.done);
+  const fresh = b.allDone ? '' : sure ? ' · ★ hay plantas nuevas para tu códex' : maybeB ? t(' · ☆ puede haber plantas nuevas') : '';
   const head = title || `${esc(b.short)}<small>${b.signals} señal${b.signals === 1 ? '' : 'es'}</small>`;
   const showRange = title ? b.hi != null : b.genera.length > 1 && b.hi != null;
-  return `<div class="sy-c${b.fresh && !b.allDone ? ' fresh' : ''}${b.allDone && !title ? ' done' : ''}"><div class="sy-h"><b>${head}</b>${showRange ? `<span>${bioRange(b.lo, b.hi)}</span>` : ''}</div>${b.genera.map(bioGenusLine).join('')}<i class="sy-s">${status}${fresh}</i></div>`;
+  return `<div class="sy-c${b.allDone ? '' : sure ? ' fresh' : maybeB ? ' maybe' : ''}${b.allDone && !title ? ' done' : ''}"><div class="sy-h"><b>${head}</b>${showRange ? `<span>${bioRange(b.lo, b.hi)}</span>` : ''}</div>${b.genera.map(bioGenusLine).join('')}<i class="sy-s">${status}${fresh}</i></div>`;
 }
 
 /** Cuerpo en una sola línea (overlay de sistema, cuando estás en otro planeta): nombre, iconos de género, señales y rango de valor. */
 function bioBodyRow(b) {
-  const icons = b.genera.map((g) => bioGlyph(g.key, 16, g.done ? BIO_COL.other : g.fresh ? BIO_COL.nuevo : '#cfd8e6')).join('');
-  return `<div class="sy-c sy-r${b.fresh && !b.allDone ? ' fresh' : ''}${b.allDone ? ' done' : ''}"><b>${esc(b.short)}</b><span class="sy-i">${icons}</span><em>${b.fresh && !b.allDone ? '<u>★ NUEVA</u>' : `${b.signals} señ.`}</em><span class="sy-v">${b.hi ? bioRange(b.lo, b.hi) : '¿?'}</span></div>`;
+  const sure = b.genera.some((g) => g.fresh && g.confirmed && !g.done); const maybeB = !sure && b.genera.some((g) => g.fresh && !g.done);
+  const icons = b.genera.map((g) => bioGlyph(g.key, 16, g.done ? BIO_COL.other : g.fresh && !g.confirmed ? '#5cc8ff' : g.fresh ? BIO_COL.nuevo : '#cfd8e6')).join('');
+  return `<div class="sy-c sy-r${b.allDone ? '' : sure ? ' fresh' : maybeB ? ' maybe' : ''}${b.allDone ? ' done' : ''}"><b>${esc(b.short)}</b><span class="sy-i">${icons}</span><em>${b.allDone ? `${b.signals} señ.` : sure ? '<u>★ NUEVA</u>' : maybeB ? `<u class="mb">${t('☆ POSIBLE')}</u>` : `${b.signals} señ.`}</em><span class="sy-v">${b.hi ? bioRange(b.lo, b.hi) : '¿?'}</span></div>`;
 }
 /** Bote de muestras con tres huecos: los llenos son las muestras tomadas (n de 3). Mide lo que una línea de texto. */
 function bioVial(n) {
