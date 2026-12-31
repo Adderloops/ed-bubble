@@ -1362,6 +1362,21 @@ test('Plantas del sistema sin plantas: dice si consulta, si no hay señales cono
   for (const k of ['No hay señales biológicas conocidas en este sistema.', 'Consultando señales biológicas…', 'No se han podido consultar los datos.']) assert.ok(en.includes(k), 'traducción: ' + k);
 });
 
+test('Plantas del sistema: una variante nueva de una especie que ya tienes (IsNewEntry) se marca como nueva al escanearla (Tussock Ignis Lime en AB 7 b)', () => {
+  const mo = require('../../core/model'); const derive = require('../../core/derive'); const bv = require('../../core/biovariants');
+  const s = mo.createState();
+  mo.applyEvent(s, { timestamp: '2026-12-31T11:00:00Z', event: 'FSDJump', StarSystem: 'Drojo', SystemAddress: 1, StarPos: [0, 0, 0] });
+  mo.applyEvent(s, { timestamp: '2026-12-31T11:00:30Z', event: 'Scan', ScanType: 'Detailed', BodyName: 'Drojo AB 7 b', BodyID: 9, SystemAddress: 1, PlanetClass: 'Rocky body', DistanceFromArrivalLS: 100, MassEM: 0.01, SurfaceGravity: 3, Landable: true });
+  mo.applyEvent(s, { timestamp: '2026-12-31T11:01:00Z', event: 'SAASignalsFound', BodyName: 'Drojo AB 7 b', BodyID: 9, SystemAddress: 1, Signals: [{ Type: '$SAA_SignalType_Biological;', Count: 1 }], Genuses: [{ Genus: '$Codex_Ent_Tussocks_Genus_Name;', Genus_Localised: 'Tussock' }] });
+  s.exploration.sysBio = { address: 1, bodies: { 9: [{ genus: 'Tussock', species: 'Tussock Ignis' }] }, partial: false };
+  bv.addBase(s, { [bv.key(18, 'Tussock Ignis', 'Emerald')]: 1 });
+  const g = () => derive.view(s).sysplantas.bodies.find((x) => x.id === 9).genera[0];
+  assert.strictEqual(g().fresh, false, 'antes de escanear: la especie ya la tienes, no se marca');
+  s.status.bodyName = 'Drojo AB 7 b';
+  mo.applyEvent(s, { timestamp: '2026-12-31T14:13:24Z', event: 'CodexEntry', Name: '$Codex_Ent_Tussocks_03_L_Name;', Name_Localised: 'Tussock Ignis - Lime', Category: '$Codex_Category_Biology;', SubCategory: '$Codex_SubCategory_Organic_Structures;', Region: '$Codex_RegionName_18;', Latitude: 1, Longitude: 1, IsNewEntry: true });
+  assert.strictEqual(g().fresh, true, 'el juego dice IsNewEntry: variante nueva -> violeta');
+});
+
 test('overlays de brújula y de muestras: ajustes válidos', () => {
   const op = require('../../core/overlayprefs');
   assert.strictEqual(op.clean('brujulaOverlay.frame', true), true); assert.strictEqual(op.clean('exoOverlay.x', 40), 40);

@@ -45,6 +45,9 @@ function view(state, explo) {
   const unsold = ((X.unsold && X.unsold.bio) || []).filter((x) => x.system === addr);
   const short = (n) => { const s = String(sysName || ''); const t = String(n || ''); return s && t.toLowerCase().startsWith(s.toLowerCase()) ? t.slice(s.length).trim() || t : t; };
 
+  // El códex del juego cuenta cada VARIANTE (color): una especie que ya tienes puede dar una entrada nueva. Eso solo se sabe al escanearla (CodexEntry con IsNewEntry).
+  const scanNew = (b, names) => (state.bioScans || []).some((c) => c.isNew && String(c.body || '').toLowerCase() === String(b.name || '').toLowerCase()
+    && (!names.length || names.some((n) => String(n).toLowerCase() === String(c.name || '').split(' - ')[0].trim().toLowerCase())));
   const out = [];
   for (const b of bodiesIn) {
     // géneros que ya sabes (DSS): se enseñan aunque no haya predicción
@@ -77,7 +80,7 @@ function view(state, explo) {
       const lo = vals.length ? Math.min(...vals) : null; const hi = vals.length ? Math.max(...vals) : null;
       const names = d ? [d.species] : g.species;
       return { key: keyOfName(g.name), name: g.name, done: !!d, species: d ? d.species : names.length === 1 ? names[0] : null, variant: d && d.variant ? String(d.variant).split(' - ').slice(1).join(' - ') || String(d.variant) : null,
-        lo, hi, bars: bars(hi), confirmed: known.has(k) || !!d, fresh: haveKnown && !d && names.length > 0 && names.every((s) => isNewSp(state, s) === true) };
+        lo, hi, bars: bars(hi), confirmed: known.has(k) || !!d, fresh: !d && ((haveKnown && names.length > 0 && names.every((s) => isNewSp(state, s) === true)) || scanNew(b, names)) };
     }).sort((a, c) => (c.hi || 0) - (a.hi || 0));
     const sum = (f) => genera.reduce((n, g) => n + (g[f] || 0), 0);
     const doneN = genera.filter((g) => g.done).length;
