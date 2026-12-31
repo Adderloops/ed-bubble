@@ -607,6 +607,24 @@ test('combustible: sin recolector avisa dónde te quedas corto; con recolector n
   assert.strictEqual(fuel.fuelPlan(s), null);
 });
 
+test('overlay de plantas: al salir de un planeta (LeaveBody) no manda aunque siga fijado; se limpia al acercarte, quitar el destino o saltar', () => {
+  const s = model.createState();
+  const dec = (raw) => model.applyStatus(s, raw, {});
+  dec({ BodyName: 'X 1 d', Destination: { System: 5, Body: 31, Name: 'X 1 d' } });
+  model.applyEvent(s, ev('LeaveBody', { Body: 'X 1 d', BodyID: 31 }));
+  assert.deepStrictEqual(s.leftBody, { id: 31, name: 'X 1 d' });
+  dec({ Destination: { System: 5, Body: 31, Name: 'X 1 d' } }); // el juego aún lo da como destino: sigue marcado como dejado
+  assert.ok(s.leftBody);
+  dec({}); // destino quitado
+  assert.strictEqual(s.leftBody, null);
+  model.applyEvent(s, ev('LeaveBody', { Body: 'X 1 d', BodyID: 31 }));
+  model.applyEvent(s, ev('ApproachBody', { StarSystem: 'X', SystemAddress: 5, Body: 'X 1 d', BodyID: 31 }));
+  assert.strictEqual(s.leftBody, null);
+  model.applyEvent(s, ev('LeaveBody', { Body: 'X 1 d', BodyID: 31 }));
+  model.applyEvent(s, ev('FSDJump', { StarSystem: 'Y', SystemAddress: 6, StarPos: [0, 0, 0] }));
+  assert.strictEqual(s.leftBody, null);
+});
+
 test('gravedad del cuerpo: escaneo del Journal (m/s² -> g), cuerpo en aproximación e id64 para Spansh', () => {
   const s = model.createState();
   model.applyEvent(s, ev('ApproachBody', { StarSystem: 'X', SystemAddress: 2106387827043, Body: 'X 1 a', BodyID: 2 }));
