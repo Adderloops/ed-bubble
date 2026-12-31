@@ -97,6 +97,8 @@ const tidyRaw = (x) => {
   return t.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 };
 const loc = (e, key) => e[`${key}_Localised`] || tidyRaw(e[key]) || null;
+// gobierno, economía y seguridad: el valor interno («$economy_HighTech;» → «HighTech»), igual con el juego en cualquier idioma; la app lo traduce según su idioma
+const locId = (e, key) => (/^\$.*;$/.test(e[key] || '') ? tidyRaw(e[key]) : loc(e, key));
 const DENIED = { NoSpace: 'sin plataforma', TooLarge: 'tu nave es demasiado grande', Hostile: 'la estación te es hostil', Offences: 'tienes delitos pendientes aquí', Distance: 'estás demasiado lejos', ActiveFighter: 'tienes un caza fuera', NoReason: 'sin motivo', RestrictedAccess: 'acceso restringido', JumpImminent: 'el carrier va a saltar', DockOffline: 'atraque fuera de servicio' };
 const deniedText = (r) => DENIED[r] || (r ? String(r).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() : '');
 
@@ -116,8 +118,8 @@ function setStation(state, e) {
   state.station = {
     name: e.StationName, type: e.StationType || null, system: e.StarSystem || state.location.system, marketId: e.MarketID != null ? String(e.MarketID) : null,
     faction: f.Name || null, factionState: f.FactionState || null,
-    government: e.StationGovernment_Localised || null, allegiance: e.StationAllegiance || null,
-    economies: (e.StationEconomies || []).map((x) => ({ name: x.Name_Localised || x.Name, proportion: x.Proportion || 0 })),
+    government: (/^\$.*;$/.test(e.StationGovernment || '') ? tidyRaw(e.StationGovernment) : e.StationGovernment_Localised) || null, allegiance: e.StationAllegiance || null,
+    economies: (e.StationEconomies || []).map((x) => ({ name: /^\$.*;$/.test(x.Name || '') ? tidyRaw(x.Name) : (x.Name_Localised || x.Name), proportion: x.Proportion || 0 })),
     services: Array.isArray(e.StationServices) ? e.StationServices.map((x) => String(x).toLowerCase()) : [],
     distLs: e.DistFromStarLS ?? null,
     pads: { S: pads.Small ?? null, M: pads.Medium ?? null, L: pads.Large ?? null },
@@ -149,10 +151,10 @@ function setSystemInfo(state, e) {
   if (e.SystemAddress !== undefined) L.systemAddress = e.SystemAddress;
   if (Array.isArray(e.StarPos)) L.starPos = e.StarPos;
   if (e.SystemAllegiance !== undefined) L.allegiance = e.SystemAllegiance || null;
-  if (e.SystemEconomy !== undefined) L.economy = loc(e, 'SystemEconomy');
-  if (e.SystemSecondEconomy !== undefined) L.secondEconomy = loc(e, 'SystemSecondEconomy');
-  if (e.SystemGovernment !== undefined) L.government = loc(e, 'SystemGovernment');
-  if (e.SystemSecurity !== undefined) L.security = loc(e, 'SystemSecurity');
+  if (e.SystemEconomy !== undefined) L.economy = locId(e, 'SystemEconomy');
+  if (e.SystemSecondEconomy !== undefined) L.secondEconomy = locId(e, 'SystemSecondEconomy');
+  if (e.SystemGovernment !== undefined) L.government = locId(e, 'SystemGovernment');
+  if (e.SystemSecurity !== undefined) L.security = locId(e, 'SystemSecurity');
   if (e.Population !== undefined) L.population = e.Population;
   if (e.SystemFaction) { L.faction = e.SystemFaction.Name || null; L.factionState = e.SystemFaction.FactionState || null; }
   L.powerplayState = e.PowerplayState || null;
