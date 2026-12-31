@@ -30,6 +30,10 @@ var I18N_EN = Object.assign(typeof I18N_EN !== 'undefined' ? I18N_EN : {}, {
   'No hay señales biológicas conocidas en este sistema.': 'No known biological signals in this system.', 'Si exploras y aparece alguna, se mostrará aquí.': 'If you explore and one turns up, it will show here.',
   'Consultando señales biológicas…': 'Checking biological signals…', 'Buscando datos de este sistema.': 'Looking up data for this system.',
   'No se han podido consultar los datos.': 'The data could not be retrieved.', 'Solo se ve lo que escanees tú: puede haber plantas que aún no aparecen.': 'You only see what you scan yourself: there may be plants that do not show yet.',
+  '✓ {a} de {b} analizadas': '✓ {a} of {b} analysed', '{a} de {b} analizadas': '{a} of {b} analysed', 'sin analizar': 'not analysed',
+  'MUESTRA {s} DE 3': 'SAMPLE {s} OF 3', 'MÍN. {d}': 'MIN. {d}',
+  'Otro planeta con plantas: {r}. Sal de aquí o quita la selección para verlos todos.': 'One other planet with plants: {r}. Leave here or clear the selection to see it.',
+  'Otros {n} planetas con plantas: {r}. Sal de aquí o quita la selección para verlos todos.': '{n} other planets with plants: {r}. Leave here or clear the selection to see them all.',
   // materiales de colonización
   'Materiales Colonización': 'Colonisation Materials', 'Mercancía': 'Commodity', 'Faltan': 'Missing', 'A bordo': 'On board', 'Obra sin seguir en Raven': 'Construction not tracked in Raven',
   '▶ Se venden aquí: {a} de {b}': '▶ Sold here: {a} of {b}',
