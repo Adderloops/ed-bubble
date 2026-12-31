@@ -916,8 +916,8 @@ async function lookSystemBio(snap) {
       const seen = new Map(); for (const p of r.predictions) if (!seen.has(p.species)) seen.set(p.species, { genus: p.genus, species: p.species });
       out[me.id] = [...seen.values()];
     }
-    engine.setSystemBio(addr, out);
-  } catch (e) { logLine(`[bio] predicción del sistema: ${e.message}`); }
+    engine.setSystemBio(addr, out, sysBioPartial);
+  } catch (e) { logLine(`[bio] predicción del sistema: ${e.message}`); engine.setSystemBio(addr, {}, true); }
 }
 
 async function lookBody(snap) {

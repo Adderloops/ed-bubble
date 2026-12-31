@@ -26,6 +26,10 @@ var I18N_EN = Object.assign(typeof I18N_EN !== 'undefined' ? I18N_EN : {}, {
   'Barras: <3 M · <7 M · <12 M · más. Violeta ★: nueva en tu códex. Predicción: puede fallar.': 'Bars: <3 M · <7 M · <12 M · more. Violet ★: new in your codex. Prediction: may be wrong.',
   'Barras: &lt;3 M · &lt;7 M · &lt;12 M · más. Violeta ★: nueva en tu códex. Predicción: puede fallar.': 'Bars: &lt;3 M · &lt;7 M · &lt;12 M · more. Violet ★: new in your codex. Prediction: may be wrong.',
   '▶ {#} km² recorridos': '▶ {#} km² covered', '▶ {#} t faltan': '▶ {#} t missing', '▶ {#} viajes': '▶ {#} trips', '{#} analizada': '{#} analysed', '{#} analizadas': '{#} analysed',
+  'SIN SEÑALES': 'NO SIGNALS', 'CONSULTANDO': 'CHECKING', 'SIN CONFIRMAR': 'UNCONFIRMED',
+  'No hay señales biológicas conocidas en este sistema.': 'No known biological signals in this system.', 'Si exploras y aparece alguna, se mostrará aquí.': 'If you explore and one turns up, it will show here.',
+  'Consultando señales biológicas…': 'Checking biological signals…', 'Buscando datos de este sistema.': 'Looking up data for this system.',
+  'No se han podido consultar los datos.': 'The data could not be retrieved.', 'Solo se ve lo que escanees tú: puede haber plantas que aún no aparecen.': 'You only see what you scan yourself: there may be plants that do not show yet.',
   // materiales de colonización
   'Materiales Colonización': 'Colonisation Materials', 'Mercancía': 'Commodity', 'Faltan': 'Missing', 'A bordo': 'On board', 'Obra sin seguir en Raven': 'Construction not tracked in Raven',
   '▶ Se venden aquí: {a} de {b}': '▶ Sold here: {a} of {b}',

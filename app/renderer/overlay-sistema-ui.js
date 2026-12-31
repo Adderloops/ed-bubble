@@ -26,8 +26,19 @@ function drawOverlay() {
   document.body.style.opacity = String(Math.min(100, Math.max(30, Number(o.opacity) || 90)) / 100);
   let S = ui.snap && ui.snap.view && ui.snap.view.sysplantas;
   if ((!S || !S.bodies.length) && Date.now() < (ui.ovlTestUntil || 0)) S = sysExample(); // datos de ejemplo para «Probar overlay»
-  const why = !S ? 'sin datos' : !S.bodies.length ? 'este sistema no tiene plantas conocidas' : 'visible';
+  const lk = S && S.lookup; // consulta de señales: 'pending' (aún no), 'partial' (Spansh no respondió: solo el diario) o 'ok'
+  const none = !!S && !S.bodies.length && S.address != null && (lk === 'ok' || lk === 'partial' || lk === 'pending'); // siempre dice algo al llegar a un sistema
+  const why = !S ? 'sin datos' : none ? `sin plantas que enseñar (${lk})` : !S.bodies.length ? 'sin sistema' : 'visible';
   if (why !== ui.ovlWhy) { ui.ovlWhy = why; if (window.edbubble.log) window.edbubble.log(`[overlay-sistema] ${why}`); }
+  if (none) {
+    const M = { ok: ['SIN SEÑALES', 'No hay señales biológicas conocidas en este sistema.', 'Si exploras y aparece alguna, se mostrará aquí.', ''],
+      pending: ['CONSULTANDO', 'Consultando señales biológicas…', 'Buscando datos de este sistema.', ' wait'],
+      partial: ['SIN CONFIRMAR', 'No se han podido consultar los datos.', 'Solo se ve lo que escanees tú: puede haber plantas que aún no aparecen.', ' warn'] }[lk];
+    el.innerHTML = `<div class="sy-t"><span class="o-h" style="font-size:19px;white-space:nowrap">Plantas en el sistema</span><span class="eb" style="font-size:10px;color:var(--cyan)">${M[0]}</span></div>
+      <div class="o-s">${esc(S.system || '')}</div>
+      <div class="sy-e${M[3]}"><b>${M[1]}</b><i>${M[2]}</i></div>`;
+    el.hidden = false; i18nDom(el); reportSize(el.offsetWidth, el.offsetHeight); return;
+  }
   if (why !== 'visible') { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
   const E = ui.snap && ui.snap.view && ui.snap.view.exobio;
   const st = ui.snap && ui.snap.state;
