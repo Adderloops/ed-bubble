@@ -1090,6 +1090,24 @@ test('Puesta a punto: el ajuste setupSeenVersion se valida, nace vacío y la ven
   assert.ok(/role="dialog" aria-modal="true"/.test(src) && /id: 'journal'/.test(src) && /id: 'teclas'/.test(src) && /id: 'skull'/.test(src) && /id: 'tablet'/.test(src));
 });
 
+test('Tablet: se recarga sola cuando el PC se actualiza (huella de la interfaz en la página y en el aviso de conexión)', () => {
+  const fs = require('fs'); const os = require('os'); const path = require('path');
+  const { WebClientServer, webIndex, assetStamp } = require('../webserver');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edstamp-'));
+  fs.writeFileSync(path.join(dir, 'index.html'), '<html lang="es"><head><meta charset="utf-8"></head><body></body></html>'); fs.writeFileSync(path.join(dir, 'app.js'), 'a');
+  const a = new WebClientServer({ rendererDir: dir }).stamp;
+  assert.ok(/^[0-9a-f]{12}$/.test(a), 'la huella es un texto corto');
+  assert.strictEqual(assetStamp(dir), a, 'misma interfaz, misma huella');
+  fs.writeFileSync(path.join(dir, 'app.js'), 'bb'); // el PC se actualiza: cambia un fichero
+  assert.notStrictEqual(new WebClientServer({ rendererDir: dir }).stamp, a, 'interfaz distinta, huella distinta');
+  assert.ok(webIndex(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), a).includes(`<meta name="ed-stamp" content="${a}">`), 'la página lleva su huella');
+  assert.ok(!webIndex('<html lang="es"><head><meta charset="utf-8"></head></html>').includes('ed-stamp'), 'sin huella no hay meta');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'webserver.js'), 'utf8');
+  assert.ok(/t: 'auth', ok: true, version: this\.o\.version \|\| null, stamp: this\.stamp/.test(src), 'el aviso de conexión lleva la huella');
+  const shim = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'web', 'shim.js'), 'utf8');
+  assert.ok(/m\.stamp !== mine/.test(shim) && /location\.reload\(\)/.test(shim) && /ed-reload/.test(shim), 'la tablet recarga una sola vez si la huella no coincide');
+});
+
 test('C1: la página de la tablet mete el shim antes del primer script de la interfaz y mantiene el orden de index.html', () => {
   const { webIndex } = require('../webserver');
   const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'index.html'), 'utf8');

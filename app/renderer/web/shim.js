@@ -101,6 +101,11 @@
     if (m.t === 'auth') {
       if (m.ok) {
         authed = true; everReady = true; pinError = '';
+        // El PC se actualizó mientras la página seguía abierta en la tablet: recarga sola para coger la interfaz nueva (una vez por versión, sin bucles)
+        try {
+          const meta = document.querySelector('meta[name="ed-stamp"]'); const mine = meta && meta.content;
+          if (m.stamp && mine && m.stamp !== mine && sessionStorage.getItem('ed-reload') !== m.stamp) { sessionStorage.setItem('ed-reload', m.stamp); location.reload(); return; }
+        } catch (e) { /* sin sessionStorage: no se recarga */ }
         if (m.token) store.set(LS.token, m.token); // sesión nueva: a partir de ahora se reconecta con ella
         store.set(LS.pin, null); // el PIN ya no se guarda en la tablet
         setState('ready');
