@@ -86,7 +86,9 @@ function view(state, explo) {
   }
   out.sort((a, c) => (c.hi || 0) - (a.hi || 0) || String(a.short).localeCompare(String(c.short), 'en', { numeric: true }));
   const total = (f) => out.reduce((n, b) => n + (b[f] || 0), 0);
-  return { system: sysName, address: addr ?? null, bodies: out, signals: out.reduce((n, b) => n + b.signals, 0), lo: total('lo'), hi: total('hi'),
+  // estado de la consulta de señales: 'pending' (aún no hay resultado de este sistema), 'partial' (Spansh no respondió) o 'ok'
+  const lookup = X.sysBio && addr != null && X.sysBio.address === addr ? (X.sysBio.partial ? 'partial' : 'ok') : 'pending';
+  return { system: sysName, address: addr ?? null, lookup, bodies: out, signals: out.reduce((n, b) => n + b.signals, 0), lo: total('lo'), hi: total('hi'),
     totalBodies: (explo && explo.system && explo.system.total) ?? null, allDone: out.length > 0 && out.every((b) => b.allDone) };
 }
 

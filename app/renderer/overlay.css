@@ -107,3 +107,8 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl.nobg .sy-t, #ovl.nobg .o-s { background: rgba(4, 10, 18, .55); padding: 1px 8px; }
 /* Aviso de overlays solapados (overlay-aviso.html) */
 #ovl.av { width: 440px; gap: 6px; background: rgba(4, 10, 18, .88); }
+#ovl .sy-e { margin-top: 8px; padding: 9px 10px; border: 1px solid rgba(var(--cyan-rgb, 120, 200, 255), .35); border-left: 3px solid var(--cyan, #6cf); background: rgba(4, 10, 18, .55); display: flex; flex-direction: column; gap: 3px; }
+#ovl .sy-e b { font-size: 15px; font-weight: 600; color: #e6edf7; line-height: 1.2; }
+#ovl .sy-e i { font-style: normal; font-size: 12px; color: var(--soft, #aab); line-height: 1.25; }
+#ovl .sy-e.warn { border-left-color: #e0a63f; } #ovl .sy-e.warn b { color: #f0c46a; }
+#ovl .sy-e.wait { border-left-color: #6a7a90; } #ovl .sy-e.wait b { color: #aeb9c8; }

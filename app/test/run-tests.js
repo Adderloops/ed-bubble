@@ -1341,6 +1341,23 @@ test('nombres de plantas en otros idiomas: géneros raros y colores salen en ing
   assert.ok(require('../../core/data/bio-payouts.json').values['luteolum anemone'] > 0, 'las plantas raras ya tienen pago base');
 });
 
+test('Plantas del sistema sin plantas: dice si consulta, si no hay señales conocidas o si no se pudo consultar', () => {
+  const mo = require('../../core/model'); const derive = require('../../core/derive'); const { Engine } = require('../../core/engine');
+  const s = mo.createState();
+  mo.applyEvent(s, { timestamp: '2026-12-31T11:00:00Z', event: 'FSDJump', StarSystem: 'Col 359', SystemAddress: 7, StarPos: [1, 1, 1] });
+  assert.strictEqual(derive.view(s).sysplantas.lookup, 'pending', 'recién llegado: consultando');
+  s.exploration.sysBio = { address: 7, bodies: {}, partial: false };
+  assert.strictEqual(derive.view(s).sysplantas.lookup, 'ok', 'consulta hecha y sin cuerpos con plantas');
+  s.exploration.sysBio = { address: 7, bodies: {}, partial: true };
+  assert.strictEqual(derive.view(s).sysplantas.lookup, 'partial', 'Spansh no respondió: no se afirma que no haya');
+  s.exploration.sysBio = { address: 6, bodies: {}, partial: false };
+  assert.strictEqual(derive.view(s).sysplantas.lookup, 'pending', 'resultado de otro sistema no vale');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../renderer/overlay-sistema-ui.js'), 'utf8');
+  for (const k of ['ok', 'pending', 'partial']) assert.ok(src.includes(k + ': ['), 'mensaje del estado ' + k);
+  const en = require('fs').readFileSync(require('path').join(__dirname, '../renderer/i18n/en-overlays.js'), 'utf8');
+  for (const k of ['No hay señales biológicas conocidas en este sistema.', 'Consultando señales biológicas…', 'No se han podido consultar los datos.']) assert.ok(en.includes(k), 'traducción: ' + k);
+});
+
 test('overlays de brújula y de muestras: ajustes válidos', () => {
   const op = require('../../core/overlayprefs');
   assert.strictEqual(op.clean('brujulaOverlay.frame', true), true); assert.strictEqual(op.clean('exoOverlay.x', 40), 40);
