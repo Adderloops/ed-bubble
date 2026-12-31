@@ -207,12 +207,12 @@ function statName(label, value, chars = 18, style = '') {
 function nowText(s, v) {
   const st = clean(s.location.station);
   switch (v.mode.key) {
-    case 'docked': return `En ${st || 'una estación'} · ${clean(s.location.system) || ''}`;
-    case 'supercruise': return s.destination.name ? `Hacia ${clean(s.destination.name)}` : `En ${clean(s.location.system) || ''}`;
+    case 'docked': return t('En {st} · {sy}', { st: st || t('una estación'), sy: clean(s.location.system) || '' });
+    case 'supercruise': return s.destination.name ? t('Hacia {d}', { d: clean(s.destination.name) }) : t('En {sy}', { sy: clean(s.location.system) || '' });
     case 'approach': return `Atraque concedido en ${clean(s.docking.station)} · plataforma ${s.docking.pad}`;
     case 'dockrange': return v.mode.distance != null ? `${clean(v.mode.target) || 'Destino'} a ${nf(v.mode.distance / 1000, 1)} km · pide atraque` : `${clean(v.mode.target) || 'Estación'} · distancia desconocida · pide atraque si te deja`;
     case 'jump': return `Saltando a ${s.fsdTarget.name || '…'}`;
-    case 'landed': return `En ${clean(s.location.body) || 'superficie'}`;
+    case 'landed': return t('En {b}', { b: clean(s.location.body) || t('superficie') });
     default: return clean(s.location.body) || clean(s.location.system) || '';
   }
 }

@@ -12,6 +12,8 @@ function t(es, vars) {
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
   return s;
 }
+/** Igual que t(), para las pantallas donde «t» es una variable local (objetivo de combate, objetivo de FSD…). */
+const tg = (es, vars) => t(es, vars);
 /** Plural: tn(3, '{n} señal', '{n} señales') → con n como variable. */
 function tn(n, one, other) { return t(n === 1 ? one : other, { n }); }
 /** Cambia el idioma de la app (sin recargar: el siguiente render ya sale traducido). */
