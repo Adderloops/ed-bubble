@@ -827,6 +827,7 @@ function applyStatus(state, raw, decoded) {
   state.destination = raw.Destination && (raw.Destination.Name_Localised || raw.Destination.Name)
     ? { name: raw.Destination.Name_Localised || raw.Destination.Name || null, raw: raw.Destination.Name || null, body: raw.Destination.Body ?? null, system: raw.Destination.System ?? null }
     : { name: null, body: null, system: null };
+  state.destination.rawStatus = raw.Destination ? JSON.stringify(raw.Destination) : null; // tal cual lo escribe el juego (para el registro)
   // cuándo se fijó este destino (para saber si es más nuevo que tus coordenadas pegadas)
   state.destination.since = prevDest.name === state.destination.name && prevDest.system === state.destination.system && prevDest.since
     ? prevDest.since : (raw.timestamp || new Date().toISOString());

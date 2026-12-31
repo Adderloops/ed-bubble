@@ -64,6 +64,7 @@ function broadcast(ch, data) {
 
 // Registro de incidencias: %APPDATA%\\ed-bubble-app\\ed-bubble.log (máx. ~1 MB)
 const LOG_FILE = () => path.join(app.getPath('userData'), 'ed-bubble.log');
+let lastDestLog = null;
 function logLine(msg) {
   try {
     const f = LOG_FILE();
@@ -1300,6 +1301,8 @@ app.whenReady().then(() => {
   let fleetSaved = JSON.stringify(engine.state.fleet || {});
   engine.on('update', (snap) => {
     last = snap;
+    // diagnóstico (overlay de plantas): qué escribe el juego en Status.json › Destination al fijar y quitar un destino, junto con el cuerpo cercano
+    { const dr = `${(snap.state.destination || {}).rawStatus || 'sin destino'} | cuerpo cercano: ${(snap.state.status || {}).bodyName || '-'}`; if (dr !== lastDestLog) { lastDestLog = dr; logLine(`[destino] ${dr}`); } }
     const fj = JSON.stringify(snap.state.fleet || {});
     if (fj !== fleetSaved) { fleetSaved = fj; try { writeAtomic(FLEET_FILE, fj); } catch (e) { warnSave(FLEET_FILE, e); } }
     snap.view.mine = mineView(snap);
