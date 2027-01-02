@@ -43,7 +43,7 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Pruebas de desbordes
         working-directory: app
-        run: node test/overflow-ui.js && node test/overflow-overlay-sistema.js
+        run: node test/overflow-ui.js && node test/overflow-overlay-sistema.js && node test/overlay-forma.js
         env:
           CI: 'true'
           OVERFLOW_VIEWPORTS: ${{ matrix.vista }}

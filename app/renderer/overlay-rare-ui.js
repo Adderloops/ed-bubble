@@ -12,6 +12,7 @@ function drawOverlay() {
   applySkin();
   el.classList.toggle('nofr', o.frame === false);
   el.classList.toggle('nobg', o.bg === false);
+  ovShape.apply(el, o);
   document.body.style.opacity = String(Math.min(100, Math.max(30, Number(o.opacity) || 95)) / 100);
   let list = (((ui.snap && ui.snap.view && ui.snap.view.rare) || {}).active || []).filter((a) => a.overlay !== false && rareLive(a));
   if (!list.length && Date.now() < (ui.ovlTestUntil || 0)) { // datos de ejemplo para «Probar overlay»
@@ -25,7 +26,7 @@ function drawOverlay() {
     return `<div class="rc" style="${rareStyle(a.color)}"><div class="rk"><i></i>${esc(t('★ Planeta raro · {n}', { n: a.ruleName }))}</div><div class="rn">${esc(a.body || a.system)}</div><div class="rl">${esc(what)}</div><div class="rs">${esc(bits)}${a.src === 'spansh' ? ` · ${t('ya conocido por Spansh')}` : ''}</div></div>`;
   }).join('') + (list.length > shown.length ? `<div class="o-s" style="text-align:right">${esc(t('+ {n} más en la app', { n: list.length - shown.length }))}</div>` : '');
   el.hidden = false;
-  i18nDom(el); reportSize(el.offsetWidth, el.offsetHeight);
+  i18nDom(el); (ovShape.fit(el), reportSize(el.offsetWidth, el.offsetHeight));
 }
 
 let lastSize = '';
