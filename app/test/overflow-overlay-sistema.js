@@ -58,6 +58,12 @@ const SYS = { system: 'Swoiphs VF-O D13-4', signals: 31, lo: 153250000, hi: 1586
   // 3. superficie a pie: uno desplegado y el resto compactos
   const c = await scene('superficie', { bodyName: 'Swoiphs VF-O D13-4 6 A', pos: { lat: 1, lon: 1 } }, { isOnFoot: true, hasLatLong: true }, { bodyName: 'Swoiphs VF-O D13-4 6 A' });
   if (c.rows < 5) problems.push(`superficie: esperaba filas compactas y hay ${c.rows}`);
+  // 3b. Nomad volando (caso real 2027-01-02: InSRV + HasLatLong, altitud 2152 m, BodyName): cuenta como órbita, solo ese planeta
+  const nv = await scene('nomad-vuelo', { bodyName: 'Swoiphs VF-O D13-4 6 A', pos: { lat: 40, lon: -86 } }, { isInSRV: true, hasLatLong: true }, { bodyName: 'Swoiphs VF-O D13-4 6 A', altitude: 2152 });
+  if (!/6 A/.test(nv.head || '') || nv.rows !== 0) problems.push(`nomad-vuelo: debería mostrar solo 6 A (cabecera «${nv.head}», filas ${nv.rows})`);
+  // 3c. SRV/Nomad en el suelo: superficie (uno desplegado y el resto compactos)
+  const ns = await scene('srv-suelo', { bodyName: 'Swoiphs VF-O D13-4 6 A', pos: { lat: 40, lon: -86 } }, { isInSRV: true, hasLatLong: true }, { bodyName: 'Swoiphs VF-O D13-4 6 A', altitude: 3 });
+  if (ns.rows < 5) problems.push(`srv-suelo: esperaba filas compactas y hay ${ns.rows}`);
   // 4. destino fijado (aunque se desfije en el juego, Status.json puede seguir con él): NO cambia el overlay, salen todos
   const sel = await scene('seleccionado', { bodyName: null, pos: null }, {}, { bodyName: null }, { name: '6 B', body: 2, system: 1 });
   if (sel.cards < 5) problems.push('seleccionado: el destino fijado no debe centrar el overlay, deben salir todos');

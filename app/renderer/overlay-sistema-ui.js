@@ -44,8 +44,8 @@ function drawOverlay() {
   const E = ui.snap && ui.snap.view && ui.snap.view.exobio;
   const st = ui.snap && ui.snap.state;
   const fl = (ui.snap && ui.snap.state && ui.snap.state.status && ui.snap.state.status.flags) || {};
-  // Status.json trae latitud/longitud también en órbita: en superficie solo cuenta a pie, en SRV o aterrizado
-  const onSurface = !!(E && E.bodyName && E.pos && (fl.isOnFoot || fl.isInSRV || fl.isLanded));
+  // Status.json trae latitud/longitud también en órbita y volando: en superficie solo cuenta a pie, aterrizado o en un SRV en el suelo (la Nomad volando a 2 km es InSRV con altitud: cuenta como órbita)
+  const onSurface = !!(E && E.bodyName && E.pos && (fl.isOnFoot || fl.isLanded || (fl.isInSRV && !((st && st.status && st.status.altitude) > 100))));
   const cur = (onSurface && S.bodies.find((b) => b.name === E.bodyName)) || null; // el planeta donde estás: desplegado; los demás, en una línea
   // En órbita el overlay habla solo de ese planeta; en el espacio, de todos. El destino fijado NO lo cambia: el juego no avisa al desfijarlo (Status.json sigue con el destino)
   const orbitName = st && st.status && st.status.bodyName;
