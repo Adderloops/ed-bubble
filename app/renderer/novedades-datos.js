@@ -90,3 +90,95 @@ const NOVEDADES = [
     ],
     arreglado: [] },
 ];
+
+/**
+ * Las mismas notas en inglés, por versión (misma forma y MISMO número de elementos que arriba; un test lo comprueba).
+ * Al sacar una versión: escribir su entrada en NOVEDADES (español) Y en NOVEDADES_EN (inglés).
+ * Con la app en inglés se enseña esta; si faltara una versión, se enseñaría en español.
+ */
+const NOVEDADES_EN = {
+  '0.7.0-beta.14': {
+    nuevo: [
+      ['System plants overlay', 'Planets with biological signals, genera, values and bars; it updates by itself with FSS/DSS (Ctrl+Alt+S).'],
+      ['Collected and new plants', 'Already analysed ones are crossed out, and those missing from your codex are shown in purple.'],
+      ['Overlays that do not overlap', 'The one that arrives later moves itself to the free spot; Ctrl+Alt+G saves the new position and Ctrl+Alt+Z puts it back.'],
+      ['Clearer sampling', '«n/3» with a three-slot jar and, at the top, how far you still need to move for the next sample.'],
+    ],
+    arreglado: [
+      ['System plants', 'It refreshes by itself and scans of an already analysed species no longer count as pending.'],
+      ['Cut-off text', 'The first letter is no longer lost in overlays.'],
+      ['Sampling radar', 'Rings no longer pile up with ranges of 250 km or more.'],
+      ['Settings', 'The category list fits with the new category.'],
+    ] },
+  '0.7.0-beta.13': {
+    nuevo: [
+      ['Bridge: Today\'s session', 'Credits, jumps, distance, exploration and exobiology sales, bounties, minerals, merits and deliveries of the session.'],
+      ['Equipment: Builds', 'All the build\'s modules in game order, selectable, with where to buy them and their engineering; the Wish list lives inside.'],
+      ['Equipment: Engineer route', 'Which engineers to visit and in what order, with module, grade and experimental at each stop.'],
+      ['Import EDMH builds', 'link.edomh.nl or edomh: links pasted from «copy ship to clipboard».'],
+      ['«Searching…» notice', 'Circle and bar in every Spansh search, with a warning if it takes longer than 6 s.'],
+      ['Plant radar', 'Automatic range and distance to the marked plant in the samples overlay.'],
+      ['Faster Spansh and startup', 'Quick retry, routes queried earlier and overlays created after the main window.'],
+    ],
+    arreglado: [
+      ['Equipment: what you bought', 'What you already bought is marked correctly, even before closing Outfitting.'],
+      ['Docking after plotting a route to an engineer', '«Error painting Equipment» no longer appears.'],
+      ['Engineer route', 'It no longer sends you to Colonia from the bubble.'],
+      ['Mining: Zone', 'The «Mark this spot» form no longer breaks the screen.'],
+      ['Screens on refresh', 'Unsaved input is no longer lost (fleet, skin, mineral).'],
+      ['Import Spansh route', 'The form closes after importing.'],
+    ] },
+  '0.7.0-beta.12': {
+    nuevo: [
+      ['Spansh routes from the app', 'Neutron and Galaxy Plotter with a form, without leaving Navigation.'],
+      ['★ Rare planets', 'Your own rules, a warning on entering the system and an overlay (Ctrl+Alt+P), with approximate value when mapping.'],
+      ['Exobiology: variants and Canonn', 'Variants tab by region and Canonn\'s known plants alongside Spansh\'s.'],
+      ['Samples overlay', 'It appears when you land on a body with plants and the radar turns with the ship\'s nose.'],
+      ['SRV / RHINO / NOMAD page', 'Three tabs depending on the vehicle and one overlay per vehicle.'],
+      ['Mining: radar with range', 'Auto, 2, 5 or 10 km (Page Up / Page Down), smaller overlay with no frame.'],
+      ['Mining: your own sites', 'Mark your sites without Skull Mining; they show in the list, radar and overlay.'],
+      ['Mining: Skull Mining inside', 'Guide to the profitable site, drills with the mouse, Rhino session, site sheet and a notice for regenerated sites.'],
+      ['Big action buttons', 'Plate, tab, hexagon and capsule with animations; general buttons selectable in Settings and Skin Forge.'],
+      ['Panel frames', 'Angular, orbital and modular in Settings › Look.'],
+      ['Carrier for Twitch', 'Text file with the carrier\'s location for the !carrier command.'],
+      ['Colonisation', 'Other materials needed by the chosen station.'],
+      ['News window', 'Shows itself after updating; also in Settings › Setup or Ctrl K.'],
+      ['Tutorial and Powerplay', 'Tips on more pages and approximate merits next to the missing CP.'],
+    ],
+    arreglado: [
+      ['Exobiology overlay', 'It did not show in beta.11; now only with the Exobiology page open.'],
+      ['Cut-off buttons and texts', 'Reviewed on every page, skin and size.'],
+      ['Settings preview', 'It showed the Raven overlay instead of its own.'],
+      ['Mining', 'No «undefined» and with minerals in Spanish.'],
+      ['Updater', 'It checks the installer\'s SHA-256 fingerprint before running it.'],
+    ] },
+  '0.7.0-beta.11': {
+    nuevo: [
+      ['Exobiology: mark plants', 'The compass takes you to the last plant you mark.'],
+      ['Your scans', 'List of the plants you have scanned, with filters and sorting.'],
+      ['Compass overlay (Ctrl+Alt+B)', 'The compass over the game, towards your surface destination.'],
+      ['Samples overlay (Ctrl+Alt+E)', 'Sampling radar with the ship\'s nose marked.'],
+    ],
+    arreglado: [
+      ['Unsampled plants', 'They now show in the radar and in the list.'],
+      ['Overlay fonts', 'The installer did not copy them.'],
+    ] },
+  '0.7.0-beta.10': {
+    nuevo: [
+      ['Interactive tutorial', 'Introduction when opening the app and tips on every page.'],
+      ['Colonisation: double search', 'Stations that sell two materials at once.'],
+      ['Colonisation with Raven', 'The same project selection as in Raven and SrvSurvey.'],
+    ],
+    arreglado: [
+      ['Tablet and PC in Flight', 'The final destination is shared between both.'],
+      ['Raven', 'If reading fails, it retries by itself.'],
+    ] },
+  '0.7.0-beta.9': {
+    nuevo: [
+      ['Colonisation with Raven Colonial', 'Your active projects, read-only.'],
+      ['Colonisation Materials overlay', 'List of what is missing, over the game.'],
+      ['Mining', 'Drill guide, site radar and session analysis.'],
+      ['Skin Forge', '8 layered skins with 4 colour variants.'],
+    ],
+    arreglado: [] },
+};
