@@ -217,6 +217,7 @@ function screenAjustes(s, v) {
   const XV = p.exoOverlay || {};
   const PV = p.rareOverlay || {};
   const SV = p.sysOverlay || {};
+  const VLV = p.valOverlay || {};
   const ovBtns = (group, key, cur, list) => `<div style="display:grid;grid-template-columns:repeat(${list.length},minmax(0,1fr));gap:6px">${list.map(([v, t]) => `<button type="button" class="tab small${String(cur) === String(v) ? ' on' : ''}" data-set="${group}.${key}" data-val="${v}">${t}</button>`).join('')}</div>`;
   // Un overlay = una tarjeta: arriba el interruptor grande (lo primero que se ve), luego posición, tamaño, opacidad y prueba
   // Un overlay = una tarjeta: arriba el interruptor grande (lo primero que se ve), luego marco, posición, tamaño, opacidad y prueba.
@@ -256,6 +257,7 @@ function screenAjustes(s, v) {
   const exoOvCard = ovCard('exoOverlay', XV, 'Overlay · Muestras de exobiología', 'El radar de muestreo sobre el juego: sale al tomar la primera muestra de una planta y se oculta al analizarla. Enseña cuánto te falta para poder tomar la siguiente, el círculo de distancia mínima y hacia dónde apunta el morro de la nave.', 'Ctrl + Alt + E', '', 'data-ovltest-exo="1"');
   const rareOvCard = ovCard('rareOverlay', PV, 'Overlay · Planetas raros', 'El aviso de tus alarmas de planetas raros sobre el juego (Navegación › Planetas raros): una tarjeta parpadeante con el color de la alarma que sale sola al entrar en un sistema con un planeta que la cumple, y se quita al pulsar «Visto» en la app. En cada alarma eliges si usa el overlay.', 'Ctrl + Alt + P', '', 'data-ovltest-rare="1"');
   const sysOvCard = ovCard('sysOverlay', SV, 'Overlay · Plantas del sistema', 'Los planetas del sistema que tienen plantas, con cada género y su valor (mínimo – máximo si aún no se sabe la especie), como el de SrvSurvey. Se actualiza solo con el FSS, el DSS y tus escaneos, usa Spansh y las reglas de predicción (puede dar algún falso positivo), y sale mientras haya plantas en el sistema. Para quitarlo, desactívalo aquí.', 'Ctrl + Alt + S', '', 'data-ovltest-sys="1"');
+  const valOvCard = ovCard('valOverlay', VLV, 'Overlay · Planetas valiosos', 'Al llegar a un sistema enseña los planetas que valen más del valor que escribes en Navegación › Exploración (los que ya conoce Spansh y los que vas escaneando con el FSS), con su distancia y lo que pagan cartografiados, para ir solo a por esos. Los ya cartografiados salen tachados y se oculta cuando no queda ninguno.', 'Ctrl + Alt + V', '', 'data-ovltest-val="1"');
   const AV = p.overlayAvoid || {};
   const avoidCard = `<section class="pn card"><span class="ti" style="font-size:16px">Overlay · Disposición</span>
       ${isWeb ? '<span class="soft" style="font-size:14px">Se configura desde el PC.</span>' : `${setRow('overlayAvoid.enabled', 'Evitar que los overlays se solapen', AV.enabled === false ? 'Desactivado: los overlays pueden taparse entre sí' : 'Activado: si dos se pisan, el que llegó después se aparta solo', AV.enabled !== false)}
@@ -313,6 +315,7 @@ function screenAjustes(s, v) {
     { id: 'overlaybrujula', label: t('Overlay · Brújula'), html: brujulaOvCard, tag: BV.enabled ? t('activado') : '', kw: 'overlay brujula destino planta marcada exobiologia superficie coordenadas superposicion juego ventana posicion transparencia' },
     { id: 'overlayrare', label: t('Overlay · Planetas raros'), html: rareOvCard, tag: PV.enabled ? t('activado') : '', kw: 'overlay planetas raros alarma aviso atmosfera exploracion superposicion juego ventana posicion transparencia' },
     { id: 'overlaydisp', label: t('Overlay · Disposición'), html: avoidCard, tag: AV.enabled === false ? '' : t('activado'), kw: 'overlay disposicion solapar solapan pisan colocar posicion huecos aviso' },
+    { id: 'overlayvaliosos', label: t('Overlay · Planetas valiosos'), html: valOvCard, tag: VLV.enabled ? t('activado') : '', kw: 'overlay planetas valiosos valor filtro exploracion cartografiar objetivo spansh fss superposicion juego ventana posicion transparencia' },
     { id: 'overlaysistema', label: t('Overlay · Plantas del sistema'), html: sysOvCard, tag: SV.enabled ? t('activado') : '', kw: 'overlay plantas sistema planetas exobiologia valor srvsurvey generos fss superposicion juego ventana posicion transparencia' },
     { id: 'overlayexo', label: t('Overlay · Muestras de exobiología'), html: exoOvCard, tag: XV.enabled ? t('activado') : '', kw: 'overlay muestras exobiologia plantas radar distancia minima morro superposicion juego ventana posicion transparencia' },
     { id: 'overlayradar', label: t('Overlay · Radar de minería'), html: radarOvCard, tag: RV.enabled ? t('activado') : '', kw: 'overlay radar mineria rhino exploracion sitios flota superposicion juego ventana posicion transparencia' },

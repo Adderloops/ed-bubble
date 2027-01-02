@@ -58,16 +58,21 @@ const SYS = { system: 'Swoiphs VF-O D13-4', signals: 31, lo: 153250000, hi: 1586
   // 3. superficie a pie: uno desplegado y el resto compactos
   const c = await scene('superficie', { bodyName: 'Swoiphs VF-O D13-4 6 A', pos: { lat: 1, lon: 1 } }, { isOnFoot: true, hasLatLong: true }, { bodyName: 'Swoiphs VF-O D13-4 6 A' });
   if (c.rows < 5) problems.push(`superficie: esperaba filas compactas y hay ${c.rows}`);
-  // 4. seleccionado y desmarcado
-  await scene('seleccionado', { bodyName: null, pos: null }, {}, { bodyName: null }, { name: '6 B', body: 2, system: 1 });
+  // 3b. Nomad volando (caso real 2027-01-02: InSRV + HasLatLong, altitud 2152 m, BodyName): cuenta como órbita, solo ese planeta
+  const nv = await scene('nomad-vuelo', { bodyName: 'Swoiphs VF-O D13-4 6 A', pos: { lat: 40, lon: -86 } }, { isInSRV: true, hasLatLong: true }, { bodyName: 'Swoiphs VF-O D13-4 6 A', altitude: 2152 });
+  if (!/6 A/.test(nv.head || '') || nv.rows !== 0) problems.push(`nomad-vuelo: debería mostrar solo 6 A (cabecera «${nv.head}», filas ${nv.rows})`);
+  // 3c. SRV/Nomad en el suelo: superficie (uno desplegado y el resto compactos)
+  const ns = await scene('srv-suelo', { bodyName: 'Swoiphs VF-O D13-4 6 A', pos: { lat: 40, lon: -86 } }, { isInSRV: true, hasLatLong: true }, { bodyName: 'Swoiphs VF-O D13-4 6 A', altitude: 3 });
+  if (ns.rows < 5) problems.push(`srv-suelo: esperaba filas compactas y hay ${ns.rows}`);
+  // 4. destino fijado (aunque se desfije en el juego, Status.json puede seguir con él): NO cambia el overlay, salen todos
+  const sel = await scene('seleccionado', { bodyName: null, pos: null }, {}, { bodyName: null }, { name: '6 B', body: 2, system: 1 });
+  if (sel.cards < 5) problems.push('seleccionado: el destino fijado no debe centrar el overlay, deben salir todos');
   const d = await scene('desmarcado', { bodyName: null, pos: null }, {}, { bodyName: null }, { name: null, body: null, system: null });
   if (d.cards < 5) problems.push('desmarcado: debería volver a mostrar todos los planetas');
-  // 15:07-15:09 del 31-12: sales de AB 7 d (LeaveBody) y el juego sigue dando ese cuerpo como destino -> todos los planetas
-  const e = await scene('dejado', { bodyName: null, pos: null }, {}, { bodyName: null }, { name: '6 B', body: 2, system: 1 }, { id: 2, name: 'Swoiphs VF-O D13-4 6 B' });
-  if (e.cards < 5) problems.push('dejado: al salir del planeta debería volver a mostrar todos aunque siga fijado');
-  const f = await scene('dejado-otro', { bodyName: null, pos: null }, {}, { bodyName: null }, { name: '6 C', body: 3, system: 1 }, { id: 2, name: 'Swoiphs VF-O D13-4 6 B' });
-  if (f.cards >= 5) problems.push('dejado-otro: un destino distinto al que dejaste sí debe mandar');
+  // al salir de la órbita (LeaveBody) vuelven todos aunque BodyName tarde en limpiarse
+  const e = await scene('dejado', { bodyName: null, pos: null }, {}, { bodyName: 'Swoiphs VF-O D13-4 6 B' }, {}, { id: 2, name: 'Swoiphs VF-O D13-4 6 B' });
+  if (e.cards < 5) problems.push('dejado: al salir del planeta deberían volver todos');
   await browser.close();
   if (problems.length) { console.log('FALLA  overflow-overlay-sistema:\n  ' + [...new Set(problems)].join('\n  ')); process.exit(1); }
-  console.log('OK  overflow-overlay-sistema: espacio, órbita, superficie, seleccionado y desmarcado sin desbordes');
+  console.log('OK  overflow-overlay-sistema: espacio, órbita, superficie, destino fijado, desmarcado y dejado sin desbordes');
 })();

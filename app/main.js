@@ -141,6 +141,8 @@ const DEFAULT_PREFS = {
   brujulaOverlay: { enabled: false, x: 100, y: 0, scale: 100, frame: false, bg: false, opacity: 100 }, // overlay de la brújula de superficie (sin marco ni fondo por defecto)
   exoOverlay: { enabled: false, x: 0, y: 100, scale: 100, frame: true, bg: true, opacity: 85 }, // overlay del radar de muestras de exobiología
   sysOverlay: { enabled: true, x: 0, y: 0, scale: 100, frame: false, bg: false, opacity: 90 }, // overlay de plantas del sistema (cuerpos con plantas y su valor; siempre visible mientras haya plantas)
+  valMin: 500000, // planetas valiosos: valor mínimo en CR al cartografiar para marcar un planeta como objetivo (Navegación › Exploración y overlay)
+  valOverlay: { enabled: true, x: 0, y: 30, scale: 100, frame: true, bg: true, opacity: 90 }, // overlay de planetas valiosos (sale al llegar a un sistema con planetas por encima del filtro)
   overlayAvoid: { enabled: true, ignore: [], sig: '' }, // que los overlays no se pisen (app/overlay-layout.js): activado, pares que dejaste pisarse y a qué posiciones corresponde
   rareRules: [], // alarma de planetas raros: reglas del comandante (core/rareplanets.js)
   rareOverlay: { enabled: true, x: 100, y: 0, scale: 100, frame: true, bg: true, opacity: 95 }, // overlay de la alarma de planetas raros (sale solo al saltar una alarma)
@@ -185,6 +187,7 @@ function prefs() {
   p.exoOverlay = ovl(DEFAULT_PREFS.exoOverlay, settings.exoOverlay);
   p.rareOverlay = ovl(DEFAULT_PREFS.rareOverlay, settings.rareOverlay);
   p.sysOverlay = ovl(DEFAULT_PREFS.sysOverlay, settings.sysOverlay);
+  p.valOverlay = ovl(DEFAULT_PREFS.valOverlay, settings.valOverlay);
   p.rareRules = require('../core/rareplanets').cleanRules(settings.rareRules) || [];
   if (!settings.jump || settings.jump.apie === undefined) p.jump.apie = p.jump.vuelo; // A pie salía antes con el ajuste de Vuelo: se conserva hasta que se toque
   if (p.skin === 'graphite') p.skin = 'neon'; // Grafito se sustituyó por Neón (2026-11-30)
@@ -226,13 +229,14 @@ function cleanPref(key, value) {
   if (key === 'ravenActive' || key === 'ravenPaused' || key === 'ravenHidden') return Array.isArray(value) ? [...new Set(value.filter((x) => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)))].slice(0, 200) : undefined;
   if (key === 'rigButton') return ['middle', 'back', 'forward', 'off'].includes(value) ? value : undefined;
   if (key === 'mineGuide') return ['auto', 'manual'].includes(value) ? value : undefined;
+  if (key === 'valMin') return Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 1e9 ? Math.round(Number(value)) : undefined;
   if (key === 'rigMin') return Number.isFinite(value) && value >= 30 && value <= 200 ? Math.round(value) : undefined;
   const [group, sub] = String(key).split('.');
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // 'in' aceptaba claves heredadas como 'toString'
   if (group === 'jump' && own(DEFAULT_PREFS.jump, sub)) return bool(value);
   if (group === 'alerts' && own(DEFAULT_PREFS.alerts, sub)) return bool(value);
   if (key === 'rareRules') return require('../core/rareplanets').cleanRules(value);
-  if (/^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay|sysOverlay)\./.test(key)) return overlayPrefs.clean(key, value);
+  if (/^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay|sysOverlay|valOverlay)\./.test(key)) return overlayPrefs.clean(key, value);
   if (group === 'carrierTwitch') return require('../core/carrier').twitchClean(key, value);
   if (key === 'overlayAvoid.enabled') return bool(value);
   if (key === 'eddn.enabled') return bool(value);
@@ -1562,12 +1566,15 @@ app.whenReady().then(() => {
     ctx.sysOverlay = require('./overlay').create({ layout, BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'sysOverlay', page: 'overlay-sistema.html', hotkey: 'CommandOrControl+Alt+S', name: 'overlay-sistema' });
     ctx.sysOverlay.registerHotkey();
     ctx.sysOverlay.apply();
+    ctx.valOverlay = require('./overlay').create({ layout, BrowserWindow, screen, ipcMain, globalShortcut, prefs, logLine, key: 'valOverlay', page: 'overlay-valiosos.html', hotkey: 'CommandOrControl+Alt+V', name: 'overlay-valiosos' });
+    ctx.valOverlay.registerHotkey();
+    ctx.valOverlay.apply();
     logLine(`[arranque] overlays creados en ${Date.now() - t0} ms · ${(process.uptime()).toFixed(1)} s desde que arrancó el proceso`);
   };
   win.once('ready-to-show', () => logLine(`[arranque] ventana visible a los ${process.uptime().toFixed(1)} s del proceso`));
   win.webContents.once('did-finish-load', () => { logLine(`[arranque] ventana cargada a los ${process.uptime().toFixed(1)} s del proceso`); setTimeout(startOverlays, 300); });
   setTimeout(startOverlays, 10000); // por si la ventana tarda: nunca se quedan sin crear
-  win.on('closed', () => { for (const k of ['overlay', 'radarOverlay', 'brujulaOverlay', 'exoOverlay', 'rareOverlay', 'sysOverlay']) if (ctx[k]) ctx[k].dispose(); if (ctx.overlayLayout) ctx.overlayLayout.dispose(); });
+  win.on('closed', () => { for (const k of ['overlay', 'radarOverlay', 'brujulaOverlay', 'exoOverlay', 'rareOverlay', 'sysOverlay', 'valOverlay']) if (ctx[k]) ctx[k].dispose(); if (ctx.overlayLayout) ctx.overlayLayout.dispose(); });
   // Actualizador: avisa en la ventana si hay una release más nueva en GitHub (ver updater.js)
   {
     const { Updater } = require('./updater');

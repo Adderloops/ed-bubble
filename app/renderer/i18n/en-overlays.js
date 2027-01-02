@@ -36,11 +36,14 @@ var I18N_EN = Object.assign(typeof I18N_EN !== 'undefined' ? I18N_EN : {}, {
   'No se han podido consultar los datos.': 'The data could not be retrieved.', 'Solo se ve lo que escanees tú: puede haber plantas que aún no aparecen.': 'You only see what you scan yourself: there may be plants that do not show yet.',
   '✓ {a} de {b} analizadas': '✓ {a} of {b} analysed', '{a} de {b} analizadas': '{a} of {b} analysed', 'sin analizar': 'not analysed',
   'MUESTRA {s} DE 3': 'SAMPLE {s} OF 3', 'MÍN. {d}': 'MIN. {d}',
-  'Otro planeta con plantas: {r}. Sal de aquí o quita la selección para verlos todos.': 'One other planet with plants: {r}. Leave here or clear the selection to see it.',
-  'Otros {n} planetas con plantas: {r}. Sal de aquí o quita la selección para verlos todos.': '{n} other planets with plants: {r}. Leave here or clear the selection to see them all.',
+  'Otro planeta con plantas: {r}. Sal de aquí para verlos todos.': 'One other planet with plants: {r}. Leave here to see it.',
+  'Otros {n} planetas con plantas: {r}. Sal de aquí para verlos todos.': '{n} other planets with plants: {r}. Leave here to see them all.',
   'Barras: <3 M · <7 M · <12 M · más. Violeta ★: nueva en tu códex. Azul ☆: posible, hasta escanear el planeta con el DSS. Un color nuevo de una especie que ya tienes solo se ve al escanearla.': 'Bars: <3 M · <7 M · <12 M · more. Violet ★: new in your codex. Blue ☆: possible, until you scan the planet with the DSS. A new colour of a species you already have only shows when you scan it.',
   '☆ posible nueva': '☆ possible new', '☆ POSIBLE': '☆ POSSIBLE', ' · ☆ puede haber plantas nuevas': ' · ☆ there may be new plants',
   // materiales de colonización
   'Materiales Colonización': 'Colonisation Materials', 'Mercancía': 'Commodity', 'Faltan': 'Missing', 'A bordo': 'On board', 'Obra sin seguir en Raven': 'Construction not tracked in Raven',
   '▶ Se venden aquí: {a} de {b}': '▶ Sold here: {a} of {b}',
+  // planetas valiosos
+  '★ Objetivos · +{n}': '★ Targets · +{n}', 'Sin escanear': 'Not scanned', 'Este sistema no está en Spansh o no lo has escaneado.': 'This system is not in Spansh or you have not scanned it.',
+  'Haz el escaneo FSS: aquí saldrán solo los planetas que superen el filtro.': 'Do the FSS scan: only the planets above the filter will show up here.', '{a} de {b} hechos': '{a} of {b} done', '+ {n} más': '+ {n} more', 'Por cartografiar': 'To map',
 });

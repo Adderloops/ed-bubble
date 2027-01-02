@@ -19,6 +19,7 @@ function register(ctx) {
   handle('ed:overlay-test-radar', () => (ctx.radarOverlay ? ctx.radarOverlay.test() : false));
   handle('ed:overlay-test-brujula', () => (ctx.brujulaOverlay ? ctx.brujulaOverlay.test() : false));
   handle('ed:overlay-test-exo', () => (ctx.exoOverlay ? ctx.exoOverlay.test() : false));
+  handle('ed:overlay-test-val', () => (ctx.valOverlay ? ctx.valOverlay.test() : false));
   handle('ed:overlay-test-sys', () => (ctx.sysOverlay ? ctx.sysOverlay.test() : false));
   handle('ed:overlay-test-rare', () => (ctx.rareOverlay ? ctx.rareOverlay.test() : false));
   handle('ed:settings', () => prefs());
@@ -38,7 +39,8 @@ function register(ctx) {
     if (group === 'exoOverlay' && ctx.exoOverlay) ctx.exoOverlay.apply();
     if (group === 'rareOverlay' && ctx.rareOverlay) ctx.rareOverlay.apply();
     if (group === 'sysOverlay' && ctx.sysOverlay) ctx.sysOverlay.apply();
-    if (key === 'lang') for (const k of ['overlay', 'radarOverlay', 'brujulaOverlay', 'exoOverlay', 'rareOverlay', 'sysOverlay']) if (ctx[k]) ctx[k].apply(); // las ventanas de overlay cambian de idioma al momento
+    if (group === 'valOverlay' && ctx.valOverlay) ctx.valOverlay.apply();
+    if (key === 'lang') for (const k of ['overlay', 'radarOverlay', 'brujulaOverlay', 'exoOverlay', 'rareOverlay', 'sysOverlay', 'valOverlay']) if (ctx[k]) ctx[k].apply(); // las ventanas de overlay cambian de idioma al momento
     if (group === 'overlayAvoid' && ctx.overlayLayout) ctx.overlayLayout.changed();
     if (key === 'rareRules' && ctx.engine) ctx.engine.setRareRules(prefs().rareRules);
     if (key === 'bgsAuto' && ctx.engine) ctx.engine.changed();
