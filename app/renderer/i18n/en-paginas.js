@@ -444,6 +444,8 @@ var I18N_EN = Object.assign(typeof I18N_EN !== 'undefined' ? I18N_EN : {}, {
  "Distancia últ.": "Last dist.",
  "Distribuidor": "Distributor",
  "Drones": "Drones",
+ "Prospectores lanzados": "Prospectors launched",
+ "Recolectores lanzados": "Collectors launched",
  "Dunita de periclasa": "Periclase dunite",
  "Dónde comprar": "Where to buy",
  "ED BUBBLE puede mirar en GitHub, al abrirse, si hay una versión nueva, y avisarte en la ventana.": "ED BUBBLE can check GitHub, when it opens, for a new version and notify you in the window.",
