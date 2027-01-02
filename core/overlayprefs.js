@@ -2,7 +2,7 @@
 
 /**
  * ED BUBBLE · ajustes y colocación de los overlays (ventanas sobre el juego).
- * x / y = posición en la pantalla (0-100 %, 0 = izquierda / arriba), scale = tamaño (25-200 %), frame = con marco (borde y brillo), bg = con fondo (panel oscuro).
+ * x / y = posición en la pantalla (0-100 %, 0 = izquierda / arriba), scale = tamaño (25-200 %), w / h = ancho y alto propios en px (0 = automático, sin mantener proporción), fit = ajustar el ancho al texto, frame = con marco (borde y brillo), bg = con fondo (panel oscuro).
  * Sin dependencias de Electron para poder probarlo en app/test/run-tests.js.
  */
 
@@ -20,11 +20,13 @@ function clean(key, value) {
   const m = /^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay|sysOverlay)\.(\w+)$/.exec(key);
   if (!m) return undefined;
   const sub = m[2];
-  if (sub === 'enabled' || sub === 'frame' || sub === 'bg' || (/^(sweep|north)$/.test(sub) && m[1] === 'radarOverlay') || (sub === 'onlyMarket' && m[1] === 'overlay')) return typeof value === 'boolean' ? value : undefined;
+  if (sub === 'enabled' || sub === 'fit' || sub === 'frame' || sub === 'bg' || (/^(sweep|north)$/.test(sub) && m[1] === 'radarOverlay') || (sub === 'onlyMarket' && m[1] === 'overlay')) return typeof value === 'boolean' ? value : undefined;
   const n = Number(value);
   if (!Number.isFinite(n)) return undefined;
   if (sub === 'x' || sub === 'y') return n >= 0 && n <= 100 ? Math.round(n) : undefined;
   if (sub === 'range') return m[1] === 'radarOverlay' && [0, 2000, 5000, 10000].includes(n) ? n : undefined; // alcance del radar de minería (0 = auto)
+  if (sub === 'w') return n === 0 || (n >= 150 && n <= 1200) ? Math.round(n) : undefined; // ancho propio en px (0 = el de siempre)
+  if (sub === 'h') return n === 0 || (n >= 60 && n <= 1200) ? Math.round(n) : undefined; // alto mínimo propio en px (0 = el que pida el contenido)
   if (sub === 'scale') return n >= 25 && n <= 200 ? Math.round(n) : undefined;
   if (sub === 'opacity') return n >= 30 && n <= 100 ? Math.round(n) : undefined;
   return undefined;

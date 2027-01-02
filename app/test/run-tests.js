@@ -1405,6 +1405,22 @@ test('Plantas del sistema: «posible» (azul) hasta confirmar el género con el 
   assert.ok(/\.sy-c\.maybe/.test(fs.readFileSync(path.join(__dirname, '../renderer/overlay.css'), 'utf8')), 'estilo azul de posible');
 });
 
+test('Plantas del sistema: el rango de un planeta usa solo tantos géneros como señales (caso B 1: 5 señales, 8 géneros; SrvSurvey da 7,66–37,6 M)', () => {
+  const sp = require('../../core/sysplantas'); const bp = require('../../core/biopredict');
+  const V = { Stratum: 19010800, Aleoida: 7252500, Tubus: 5727600, Tussock: 3250000, Concha: 2352000, Fungoida: 1670000, Frutexa: 1630000, Bacterium: 1000000 };
+  const LO = { Tussock: 1000000 };
+  const pred = Object.keys(V).map((g) => ({ genus: g, species: g + ' x' }));
+  const state = { exploration: { system: { address: 1, name: 'Grea' }, bioValues: {}, unsold: { bio: [] }, sysBio: null }, bio: {}, bioVariants: {}, bioScans: [] };
+  // valores por especie: min y max del género (Tussock tiene dos especies)
+  state.exploration.bioValues = Object.fromEntries(Object.entries(V).map(([g, v]) => ['n:' + g.toLowerCase() + ' x', v]));
+  const explo = { system: { total: 3 }, bodies: [{ id: 5, name: 'Grea B 1', kind: 'planet', bio: 5, genuses: [], predSpecies: pred }] };
+  const v = sp.view(state, explo).bodies[0];
+  const near = (a, b) => Math.abs(a - b) < 200000;
+  assert.ok(near(v.hi, 19010800 + 7252500 + 5727600 + 3250000 + 2352000), 'máximo: los 5 más caros, no los 8: ' + v.hi);
+  assert.ok(near(v.lo, 1000000 + 1630000 + 1670000 + 2352000 + 3250000), 'mínimo: los 5 más baratos, no la suma de los 8: ' + v.lo);
+  assert.ok(v.lo < v.hi / 2, 'el mínimo ya no casi coincide con el máximo');
+});
+
 test('overlays de brújula y de muestras: ajustes válidos', () => {
   const op = require('../../core/overlayprefs');
   assert.strictEqual(op.clean('brujulaOverlay.frame', true), true); assert.strictEqual(op.clean('exoOverlay.x', 40), 40);
@@ -3803,6 +3819,7 @@ test('Planetas raros: la pantalla, el overlay y el ajuste están enlazados', () 
   assert.ok(/rareRules/.test(main) && /overlay-rare\.html/.test(main) && /ed:rare/.test(main));
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'renderer', 'overlay-rare.html')));
   assert.strictEqual(require('../../core/overlayprefs').clean('rareOverlay.x', 40), 40);
+  { const c = require('../../core/overlayprefs').clean; assert.strictEqual(c('sysOverlay.w', 600), 600); assert.strictEqual(c('sysOverlay.w', 0), 0); assert.strictEqual(c('sysOverlay.w', 99), undefined); assert.strictEqual(c('sysOverlay.h', 5000), undefined); assert.strictEqual(c('exoOverlay.fit', true), true); assert.strictEqual(c('exoOverlay.fit', 1), undefined); }
 });
 
 test('Sitios propios de minería: se guardan sin flota, no se repiten, se borran y no duplican los de la flota', () => {

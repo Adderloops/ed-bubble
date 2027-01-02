@@ -13,6 +13,7 @@ function drawOverlay() {
   applySkin();
   el.classList.toggle('nofr', o.frame === false); // «Marco» desactivado: sin borde ni brillo
   el.classList.toggle('nobg', o.bg === false); // «Fondo» desactivado: sin el panel oscuro
+  ovShape.apply(el, o);
   document.body.style.opacity = String(Math.min(100, Math.max(30, Number(o.opacity) || 85)) / 100);
   const st = ui.snap && ui.snap.state;
   const mv = (ui.snap && ui.snap.view && ui.snap.view.mine) || {};
@@ -54,7 +55,7 @@ function drawOverlay() {
   if (near) bits.push(`▶ ${esc(mnName(near.mineral || near.type || '?'))} ${fmtDist(near.dist)} ${turnArrow(near.rel)}`);
   el.innerHTML = `<div class="o-h ti" style="display:flex;justify-content:space-between;align-items:baseline"><span>${inSrv ? t('Radar · Rhino') : t('Radar · sitios')}</span>${rangeTag}</div>${siteRadar(sites, null, pos, true, 560, exr, heading)}${legend}${bits.length ? `<div class="o-f">${bits.map((b) => `<span>${b}</span>`).join('')}</div>` : ''}`;
   el.hidden = false;
-  i18nDom(el); reportSize(el.offsetWidth, el.offsetHeight);
+  i18nDom(el); (ovShape.fit(el), reportSize(el.offsetWidth, el.offsetHeight));
 }
 
 let lastSize = '';

@@ -13,6 +13,7 @@ function drawOverlay() {
   applySkin();
   el.classList.toggle('nofr', o.frame !== true); // por defecto sin marco ni fondo, para que no moleste
   el.classList.toggle('nobg', o.bg !== true);
+  ovShape.apply(el, o);
   document.body.style.opacity = String(Math.min(100, Math.max(30, Number(o.opacity) || 100)) / 100);
   const v = ui.snap && ui.snap.view;
   let nav = v && v.surfaceNav;
@@ -35,7 +36,7 @@ function drawOverlay() {
     <div class="row"><div><div class="eb" style="font-size:10px">Distancia</div><div class="big">${fmtDist(nav.distance)}</div></div><div><div class="eb" style="font-size:10px">Rumbo obj. · tuyo</div><div class="num" style="font-size:22px"><span class="amber">${nf(nav.bearing, 0)}°</span> · ${nav.heading != null ? `${nav.heading}°` : '—'}</div></div></div>
     <div class="o-f" style="width:100%;justify-content:center;margin:0"><span class="${ahead ? 'on' : ''}">▶ ${turn}</span></div>`;
   el.hidden = false;
-  i18nDom(el); reportSize(el.offsetWidth, el.offsetHeight);
+  i18nDom(el); (ovShape.fit(el), reportSize(el.offsetWidth, el.offsetHeight));
 }
 
 let lastSize = '';
