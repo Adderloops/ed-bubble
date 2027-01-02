@@ -23,6 +23,7 @@ function drawOverlay() {
   applySkin();
   el.classList.toggle('nofr', o.frame === false);
   el.classList.toggle('nobg', o.bg === false);
+  ovShape.apply(el, o);
   document.body.style.opacity = String(Math.min(100, Math.max(30, Number(o.opacity) || 90)) / 100);
   let S = ui.snap && ui.snap.view && ui.snap.view.sysplantas;
   if ((!S || !S.bodies.length) && Date.now() < (ui.ovlTestUntil || 0)) S = sysExample(); // datos de ejemplo para «Probar overlay»
@@ -37,7 +38,7 @@ function drawOverlay() {
     el.innerHTML = `<div class="sy-t"><span class="o-h" style="font-size:19px;white-space:nowrap">Plantas en el sistema</span><span class="eb" style="font-size:10px;color:var(--cyan)">${M[0]}</span></div>
       <div class="o-s">${esc(S.system || '')}</div>
       <div class="sy-e${M[3]}"><b>${M[1]}</b><i>${M[2]}</i></div>`;
-    el.hidden = false; i18nDom(el); reportSize(el.offsetWidth, el.offsetHeight); return;
+    el.hidden = false; i18nDom(el); (ovShape.fit(el), reportSize(el.offsetWidth, el.offsetHeight)); return;
   }
   if (why !== 'visible') { el.hidden = true; el.innerHTML = ''; reportSize(0, 0); return; }
   const E = ui.snap && ui.snap.view && ui.snap.view.exobio;
@@ -74,7 +75,7 @@ function drawOverlay() {
     <div class="sy-k">${esc(t('Barras: <3 M · <7 M · <12 M · más. Violeta ★: nueva en tu códex. Azul ☆: posible, hasta escanear el planeta con el DSS. Un color nuevo de una especie que ya tienes solo se ve al escanearla.'))}</div>`;
   }
   el.hidden = false;
-  i18nDom(el); reportSize(el.offsetWidth, el.offsetHeight);
+  i18nDom(el); (ovShape.fit(el), reportSize(el.offsetWidth, el.offsetHeight));
 }
 function render() { drawOverlay(); }
 

@@ -13,6 +13,7 @@ function drawOverlay() {
   applySkin();
   el.classList.toggle('nofr', o.frame === false);
   el.classList.toggle('nobg', o.bg === false);
+  ovShape.apply(el, o);
   document.body.style.opacity = String(Math.min(100, Math.max(30, Number(o.opacity) || 85)) / 100);
   const st = ui.snap && ui.snap.state;
   const E0 = ui.snap && ui.snap.view && ui.snap.view.exobio;
@@ -58,7 +59,7 @@ function drawOverlay() {
       <div style="height:340px">${bioMinimap(s, E, 340, 340, true)}</div>
       ${hereScans.length || sumB ? '' : genusRows(jb, E) + knownRow(E, s)}${bioLegend(s, E, 4, !!sumB)}
       ${tgOn ? '' : `<div class="o-f" style="margin:0"><span>${near ? t('▶ Más cercana {d}', { d: fmtM(near.dist) }) : ''}</span><span></span></div>`}`;
-    el.hidden = false; i18nDom(el); reportSize(el.offsetWidth, el.offsetHeight); return;
+    el.hidden = false; i18nDom(el); (ovShape.fit(el), reportSize(el.offsetWidth, el.offsetHeight)); return;
   }
   const okCol = C.ok ? '#4be08a' : C.nearest == null ? 'var(--amber)' : '#ff5a5a';
   const status = C.nearest == null ? 'Sin posición' : C.ok ? 'Ya puedes tomar la siguiente' : t('Aléjate {d} más', { d: fmtM(C.need) });
@@ -71,7 +72,7 @@ function drawOverlay() {
     ${bioLegend(s, E, 4, true)}
     <div class="o-f" style="margin:0"><span>${markedLine(s, E, C)}</span><span>${analysed ? `${analysed} analizada${analysed === 1 ? '' : 's'}` : ''}</span></div>`;
   el.hidden = false;
-  i18nDom(el); reportSize(el.offsetWidth, el.offsetHeight);
+  i18nDom(el); (ovShape.fit(el), reportSize(el.offsetWidth, el.offsetHeight));
 }
 
 /** Línea de abajo: con una planta marcada en este cuerpo, la distancia a ella; si no, la muestra más cercana de la especie en curso. */

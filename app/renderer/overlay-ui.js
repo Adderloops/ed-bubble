@@ -13,6 +13,7 @@ function drawOverlay() {
   applySkin();
   el.classList.toggle('nofr', o.frame === false); // «Marco» desactivado: sin borde ni brillo
   el.classList.toggle('nobg', o.bg === false); // «Fondo» desactivado: sin el panel oscuro
+  ovShape.apply(el, o);
   document.body.style.opacity = String(Math.min(100, Math.max(30, Number(o.opacity) || 85)) / 100);
   const c = ui.snap && ui.snap.view && ui.snap.view.col;
   // Solo con el mercado abierto: atracado, mercado abierto desde que atracaste (el mismo criterio con que la app salta a Comercio)
@@ -64,7 +65,7 @@ function drawOverlay() {
     <div class="o-r h"><span>Mercancía</span><span class="t">Faltan</span><span class="a">A bordo</span></div>${rows}
     <div class="o-f"><span>▶ ${nf(shop.remaining)} t faltan</span>${shop.trips != null ? `<span>▶ ${nf(shop.trips)} viajes</span>` : ''}</div>`;
   el.hidden = false;
-  i18nDom(el); reportSize(el.offsetWidth, el.offsetHeight);
+  i18nDom(el); (ovShape.fit(el), reportSize(el.offsetWidth, el.offsetHeight));
 }
 
 let lastSize = '';

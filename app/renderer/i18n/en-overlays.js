@@ -2,6 +2,10 @@
 
 /* Inglés de los overlays (ventanas aparte sobre el juego): brújula, muestras de exobiología, radar, planetas raros, plantas del sistema, materiales y aviso. */
 var I18N_EN = Object.assign(typeof I18N_EN !== 'undefined' ? I18N_EN : {}, {
+  // Ajustes: forma libre de la ventana
+  'Ajustar al texto': 'Fit to text', 'Ensancha el overlay solo hasta que se lea todo el texto': 'Widens the overlay by itself until all the text can be read',
+  'Ensancha o alarga el overlay por separado, sin mantener la proporción. El extremo izquierdo es automático.': 'Widen or lengthen the overlay independently, without keeping its proportions. The far left is automatic.',
+  'Ancho': 'Width', 'Altura': 'Height', 'Auto': 'Auto',
   // aviso de overlays solapados
   'Overlays solapados': 'Overlapping overlays', 'guardar así': 'keep it like this', 'dejar como estaba': 'put it back', 'Se cierra solo en 20 s · Ajustes › Overlay · Disposición': 'Closes by itself in 20 s · Settings › Overlay · Layout',
   // brújula

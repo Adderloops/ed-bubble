@@ -3743,6 +3743,7 @@ test('Planetas raros: la pantalla, el overlay y el ajuste están enlazados', () 
   assert.ok(/rareRules/.test(main) && /overlay-rare\.html/.test(main) && /ed:rare/.test(main));
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'renderer', 'overlay-rare.html')));
   assert.strictEqual(require('../../core/overlayprefs').clean('rareOverlay.x', 40), 40);
+  { const c = require('../../core/overlayprefs').clean; assert.strictEqual(c('sysOverlay.w', 600), 600); assert.strictEqual(c('sysOverlay.w', 0), 0); assert.strictEqual(c('sysOverlay.w', 99), undefined); assert.strictEqual(c('sysOverlay.h', 5000), undefined); assert.strictEqual(c('exoOverlay.fit', true), true); assert.strictEqual(c('exoOverlay.fit', 1), undefined); }
 });
 
 test('Sitios propios de minería: se guardan sin flota, no se repiten, se borran y no duplican los de la flota', () => {
