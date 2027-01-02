@@ -115,3 +115,18 @@ body::before, body::after, html::before, html::after { display: none !important;
 #ovl .sy-c.maybe { border-color: rgba(92, 200, 255, .6); border-style: dashed; box-shadow: inset 3px 0 0 rgba(92, 200, 255, .5), 0 0 8px rgba(92, 200, 255, .18); } /* posible: azul, hasta confirmar el planeta con el DSS */
 #ovl .sy-g.maybe .sy-n b { color: #8fd8ff; text-shadow: 0 0 6px rgba(92, 200, 255, .5); } #ovl .sy-g.maybe .sy-n i { color: #8fd8ff; }
 #ovl .sy-r em u.mb { color: #8fd8ff; }
+/* Overlay de planetas valiosos (overlay-valiosos.html): lista de objetivos con distancia y valor; el mejor resaltado y los ya cartografiados tachados */
+#ovl.xo { width: 400px; gap: 6px; }
+#ovl.xo .xh { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+#ovl.xo .xr { display: grid; grid-template-columns: minmax(0, 1fr) 70px 70px; gap: 10px; align-items: baseline; font-size: 19px; padding: 5px 0 5px 8px; border-bottom: 1px solid color-mix(in srgb, var(--cyan, #7fd6ff) 18%, transparent); }
+#ovl.xo .xr .xn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ovl.xo .xr .xn b { color: var(--amber, #ffb347); }
+#ovl.xo .xr .xn i { display: block; font-style: normal; font-size: 13px; line-height: 1.1; color: var(--soft, #aab); overflow: hidden; text-overflow: ellipsis; }
+#ovl.xo .xr { align-items: center; }
+#ovl.xo .xr .a { text-align: right; color: var(--soft, #aab); font-size: 15px; white-space: nowrap; }
+#ovl.xo .xr .t { text-align: right; color: var(--text, #fff); white-space: nowrap; }
+#ovl.xo .xr.best { background: color-mix(in srgb, var(--amber, #ffb347) 14%, transparent); box-shadow: inset 3px 0 0 var(--amber, #ffb347); }
+#ovl.xo .xr.done { opacity: .4; text-decoration: line-through; }
+#ovl.xo .xs { font-size: 16px; line-height: 1.35; color: var(--soft, #aab); }
+#ovl.xo .o-f { gap: 14px; }
+#ovl.xo.nobg .xr { border-bottom-color: transparent; }

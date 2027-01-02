@@ -30,9 +30,10 @@ function exploTab(s, v) {
   const sys = X.system;
   const sysName = clean(sys.name || s.location.system) || '—';
   // cuerpos
-  const tabs = [['all', 'Todos', X.bodies.length], ['interest', 'De interés', X.bodies.filter((b) => b.interest || b.bio).length], ['todo', 'Sin escanear', X.bodies.filter((b) => !b.scanned).length]];
+  const VM = valMin(ui.prefs); const VT = valTargets(X, VM); const isT = new Set(VT.list.map((b) => b.id)); // planetas valiosos: los que superan el valor que escribe el comandante
+  const tabs = [['all', 'Todos', X.bodies.length], ['interest', 'De interés', X.bodies.filter((b) => b.interest || b.bio).length], ['todo', 'Sin escanear', X.bodies.filter((b) => !b.scanned).length], ['obj', '★ Objetivo', VT.list.length]];
   const tab = tabs.some(([k]) => k === ui.xTab) ? ui.xTab : 'all';
-  const list = tab === 'interest' ? X.bodies.filter((b) => b.interest || b.bio).sort((a, b) => (b.valueMapped || b.value || 0) - (a.valueMapped || a.value || 0)) : tab === 'todo' ? X.bodies.filter((b) => !b.scanned) : X.bodies;
+  const list = tab === 'obj' ? X.bodies.filter((b) => isT.has(b.id)) : tab === 'interest' ? X.bodies.filter((b) => b.interest || b.bio).sort((a, b) => (b.valueMapped || b.value || 0) - (a.valueMapped || a.value || 0)) : tab === 'todo' ? X.bodies.filter((b) => !b.scanned) : X.bodies;
   const _pg_xbody = fitN('xbody', X_BODY_PAGE); const pages = Math.max(1, Math.ceil(list.length / _pg_xbody));
   ui.xBodyPage = Math.min(ui.xBodyPage || 0, pages - 1);
   const spChip = { ok: '<span class="eb dim">En Spansh</span>', missing: '<span class="eb amber">Nadie lo ha subido a Spansh</span>', error: '<span class="eb red">Spansh no responde</span>', pending: '' }[X.spansh] || '';
@@ -48,19 +49,21 @@ function exploTab(s, v) {
     ].join('');
     const val = b.scanned ? `<span class="num ${b.interest ? 'cyan' : ''}" style="font-size:16px">${fmtCr(b.value)}</span>` : `<span class="num soft" style="font-size:15px" title="Valor si lo escaneas tú (sin primer descubrimiento)">~${fmtCr(b.valueScan)}</span>`;
     const more = b.kind === 'planet' && !b.mapped && b.valueMapped ? `<span class="soft" style="font-size:11px">${fmtCr(b.valueMapped)} cartografiado</span>` : '';
-    return `<div class="in" style="display:grid;grid-template-columns:minmax(0,1.1fr) 90px minmax(0,1.4fr) 150px;gap:10px;align-items:center;padding:6px 12px;min-height:52px">
-      <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:16px">${esc(shortBodyName(b.name, sysName))}</span><span class="soft nowrap" style="font-size:12px">${esc(type)}</span></span>
+    const hit = isT.has(b.id); const dim = VM > 0 && !hit && tab === 'all';
+    return `<div class="in" style="${hit ? 'border-color:var(--amber);box-shadow:inset 3px 0 0 var(--amber);background:rgba(255,176,46,.07);' : dim ? 'opacity:.55;' : ''}display:grid;grid-template-columns:minmax(0,1.1fr) 90px minmax(0,1.4fr) 150px;gap:10px;align-items:center;padding:6px 12px;min-height:52px">
+      <span style="display:flex;flex-direction:column;min-width:0"><span class="va nowrap" style="font-size:16px">${hit ? `<span class="amber">★</span> ` : ''}${esc(shortBodyName(b.name, sysName))}</span><span class="soft nowrap" style="font-size:12px">${esc(type)}</span></span>
       <span class="num soft" style="font-size:14px;text-align:right">${b.distLs != null ? `${nf(b.distLs)} ls` : '—'}</span>
       <span style="display:flex;flex-wrap:wrap;gap:4px">${tags}</span>
       <span style="display:flex;flex-direction:column;align-items:flex-end">${val}${more}</span>
     </div>`;
-  }).join('') || `<div class="empty">${tab === 'todo' ? 'Has escaneado todos los cuerpos que se conocen.' : tab === 'interest' ? 'Ningún cuerpo de mucho valor ni con señales biológicas.' : X.spansh === 'pending' ? 'Buscando el sistema en Spansh…' : 'Escanea el sistema con el FSS para ver sus cuerpos.'}</div>`;
+  }).join('') || `<div class="empty">${tab === 'todo' ? 'Has escaneado todos los cuerpos que se conocen.' : tab === 'obj' ? (X.spansh === 'ok' || sys.honked || X.bodies.length ? 'Ningún planeta de este sistema supera ese valor.' : 'Haz el escaneo FSS: aquí saldrán los planetas que superen ese valor.') : tab === 'interest' ? 'Ningún cuerpo de mucho valor ni con señales biológicas.' : X.spansh === 'pending' ? 'Buscando el sistema en Spansh…' : 'Escanea el sistema con el FSS para ver sus cuerpos.'}</div>`;
   const found = sys.total != null ? `${nf(sys.found)} / ${nf(sys.total)}` : sys.scanned ? nf(sys.scanned) : '—';
   const left = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="ti nowrap" style="font-size:20px">${esc(sysName)}</span><span style="display:flex;gap:6px">${sys.allFound ? '<span class="eb cyan">Sistema completo</span>' : ''}${spChip}</span></div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${stat('Cuerpos escaneados', found, sys.allFound ? 'cyan' : '')}${stat('Valor escaneado', sys.value ? fmtCr(sys.value) : '—')}${stat('Por cartografiar', nf(sys.mapLeft), sys.mapLeft ? 'amber' : '')}${stat('Ganas cartografiando', sys.mapGain ? `+${fmtCr(sys.mapGain)}` : '—', sys.mapGain ? 'cyan' : '')}${stat('Otras señales', sys.nonBodyCount != null ? nf(sys.nonBodyCount) : '—')}</div>
     ${!sys.honked && X.spansh !== 'ok' ? '<span class="eb amber" style="white-space:normal">Haz el escaneo de descubrimiento (claxon del FSS) para saber cuántos cuerpos hay</span>' : ''}
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="display:flex;gap:6px">${tabs.map(([k, t, n]) => `<button type="button" class="tab small ${tab === k ? 'on' : ''}" data-xtab="${k}">${t} · ${n}</button>`).join('')}</span>${pager2('xbody', ui.xBodyPage, pages)}</div>
+    <div class="in" style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-color:var(--amber)"><span class="eb amber nowrap" style="font-size:12px">★ Objetivo</span><span class="soft nowrap" style="font-size:13px">Planetas de más de</span><input type="text" id="val-min" inputmode="numeric" autocomplete="off" value="${nf(VM)}" title="Escribe el valor mínimo y pulsa Intro" style="width:130px;font-size:20px;text-align:right;padding:3px 10px;background:var(--bg0,#050b14);border:1px solid var(--amber);color:var(--amber);font-family:var(--num-font,inherit);font-weight:700"><span class="soft nowrap" style="font-size:13px">CR cartografiado</span><span style="flex:1"></span><span class="soft nowrap" style="font-size:12px">Escribe el valor</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="display:flex;gap:6px">${tabs.map(([k, t, n]) => `<button type="button" class="tab small nowrap ${tab === k ? 'on' : ''}" style="white-space:nowrap;padding:3px 4px${k === 'obj' ? ';color:var(--amber)' : ''}" data-xtab="${k}">${t} · ${n}</button>`).join('')}</span>${pager2('xbody', ui.xBodyPage, pages)}</div>
     <div style="display:flex;flex-direction:column;gap:5px">${rows}</div>
     <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">Valores estimados con la fórmula de la comunidad (primer descubrimiento ×2,6; cartografiar con las sondas objetivo, +25 %). «De interés»: vale más de 300.000 CR cartografiado o tiene señales biológicas. Los cuerpos sin escanear salen de Spansh.</span>
   `;

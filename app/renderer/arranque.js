@@ -57,7 +57,7 @@ document.addEventListener('click', (ev) => {
   if (ev.target.closest('#autojump')) { if (ui.pinned) { ui.pinned = null; render(); } else setPref('autoJump', !ui.autoJump); }
   if (ev.target.closest('#hdr-settings')) { goSection(ui.section === 'ajustes' ? (ui.prevSection || 'puente') : 'ajustes'); render(); }
 });
-document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && (ui.eqMenu || ui.eqBuy)) { ui.eqMenu = null; ui.eqBuy = null; render(); } });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target && ev.target.id === 'val-min') { ev.preventDefault(); ev.target.blur(); return; } if (ev.key === 'Escape' && (ui.eqMenu || ui.eqBuy)) { ui.eqMenu = null; ui.eqBuy = null; render(); } });
 // Buscador: sugerencias de Spansh mientras se escribe (con pausa de 300 ms)
 let searchTimer = null;
 document.addEventListener('change', (ev) => {
@@ -68,6 +68,7 @@ document.addEventListener('change', (ev) => {
   if (ev.target && (ev.target.id === 'bgen-select' || ev.target.id === 'bgen-select-forge')) { const v = ev.target.value; ev.target.blur(); setPref('skinBtnGen', v); }
   if (ev.target && ev.target.id === 'frame-select') { const v = ev.target.value; ev.target.blur(); setPref('skinFrame', v); }
   if (ev.target && ev.target.id === 'mark-mineral' && ui.mark) { ui.mark.mineral = ev.target.value; ui.mark.ownMineral = true; return; }
+  if (ev.target && ev.target.id === 'val-min') { const n = Math.max(0, Math.round(Number(String(ev.target.value).replace(/[^\d]/g, '')) || 0)); setPref('valMin', n); ui.xBodyPage = 0; return; }
   if (ev.target && ev.target.id === 'ctw-template') setPref('carrierTwitch.template', ev.target.value);
   if (ev.target && ev.target.id === 'layout-select') { const v = ev.target.value; ev.target.blur(); setPref('layoutMode', v); }
 });
@@ -558,6 +559,7 @@ document.addEventListener('pointerdown', (ev) => {
   const goSet = ev.target.closest('button[data-gosettings]'); // atajo desde una página a los ajustes de su overlay
   if (goSet) { ev.preventDefault(); ui.setCat = goSet.dataset.gosettings === 'radarOverlay' ? 'overlayradar' : 'overlay'; ui.setQ = ''; goSection('ajustes'); render(); return; }
   if (ev.target.closest('button[data-ovltest-brujula]')) { ev.preventDefault(); window.edbubble.overlayTestBrujula(); return; }
+  if (ev.target.closest('button[data-ovltest-val]')) { ev.preventDefault(); window.edbubble.overlayTestVal(); return; }
   if (ev.target.closest('button[data-ovltest-sys]')) { ev.preventDefault(); window.edbubble.overlayTestSys(); return; }
   if (ev.target.closest('button[data-ovltest-rare]')) { ev.preventDefault(); window.edbubble.overlayTestRare(); return; }
   if (ev.target.closest('button[data-ovltest-exo]')) { ev.preventDefault(); window.edbubble.overlayTestExo(); return; }
@@ -567,9 +569,9 @@ document.addEventListener('pointerdown', (ev) => {
   if (sw && !sw.disabled) {
     ev.preventDefault();
     const key = sw.dataset.set;
-    if (sw.dataset.val !== undefined) setPref(key, /^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay|sysOverlay)\.(scale|opacity|range)$/.test(key) ? Number(sw.dataset.val) : sw.dataset.val);
+    if (sw.dataset.val !== undefined) setPref(key, /^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay|sysOverlay|valOverlay)\.(scale|opacity|range)$/.test(key) ? Number(sw.dataset.val) : sw.dataset.val);
     else { const [g, k] = key.split('.'); setPref(key, key === 'onlyActive' ? ui.prefs.onlyActive === false : !(k ? ui.prefs[g][k] : ui.prefs[key])); }
-    if (/^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay|sysOverlay)\.(frame|bg|scale|opacity|fit|w|h)$/.test(key)) ovlPreview(key.split('.')[0]);
+    if (/^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay|sysOverlay|valOverlay)\.(frame|bg|scale|opacity|fit|w|h)$/.test(key)) ovlPreview(key.split('.')[0]);
     return;
   }
   const dm = ev.target.closest('button[data-display]');
@@ -636,7 +638,7 @@ let ovlPreviewT = null;
 /** Enseña el overlay 15 s con datos de ejemplo después de cambiar su marco / posición / tamaño / opacidad. */
 function ovlPreview(group) {
   clearTimeout(ovlPreviewT);
-  ovlPreviewT = setTimeout(() => { const api = window.edbubble; if (group === 'radarOverlay') api.overlayTestRadar(); else if (group === 'brujulaOverlay') api.overlayTestBrujula(); else if (group === 'exoOverlay') api.overlayTestExo(); else if (group === 'rareOverlay') api.overlayTestRare(); else if (group === 'sysOverlay') api.overlayTestSys(); else api.overlayTest(); }, 250);
+  ovlPreviewT = setTimeout(() => { const api = window.edbubble; if (group === 'radarOverlay') api.overlayTestRadar(); else if (group === 'brujulaOverlay') api.overlayTestBrujula(); else if (group === 'exoOverlay') api.overlayTestExo(); else if (group === 'rareOverlay') api.overlayTestRare(); else if (group === 'sysOverlay') api.overlayTestSys(); else if (group === 'valOverlay') api.overlayTestVal(); else api.overlayTest(); }, 250);
 }
 document.addEventListener('input', (ev) => { const r = ev.target.closest && ev.target.closest('input[data-ovrange]'); if (!r) return; const v = document.querySelector(`[data-ovval="${r.dataset.ovrange}"]`); if (v) v.textContent = r.dataset.ovpx ? (Number(r.value) < 150 ? 'Auto' : `${r.value} px`) : `${r.value} %`; });
 document.addEventListener('change', (ev) => { const r = ev.target.closest && ev.target.closest('input[data-ovrange]'); if (!r) return; setPref(r.dataset.ovrange, r.dataset.ovpx && Number(r.value) < 150 ? 0 : Number(r.value)); ovlPreview(r.dataset.ovrange.split('.')[0]); });

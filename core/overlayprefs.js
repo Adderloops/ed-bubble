@@ -17,7 +17,7 @@ function normalize(def, saved) {
 
 /** Valida un cambio de ajuste (clave «overlay.x», «radarOverlay.scale»...); undefined si no vale. */
 function clean(key, value) {
-  const m = /^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay|sysOverlay)\.(\w+)$/.exec(key);
+  const m = /^(overlay|radarOverlay|brujulaOverlay|exoOverlay|rareOverlay|sysOverlay|valOverlay)\.(\w+)$/.exec(key);
   if (!m) return undefined;
   const sub = m[2];
   if (sub === 'enabled' || sub === 'fit' || sub === 'frame' || sub === 'bg' || (/^(sweep|north)$/.test(sub) && m[1] === 'radarOverlay') || (sub === 'onlyMarket' && m[1] === 'overlay')) return typeof value === 'boolean' ? value : undefined;

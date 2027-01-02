@@ -3746,6 +3746,22 @@ test('Planetas raros: la pantalla, el overlay y el ajuste están enlazados', () 
   { const c = require('../../core/overlayprefs').clean; assert.strictEqual(c('sysOverlay.w', 600), 600); assert.strictEqual(c('sysOverlay.w', 0), 0); assert.strictEqual(c('sysOverlay.w', 99), undefined); assert.strictEqual(c('sysOverlay.h', 5000), undefined); assert.strictEqual(c('exoOverlay.fit', true), true); assert.strictEqual(c('exoOverlay.fit', 1), undefined); }
 });
 
+test('Planetas valiosos: el filtro escrito marca los planetas por valor, cuenta los hechos y avisa si falta el FSS', () => {
+  const V = require('../renderer/shared/valiosos.js');
+  const pl = (id, v, mapped) => ({ id, name: `S ${id}`, kind: 'planet', valueMapped: v, distLs: id * 100, mapped: !!mapped, scanned: true });
+  const X = { spansh: 'ok', system: { allFound: true, honked: true, name: 'S' }, bodies: [{ id: 0, kind: 'star', valueMapped: 0 }, pl(1, 120000), pl(2, 900000), pl(3, 1400000, true), pl(4, 500000)] };
+  const T = V.valTargets(X, 500000);
+  assert.deepStrictEqual(T.list.map((b) => b.id), [2, 3, 4], 'solo planetas, con el valor mínimo incluido');
+  assert.strictEqual(T.done, 1); assert.strictEqual(T.left, 2); assert.strictEqual(T.leftValue, 1400000); assert.strictEqual(T.waiting, false);
+  assert.strictEqual(V.valTargets(X, 0).list.length, 4, 'con 0 salen todos los planetas');
+  assert.strictEqual(V.valTargets(X, 5e6).list.length, 0);
+  assert.strictEqual(V.valTargets({ spansh: 'missing', system: { allFound: false }, bodies: [] }, 500000).waiting, true, 'sin Spansh y sin escanear: avisa');
+  assert.strictEqual(V.valMin({}), 500000); assert.strictEqual(V.valMin({ valMin: 1200000 }), 1200000); assert.strictEqual(V.valMin({ valMin: -5 }), 500000);
+  assert.strictEqual(V.valShort(1400000), '1,4 M'); assert.strictEqual(V.valShort(901281), '901 k');
+  const c = require('../../core/overlayprefs').clean; assert.strictEqual(c('valOverlay.enabled', false), false); assert.strictEqual(c('valOverlay.x', 500), undefined);
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'renderer', 'overlay-valiosos.html')));
+});
+
 test('Sitios propios de minería: se guardan sin flota, no se repiten, se borran y no duplican los de la flota', () => {
   const my = require('../../core/mysites'); const mining = require('../../core/mining');
   const pos = { lat: 10, lon: 20, body: 'Sol 1 a', radius: 1000000 };

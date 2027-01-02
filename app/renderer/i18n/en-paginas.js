@@ -1585,6 +1585,16 @@ var I18N_EN = Object.assign(typeof I18N_EN !== 'undefined' ? I18N_EN : {}, {
  "★ Favoritas": "★ Favourites",
  "★ Planetas raros": "★ Rare planets",
  "✛ centro · ◌ borde": "✛ centre · ◌ edge",
+ "Planetas de más de": "Planets worth more than",
+ "CR cartografiado": "CR mapped",
+ "Escribe el valor": "Type the value",
+ "Escribe el valor mínimo y pulsa Intro": "Type the minimum value and press Enter",
+ "★ Objetivo": "★ Target",
+ "★ Objetivo · {#}": "★ Target · {#}",
+ "Ningún planeta de este sistema supera ese valor.": "No planet in this system is worth that much.",
+ "Haz el escaneo FSS: aquí saldrán los planetas que superen ese valor.": "Do the FSS scan: the planets above that value will show up here.",
+ "Overlay · Planetas valiosos": "Overlay · Valuable planets",
+ "Al llegar a un sistema enseña los planetas que valen más del valor que escribes en Navegación › Exploración (los que ya conoce Spansh y los que vas escaneando con el FSS), con su distancia y lo que pagan cartografiados, para ir solo a por esos. Los ya cartografiados salen tachados y se oculta cuando no queda ninguno. Solo se ve con Elite en ventana sin bordes o en ventana; en pantalla completa exclusiva el juego lo tapa. No captura el ratón.": "On arriving in a system it shows the planets worth more than the value you type in Navigation › Exploration (the ones Spansh already knows and the ones you scan with the FSS), with their distance and what they pay when mapped, so you only go for those. Planets you have already mapped are struck through, and it hides once none are left. It is only visible with Elite in borderless window or windowed mode; in exclusive full screen the game covers it. It does not capture the mouse.",
  "＋ Añadir vía": "＋ Add via",
  "＋ Nueva": "＋ New"
 });

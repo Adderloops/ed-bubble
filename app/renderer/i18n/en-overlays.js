@@ -43,4 +43,7 @@ var I18N_EN = Object.assign(typeof I18N_EN !== 'undefined' ? I18N_EN : {}, {
   // materiales de colonización
   'Materiales Colonización': 'Colonisation Materials', 'Mercancía': 'Commodity', 'Faltan': 'Missing', 'A bordo': 'On board', 'Obra sin seguir en Raven': 'Construction not tracked in Raven',
   '▶ Se venden aquí: {a} de {b}': '▶ Sold here: {a} of {b}',
+  // planetas valiosos
+  '★ Objetivos · +{n}': '★ Targets · +{n}', 'Sin escanear': 'Not scanned', 'Este sistema no está en Spansh o no lo has escaneado.': 'This system is not in Spansh or you have not scanned it.',
+  'Haz el escaneo FSS: aquí saldrán solo los planetas que superen el filtro.': 'Do the FSS scan: only the planets above the filter will show up here.', '{a} de {b} hechos': '{a} of {b} done', '+ {n} más': '+ {n} more', 'Por cartografiar': 'To map',
 });
