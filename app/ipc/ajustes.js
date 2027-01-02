@@ -31,7 +31,7 @@ function register(ctx) {
     saveSettings();
     if (key === 'fullscreen' && ctx.win && !ctx.win.isDestroyed()) ctx.win.setFullScreen(v);
     if (group === 'eddn') eddnApply();
-    if (group === 'web') webApply();
+    if (group === 'web' || group === 'obs') webApply();
     if (group === 'carrierTwitch' && ctx.carrierTwitch) ctx.carrierTwitch.write();
     if (group === 'overlay' && ctx.overlay) ctx.overlay.apply();
     if (group === 'radarOverlay' && ctx.radarOverlay) ctx.radarOverlay.apply();

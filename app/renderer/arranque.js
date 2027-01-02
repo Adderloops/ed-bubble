@@ -582,6 +582,16 @@ document.addEventListener('pointerdown', (ev) => {
   const wq = ev.target.closest('[data-webqr]');
   if (wq) { ev.preventDefault(); ui.webQr = wq.dataset.webqr === '1'; render(); return; }
   if (ev.target.closest('button[data-webpin]')) { ev.preventDefault(); window.edbubble.webNewPin().then((w) => { ui.web = w; render(); }); return; }
+  const oc = ev.target.closest('button[data-obscopy]');
+  if (oc) { ev.preventDefault(); const o = ui.obs && ui.obs.overlays.find((x) => x.id === oc.dataset.obscopy); if (o) window.edbubble.copy(o.url).then(() => { ui.obsCopied = o.id; render(); setTimeout(() => { if (ui.obsCopied === o.id) { ui.obsCopied = null; render(); } }, 2500); }); return; }
+  const oo = ev.target.closest('button[data-obsopen]');
+  if (oo) { ev.preventDefault(); window.edbubble.obsOpen(oo.dataset.obsopen); return; }
+  const ok = ev.target.closest('button[data-obsnewkey]');
+  if (ok) {
+    ev.preventDefault();
+    if (ok.dataset.obsnewkey === 'yes') { ui.obsKeyAsk = false; window.edbubble.obsNewKey().then((o) => { ui.obs = o; render(); }); return; }
+    ui.obsKeyAsk = ok.dataset.obsnewkey === 'ask'; render(); return;
+  }
   if (ev.target.closest('button[data-webpc]')) { ev.preventDefault(); window.edbubble.webChangePc(); return; }
   if (ev.target.closest('button[data-webforget]')) { ev.preventDefault(); window.edbubble.webForget(); return; }
   const logPg = ev.target.closest('button[data-logpg]');
@@ -603,7 +613,7 @@ if (window.edbubble) {
   if (window.edbubble.eddnStatus) setInterval(() => { if (ui.section === 'ajustes') window.edbubble.eddnStatus().then((st) => { ui.eddnSt = st; render(); }); }, 5000);
   window.edbubble.onControls((c) => { ui.controls = c; render(); });
   window.edbubble.onFuelStops((x) => { ui.fuelStops = x || {}; render(); });
-  if (window.edbubble.onWeb) window.edbubble.onWeb((w) => { ui.web = w; if (ui.section === 'ajustes') render(); });
+  if (window.edbubble.onWeb) window.edbubble.onWeb((w) => { ui.web = w; if (ui.section === 'ajustes') { render(); if (ui.setCat === 'obs') loadObsInfo(); } });
   if (window.edbubble.bodies) window.edbubble.bodies().then((b) => { ui.bodyInfo = { ...(b || {}), ...ui.bodyInfo }; render(); });
   if (window.edbubble.skull) window.edbubble.skull().then((k) => { ui.skull = k; render(); });
   if (window.edbubble.onSkull) window.edbubble.onSkull((k) => { ui.skull = k; render(); });

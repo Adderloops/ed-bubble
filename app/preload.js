@@ -122,6 +122,9 @@ contextBridge.exposeInMainWorld('edbubble', {
   linkPickIcon: (id) => ipcRenderer.invoke('ed:link-pick-icon', id),
   // Cliente web para tablet: estado del servidor, PIN nuevo y avisos al conectar o desconectar
   webInfo: () => ipcRenderer.invoke('ed:web-info'),
+  obsInfo: () => ipcRenderer.invoke('ed:obs-info'),
+  obsNewKey: () => ipcRenderer.invoke('ed:obs-newkey'),
+  obsOpen: (id) => ipcRenderer.invoke('ed:obs-open', id),
   onWeb: (cb) => ipcRenderer.on('ed:web', (_e, w) => cb(w)),
   webNewPin: () => ipcRenderer.invoke('ed:web-newpin'),
   webQrUrl: (url) => ipcRenderer.invoke('ed:web-qr-url', url),

@@ -32,6 +32,7 @@ const { EddnReceiver } = require('../core/eddn');
 const { LiveData, commodityKey: liveKey } = require('../core/live');
 const { WebClientServer } = require('./webserver');
 const webAuth = require('../core/sessions'); // PIN de 8 cifras y sesiones de la tablet
+const obsCore = require('../core/obs'); // overlays como fuentes de navegador de OBS
 const { fleetOfType, fleetTypes } = require('../core/model');
 const builds = require('../core/builds');
 const odymods = require('../core/odymods');
@@ -163,6 +164,7 @@ const DEFAULT_PREFS = {
   mineGuide: 'auto', // a dónde guía en el Rhino: 'auto' (el rentable más cercano) o 'manual' (el que elijas)
   carrierTwitch: { enabled: false, file: '', template: '' }, // archivo de texto con la ubicación del carrier para el bot del chat de Twitch (app/carrier-twitch.js); file vacío = Documentos\\ED BUBBLE\\carrier.txt
   web: { enabled: false }, // cliente web para tablet (servidor en la red local, con PIN)
+  obs: { enabled: false, always: true, lan: false }, // overlays para OBS (fuentes de navegador, direcciones con clave; core/obs.js): activado, mostrar aunque el juego no esté delante, permitir otro PC
   bgsAuto: false, // BGS: enviar a Discord el informe de cada tick al terminar (necesita el webhook)
   novedadesSeen: '', // Novedades: última versión cuyas novedades se enseñaron (shared/novedades.js); instalación nueva = ya al día
   setupSeenVersion: '', // Puesta a punto: última versión para la que se enseñó la ventana (vacío = nunca; ver shared/puesta-a-punto.js)
@@ -175,6 +177,7 @@ function prefs() {
   p.overlayAvoid = { ...DEFAULT_PREFS.overlayAvoid, ...(settings.overlayAvoid || {}) };
   p.eddn = { ...DEFAULT_PREFS.eddn, ...(settings.eddn || {}) };
   p.web = { ...DEFAULT_PREFS.web, ...(settings.web || {}) };
+  p.obs = obsCore.normalize(settings.obs);
   p.carrierTwitch = { ...DEFAULT_PREFS.carrierTwitch, ...(settings.carrierTwitch || {}) };
   // Overlays: x / y = posición (0-100 %), scale = tamaño (50-200 %), frame = con marco; los ajustes antiguos se convierten (core/overlayprefs.js)
   const ovl = overlayPrefs.normalize;
@@ -188,7 +191,7 @@ function prefs() {
   p.rareRules = require('../core/rareplanets').cleanRules(settings.rareRules) || [];
   if (!settings.jump || settings.jump.apie === undefined) p.jump.apie = p.jump.vuelo; // A pie salía antes con el ajuste de Vuelo: se conserva hasta que se toque
   if (p.skin === 'graphite') p.skin = 'neon'; // Grafito se sustituyó por Neón (2026-11-30)
-  delete p.ppTracked; delete p.skull; delete p.bindsFile; delete p.eddnWatch; delete p.eddnCarriers; delete p.webPin; delete p.webPort; // datos internos, no son ajustes de la ventana
+  delete p.ppTracked; delete p.skull; delete p.bindsFile; delete p.eddnWatch; delete p.eddnCarriers; delete p.webPin; delete p.webPort; delete p.obsKey; // datos internos, no son ajustes de la ventana
   delete p.rareLog; delete p.bgsWebhook; delete p.bgsMy; delete p.bgsExclude; delete p.bgsAutoLast; // BGS: van en el snapshot (view.bgs); la URL del webhook nunca sale del proceso principal
   return p;
 }
@@ -238,6 +241,7 @@ function cleanPref(key, value) {
   if (key === 'overlayAvoid.enabled') return bool(value);
   if (key === 'eddn.enabled') return bool(value);
   if (key === 'web.enabled') return bool(value);
+  if (group === 'obs') return obsCore.cleanPref(key, value);
   if (key === 'eddn.radius') { const n = Number(value); return Number.isFinite(n) && n >= 10 && n <= 500 ? Math.round(n) : undefined; }
   return undefined;
 }
@@ -1059,7 +1063,7 @@ function watchControls() {
 
 /* ---------- Cliente web para tablet ---------- */
 // Canales que la tablet no puede usar: abren diálogos o ventanas en el PC, o tocan el propio servidor
-const WEB_DENY = new Set(['ed:bgs-webhook-paste', 'ed:bgs-webhook-clear', 'ed:binds-import', 'ed:link-pick-file', 'ed:link-pick-icon', 'ed:display-move', 'ed:open-data', 'ed:binds-folder', 'ed:web-newpin', 'ed:web-qr-url', 'ed:carrier-twitch-file']);
+const WEB_DENY = new Set(['ed:bgs-webhook-paste', 'ed:bgs-webhook-clear', 'ed:binds-import', 'ed:link-pick-file', 'ed:link-pick-icon', 'ed:display-move', 'ed:open-data', 'ed:binds-folder', 'ed:web-newpin', 'ed:web-qr-url', 'ed:obs-info', 'ed:obs-newkey', 'ed:obs-open', 'ed:carrier-twitch-file']);
 // PIN: siempre de 8 cifras; si en los ajustes hay uno de 6 (versiones anteriores) se cambia por uno de 8 (las tablets ya emparejadas siguen entrando con su token)
 function webPin() {
   if (!/^\d{8}$/.test(String(settings.webPin || ''))) { settings.webPin = webAuth.newPin(); persistSettings(); }
@@ -1089,24 +1093,64 @@ function broadcastWeb() {
   if (win && !win.isDestroyed()) win.webContents.send('ed:web', webInfo());
   if (web) web.send('ed:web', webInfo({ web: true }));
 }
-/** Arranca o para el servidor de la tablet según Ajustes. */
+/* ---------- Overlays para OBS (core/obs.js) ---------- */
+/** Clave secreta de las direcciones de OBS (se crea la primera vez; «Crear claves nuevas» la cambia y corta las páginas abiertas). */
+function obsKey() {
+  if (!obsCore.validKey(settings.obsKey)) { settings.obsKey = obsCore.newKey(); persistSettings(); }
+  return settings.obsKey;
+}
+const obsPrefs = () => obsCore.normalize(settings.obs);
+// «Mostrar siempre» desactivado: se vigila qué ventana está delante (la misma vigilancia de los overlays del juego)
+let obsFg = null;
+function obsFgSync() {
+  const need = obsPrefs().enabled && !obsPrefs().always;
+  if (need && !obsFg) { obsFg = require('./foreground').createWatcher({ logLine, onChange: () => {} }); obsFg.start(); }
+  else if (!need && obsFg) { obsFg.stop(); obsFg = null; }
+}
+app.on('will-quit', () => { if (obsFg) obsFg.stop(); });
+/** Lo que enseña Ajustes › Overlays en OBS (solo la ventana del PC: lleva la clave). */
+function obsInfo() {
+  const o = obsPrefs(); const key = obsKey();
+  const st = web ? web.status() : { running: false, error: null, obsClients: 0 };
+  const port = web ? web.port : Number(settings.webPort) || 8742;
+  const lanUrl = web && web.host === '0.0.0.0' ? web.urls()[0] : null;
+  const base = o.lan && lanUrl ? lanUrl : `http://127.0.0.1:${port}`;
+  return {
+    ...o, running: !!st.running, error: st.error || null, port, base, clients: st.obsClients || 0,
+    overlays: obsCore.OVERLAYS.map((ov) => ({ id: ov.id, label: ov.label, w: ov.w, h: ov.h, url: obsCore.overlayUrl(base, ov.id, key, false, settings.lang), demo: obsCore.overlayUrl(base, ov.id, key, true, settings.lang) })),
+  };
+}
+
+/** Arranca o para el servidor web según Ajustes: lo necesitan la tablet y/o los overlays para OBS. */
 let webClosing = null; // el servidor anterior aún arrancando que se está cerrando (su puerto sigue ocupado hasta entonces)
+function stopWeb() {
+  if (!web) return;
+  const w = web; web = null; const pending = w.starting; w.stop();
+  if (pending) webClosing = pending.then(() => {}, () => {});
+}
 async function webApply() {
-  const on = !!(settings.web && settings.web.enabled);
-  if (!on) {
-    if (web) { const w = web; web = null; const pending = w.starting; w.stop(); if (pending) webClosing = pending.then(() => {}, () => {}); }
-    broadcastWeb(); return;
-  }
+  const tablet = !!(settings.web && settings.web.enabled);
+  const obs = obsPrefs();
+  obsFgSync();
+  if (!tablet && !obs.enabled) { stopWeb(); broadcastWeb(); return; }
+  // Solo la tablet o «Usar OBS desde otro PC» abren el servidor a la red; solo OBS en este PC = solo 127.0.0.1
+  const host = tablet || obs.lan ? '0.0.0.0' : '127.0.0.1';
+  if (web && web.host !== host) stopWeb();
+  if (web && !tablet) for (const c of [...web.clients]) if (!c.obs) web.drop(c); // tablet desactivada con el servidor abierto por OBS: las tablets salen
+  if (web && !obs.enabled) for (const c of [...web.clients]) if (c.obs) web.drop(c);
   if (webClosing) { await webClosing; webClosing = null; }
   if (!web) {
-    webPin();
+    webPin(); obsKey();
     web = new WebClientServer({
       port: Number(settings.webPort) || 8742,
+      host,
       rendererDir: path.join(__dirname, 'renderer'),
       extraRoots: [['/node_modules/@fontsource/', path.join(__dirname, 'node_modules', '@fontsource')]], // en desarrollo (en el instalador van en renderer/fontsource)
-      handlers, deny: WEB_DENY, denySettings: new Set(['web.enabled']),
+      handlers, deny: WEB_DENY, denySettings: new Set(['web.enabled', 'obs.enabled', 'obs.always', 'obs.lan']),
       getPin: () => settings.webPin,
       sessions: getWebSessions(),
+      tabletOn: () => !!(settings.web && settings.web.enabled),
+      obs: { isOn: () => obsPrefs().enabled, isLan: () => obsPrefs().lan, getKey: obsKey },
       version: pkg.version,
       initial: () => [['ed:update', last], ['ed:controls', controlsInfo()], ['ed:skull', skullInfo()], ['ed:here', hereView()], ['ed:fuelstops', fuelStops.systems]],
       log: (m) => { console.log(m); logLine(m); },
@@ -1257,6 +1301,7 @@ app.whenReady().then(() => {
     skullRead,
     skullSites,
     webApply,
+    obsInfo, obsKey, obsPrefs, obsState: () => ({ show: obsPrefs().always || !obsFg || obsFg.gameInFront() }),
     webInfo,
     webPin,
     withFacts,

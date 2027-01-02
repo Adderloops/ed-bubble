@@ -56,8 +56,10 @@ function setPref(key, value) {
   if (k) ui.prefs[g] = { ...ui.prefs[g], [k]: value }; else ui.prefs[key] = value;
   if (key === 'autoJump') { ui.autoJump = value; if (value) ui.lastModeKey = null; }
   render();
-  if (window.edbubble && window.edbubble.setSetting) window.edbubble.setSetting(key, value).then((p) => { if (p) { ui.prefs = p; ui.autoJump = p.autoJump; render(); } if (/^carrierTwitch\./.test(key)) loadCarrierTwitch(); });
+  if (window.edbubble && window.edbubble.setSetting) window.edbubble.setSetting(key, value).then((p) => { if (p) { ui.prefs = p; ui.autoJump = p.autoJump; render(); } if (/^carrierTwitch\./.test(key)) loadCarrierTwitch(); if (/^obs\./.test(key)) loadObsInfo(); });
 }
+/** Direcciones de OBS (solo en la ventana del PC). */
+function loadObsInfo() { if (window.edbubble && window.edbubble.obsInfo) window.edbubble.obsInfo().then((o) => { ui.obs = o; render(); }).catch(() => {}); }
 function loadCarrierTwitch() { if (window.edbubble && window.edbubble.carrierTwitch) window.edbubble.carrierTwitch().then((i) => { ui.ctw = i; render(); }); }
 /* ---------- Skins (aspecto) ---------- */
 const SKINS = [
@@ -194,4 +196,5 @@ function loadSettingsInfo() {
   if (window.edbubble.eddnStatus) window.edbubble.eddnStatus().then((st) => { ui.eddnSt = st; render(); });
   if (window.edbubble.webInfo) window.edbubble.webInfo().then((w) => { ui.web = w; render(); });
   loadCarrierTwitch();
+  loadObsInfo();
 }

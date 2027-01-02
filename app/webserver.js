@@ -24,6 +24,7 @@ const path = require('path');
 const { createLimiter } = require('../core/ratelimit'); // límite de intentos del PIN: por IP y global
 const { createSessions, pinMatches, cleanPin } = require('../core/sessions'); // PIN de 8 cifras y tokens de sesión
 const { rankAddresses } = require('../core/lan'); // qué direcciones del PC ofrecer a la tablet
+const obsCore = require('../core/obs'); // overlays como fuentes de navegador de OBS (direcciones con clave, solo lectura)
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_MSG = 1024 * 1024; // mensajes de la tablet: como mucho 1 MB
@@ -87,6 +88,21 @@ function webIndex(html, stamp) {
   return h.replace('<html lang="es">', '<html lang="es" class="web">');
 }
 
+/**
+ * Página de un overlay para OBS: la misma página del overlay, con el shim de solo lectura (web/obs-shim.js) en lugar del puente
+ * de Electron, rutas desde /r/ y permiso para el WebSocket. Los estilos de OBS (fondo transparente) van al final.
+ */
+function obsPage(html, stamp) {
+  let h = String(html);
+  h = h.replace(/(<meta http-equiv="Content-Security-Policy" content=")([^"]*)(")/i, (_m, a, c, z) => `${a}${c.includes('connect-src') ? c : `${c}; connect-src 'self' ws: wss:`}${z}`);
+  const head = `<base href="/r/">\n<meta name="robots" content="noindex">\n${stamp ? `<meta name="ed-stamp" content="${String(stamp).replace(/[^a-z0-9]/gi, '')}">\n` : ''}`;
+  h = h.replace(/<head>/i, `<head>\n${head}`);
+  h = h.replace(/<\/head>/i, '<link rel="stylesheet" href="web/obs.css">\n</head>');
+  if (/<script src="/i.test(h)) h = h.replace(/<script src="/i, '<script src="web/obs-shim.js"></script>\n<script src="');
+  else h = h.replace(/<\/body>/i, '<script src="web/obs-shim.js"></script>\n</body>');
+  return h.replace(/<html lang="[a-z]*">/, '<html lang="es" class="web obs">');
+}
+
 /** Trama WebSocket del servidor (sin máscara). */
 function frame(op, payload) {
   const data = Buffer.isBuffer(payload) ? payload : Buffer.from(payload || '');
@@ -114,7 +130,8 @@ class WebClientServer {
    * @param {() => void} [o.onChange] cambia el número de tablets conectadas
    */
   constructor(o) {
-    this.o = { port: 8742, extraRoots: [], deny: new Set(), denySettings: new Set(), initial: () => [], log: () => {}, onChange: () => {}, ...o };
+    this.o = { port: 8742, host: '0.0.0.0', extraRoots: [], deny: new Set(), denySettings: new Set(), initial: () => [], log: () => {}, onChange: () => {}, tabletOn: () => true, obs: null, ...o };
+    this.host = this.o.host;
     this.port = this.o.port;
     this.clients = new Set();
     this.server = null;
@@ -122,6 +139,7 @@ class WebClientServer {
     this.cancelStart = false; // stop() pedido mientras arrancaba
     this.error = null;
     this.sessions = this.o.sessions || createSessions();
+    this.obsLimiter = createLimiter(); // claves de OBS: contador aparte, para que un OBS que acierta no reinicie el de los PIN
     this.limiter = createLimiter(); // el contador está en la IP, no en la conexión: reconectar no lo reinicia
     this.pingTimer = null;
     this.indexCache = null;
@@ -147,7 +165,7 @@ class WebClientServer {
         resolve(this.status());
       };
       srv.once('error', onStartError);
-      srv.listen(this.port, '0.0.0.0', () => {
+      srv.listen(this.port, this.host, () => {
         srv.removeListener('error', onStartError); // un error posterior no es un fallo de arranque
         this.starting = null;
         if (this.cancelStart) { // stop() llegó mientras arrancaba: no se deja un servidor suelto
@@ -159,7 +177,7 @@ class WebClientServer {
         this.server = srv;
         srv.on('error', (e) => this.o.log(`[tablet] ${e.message}`));
         this.pingTimer = setInterval(() => this.heartbeat(), PING_MS);
-        this.startDiscovery();
+        if (this.host === '0.0.0.0') this.startDiscovery(); // solo si el servidor está abierto a la red (tablets)
         this.o.log(`[tablet] cliente web en ${this.urls().join(' · ') || `puerto ${this.port}`}`);
         resolve(this.status());
       });
@@ -185,7 +203,7 @@ class WebClientServer {
     const u = dgram.createSocket({ type: 'udp4', reuseAddr: true });
     u.on('error', (e) => { this.o.log(`[tablet] búsqueda en la red desactivada: ${e.message}`); try { u.close(); } catch (x) { /* nada */ } if (this.udp === u) this.udp = null; });
     u.on('message', (msg, rinfo) => {
-      if (msg.length > 64 || msg.toString('utf8').trim() !== DISCOVER_ASK) return;
+      if (msg.length > 64 || msg.toString('utf8').trim() !== DISCOVER_ASK || !this.o.tabletOn()) return;
       const reply = Buffer.from(JSON.stringify({ app: 'ED BUBBLE', name: os.hostname(), port: this.port, version: this.o.version || null, path: '/r/' }));
       u.send(reply, rinfo.port, rinfo.address, () => {});
     });
@@ -198,7 +216,8 @@ class WebClientServer {
   status() {
     return {
       running: !!this.server, port: this.port, urls: this.server ? this.urls() : [], error: this.error,
-      clients: [...this.clients].filter((c) => c.authed).map((c) => ({ ip: c.ip, since: c.since, ua: c.ua })),
+      clients: [...this.clients].filter((c) => c.authed && !c.obs).map((c) => ({ ip: c.ip, since: c.since, ua: c.ua })),
+      obsClients: [...this.clients].filter((c) => c.authed && c.obs).length,
     };
   }
 
@@ -209,6 +228,7 @@ class WebClientServer {
     try { json = JSON.stringify({ t: 'ev', ch, data }); } catch (e) { this.o.log(`[tablet] ${ch}: ${e.message}`); return; }
     for (const c of this.clients) {
       if (!c.authed) continue;
+      if (c.obs && !obsCore.EVENTS.has(ch)) continue; // una página de OBS solo recibe el estado del juego
       if (ch === 'ed:update') this.queueUpdate(c, json); else this.write(c, json);
     }
   }
@@ -230,6 +250,8 @@ class WebClientServer {
     try { p = decodeURIComponent(url.pathname); } catch (e) { res.writeHead(400); res.end(); return; }
     if (p.includes('\u0000')) { res.writeHead(400); res.end(); return; }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
+    if (p.startsWith('/obs/')) { this.handleObs(req, res, p, url); return; }
+    if (!this.o.tabletOn() && (p === '/' || p === '/index.html' || p === '/r/' || p === '/r/index.html')) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('La tablet no está activada en ED BUBBLE'); return; }
     if (p === '/' || p === '/index.html') { res.writeHead(302, { Location: '/r/' }); res.end(); return; }
     if (p === '/r/' || p === '/r/index.html') {
       try {
@@ -257,6 +279,30 @@ class WebClientServer {
       return;
     }
     res.writeHead(404); res.end();
+  }
+
+  /** ¿Puede esta conexión usar las direcciones de OBS? Solo desde el propio PC, salvo que se haya permitido la red local. */
+  obsAllowed(ip) { const o = this.o.obs; return !!(o && o.isOn() && (o.isLan() || obsCore.isLoopback(ip))); }
+
+  /** /obs/<overlay>?k=<clave>: la página de un overlay para una fuente de navegador de OBS. */
+  handleObs(req, res, p, url) {
+    const text = (code, msg) => { res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(msg); };
+    const ip = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+    const o = this.o.obs; const L = url.searchParams.get('l');
+    if (!o || !o.isOn()) { text(404, obsCore.msg('off', L)); return; }
+    if (!this.obsAllowed(ip)) { text(403, obsCore.msg('lan', L)); return; }
+    if (!this.obsLimiter.check(ip, Date.now(), { perIpOnly: true }).ok) { text(429, obsCore.msg('wait', L)); return; }
+    if (!obsCore.keyMatches(url.searchParams.get('k') || '', o.getKey())) {
+      this.obsLimiter.fail(ip, Date.now(), { perIpOnly: true });
+      text(403, obsCore.msg('key', L)); return;
+    }
+    this.obsLimiter.success(ip);
+    const ov = obsCore.find(p.slice(5).replace(/\/+$/, ''));
+    if (!ov) { text(404, obsCore.msg('unknown', L)); return; }
+    let html;
+    try { html = obsPage(fs.readFileSync(path.join(this.o.rendererDir, ov.file), 'utf8'), this.stamp); } catch (e) { text(500, obsCore.msg('missing', L)); return; }
+    res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
+    res.end(req.method === 'HEAD' ? undefined : html);
   }
 
   /* ---------- WebSocket ---------- */
@@ -342,11 +388,27 @@ class WebClientServer {
     }
   }
 
+  /** Una página de OBS se identifica con la clave de sus direcciones (no con el PIN): queda de solo lectura. */
+  authObs(c, m) {
+    const o = this.o.obs;
+    const fail = (why) => this.reply(c, { t: 'auth', ok: false, obs: true, bad: why });
+    if (!o || !o.isOn() || !this.obsAllowed(c.ip)) { fail('off'); return; }
+    if (!this.obsLimiter.check(c.ip, Date.now(), { perIpOnly: true }).ok) { fail('wait'); return; }
+    if (!obsCore.keyMatches(String(m.obs || ''), o.getKey())) { this.obsLimiter.fail(c.ip, Date.now(), { perIpOnly: true }); fail('key'); return; }
+    this.obsLimiter.success(c.ip);
+    c.authed = true; c.obs = true;
+    this.reply(c, { t: 'auth', ok: true, obs: true, version: this.o.version || null, stamp: this.stamp || null });
+    for (const [ch, data] of this.o.initial() || []) { if (obsCore.EVENTS.has(ch) && data !== undefined && data !== null) this.reply(c, { t: 'ev', ch, data }); }
+    this.o.onChange();
+  }
+
   onMessage(c, text) {
     if (!c.authed && text.length > MAX_UNAUTH_MSG) { this.drop(c); return; }
     let m;
     try { m = JSON.parse(text); } catch (e) { return; }
     if (!m || typeof m !== 'object') return;
+    if (m.t === 'auth' && m.obs !== undefined) { this.authObs(c, m); return; }
+    if (m.t === 'auth' && !this.o.tabletOn()) { this.reply(c, { t: 'auth', ok: false, bad: 'pin', locked: true, wait: 600 }); return; } // la tablet está desactivada en Ajustes
     if (m.t === 'auth') {
       const byToken = m.token !== undefined && m.token !== null && m.token !== '';
       const lim = { perIpOnly: byToken }; // con token no vale el bloqueo global (solo frena el PIN)
@@ -375,6 +437,8 @@ class WebClientServer {
       return;
     }
     if (!c.authed) { if (m.t === 'call') this.reply(c, { t: 'res', id: m.id, ok: false, error: 'auth' }); return; }
+    if (c.obs && m.t === 'call' && !obsCore.CALLS.has(String(m.ch || ''))) { this.reply(c, { t: 'res', id: m.id, ok: false, error: 'Una página de OBS solo puede leer' }); return; }
+    if (c.obs && m.t === 'logout') return;
     if (m.t === 'logout') { if (c.tokenHash) { this.sessions.revoke(c.tokenHash); c.tokenHash = null; this.o.log('[tablet] sesión cerrada desde ' + c.ip); } return; } // «Olvidar el PIN» en la tablet
     if (m.t === 'log') { this.o.log(`[tablet ${c.ip}] ${String(m.msg).slice(0, 4000)}`); return; }
     if (m.t !== 'call') return;
@@ -390,4 +454,4 @@ class WebClientServer {
   }
 }
 
-module.exports = { WebClientServer, webIndex, assetStamp, lanAddresses, frame };
+module.exports = { WebClientServer, webIndex, obsPage, assetStamp, lanAddresses, frame };
