@@ -82,7 +82,7 @@ var I18N_FRAG = {
   "Muy raras": "Very rare",
   "este sistema no tiene plantas conocidas": "this system has no known plants",
   "con plantas:": "with plants:",
-  ". Sal de aquí o quita la selección para verlos todos.": ". Leave here or clear the selection to see them all.",
+  ". Sal de aquí para verlos todos.": ". Leave here to see them all.",
   "Barras:  3 M ·  7 M ·  12 M · más. Violeta ★: nueva en tu códex. Predicción: puede fallar.": "Bars:  3 M ·  7 M ·  12 M · more. Violet ★: new in your codex. Prediction: may be wrong.",
   "más en la app": "more in the app",
   "sin datos del juego todavía": "no game data yet",
