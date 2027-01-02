@@ -2768,7 +2768,7 @@ test('OBS: claves, direcciones, ajustes visibles y llamadas permitidas (core/obs
   assert.ok(obs.keyMatches(k, k)); assert.ok(!obs.keyMatches(k.replace(/.$/, (c) => (c === 'a' ? 'b' : 'a')), k)); assert.ok(!obs.keyMatches('', k)); assert.ok(!obs.keyMatches(k, undefined), 'sin clave real no entra nadie');
   assert.ok(obs.isLoopback('127.0.0.1') && obs.isLoopback('::1') && obs.isLoopback('::ffff:127.0.0.1')); assert.ok(!obs.isLoopback('192.168.1.20') && !obs.isLoopback(''));
   assert.strictEqual(obs.overlayUrl('http://127.0.0.1:8742/', 'brujula', k, false), `http://127.0.0.1:8742/obs/brujula?k=${k}`);
-  assert.ok(obs.overlayUrl('http://x:1', 'radar', k, true).endsWith('&demo=1'));
+  assert.ok(obs.overlayUrl('http://x:1', 'radar', k, true).endsWith('&demo=1')); assert.ok(obs.overlayUrl('http://x:1', 'radar', k, false, 'en').endsWith('&l=en')); assert.ok(obs.find('valiosos'), 'Planetas valiosos tiene su dirección');
   for (const o of obs.OVERLAYS) assert.ok(fs.existsSync(path.join(__dirname, '..', 'renderer', o.file)), `existe ${o.file}`);
   assert.strictEqual(new Set(obs.OVERLAYS.map((o) => o.id)).size, obs.OVERLAYS.length, 'ids únicos');
   // ajustes: por defecto desactivado, «mostrar siempre» activado y solo en este PC; solo se aceptan booleanos
@@ -2800,6 +2800,7 @@ testAsync('OBS (servidor real): página con clave, WebSocket de solo lectura y s
     assert.ok(ok.body.indexOf('web/obs-shim.js') < ok.body.indexOf('overlay-brujula-ui.js'), 'el shim va antes del código del overlay');
     for (const o of obs.OVERLAYS) assert.strictEqual((await get(port, `/obs/${o.id}?k=${key}&demo=1`)).code, 200, o.id);
     assert.strictEqual((await get(port, `/obs/brujula?k=${'0'.repeat(32)}`)).code, 403, 'clave mala'); assert.strictEqual((await get(port, '/obs/brujula')).code, 403, 'sin clave');
+    assert.ok(/Invalid key/.test((await get(port, `/obs/brujula?k=${'0'.repeat(32)}&l=en`)).body), 'el aviso sale en inglés con ?l=en'); assert.ok(/Clave no válida/.test((await get(port, '/obs/brujula')).body));
     assert.strictEqual((await get(port, `/obs/nada?k=${key}`)).code, 404); assert.strictEqual((await get(port, `/obs/..%2f..%2fmain.js?k=${key}`)).code, 404);
     // con OBS desactivado, nada
     on = false; assert.strictEqual((await get(port, `/obs/brujula?k=${key}`)).code, 404); on = true;

@@ -288,19 +288,19 @@ class WebClientServer {
   handleObs(req, res, p, url) {
     const text = (code, msg) => { res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(msg); };
     const ip = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-    const o = this.o.obs;
-    if (!o || !o.isOn()) { text(404, 'Los overlays para OBS no están activados en ED BUBBLE (Ajustes › Overlays en OBS)'); return; }
-    if (!this.obsAllowed(ip)) { text(403, 'Desde este ordenador no se puede: activa «Usar OBS desde otro PC» en ED BUBBLE'); return; }
-    if (!this.obsLimiter.check(ip, Date.now(), { perIpOnly: true }).ok) { text(429, 'Demasiados intentos'); return; }
+    const o = this.o.obs; const L = url.searchParams.get('l');
+    if (!o || !o.isOn()) { text(404, obsCore.msg('off', L)); return; }
+    if (!this.obsAllowed(ip)) { text(403, obsCore.msg('lan', L)); return; }
+    if (!this.obsLimiter.check(ip, Date.now(), { perIpOnly: true }).ok) { text(429, obsCore.msg('wait', L)); return; }
     if (!obsCore.keyMatches(url.searchParams.get('k') || '', o.getKey())) {
       this.obsLimiter.fail(ip, Date.now(), { perIpOnly: true });
-      text(403, 'Clave no válida: copia la dirección otra vez desde Ajustes › Overlays en OBS'); return;
+      text(403, obsCore.msg('key', L)); return;
     }
     this.obsLimiter.success(ip);
     const ov = obsCore.find(p.slice(5).replace(/\/+$/, ''));
-    if (!ov) { text(404, 'Overlay desconocido'); return; }
+    if (!ov) { text(404, obsCore.msg('unknown', L)); return; }
     let html;
-    try { html = obsPage(fs.readFileSync(path.join(this.o.rendererDir, ov.file), 'utf8'), this.stamp); } catch (e) { text(500, 'No se encuentra la página del overlay'); return; }
+    try { html = obsPage(fs.readFileSync(path.join(this.o.rendererDir, ov.file), 'utf8'), this.stamp); } catch (e) { text(500, obsCore.msg('missing', L)); return; }
     res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
     res.end(req.method === 'HEAD' ? undefined : html);
   }

@@ -1117,7 +1117,7 @@ function obsInfo() {
   const base = o.lan && lanUrl ? lanUrl : `http://127.0.0.1:${port}`;
   return {
     ...o, running: !!st.running, error: st.error || null, port, base, clients: st.obsClients || 0,
-    overlays: obsCore.OVERLAYS.map((ov) => ({ id: ov.id, label: ov.label, w: ov.w, h: ov.h, url: obsCore.overlayUrl(base, ov.id, key, false), demo: obsCore.overlayUrl(base, ov.id, key, true) })),
+    overlays: obsCore.OVERLAYS.map((ov) => ({ id: ov.id, label: ov.label, w: ov.w, h: ov.h, url: obsCore.overlayUrl(base, ov.id, key, false, settings.lang), demo: obsCore.overlayUrl(base, ov.id, key, true, settings.lang) })),
   };
 }
 

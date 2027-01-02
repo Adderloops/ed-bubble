@@ -29,6 +29,7 @@ var I18N_EN = Object.assign(typeof I18N_EN !== 'undefined' ? I18N_EN : {}, {
  "Plantas del sistema": "System plants",
  "Muestras de exobiología": "Exobiology samples",
  "Radar de minería": "Mining radar",
+ "Planetas valiosos": "Valuable planets",
  "Tamaño recomendado en OBS:": "Recommended size in OBS:",
  "La clave secreta no se ve aquí: se copia con el botón": "The secret key isn’t shown here: the button copies it",
  "Copiar dirección": "Copy address",

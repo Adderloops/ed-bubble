@@ -10,9 +10,10 @@
   const params = new URLSearchParams(location.search);
   const KEY = params.get('k') || '';
   const DEMO = params.get('demo') === '1'; // vista previa: datos de ejemplo
+  const EN = params.get('l') === 'en'; // idioma de los avisos (la dirección lo lleva si la app está en inglés)
   const ID = (/\/obs\/([a-z]+)/.exec(location.pathname) || [])[1] || '';
   // ajustes propios de cada overlay (para el tamaño); el resto viene de los ajustes del PC
-  const GROUP = { colonizacion: 'overlay', brujula: 'brujulaOverlay', raros: 'rareOverlay', sistema: 'sysOverlay', muestras: 'exoOverlay', radar: 'radarOverlay' }[ID] || 'overlay';
+  const GROUP = { colonizacion: 'overlay', brujula: 'brujulaOverlay', rare: 'rareOverlay', sistema: 'sysOverlay', samples: 'exoOverlay', radar: 'radarOverlay', valiosos: 'valOverlay' }[ID] || 'overlay';
 
   let ws = null; let authed = false; let nextId = 1; let retry = 0; let retryTimer = null; let lastMsg = 0;
   const pending = new Map(); const queue = []; const listeners = new Map();
@@ -55,9 +56,9 @@
         } catch (e) { /* sin sessionStorage */ }
         while (queue.length) { const q = queue.shift(); sendCall(q.ch, q.args, q.resolve); }
       } else {
-        note(m.bad === 'key' ? 'ED BUBBLE · clave no válida: copia la dirección otra vez desde Ajustes › Overlays en OBS'
-          : m.bad === 'wait' ? 'ED BUBBLE · demasiados intentos, espera un momento'
-            : 'ED BUBBLE · overlays para OBS desactivados (Ajustes › Overlays en OBS)');
+        const T = EN ? { key: 'ED BUBBLE · invalid key: copy the address again from Settings › Overlays in OBS', wait: 'ED BUBBLE · too many attempts, wait a moment', off: 'ED BUBBLE · overlays for OBS are turned off (Settings › Overlays in OBS)' }
+          : { key: 'ED BUBBLE · clave no válida: copia la dirección otra vez desde Ajustes › Overlays en OBS', wait: 'ED BUBBLE · demasiados intentos, espera un momento', off: 'ED BUBBLE · overlays para OBS desactivados (Ajustes › Overlays en OBS)' };
+        note(T[m.bad] || T.off);
       }
       return;
     }
