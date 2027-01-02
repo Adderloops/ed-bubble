@@ -269,10 +269,10 @@ function screenAjustes(s, v) {
   const obsSub = !obsOn ? 'Desactivado · los overlays solo se ven sobre el juego'
     : !OB ? 'Arrancando…' : OB.error ? esc(OB.error) : !OB.running ? 'Arrancando…'
       : `Activado · funciona en este PC (puerto ${OB.port})${OB.clients ? ` · ${OB.clients === 1 ? 'Una fuente de OBS conectada' : `${OB.clients} fuentes de OBS conectadas`}` : ''}`;
-  const obsStep = (n, html) => `<span style="display:flex;gap:12px;align-items:flex-start"><span style="flex:none;width:26px;height:26px;border-radius:50%;background:var(--amber,#ffb347);color:#04080f;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:15px">${n}</span><span style="font-size:15px;line-height:1.35;min-width:0">${html}</span></span>`;
-  const obsBox = 'border:1px solid color-mix(in srgb,var(--cyan,#7fd6ff) 28%,transparent);padding:10px 16px;display:flex;flex-direction:column;gap:8px';
+  const obsStep = (n, html) => `<span style="display:flex;gap:12px;align-items:flex-start"><span style="flex:none;width:26px;height:26px;border-radius:50%;background:var(--amber,#ffb347);color:#04080f;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:15px">${n}</span><span style="font-size:14px;line-height:1.3;min-width:0">${html}</span></span>`;
+  const obsBox = 'border:1px solid color-mix(in srgb,var(--cyan,#7fd6ff) 28%,transparent);padding:8px 16px;display:flex;flex-direction:column;gap:6px';
   const obsRows = !obsOn ? '' : !OB ? '<span class="soft" style="font-size:14px">Cargando las direcciones…</span>' : `<span style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:8px">${OB.overlays.map((o) => `
-      <span style="display:flex;gap:8px 12px;align-items:center;border:1px solid color-mix(in srgb,var(--cyan,#7fd6ff) 22%,transparent);padding:7px 12px;min-width:0">
+      <span style="display:flex;gap:8px 12px;align-items:center;border:1px solid color-mix(in srgb,var(--cyan,#7fd6ff) 22%,transparent);padding:4px 12px;min-width:0">
         <span style="display:flex;flex-direction:column;min-width:0;flex:1"><span class="va nowrap" style="font-size:16px">${esc(o.label)}</span><span class="soft nowrap" style="font-size:12px">${esc(t('Tamaño recomendado en OBS:'))} ${o.w} × ${o.h} px</span><span class="num cyan" style="font-size:12px;overflow-wrap:anywhere" title="${esc(t('La clave secreta no se ve aquí: se copia con el botón'))}">${esc(o.url.replace(/^https?:\/\/[^/]+/, '').replace(/k=[0-9a-f]+/, 'k=••••'))}</span></span>
         <button type="button" class="tab small" data-obscopy="${esc(o.id)}" style="flex:none">${ui.obsCopied === o.id ? t('✓ Copiada') : t('Copiar dirección')}</button>
         <button type="button" class="tab small" data-obsopen="${esc(o.id)}" style="flex:none" title="${esc(t('Se abre en tu navegador con datos de ejemplo'))}">${t('Vista previa')}</button>
@@ -281,7 +281,7 @@ function screenAjustes(s, v) {
       <span class="soft" style="font-size:15px;line-height:1.4">Muestra tus overlays en tu directo <b>sin que aparezcan sobre el juego</b> y sin tener que capturar la ventana del juego. Cada overlay se convierte en una fuente de OBS independiente que colocas y dimensionas como quieras.</span>
       ${setRow('obs.enabled', 'Activar overlays para OBS', obsSub, obsOn)}
       <span style="${obsBox}"><span class="eb" style="color:var(--cyan,#7fd6ff)">Cómo se usa, en 4 pasos</span>
-        <span style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:10px 28px">
+        <span style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:8px 28px">
         ${obsStep(1, '<b>Activa el interruptor de arriba</b> y deja ED BUBBLE abierto mientras juegas. Los overlays de OBS funcionan aunque el overlay de dentro del juego esté desactivado.')}
         ${obsStep(2, '<b>En OBS, añade una fuente «Navegador»</b> (botón + en Fuentes). Deja desmarcado «Apagar la fuente cuando no está visible» y marca «Actualizar el navegador cuando la escena se active».')}
         ${obsStep(3, '<b>Pega la dirección del overlay</b> (botón «Copiar dirección» de abajo) en el campo URL y pon el ancho y el alto recomendados. El fondo es transparente: se ve solo el overlay.')}
@@ -346,7 +346,7 @@ function screenAjustes(s, v) {
   const portrait = !!ui.portrait;
   const head = toks.length ? `<span class="ti" style="font-size:18px">Resultados de la búsqueda</span>` : `<span class="ti" style="font-size:18px">${esc(cat.label)}</span>`;
   const catBtns = CATS.map((k) => `<button type="button" class="tab${!toks.length && k.id === cat.id ? ' on' : ''}" data-setcat="${k.id}" aria-pressed="${!toks.length && k.id === cat.id}" style="${portrait ? 'padding:0 12px;white-space:nowrap' : 'width:100%;height:32px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left'}"><span>${esc(k.label)}</span>${k.tag ? `<span class="amber" style="font-size:12px;letter-spacing:.06em;white-space:nowrap">${esc(k.tag)}</span>` : ''}</button>`).join('');
-  const left = `<section class="pn card" style="${portrait ? 'gap:10px;padding:14px 16px' : 'gap:12px;overflow-y:auto'}">
+  const left = `<section class="pn card" data-scroll-ok="1" style="${portrait ? 'gap:10px;padding:14px 16px' : 'gap:12px;overflow-y:auto'}">
       <span class="ti" style="font-size:18px">${t('Ajustes')}</span>
       <input id="set-search" class="search" type="search" spellcheck="false" autocomplete="off" aria-label="${t('Buscar ajuste')}" placeholder="${t('Buscar ajuste…')}" value="${esc(ui.setQ || '')}" style="${portrait ? 'height:40px' : ''}">
       <nav aria-label="Categorías de ajustes" style="${portrait ? 'display:flex;flex-wrap:wrap;gap:6px' : 'display:flex;flex-direction:column;gap:3px'}">${catBtns}</nav>
