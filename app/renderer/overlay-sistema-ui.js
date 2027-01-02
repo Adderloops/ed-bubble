@@ -44,17 +44,15 @@ function drawOverlay() {
   const E = ui.snap && ui.snap.view && ui.snap.view.exobio;
   const st = ui.snap && ui.snap.state;
   const fl = (ui.snap && ui.snap.state && ui.snap.state.status && ui.snap.state.status.flags) || {};
-  // Status.json trae latitud/longitud también en órbita: en superficie solo cuenta a pie, en SRV o aterrizado
-  const onSurface = !!(E && E.bodyName && E.pos && (fl.isOnFoot || fl.isInSRV || fl.isLanded));
+  // Status.json trae latitud/longitud también en órbita y volando: en superficie solo cuenta a pie, aterrizado o en un SRV en el suelo (la Nomad volando a 2 km es InSRV con altitud: cuenta como órbita)
+  const onSurface = !!(E && E.bodyName && E.pos && (fl.isOnFoot || fl.isLanded || (fl.isInSRV && !((st && st.status && st.status.altitude) > 100))));
   const cur = (onSurface && S.bodies.find((b) => b.name === E.bodyName)) || null; // el planeta donde estás: desplegado; los demás, en una línea
-  // En órbita (o con un planeta seleccionado al salir de ella) el overlay habla solo de ese planeta; en el espacio, de todos
+  // En órbita el overlay habla solo de ese planeta; en el espacio, de todos. El destino fijado NO lo cambia: el juego no avisa al desfijarlo (Status.json sigue con el destino)
   const orbitName = st && st.status && st.status.bodyName;
-  const d = (st && st.destination) || {};
-  const selected = !orbitName && d.name && d.body != null && d.system != null && st.location && d.system === st.location.systemAddress ? S.bodies.find((b) => b.id === d.body) : null;
   const left = st && st.leftBody; // el planeta que acabas de dejar no manda aunque siga fijado como destino
-  const focus0 = !cur && ((orbitName && S.bodies.find((b) => b.name === orbitName)) || selected) || null;
+  const focus0 = !cur && orbitName && S.bodies.find((b) => b.name === orbitName) || null;
   const focus = focus0 && left && ((left.id != null && focus0.id === left.id) || (left.name && focus0.name === left.name)) ? null : focus0;
-  const focusWhy = focus ? (orbitName ? 'EN ÓRBITA' : 'SELECCIONADO') : '';
+  const focusWhy = focus ? 'EN ÓRBITA' : '';
   const others = focus ? S.bodies.filter((b) => b !== focus) : [];
   const shown = S.bodies.slice(0, SYS_MAX);
   const more = S.bodies.length - shown.length;
@@ -65,7 +63,7 @@ function drawOverlay() {
       ${bioSampling(E && E.current, focus)}
       ${bioBodyCard(focus, null)}
       <div class="o-f sy-f"><span>Valor del planeta</span><b>${bioRange(focus.lo, focus.hi)}</b></div>
-      ${others.length ? `<div class="sy-k">${esc(tn(others.length, 'Otro planeta con plantas: {r}. Sal de aquí o quita la selección para verlos todos.', 'Otros {n} planetas con plantas: {r}. Sal de aquí o quita la selección para verlos todos.').replace('{r}', bioRange(S.lo - focus.lo, S.hi - focus.hi)))}</div>` : ''}`;
+      ${others.length ? `<div class="sy-k">${esc(tn(others.length, 'Otro planeta con plantas: {r}. Sal de aquí para verlos todos.', 'Otros {n} planetas con plantas: {r}. Sal de aquí para verlos todos.').replace('{r}', bioRange(S.lo - focus.lo, S.hi - focus.hi)))}</div>` : ''}`;
   } else {
     el.innerHTML = `<div class="sy-t"><span class="o-h" style="font-size:19px;white-space:nowrap">Plantas en el sistema</span><span class="eb" style="font-size:10px;color:var(--cyan)">${S.allDone ? 'TODO ANALIZADO' : 'EN VIVO'}</span></div>
     <div class="o-s">${esc(S.system || '')} · ${found} · ${tn(S.signals, '{n} señal', '{n} señales')}</div>
