@@ -1077,11 +1077,20 @@ test('Motivos de botones apagados: todos los errores de teclas tienen texto y mo
 test('Novedades: la versión instalada tiene entrada en novedades-datos.js, el ajuste se valida y la ventana carga antes de la Puesta a punto', () => {
   const fs2 = require('fs'); const path2 = require('path');
   const R = path2.join(__dirname, '..', 'renderer');
-  const NOVEDADES = new Function(`${fs2.readFileSync(path2.join(R, 'novedades-datos.js'), 'utf8')}; return NOVEDADES;`)();
+  const NOVEDADES_ALL = new Function(`${fs2.readFileSync(path2.join(R, 'novedades-datos.js'), 'utf8')}; return { NOVEDADES, NOVEDADES_EN };`)();
+  const { NOVEDADES, NOVEDADES_EN } = NOVEDADES_ALL; // NOVEDADES_EN = las mismas notas en inglés
   const pkg2 = require('../package.json');
   assert.ok(NOVEDADES.some((e) => e.v === pkg2.version), `falta la entrada de ${pkg2.version} en app/renderer/novedades-datos.js (la ventana de Novedades no saldría)`);
   assert.strictEqual(new Set(NOVEDADES.map((e) => e.v)).size, NOVEDADES.length, 'versiones repetidas');
   for (const e of NOVEDADES) for (const [t, d] of [...e.nuevo, ...e.arreglado]) assert.ok(t && d, `entrada vacía en ${e.v}`);
+  for (const e of NOVEDADES) { // cada versión, también en inglés y con los mismos elementos (norma: la app es bilingüe)
+    const en = NOVEDADES_EN[e.v];
+    assert.ok(en, `faltan las notas en inglés de ${e.v}: añade su entrada a NOVEDADES_EN en novedades-datos.js`);
+    for (const k of ['nuevo', 'arreglado']) {
+      assert.strictEqual((en[k] || []).length, e[k].length, `${e.v}: «${k}» en inglés debe tener ${e[k].length} elementos`);
+      for (const [t, d] of en[k]) assert.ok(t && d, `entrada en inglés vacía en ${e.v}`);
+    }
+  }
   const main = readMainAll();
   assert.ok(/key === 'novedadesSeen'/.test(main) && /novedadesSeen: ''/.test(main));
   const html = fs2.readFileSync(path2.join(R, 'index.html'), 'utf8');

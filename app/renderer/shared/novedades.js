@@ -26,8 +26,14 @@ function novSection(titulo, items) {
   if (!items || !items.length) return '';
   return `<div class="in nov-sec"><span class="eb nov-h">${esc(titulo)}</span>${items.map(([t, d]) => `<span class="nov-it"><b class="va">${esc(t)}</b> <span class="soft">${esc(d)}</span></span>`).join('')}</div>`;
 }
-function novBlockHtml(e, showVer) {
-  return `${showVer ? `<span class="eb nov-ver">Versión ${esc(e.v)}</span>` : ''}<div class="nov-cols">${novSection('★ Nuevo', e.nuevo)}${novSection('✔ Arreglado', e.arreglado)}</div>`;
+/** Notas de una versión en el idioma de la app (inglés si existe; si no, español). */
+function novNotes(e) {
+  const en = typeof I18N !== 'undefined' && I18N.lang === 'en' && typeof NOVEDADES_EN !== 'undefined' && NOVEDADES_EN[e.v];
+  return en || e;
+}
+function novBlockHtml(e0, showVer) {
+  const e = novNotes(e0);
+  return `${showVer ? `<span class="eb nov-ver">Versión ${esc(e0.v)}</span>` : ''}<div class="nov-cols">${novSection('★ Nuevo', e.nuevo)}${novSection('✔ Arreglado', e.arreglado)}</div>`;
 }
 function novDialogHtml() {
   const list = novEntries();
