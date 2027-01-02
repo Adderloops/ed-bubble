@@ -2746,6 +2746,82 @@ testAsync('tablet (servidor real): emparejar con el PIN de 8 cifras, reconectar 
   } finally { srv.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('OBS: claves, direcciones, ajustes visibles y llamadas permitidas (core/obs.js)', () => {
+  const obs = require('../../core/obs'); const fs = require('fs'); const path = require('path');
+  const k = obs.newKey(); assert.ok(obs.validKey(k)); assert.notStrictEqual(k, obs.newKey(), 'cada clave es distinta');
+  assert.ok(obs.keyMatches(k, k)); assert.ok(!obs.keyMatches(k.replace(/.$/, (c) => (c === 'a' ? 'b' : 'a')), k)); assert.ok(!obs.keyMatches('', k)); assert.ok(!obs.keyMatches(k, undefined), 'sin clave real no entra nadie');
+  assert.ok(obs.isLoopback('127.0.0.1') && obs.isLoopback('::1') && obs.isLoopback('::ffff:127.0.0.1')); assert.ok(!obs.isLoopback('192.168.1.20') && !obs.isLoopback(''));
+  assert.strictEqual(obs.overlayUrl('http://127.0.0.1:8742/', 'brujula', k, false), `http://127.0.0.1:8742/obs/brujula?k=${k}`);
+  assert.ok(obs.overlayUrl('http://x:1', 'radar', k, true).endsWith('&demo=1'));
+  for (const o of obs.OVERLAYS) assert.ok(fs.existsSync(path.join(__dirname, '..', 'renderer', o.file)), `existe ${o.file}`);
+  assert.strictEqual(new Set(obs.OVERLAYS.map((o) => o.id)).size, obs.OVERLAYS.length, 'ids únicos');
+  // ajustes: por defecto desactivado, «mostrar siempre» activado y solo en este PC; solo se aceptan booleanos
+  assert.deepStrictEqual(obs.normalize(undefined), { enabled: false, always: true, lan: false });
+  assert.strictEqual(obs.cleanPref('obs.lan', true), true); assert.strictEqual(obs.cleanPref('obs.lan', 'si'), undefined); assert.strictEqual(obs.cleanPref('obs.key', true), undefined); assert.strictEqual(obs.cleanPref('web.enabled', true), undefined);
+  // una página de OBS solo ve lo necesario para pintar: nada de claves, PIN ni ajustes internos
+  const seen = obs.filterPrefs({ skin: 'neon', lang: 'en', overlay: { scale: 120 }, webPin: '12345678', obsKey: k, skull: { token: 'x' }, bgsWebhook: 'https://discord', carrierTwitch: { file: 'C:\\x' }, web: { enabled: true } });
+  assert.deepStrictEqual(Object.keys(seen).sort(), ['lang', 'overlay', 'skin']);
+  for (const ch of ['ed:run', 'ed:settings-set', 'ed:settings', 'ed:obs-info', 'ed:obs-newkey', 'ed:copy', 'ed:open', 'ed:web-info']) assert.ok(!obs.CALLS.has(ch), `${ch} no lo puede llamar una página de OBS`);
+  assert.ok(obs.CALLS.has('ed:snapshot') && obs.CALLS.has('ed:obs-settings') && obs.EVENTS.has('ed:update') && !obs.EVENTS.has('ed:web') && !obs.EVENTS.has('ed:controls'));
+});
+
+testAsync('OBS (servidor real): página con clave, WebSocket de solo lectura y sin tocar a las tablets', async () => {
+  const { WebClientServer, obsPage } = require('../webserver'); const obs = require('../../core/obs'); const http = require('http'); const path = require('path'); const fs = require('fs');
+  const key = obs.newKey(); let on = true; let lan = false; const calls = [];
+  const get = (port, p) => new Promise((res, rej) => http.get({ host: '127.0.0.1', port, path: p }, (r) => { let b = ''; r.on('data', (d) => { b += d; }); r.on('end', () => res({ code: r.statusCode, body: b, headers: r.headers })); }).on('error', rej));
+  const srv = new WebClientServer({
+    port: 0, host: '127.0.0.1', rendererDir: path.join(__dirname, '..', 'renderer'), getPin: () => '12345678', log: () => {}, tabletOn: () => false,
+    obs: { isOn: () => on, isLan: () => lan, getKey: () => key },
+    initial: () => [['ed:update', { snap: 1 }], ['ed:controls', { secreto: 1 }]],
+    handlers: new Map([['ed:snapshot', () => ({ view: 1 })], ['ed:obs-settings', () => ({ skin: 'neon' })], ['ed:run', () => { calls.push('run'); return { ok: true }; }]]),
+  });
+  await srv.start(); const port = srv.server.address().port;
+  try {
+    // página: con la clave, sale el overlay con el shim de OBS (y no el de la tablet)
+    const ok = await get(port, `/obs/brujula?k=${key}`); assert.strictEqual(ok.code, 200);
+    assert.ok(ok.body.includes('web/obs-shim.js') && ok.body.includes('<base href="/r/">') && ok.body.includes('web/obs.css') && ok.body.includes('overlay-brujula-ui.js'));
+    assert.ok(!ok.body.includes('web/shim.js'), 'no lleva el shim de la tablet'); assert.ok(/no-store/.test(ok.headers['cache-control']));
+    assert.ok(ok.body.indexOf('web/obs-shim.js') < ok.body.indexOf('overlay-brujula-ui.js'), 'el shim va antes del código del overlay');
+    for (const o of obs.OVERLAYS) assert.strictEqual((await get(port, `/obs/${o.id}?k=${key}&demo=1`)).code, 200, o.id);
+    assert.strictEqual((await get(port, `/obs/brujula?k=${'0'.repeat(32)}`)).code, 403, 'clave mala'); assert.strictEqual((await get(port, '/obs/brujula')).code, 403, 'sin clave');
+    assert.strictEqual((await get(port, `/obs/nada?k=${key}`)).code, 404); assert.strictEqual((await get(port, `/obs/..%2f..%2fmain.js?k=${key}`)).code, 404);
+    // con OBS desactivado, nada
+    on = false; assert.strictEqual((await get(port, `/obs/brujula?k=${key}`)).code, 404); on = true;
+    // la tablet está desactivada: ni la interfaz ni el PIN
+    assert.strictEqual((await get(port, '/r/')).code, 404); assert.strictEqual((await get(port, '/')).code, 404);
+    const pinTry = await wsAuth(port, { pin: '12345678' }); assert.strictEqual(pinTry.r.ok, false); pinTry.c.close();
+    // WebSocket de OBS
+    const bad = await wsAuth(port, { obs: 'x'.repeat(32) }); assert.strictEqual(bad.r.ok, false); assert.strictEqual(bad.r.bad, 'key'); bad.c.close();
+    const a = await wsAuth(port, { obs: key }); assert.strictEqual(a.r.ok, true); assert.strictEqual(a.r.obs, true); assert.strictEqual(a.r.token, undefined, 'sin token de sesión');
+    const first = await a.c.next(); assert.strictEqual(first.ch, 'ed:update'); // solo recibe el estado del juego, no ed:controls
+    a.c.send({ t: 'call', id: 1, ch: 'ed:snapshot', args: [] }); const snap = await a.c.next(); assert.deepStrictEqual(snap.result, { view: 1 });
+    a.c.send({ t: 'call', id: 2, ch: 'ed:run', args: ['dock'] }); const refused = await a.c.next(); assert.strictEqual(refused.ok, false); assert.deepStrictEqual(calls, [], 'no ejecuta nada');
+    srv.send('ed:controls', { x: 1 }); srv.send('ed:web', { pin: '12345678' }); srv.send('ed:update', { snap: 2 });
+    const next = await a.c.next(); assert.strictEqual(next.ch, 'ed:update', 'solo le llega ed:update'); assert.deepStrictEqual(next.data, { snap: 2 });
+    assert.strictEqual(srv.status().clients.length, 0, 'no cuenta como tablet'); assert.strictEqual(srv.status().obsClients, 1);
+    // solo este PC, salvo que se permita la red local
+    assert.ok(srv.obsAllowed('127.0.0.1') && srv.obsAllowed('::ffff:127.0.0.1') && !srv.obsAllowed('192.168.1.40')); lan = true; assert.ok(srv.obsAllowed('192.168.1.40')); lan = false;
+    // «Crear claves nuevas»: la clave vieja deja de valer al instante
+    const old = key; a.c.close();
+    const moved = obs.newKey(); srv.o.obs.getKey = () => moved;
+    assert.strictEqual((await get(port, `/obs/brujula?k=${old}`)).code, 403); const stale = await wsAuth(port, { obs: old }); assert.strictEqual(stale.r.ok, false); stale.c.close();
+    // obsPage no toca el resto de la página
+    const raw = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'overlay.html'), 'utf8'); const page = obsPage(raw, 'abc');
+    assert.ok(page.includes('name="ed-stamp" content="abc"') && page.includes('connect-src'));
+  } finally { srv.stop(); }
+});
+
+testAsync('OBS (servidor real): con la tablet activada sigue pidiendo PIN y con OBS desactivado no entra ninguna página', async () => {
+  const { WebClientServer } = require('../webserver'); const obs = require('../../core/obs'); const key = obs.newKey();
+  const srv = new WebClientServer({ port: 0, getPin: () => '12345678', log: () => {}, tabletOn: () => true, obs: { isOn: () => false, isLan: () => false, getKey: () => key } });
+  await srv.start(); const port = srv.server.address().port;
+  try {
+    const off = await wsAuth(port, { obs: key }); assert.strictEqual(off.r.ok, false); assert.strictEqual(off.r.bad, 'off'); off.c.close();
+    const tablet = await wsAuth(port, { pin: '12345678' }); assert.strictEqual(tablet.r.ok, true); assert.ok(tablet.r.token); tablet.c.close();
+    assert.strictEqual(srv.status().obsClients, 0);
+  } finally { srv.stop(); }
+});
+
 testAsync('tablet (servidor real): el PIN de 6 cifras de antes sigue valiendo y se cambia por un token; con 8 cifras no sirven 6', async () => {
   const { WebClientServer } = require('../webserver');
   const srv = new WebClientServer({ port: 0, getPin: () => '246810', log: () => {} });

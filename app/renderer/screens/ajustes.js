@@ -259,6 +259,40 @@ function screenAjustes(s, v) {
       <span class="soft" style="font-size:13px;line-height:1.35">Cuando dos overlays se tapan, el que acaba de aparecer se coloca en el hueco libre más cercano (sin tocar tus ajustes) y sale un aviso en el juego 20 s: <b>Ctrl + Alt + G</b> guarda esa posición y <b>Ctrl + Alt + Z</b> los deja como estaban; en ese caso no se vuelve a mover ese par hasta que cambies la posición o el tamaño de algún overlay. La posición y el tamaño de cada uno se eligen en su tarjeta.</span>`}
     </section>`;
   const aspect = forgeAspect(p, pickers);
+  // Overlays en OBS: cada overlay como fuente «Navegador» de OBS (direcciones con clave; core/obs.js). Solo en el PC.
+  const OB = ui.obs; const obsOn = !!(p.obs && p.obs.enabled);
+  const obsSub = !obsOn ? 'Desactivado · los overlays solo se ven sobre el juego'
+    : !OB ? 'Arrancando…' : OB.error ? esc(OB.error) : !OB.running ? 'Arrancando…'
+      : `Activado · funciona en este PC (puerto ${OB.port})${OB.clients ? ` · ${OB.clients === 1 ? 'Una fuente de OBS conectada' : `${OB.clients} fuentes de OBS conectadas`}` : ''}`;
+  const obsStep = (n, html) => `<span style="display:flex;gap:12px;align-items:flex-start"><span style="flex:none;width:26px;height:26px;border-radius:50%;background:var(--amber,#ffb347);color:#04080f;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:15px">${n}</span><span style="font-size:15px;line-height:1.35;min-width:0">${html}</span></span>`;
+  const obsBox = 'border:1px solid color-mix(in srgb,var(--cyan,#7fd6ff) 28%,transparent);padding:10px 16px;display:flex;flex-direction:column;gap:8px';
+  const obsRows = !obsOn ? '' : !OB ? '<span class="soft" style="font-size:14px">Cargando las direcciones…</span>' : `<span style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:8px">${OB.overlays.map((o) => `
+      <span style="display:flex;gap:8px 12px;align-items:center;border:1px solid color-mix(in srgb,var(--cyan,#7fd6ff) 22%,transparent);padding:7px 12px;min-width:0">
+        <span style="display:flex;flex-direction:column;min-width:0;flex:1"><span class="va nowrap" style="font-size:16px">${esc(o.label)}</span><span class="soft nowrap" style="font-size:12px">${esc(t('Tamaño recomendado en OBS:'))} ${o.w} × ${o.h} px</span><span class="num cyan" style="font-size:12px;overflow-wrap:anywhere" title="${esc(t('La clave secreta no se ve aquí: se copia con el botón'))}">${esc(o.url.replace(/^https?:\/\/[^/]+/, '').replace(/k=[0-9a-f]+/, 'k=••••'))}</span></span>
+        <button type="button" class="tab small" data-obscopy="${esc(o.id)}" style="flex:none">${ui.obsCopied === o.id ? t('✓ Copiada') : t('Copiar dirección')}</button>
+        <button type="button" class="tab small" data-obsopen="${esc(o.id)}" style="flex:none" title="${esc(t('Se abre en tu navegador con datos de ejemplo'))}">${t('Vista previa')}</button>
+      </span>`).join('')}</span>`;
+  const obsBlock = isWeb ? '' : `<section class="pn card"><span class="ti" style="font-size:16px">Overlays en OBS</span>
+      <span class="soft" style="font-size:15px;line-height:1.4">Muestra tus overlays en tu directo <b>sin que aparezcan sobre el juego</b> y sin tener que capturar la ventana del juego. Cada overlay se convierte en una fuente de OBS independiente que colocas y dimensionas como quieras.</span>
+      ${setRow('obs.enabled', 'Activar overlays para OBS', obsSub, obsOn)}
+      <span style="${obsBox}"><span class="eb" style="color:var(--cyan,#7fd6ff)">Cómo se usa, en 4 pasos</span>
+        <span style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:10px 28px">
+        ${obsStep(1, '<b>Activa el interruptor de arriba</b> y deja ED BUBBLE abierto mientras juegas. Los overlays de OBS funcionan aunque el overlay de dentro del juego esté desactivado.')}
+        ${obsStep(2, '<b>En OBS, añade una fuente «Navegador»</b> (botón + en Fuentes). Deja desmarcado «Apagar la fuente cuando no está visible» y marca «Actualizar el navegador cuando la escena se active».')}
+        ${obsStep(3, '<b>Pega la dirección del overlay</b> (botón «Copiar dirección» de abajo) en el campo URL y pon el ancho y el alto recomendados. El fondo es transparente: se ve solo el overlay.')}
+        ${obsStep(4, '<b>Colócalo donde quieras</b> en la escena: arrastrándolo, cambiándolo de tamaño o moviéndolo a otra escena o pantalla. Se actualiza solo con lo que pasa en el juego y usa tu skin, idioma y ajustes de marco y fondo.')}
+        </span>
+      </span>
+      ${obsOn ? `<span class="eb" style="margin-top:4px">Una dirección por overlay</span>${obsRows}
+      <span class="soft" style="font-size:13px;line-height:1.4">«Vista previa» abre la dirección en tu navegador con datos de ejemplo, para comprobar que funciona antes de ir a OBS. Los ajustes de marco, fondo, opacidad y tamaño de cada overlay (en su página de Ajustes) también valen para OBS; la posición no: en OBS lo colocas tú.</span>
+      <span class="eb" style="margin-top:4px">Opciones</span>
+      ${setRow('obs.always', 'Mostrar siempre, aunque el juego no esté delante', 'En OBS los overlays se ven siempre que tengan datos. Desactívalo para que imiten lo que ves en el juego (solo con Elite delante).', !p.obs || p.obs.always !== false)}
+      ${setRow('obs.lan', 'Usar OBS desde otro PC (stream con dos ordenadores)', p.obs && p.obs.lan ? 'Activado: las direcciones salen con la IP de tu red local y valen en otros PC de tu casa.' : 'Desactivado: las direcciones solo funcionan en este PC (127.0.0.1). Al activarlo salen con la IP de tu red local.', !!(p.obs && p.obs.lan))}
+      <span style="border-left:3px solid var(--amber,#ffb347);padding:6px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:color-mix(in srgb,var(--amber,#ffb347) 8%,transparent)">
+        <span style="flex:1 1 320px;font-size:14px;line-height:1.35">🔒 Las direcciones llevan una clave secreta (?k=…): no las enseñes en el directo. Si se filtran, pulsa «Crear claves nuevas» y se invalidan al momento.</span>
+        ${ui.obsKeyAsk ? `<span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="soft" style="font-size:13px">Las fuentes de OBS dejarán de verse hasta que pegues las direcciones nuevas.</span><button type="button" class="tab small" data-obsnewkey="yes">Sí, crear claves nuevas</button><button type="button" class="tab small" data-obsnewkey="no">Cancelar</button></span>` : '<button type="button" class="tab small" data-obsnewkey="ask">Crear claves nuevas</button>'}
+      </span>` : ''}
+    </section>`;
   const tabletBlock = `<section class="pn card"><span class="ti" style="font-size:16px">Tablet</span>${webBlock}</section>`;
   const nUnbound = probs.filter((x) => x.status === 'unbound').length;
   const nClients = W && W.clients ? W.clients.length : 0;
@@ -270,7 +304,8 @@ function screenAjustes(s, v) {
     { id: 'aspecto', label: t('Aspecto'), html: aspect, kw: 'skin tema color fuente tipografia letra botones forma scify estilo' },
     ...(isWeb ? [{ id: 'tablet', label: t('Esta tablet'), html: tabletScreens, kw: 'pantalla completa vibrar encendida sesion pc cerrar' }]
       : [{ id: 'pantalla', label: t('Pantalla y orientación'), html: screens, kw: 'monitor ventana vertical horizontal automatica completa indicadores' },
-        { id: 'tablet', label: t('Tablet'), html: tabletBlock, tag: webOn && nClients ? `${nClients} ${nClients === 1 ? 'conectada' : 'conectadas'}` : '', kw: 'movil navegador pin qr wifi cliente web' }]),
+        { id: 'tablet', label: t('Tablet'), html: tabletBlock, tag: webOn && nClients ? `${nClients} ${nClients === 1 ? 'conectada' : 'conectadas'}` : '', kw: 'movil navegador pin qr wifi cliente web' },
+        { id: 'obs', label: t('Overlays en OBS (stream)'), html: obsBlock, tag: obsOn ? t('activado') : '', kw: 'obs stream directo streaming twitch youtube fuente navegador browser source overlays transparente captura emitir' }]),
     { id: 'overlay', label: t('Overlay · Colonización'), html: overlayCard, tag: OV.enabled ? t('activado') : '', kw: 'overlay materiales lista compra colonizacion raven superposicion juego ventana posicion transparencia' },
     { id: 'overlaybrujula', label: t('Overlay · Brújula'), html: brujulaOvCard, tag: BV.enabled ? t('activado') : '', kw: 'overlay brujula destino planta marcada exobiologia superficie coordenadas superposicion juego ventana posicion transparencia' },
     { id: 'overlayrare', label: t('Overlay · Planetas raros'), html: rareOvCard, tag: PV.enabled ? t('activado') : '', kw: 'overlay planetas raros alarma aviso atmosfera exploracion superposicion juego ventana posicion transparencia' },

@@ -40,7 +40,7 @@ function makeApi(win, log, snap, loops) {
     log: (m) => { log.push(String(m)); },
     snapshot: resolved(snap), settings: resolved({ ...PREFS }), setSetting: resolved({ ...PREFS }),
     controls: resolved(REAL.controls),
-    displays: resolved([]), info: resolved({ version: '0.7.0', journalFolder: '', log: '' }), eddnStatus: resolved(null), webInfo: resolved(null),
+    displays: resolved([]), info: resolved({ version: '0.7.0', journalFolder: '', log: '' }), eddnStatus: resolved(null), webInfo: resolved(null), obsInfo: resolved(require('./ui-fixtures').OBS_INFO),
     bodies: resolved({}), skull: resolved(null), here: resolved(null), links: resolved([]), commodityList: resolved(REAL.commodityList),
     shipData: resolved(REAL.shipData), builds: resolved([]), recipes: resolved(REAL.recipes), colCosts: resolved(REAL.colCosts),
     clipboardRead: resolved(''), copy: resolved(true), open: resolved(true),

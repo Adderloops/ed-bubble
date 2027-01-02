@@ -103,7 +103,7 @@ const SNAPSHOTS = [
 const PREFS = {
   autoJump: false, startSection: 'puente', lastSection: 'puente', skin: 'aura', skinFont: 'rajdhani', skinBtn: 'actual', layoutMode: 'auto',
   jump: {}, alerts: { mission: true, dock: true, fuelRoute: true, prohibited: true, bgs: true, trade: true },
-  rigMin: 75, web: { enabled: false }, bgsAuto: false, onlyActive: true, fullscreen: false, autoUpdate: false, setupSeenVersion: '0.7.0', lang: 'es', gameLang: 'auto', langAsked: true,
+  rigMin: 75, web: { enabled: false }, obs: { enabled: true, always: true, lan: false }, bgsAuto: false, onlyActive: true, fullscreen: false, autoUpdate: false, setupSeenVersion: '0.7.0', lang: 'es', gameLang: 'auto', langAsked: true,
 };
 /** Datos que en la app real da main.js (reutilizan los mismos módulos de core/). */
 function realData() {
@@ -133,4 +133,11 @@ function realData() {
 const REAL = realData();
 
 
-module.exports = { SNAPSHOTS, PREFS, REAL, snapshot, play, onSurface, BASE, PLACE, FLIGHT, COMBAT };
+/** Lo que devuelve obsInfo() en la ventana del PC (Ajustes › Overlays en OBS). */
+const OBS_INFO = (() => {
+  const { OVERLAYS, overlayUrl } = require('../../core/obs'); const key = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+  return { enabled: true, always: true, lan: false, running: true, error: null, port: 8742, base: 'http://127.0.0.1:8742', clients: 2,
+    overlays: OVERLAYS.map((o) => ({ id: o.id, label: o.label, w: o.w, h: o.h, url: overlayUrl('http://127.0.0.1:8742', o.id, key, false), demo: overlayUrl('http://127.0.0.1:8742', o.id, key, true) })) };
+})();
+
+module.exports = { SNAPSHOTS, PREFS, OBS_INFO, REAL, snapshot, play, onSurface, BASE, PLACE, FLIGHT, COMBAT };

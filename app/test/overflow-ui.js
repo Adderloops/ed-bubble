@@ -134,12 +134,12 @@ const PREFS = {
 };
 function initScript(snap, isWeb, unbound) {
   const esWords = PREFS.lang === 'en' ? require('./es-words.json') : null; // palabras españolas que no deben salir con la app en inglés
-  const data = JSON.stringify({ build: BUILD, route: ROUTE, snap, prefs: PREFS, real: { ...fx.REAL, controls: unbound ? fx.REAL.controls : fx.REAL.controlsBound }, isWeb });
-  return `(() => { window.__ES_WORDS = ${JSON.stringify(esWords)}; const D = ${data};
+  const data = JSON.stringify({ obs: fx.OBS_INFO, build: BUILD, route: ROUTE, snap, prefs: PREFS, real: { ...fx.REAL, controls: unbound ? fx.REAL.controls : fx.REAL.controlsBound }, isWeb });
+  return `(() => { window.__ES_WORDS = ${JSON.stringify(esWords)}; const D = ${data}; window.__OBS = D.obs;
     const ok = (v) => () => Promise.resolve(v);
     const known = { snapshot: ok(D.snap), settings: ok(D.prefs), setSetting: ok(D.prefs), controls: ok(D.real.controls), displays: ok([]), info: ok({ version: '0.7.0', journalFolder: '', log: '' }),
       carrierTwitch: ok({ enabled: true, file: 'C:\\\\Users\\\\NombreDeUsuarioMuyLargo\\\\Documents\\\\ED BUBBLE\\\\carrier.txt', customFile: false, template: 'Mi carrier {nombre} ({indicativo}) está en {sistema}. {salto}', preview: 'Mi carrier ESPERANZA (K7X-42Z) está en Merope. Salto a Sol programado a las 21:45.', at: '2026-12-26T16:08:00Z', error: null }),
-      eddnStatus: ok(null), webInfo: ok(null), bodies: ok({}), skull: ok(null), here: ok(null), links: ok([]), commodityList: ok(D.real.commodityList), shipData: ok(D.real.shipData),
+      eddnStatus: ok(null), webInfo: ok(null), obsInfo: ok(D.obs), bodies: ok({}), skull: ok(null), here: ok(null), links: ok([]), commodityList: ok(D.real.commodityList), shipData: ok(D.real.shipData),
       builds: ok([D.build]), buildRoute: ok({ ok: true, route: D.route }), recipes: ok(D.real.recipes), colCosts: ok(D.real.colCosts), clipboardRead: ok(''), copy: ok(true), open: ok(true), log: () => {} };
     window.edbubble = new Proxy(known, { get(t, k) {
       if (k === 'isWeb') return D.isWeb || undefined;
@@ -200,7 +200,7 @@ async function main() {
         if (process.env.OVERFLOW_FRAME) await page.addInitScript(`window.__frame = '${process.env.OVERFLOW_FRAME}'`);
         await page.goto(pathToFileURL(path.join(RENDERER, 'index.html')).href);
         await page.waitForFunction(() => typeof ui !== 'undefined' && ui.snap && ui.prefsLoaded, null, { timeout: 15000 });
-        await page.evaluate(() => { ui.setupDismissed = true; ui.prefs.setupSeenVersion = '0.7.0'; ui.ctw = { enabled: true, file: 'C:\\Users\\NombreDeUsuarioMuyLargo\\Documents\\ED BUBBLE\\carrier.txt', customFile: false, template: 'Mi carrier {nombre} ({indicativo}) está en {sistema}. {salto}', preview: 'Mi carrier ESPERANZA (K7X-42Z) está en Merope. Salto a Sol programado a las 21:45.', at: '2026-12-26T16:08:00Z', error: null }; });
+        await page.evaluate(() => { ui.obs = window.__OBS; ui.setupDismissed = true; ui.prefs.setupSeenVersion = '0.7.0'; ui.ctw = { enabled: true, file: 'C:\\Users\\NombreDeUsuarioMuyLargo\\Documents\\ED BUBBLE\\carrier.txt', customFile: false, template: 'Mi carrier {nombre} ({indicativo}) está en {sistema}. {salto}', preview: 'Mi carrier ESPERANZA (K7X-42Z) está en Merope. Salto a Sol programado a las 21:45.', at: '2026-12-26T16:08:00Z', error: null }; });
         // aplicar el escenario de Minería (view.mine, skull, overlay…) a la instantánea de la página
         if (sc) {
           await page.evaluate(([sc, setup]) => {

@@ -1,0 +1,5 @@
+/* ED BUBBLE · overlays en OBS: fondo transparente (fuente «Navegador» de OBS), sin barras y oculto cuando «Mostrar siempre» está desactivado y el juego no está delante */
+html.obs, html.obs body { background: transparent !important; overflow: hidden; margin: 0; }
+html.obs.obs-off body > * { visibility: hidden !important; }
+#obs-msg { position: fixed; left: 0; top: 0; max-width: 100%; padding: 6px 10px; font: 600 13px/1.3 system-ui, sans-serif; color: #ffb347; background: rgba(4, 8, 15, .85); border: 1px solid #ffb347; }
+html.obs.demo, html.obs.demo body { background: #0b1626 !important; }

@@ -8,6 +8,20 @@ const { clipboard, ipcMain, shell } = require('electron');
 function register(ctx) {
   const { broadcastWeb, controlsInfo, getWebSessions, handle, keys, logLine, webInfo, webPin } = ctx;
   handle('ed:web-info', (e) => webInfo(e));
+  // Overlays para OBS (core/obs.js). Las páginas de OBS solo usan ed:obs-settings y ed:obs-state; lo demás es de la ventana del PC.
+  handle('ed:obs-settings', () => require('../../core/obs').filterPrefs(ctx.prefs()));
+  handle('ed:obs-state', () => ctx.obsState());
+  handle('ed:obs-info', () => ctx.obsInfo());
+  handle('ed:obs-newkey', () => { // claves nuevas: las direcciones copiadas dejan de valer y las páginas abiertas se desconectan
+    ctx.settings.obsKey = require('../../core/obs').newKey(); ctx.saveSettings();
+    for (const c of ctx.web ? [...ctx.web.clients] : []) if (c.obs) ctx.web.drop(c);
+    logLine('[obs] claves nuevas: las direcciones anteriores ya no valen'); broadcastWeb(); return ctx.obsInfo();
+  });
+  handle('ed:obs-open', (_e, id) => { // «Vista previa»: la dirección con datos de ejemplo, en el navegador del PC
+    const ov = ctx.obsInfo().overlays.find((x) => x.id === String(id));
+    if (!ov) return false;
+    shell.openExternal(ov.demo); return true;
+  });
   // Elegir con qué dirección se genera el QR (solo desde la ventana del PC; la tablet no puede)
   handle('ed:web-qr-url', (e, url) => { if (ctx.web && ctx.web.urls().includes(url)) ctx.webQrUrl = url; return webInfo(); });
   // Nuevo PIN (8 cifras) = cerrar la sesión de todas las tablets: se revocan todos los tokens y se las desconecta
