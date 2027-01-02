@@ -82,9 +82,14 @@ function view(state, explo) {
       return { key: keyOfName(g.name), name: g.name, done: !!d, species: d ? d.species : names.length === 1 ? names[0] : null, variant: d && d.variant ? String(d.variant).split(' - ').slice(1).join(' - ') || String(d.variant) : null,
         lo, hi, bars: bars(hi), confirmed: known.has(k) || !!d, fresh: !d && ((haveKnown && names.length > 0 && names.every((s) => isNewSp(state, s) === true)) || scanNew(b, names)) };
     }).sort((a, c) => (c.hi || 0) - (a.hi || 0));
-    const sum = (f) => genera.reduce((n, g) => n + (g[f] || 0), 0);
+    // Con 5 señales y 8 géneros posibles solo hay 5 plantas: el mínimo son los 5 más baratos y el máximo los 5 más caros (como SrvSurvey).
+    // Los géneros confirmados (DSS) o ya analizados están seguros; solo se elige entre los demás.
+    const sure = genera.filter((g) => g.confirmed || g.done); const free = genera.filter((g) => !(g.confirmed || g.done));
+    const room = Math.max(0, (b.bio || 0) - sure.length);
+    const pick = (f, asc) => (free.length > room ? free.map((g) => g[f] || 0).sort((x, y) => (asc ? x - y : y - x)).slice(0, room) : free.map((g) => g[f] || 0));
+    const total = (f, asc) => sure.reduce((n, g) => n + (g[f] || 0), 0) + pick(f, asc).reduce((n, v) => n + v, 0);
     const doneN = genera.filter((g) => g.done).length;
-    out.push({ id: b.id, name: b.name, short: short(b.name), signals: b.bio, genera, lo: genera.length ? sum('lo') : null, hi: genera.length ? sum('hi') : null,
+    out.push({ id: b.id, name: b.name, short: short(b.name), signals: b.bio, genera, lo: genera.length ? total('lo', true) : null, hi: genera.length ? total('hi', false) : null,
       doneN, allDone: genera.length > 0 && genera.every((g) => g.done) && doneN >= b.bio, fresh: genera.some((g) => g.fresh && !g.done) });
   }
   out.sort((a, c) => (c.hi || 0) - (a.hi || 0) || String(a.short).localeCompare(String(c.short), 'en', { numeric: true }));
