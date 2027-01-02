@@ -128,7 +128,7 @@ function scenarios() {
 /* ---------- la página ---------- */
 const PREFS = {
   ...fx.PREFS, radarOverlay: { enabled: true, x: 100, y: 55, scale: 60, frame: false, bg: false, opacity: 100, range: 0 },
-  tutorial: { on: false, seen: {} }, overlay: { enabled: false }, brujulaOverlay: { enabled: true }, exoOverlay: { enabled: true }, rareOverlay: { enabled: true }, sysOverlay: { enabled: true },
+  tutorial: { on: false, seen: {} }, overlay: { enabled: false }, brujulaOverlay: { enabled: true }, exoOverlay: { enabled: true }, rareOverlay: { enabled: true }, sysOverlay: { enabled: true }, valOverlay: { enabled: true },
   carrierTwitch: { enabled: true, file: '', template: '' },
   lang: process.env.OVERFLOW_LANG === 'en' ? 'en' : 'es', // OVERFLOW_LANG=en: mide la app en inglés
 };
