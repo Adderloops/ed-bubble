@@ -10,8 +10,8 @@
 const path = require('path');
 const L = require('../core/overlaylayout');
 
-const LABELS = { overlay: 'Materiales Colonización', radarOverlay: 'Radar de minería', brujulaOverlay: 'Brújula', exoOverlay: 'Muestras de exobiología', rareOverlay: 'Planetas raros', sysOverlay: 'Plantas del sistema' };
-const LABELS_EN = { overlay: 'Colonisation Materials', radarOverlay: 'Mining radar', brujulaOverlay: 'Compass', exoOverlay: 'Exobiology samples', rareOverlay: 'Rare planets', sysOverlay: 'System plants' };
+const LABELS = { overlay: 'Materiales Colonización', radarOverlay: 'Radar de minería', brujulaOverlay: 'Brújula', exoOverlay: 'Muestras de exobiología', rareOverlay: 'Planetas raros', sysOverlay: 'Plantas del sistema', valOverlay: 'Planetas valiosos' };
+const LABELS_EN = { overlay: 'Colonisation Materials', radarOverlay: 'Mining radar', brujulaOverlay: 'Compass', exoOverlay: 'Exobiology samples', rareOverlay: 'Rare planets', sysOverlay: 'System plants', valOverlay: 'Valuable planets' };
 const DIR_EN = { 'a la derecha': 'to the right', 'a la izquierda': 'to the left', abajo: 'down', arriba: 'up' };
 const SHOW_MS = 20000;
 
