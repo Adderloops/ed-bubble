@@ -4045,7 +4045,13 @@ test('Idioma: textos t() — español de origen, inglés si hay traducción y el
   assert.strictEqual(ctx.t('Texto sin traducir {x}', { x: 3 }), 'Texto sin traducir 3');
   // textos mezclados con datos: se traducen por trozos, sin tocar los nombres ni las {claves}
   vm.runInContext('this.L = i18nLookup', ctx);
-  assert.strictEqual(ctx.L('1 saltos · 46,5 al'), '1 jump · 46,5 ly');
+  assert.strictEqual(ctx.L('1 saltos · 46,5 al'), '1 jump · 46.5 ly');
+  assert.strictEqual(ctx.L('Recogida de combustible · 1,25 t'), 'Fuel scooping · 1.25 t');
+  assert.strictEqual(ctx.L('Comercio 1,2 M CR · 3,5 %'), 'Trade 1.2 M CR · 3.5 %');
+  assert.strictEqual(ctx.L('Comercio 1,234 CR'), 'Trade 1,234 CR', 'miles en inglés (3 cifras) no se tocan');
+  vm.runInContext('this.NL = numLoc', ctx);
+  assert.strictEqual(ctx.NL(), 'en-GB');
+  ctx.setAppLang('es'); assert.strictEqual(ctx.NL(), 'es-ES'); ctx.setAppLang('en');
   assert.strictEqual(ctx.L('Atracado en Nueva Base'), 'Docked at Nueva Base');
   assert.strictEqual(ctx.L('siguiente'), 'next');
   assert.strictEqual(ctx.L('Test · Raven hace 5 min'), 'Test · Raven 5 min ago');

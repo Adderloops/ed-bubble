@@ -8,7 +8,7 @@ const genusKeyId = (k) => String(k || '').replace(/^\$Codex_Ent_|_Genus_Name;$/g
 const genusName = (g) => BIO_GENUS[genusKeyId(g.key)] || g.name || genusKeyId(g.key);
 /** Valor base de una especie si se sabe (ventas tuyas o Spansh). */
 const bioValue = (s, name) => { const V = (s.exploration && s.exploration.bioValues) || {}; return name ? V[`n:${String(name).trim().toLowerCase()}`] ?? null : null; };
-const fmtCrShortM = (n) => (n == null ? '¿?' : n >= 1e6 ? `${nf(n / 1e6, 1)} M` : `${nf(n / 1e3, 0)} k`);
+const fmtCrShortM = (n) => (n == null ? t('¿?') : n >= 1e6 ? `${nf(n / 1e6, 1)} M` : `${nf(n / 1e3, 0)} k`);
 const fmtM = (m) => (m == null ? '—' : m >= 1000 ? `${nf(m / 1000, 2)} km` : `${nf(m, 0)} m`);
 function haversine(a, b, R) {
   const r = (d) => (d * Math.PI) / 180;
@@ -78,8 +78,8 @@ function bioGlyphAt(genus, x, y, size, color) {
 }
 const BIO_COL = { new: '#f0a443', cur: '#4be08a', curIn: '#ff5a5a', other: '#8fb4de', mark: '#ff5ac8', nuevo: '#b57bff' }; // nuevo: planta que no tienes en el códex
 /* ---------- Resumen de plantas de un cuerpo (overlay de muestras y overlay de sistema; datos de core/sysplantas.js) ---------- */
-const bioM = (v) => `${(v / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 2 })} M`;
-const bioRange = (lo, hi) => (lo == null ? '¿?' : lo === hi ? bioM(lo) : `${bioM(lo)} – ${bioM(hi)}`);
+const bioM = (v) => `${(v / 1e6).toLocaleString(numLoc(), { maximumFractionDigits: 2 })} M`;
+const bioRange = (lo, hi) => (lo == null ? t('¿?') : lo === hi ? bioM(lo) : `${bioM(lo)} – ${bioM(hi)}`);
 /** Barras de valor: 1 por debajo de 3 M, 2 por debajo de 7 M, 3 por debajo de 12 M y 4 por encima. */
 const bioBars = (n) => `<span class="sy-b">${'■'.repeat(n)}<i>${'■'.repeat(4 - n)}</i></span>`;
 function bioGenusLine(g) {
@@ -102,7 +102,7 @@ function bioBodyCard(b, title) {
 function bioBodyRow(b) {
   const sure = b.genera.some((g) => g.fresh && g.confirmed && !g.done); const maybeB = !sure && b.genera.some((g) => g.fresh && !g.done);
   const icons = b.genera.map((g) => bioGlyph(g.key, 16, g.done ? BIO_COL.other : g.fresh && !g.confirmed ? '#5cc8ff' : g.fresh ? BIO_COL.nuevo : '#cfd8e6')).join('');
-  return `<div class="sy-c sy-r${b.allDone ? '' : sure ? ' fresh' : maybeB ? ' maybe' : ''}${b.allDone ? ' done' : ''}"><b>${esc(b.short)}</b><span class="sy-i">${icons}</span><em>${b.allDone ? `${b.signals} señ.` : sure ? '<u>★ NUEVA</u>' : maybeB ? `<u class="mb">${t('☆ POSIBLE')}</u>` : `${b.signals} señ.`}</em><span class="sy-v">${b.hi ? bioRange(b.lo, b.hi) : '¿?'}</span></div>`;
+  return `<div class="sy-c sy-r${b.allDone ? '' : sure ? ' fresh' : maybeB ? ' maybe' : ''}${b.allDone ? ' done' : ''}"><b>${esc(b.short)}</b><span class="sy-i">${icons}</span><em>${b.allDone ? `${b.signals} señ.` : sure ? '<u>★ NUEVA</u>' : maybeB ? `<u class="mb">${t('☆ POSIBLE')}</u>` : `${b.signals} señ.`}</em><span class="sy-v">${b.hi ? bioRange(b.lo, b.hi) : t('¿?')}</span></div>`;
 }
 /** Bote de muestras con tres huecos: los llenos son las muestras tomadas (n de 3). Mide lo que una línea de texto. */
 function bioVial(n) {
@@ -364,7 +364,7 @@ function screenExobiologia(s, v) {
     <div style="display:flex;justify-content:space-between;align-items:center"><span style="display:flex;gap:6px"><button type="button" class="tab small ${!ui.exoRight || ui.exoRight === 'spansh' ? 'on' : ''}" data-exoright="spansh">Spansh</button><button type="button" class="tab small ${ui.exoRight === 'sys' ? 'on' : ''}" data-exoright="sys">Este sistema</button><button type="button" class="tab small ${ui.exoRight === 'near' ? 'on' : ''}" data-exoright="near">Cerca · EDDN</button></span>${ui.exoRight === 'spansh' || !ui.exoRight ? '' : ui.exoRight === 'near' ? pager2('exonear', ui.exoNearPage || 0, Math.max(1, Math.ceil(((v.live && v.live.codexNear) || []).length / fitN('exonear', 7)))) : pager2('exosys', ui.exoSysPage, spages)}</div>
     ${ui.exoRight === 'near' ? exoNearList(v) : ui.exoRight === 'sys' ? `<div style="display:flex;flex-direction:column;gap:4px">${srows}</div>` : exoSystemBody(s)}
     <span class="ti" style="font-size:16px;margin-top:8px">Lo que llevas</span>
-    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${stat('Muestras sin vender', nf(U.list.length), U.list.length ? 'cyan' : '')}${stat('Valor base', U.list.length ? fmtCr(U.value) + (U.unknown ? ' +¿?' : '') : '—', U.value ? 'cyan' : '')}</div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${stat('Muestras sin vender', nf(U.list.length), U.list.length ? 'cyan' : '')}${stat('Valor base', U.list.length ? fmtCr(U.value) + (U.unknown ? ' +' + t('¿?') : '') : '—', U.value ? 'cyan' : '')}</div>
     <div style="display:flex;flex-direction:column;gap:4px">${U.list.slice(0, 3).map((x) => `<div class="in" style="display:flex;justify-content:space-between;gap:8px;padding:5px 10px"><span class="va nowrap" style="font-size:13px">${esc(x.name)}</span><span class="num" style="font-size:13px">${fmtCrShortM(x.value)}</span></div>`).join('')}</div>
     ${U.list.length > 3 ? '<button type="button" class="tab small" data-goto="exploracion" style="align-self:flex-start">Ver todas en Navegación › Exploración</button>' : ''}
     <span class="soft" style="font-size:12px;line-height:1.35;margin-top:auto">Se venden en Vista Genomics. Si mueres, se pierden.</span>
@@ -407,7 +407,7 @@ function exoSystemBody(s) {
         const on = exoIsMarked(s, b.name, pt.lat, pt.lon);
         return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center"><span class="num amber" style="font-size:13px">${nf(pt.lat, 4)} · ${nf(pt.lon, 4)}</span><button type="button" class="tab small" data-exocopy="${bi}:${xi}:${pi}">Copiar</button><button type="button" class="tab small ${on ? 'on' : ''}" data-exoplan="${bi}:${xi}:${pi}" title="Marca esta planta: la brújula (overlay) te lleva hasta ella. Si marcas otra, cambia a esa.">${on ? '★ Marcada' : 'Marcar'}</button></div>`;
       }).join('');
-      return `<div class="in" style="padding:6px 10px;display:flex;flex-direction:column;gap:4px"><span style="display:flex;justify-content:space-between;gap:8px"><span class="nowrap">${esc(x.species)}</span><span class="num ${x.value ? '' : 'soft'}" style="font-size:13px">${x.value ? fmtCr(x.value) : '¿?'}</span></span>${locs || '<span class="soft" style="font-size:12px">Sin ubicación conocida</span>'}${x.points.length > 3 ? `<span class="soft" style="font-size:11px">+${nf(x.points.length - 3)} ubicaciones más en Spansh</span>` : ''}</div>`;
+      return `<div class="in" style="padding:6px 10px;display:flex;flex-direction:column;gap:4px"><span style="display:flex;justify-content:space-between;gap:8px"><span class="nowrap">${esc(x.species)}</span><span class="num ${x.value ? '' : 'soft'}" style="font-size:13px">${x.value ? fmtCr(x.value) : t('¿?')}</span></span>${locs || '<span class="soft" style="font-size:12px">Sin ubicación conocida</span>'}${x.points.length > 3 ? `<span class="soft" style="font-size:11px">+${nf(x.points.length - 3)} ubicaciones más en Spansh</span>` : ''}</div>`;
     }).join('') || '<span class="soft" style="font-size:12px">Spansh aún no conoce especies aquí.</span>';
     return `<div class="in" style="padding:8px 10px;display:flex;flex-direction:column;gap:5px"><span style="display:flex;justify-content:space-between"><span class="va nowrap">${esc(short)}</span><span class="eb cyan nowrap">${nf(b.bio)} señal${b.bio === 1 ? '' : 'es'} bio</span></span>${sp}</div>`;
   }).join('') || (E.data ? '<div class="empty">Spansh no tiene cuerpos con vida ni ubicaciones en este sistema.</div>' : '');

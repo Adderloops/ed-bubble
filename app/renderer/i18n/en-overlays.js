@@ -26,7 +26,7 @@ var I18N_EN = Object.assign(typeof I18N_EN !== 'undefined' ? I18N_EN : {}, {
   // plantas del sistema
   'Plantas en el sistema': 'Plants in the system', 'Planeta {s}': 'Planet {s}', 'EN ÓRBITA': 'IN ORBIT', 'SELECCIONADO': 'SELECTED', 'TODO ANALIZADO': 'ALL ANALYSED', 'EN VIVO': 'LIVE',
   '{a} de {b} cuerpos': '{a} of {b} bodies', '{n} cuerpo': '{n} body', '{n} cuerpos': '{n} bodies', '{n} señal': '{n} signal', '{n} señales': '{n} signals',
-  'Total en el sistema': 'Total in the system', 'Valor del planeta': 'Planet value', 'Sistema de ejemplo': 'Sample system',
+  'Total en el sistema': 'Total in the system', 'Valor del planeta': 'Planet value', '¿?': '?', 'Sistema de ejemplo': 'Sample system',
   'Barras: <3 M · <7 M · <12 M · más. Violeta ★: nueva en tu códex. Predicción: puede fallar.': 'Bars: <3 M · <7 M · <12 M · more. Violet ★: new in your codex. Prediction: may be wrong.',
   'Barras: &lt;3 M · &lt;7 M · &lt;12 M · más. Violeta ★: nueva en tu códex. Predicción: puede fallar.': 'Bars: &lt;3 M · &lt;7 M · &lt;12 M · more. Violet ★: new in your codex. Prediction: may be wrong.',
   '▶ {#} km² recorridos': '▶ {#} km² covered', '▶ {#} t faltan': '▶ {#} t missing', '▶ {#} viajes': '▶ {#} trips', '{#} analizada': '{#} analysed', '{#} analizadas': '{#} analysed',
