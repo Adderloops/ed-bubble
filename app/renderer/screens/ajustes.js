@@ -188,7 +188,7 @@ function screenAjustes(s, v) {
       <span class="eb">Así lo verán en el chat</span>
       <div class="in" style="padding:10px 14px;border-color:var(--cyan)"><span style="font-size:16px;line-height:1.35">${esc(CT.preview || '—')}</span></div>
       <div class="in" style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px">
-        <span style="min-width:0;font-size:14px">${CT.error ? `<span class="red">${esc(CT.error)}</span>` : CTP.enabled ? (CT.at ? `<span class="cyan">● Archivo actualizado</span> <span class="soft">· ${new Date(CT.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>` : '<span class="soft">Esperando datos del carrier…</span>') : '<span class="soft">Desactivado</span>'}</span>
+        <span style="min-width:0;font-size:14px">${CT.error ? `<span class="red">${esc(CT.error)}</span>` : CTP.enabled ? (CT.at ? `<span class="cyan">● Archivo actualizado</span> <span class="soft">· ${new Date(CT.at).toLocaleTimeString(numLoc(), { hour: '2-digit', minute: '2-digit' })}</span>` : '<span class="soft">Esperando datos del carrier…</span>') : '<span class="soft">Desactivado</span>'}</span>
         <button type="button" class="tab small" data-ctw="now" style="flex:none"${CTP.enabled ? '' : ' disabled'}>Escribir ahora</button></div>
       <div class="in" style="display:flex;flex-direction:column;gap:10px;padding:14px 16px">
         <span class="eb">Conectarlo con Streamer.bot · solo la primera vez</span>

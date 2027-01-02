@@ -6,6 +6,8 @@
    Variables: t('Quedan {n} por revisar', { n: 3 }). Para textos con HTML, traducir solo los trozos de texto, no el HTML. */
 
 const I18N = { lang: 'es' };
+/** Formato de números y fechas según el idioma de la app (es: 1.234,5 · en: 1,234.5). */
+const numLoc = () => (I18N.lang === 'en' ? 'en-GB' : 'es-ES');
 function t(es, vars) {
   const en = typeof I18N_EN !== 'undefined' ? I18N_EN : null;
   let s = I18N.lang === 'en' && en && Object.prototype.hasOwnProperty.call(en, es) ? en[es] : es;
@@ -97,6 +99,8 @@ function i18nFrag(core) {
   let changed = false;
   let s = core.split(/(\{[^}]*\})/).map((part, i) => (i % 2 ? part : part.replace(I18N_FRAG_RE, (m) => { const en = low[m.toLowerCase()]; if (en == null) return m; changed = true; return m === m.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(m) ? en.toUpperCase() : en; }))).join(''); // lo que va entre {llaves} son claves de comandos: no se toca
   s = s.replace(/(\d)\s+al\b/gi, (m, d) => { changed = true; return `${d} ly`; }); // «46,5 al» = años luz
+  // Decimales del diario/núcleo en español («12,34 ly», «1,2 M CR», «3,5 %») → punto. Los miles en inglés llevan 3 cifras, así que 1-2 cifras tras la coma son siempre decimales.
+  s = s.replace(/(\d),(\d{1,2})(?!\d)(?=\s?(?:(?:ly|t|M|MM|k|km|m|s)\b|%))/g, (m, a, b) => { changed = true; return `${a}.${b}`; });
   s = s.replace(/\bhace\s+(<?\d[\d.,]*)\s+(min|h|d|días|meses)\b/gi, (m, n, u) => { changed = true; return `${n} ${{ días: 'days', meses: 'months' }[u.toLowerCase()] || u} ago`; }); // «hace 5 min» → «5 min ago»
   s = s.replace(/(^|[^\d.,])1 (jump|signal)s\b/gi, '$11 $2'); // «1 salto» sale del español ya en singular; por si acaso
   return changed ? s : null;

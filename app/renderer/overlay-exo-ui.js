@@ -98,7 +98,7 @@ function genusRows(jb, E) {
   }
   if (!by.size) for (const g of jb.genuses || []) by.set(g.name, { name: g.name, lo: null, hi: null });
   if (!by.size) return '';
-  const M = (v) => `${(v / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 2 })} M`;
+  const M = (v) => `${(v / 1e6).toLocaleString(numLoc(), { maximumFractionDigits: 2 })} M`;
   const doneG = new Set((E.species || []).filter((x) => x.done).map((x) => String(x.genus || '').toLowerCase()));
   const all = [...by.values()].map((g) => ({ ...g, done: doneG.has(g.name.toLowerCase()) }));
   const rows = all.slice(0, 4).map((g) => `<div class="lg-r">${bioGlyph(bioGenusOf(g.name), 22, '#cfd8e6')}<span class="lg-n"><b>${esc(g.name)}</b><i>${g.done ? 'analizada ✓' : 'posible'}</i></span><span class="lg-d">${g.lo == null ? '' : g.lo === g.hi ? M(g.lo) : `${M(g.lo)} – ${M(g.hi)}`}</span></div>`).join('');

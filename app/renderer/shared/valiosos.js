@@ -30,8 +30,8 @@ function valTargets(X, min) {
 /** 1,4 M · 901 k (sin «CR»: cabe en una columna estrecha). */
 function valShort(n) {
   const v = Number(n) || 0;
-  if (v >= 1e6) return `${(v / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 1 })} M`;
-  return `${Math.round(v / 1e3).toLocaleString('es-ES')} k`;
+  if (v >= 1e6) return `${(v / 1e6).toLocaleString((typeof numLoc === 'function' ? numLoc() : 'es-ES'), { maximumFractionDigits: 1 })} M`;
+  return `${Math.round(v / 1e3).toLocaleString((typeof numLoc === 'function' ? numLoc() : 'es-ES'))} k`;
 }
 
 if (typeof module !== 'undefined') module.exports = { valMin, valTargets, valShort, VAL_DEFAULT };

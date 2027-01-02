@@ -39,7 +39,7 @@ const WEAPON_MODS = {
 const modName = (m) => SUIT_MODS[m] || WEAPON_MODS[m] || String(m).replace(/^(suit|weapon)_/, '').replace(/_/g, ' ');
 const SLOT_NAME = { PrimaryWeapon1: 'Principal 1', PrimaryWeapon2: 'Principal 2', SecondaryWeapon: 'Secundaria' };
 const gradePill = (g) => (g ? `<span class="grade g${g}">G${g}</span>` : '');
-const fmtCrShort = (n) => (n == null ? '' : n >= 1e6 ? `${(n / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 3 })} M CR` : `${nf(n / 1e3, 0)} k CR`);
+const fmtCrShort = (n) => (n == null ? '' : n >= 1e6 ? `${(n / 1e6).toLocaleString(numLoc(), { maximumFractionDigits: 3 })} M CR` : `${nf(n / 1e3, 0)} k CR`);
 /** Línea de mejora al siguiente grado de un traje o arma. */
 function upgradeLine(u, grade) {
   if (!grade) return '';
